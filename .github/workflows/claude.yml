@@ -1,0 +1,54 @@
+name: Claude
+
+# Runs only when a trusted person mentions @claude. See docs/security.md for the threat
+# model behind each choice below.
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  claude:
+    # Two gates. The mention keeps it quiet; the actor allow-list is the real control, because
+    # anyone can open an issue on a public repo. Set the repository variable
+    # CLAUDE_ALLOWED_ACTORS to a comma-separated list of GitHub usernames (no spaces).
+    if: |
+      (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      ) &&
+      contains(format(',{0},', vars.CLAUDE_ALLOWED_ACTORS), format(',{0},', github.actor))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # No id-token. The workflow authenticates with a long-lived OAuth token stored as a secret
+    # and the job's own GITHUB_TOKEN, so there is no OIDC token for injected text to steal.
+    # If the action reports it needs OIDC in your setup, add it back on this job only.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read # lets Claude read CI results; it does not run the test suite itself
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # Read-only GitHub inspection only. No shell, no network tools, no package installs:
+          # verification happens in ci.yml, and Claude reads its results with `gh pr checks`.
+          # .claude/settings.json also applies here, including the guard_paths.py hook.
+          claude_args: |
+            --max-turns 25
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(gh issue view:*)"
