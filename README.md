@@ -1,4 +1,4 @@
-# Premortem Panel Prototype
+# Pre-mortem Panel Prototype
 
 A reference repo for working with an AI coding agent without giving up engineering judgment. It pairs a small Django + React app with the scaffolding that makes agent-written changes safe to merge: a single definition of "good", rules the agent can't break, a least-privilege GitHub workflow, and a review process that remembers what it already decided.
 
