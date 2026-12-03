@@ -21,7 +21,7 @@ Read [`docs/ai-workflow.md`](docs/ai-workflow.md) for why each rule is enforced 
 
 ```sh
 make install        # Python venv + npm install
-make check          # lint, typecheck, tests (12 backend, 3 frontend)
+make check          # lint, typecheck, tests (18 backend, 3 frontend)
 
 make dev-backend    # Django on :8000
 make dev-frontend   # Vite on :5173, proxies /api to Django
@@ -38,6 +38,19 @@ make claude              # start Claude Code in the container
 
 Requires Podman 4.3 or later. Configuration, limits and maintenance are in [`docs/container.md`](docs/container.md).
 
+## Deploy locally
+
+Two Podman environments on your machine, run from the host (not from Claude's container):
+
+```sh
+make deploy-staging           # build clean main, run it on localhost:8081, smoke-test it
+make promote VERSION=0.1.0    # confirm, move that image to localhost:8080, tag v0.1.0
+make rollback ENV=staging     # or ENV=production: back to the previous image
+make verify-deploy            # run every deploy scenario against throwaway environments
+```
+
+A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
+
 ## Layout
 
 ```
@@ -46,7 +59,8 @@ frontend/       React + TypeScript (Vite), Vitest
 .claude/        Agent config: permissions, hooks, skills
 .github/        CI, the @claude workflow, Dependabot, PR template
 docs/           Workflow, container, security, architecture, decisions, review ledger
-scripts/        run-claude.sh (container launcher), pin-actions.sh
+scripts/        run-claude.sh (container launcher), deploy.sh, smoke.py, pin-actions.sh
+deploy/         Production image of the app (Containerfile, entrypoint)
 Containerfile   Image for running Claude Code in Podman
 ```
 
@@ -58,4 +72,4 @@ Containerfile   Image for running Claude Code in Podman
 
 ## What hasn't been verified
 
-The GitHub workflows have never run on GitHub, and `pin-actions.sh` has never run against the live API. Treat both as untested until you run them once.
+The GitHub workflows have never run on GitHub, `pin-actions.sh` has never run against the live API, and the deploy pipeline (`make verify-deploy`) has never run on a host with Podman. Treat all three as untested until you run them once.

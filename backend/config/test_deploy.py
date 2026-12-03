@@ -1,0 +1,111 @@
+"""Tests for what the deployed image relies on: settings from the environment, the frontend
+served by Django, and scripts/smoke.py run against a real server."""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from django.http import JsonResponse
+from django.test import Client
+from django.urls import path
+from pytest_django.live_server_helper import LiveServer
+
+from config.urls import urlpatterns as app_urlpatterns
+from tasks.models import Task
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+SMOKE_PATH = BACKEND_DIR.parent / "scripts" / "smoke.py"
+INDEX_HTML = '<!doctype html><html><body><div id="root"></div></body></html>'
+
+_spec = importlib.util.spec_from_file_location("smoke", SMOKE_PATH)
+smoke = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(smoke)
+
+# A urlconf whose /healthz reports a broken app, for the smoke test's failure path.
+urlpatterns = [
+    path("healthz", lambda _request: JsonResponse({"status": "down"})),
+    *[p for p in app_urlpatterns if str(p.pattern) != "healthz"],
+]
+
+
+def _settings_from_env(**env: str) -> dict:
+    """Import the settings module in a fresh interpreter with the given environment."""
+    code = (
+        "import json; from django.conf import settings; "
+        "print(json.dumps({'db': str(settings.DATABASES['default']['NAME']), "
+        "'root': getattr(settings, 'WHITENOISE_ROOT', None), "
+        "'index': getattr(settings, 'WHITENOISE_INDEX_FILE', False)}))"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code],
+        cwd=BACKEND_DIR,
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings", "DJANGO_DEBUG": "1", **env},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def test_db_path_and_frontend_dir_come_from_the_environment(tmp_path):
+    loaded = _settings_from_env(
+        DJANGO_DB_PATH=str(tmp_path / "data.sqlite3"), DJANGO_FRONTEND_DIR=str(tmp_path)
+    )
+    assert loaded == {"db": str(tmp_path / "data.sqlite3"), "root": str(tmp_path), "index": True}
+
+
+def test_defaults_keep_the_development_database_and_serve_no_frontend():
+    loaded = _settings_from_env(DJANGO_DB_PATH="", DJANGO_FRONTEND_DIR="")
+    assert loaded == {"db": str(BACKEND_DIR / "db.sqlite3"), "root": None, "index": False}
+
+
+@pytest.fixture
+def frontend(settings, tmp_path):
+    """A stand-in for the built frontend, so tests don't need `vite build`."""
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text(INDEX_HTML)
+    (tmp_path / "assets" / "app.js").write_text("console.log('app');")
+    settings.WHITENOISE_ROOT = str(tmp_path)
+    settings.WHITENOISE_INDEX_FILE = True
+    return tmp_path
+
+
+def test_frontend_is_served_beside_the_api(frontend, db):
+    client = Client()  # Created after the settings change, so whitenoise sees the new root.
+
+    index = client.get("/")
+    assert index.status_code == 200
+    assert b'<div id="root">' in b"".join(index.streaming_content)
+    assert client.get("/assets/app.js").status_code == 200
+    assert client.get("/healthz").json() == {"status": "ok"}
+    assert client.get("/api/tasks/").json() == {"tasks": []}
+
+
+@pytest.fixture
+def server(frontend, settings, transactional_db):
+    # Production cookie settings, which `make check` (DJANGO_DEBUG=1) otherwise never turns on.
+    settings.CSRF_COOKIE_SECURE = True
+    settings.SESSION_COOKIE_SECURE = True
+    live = LiveServer("localhost")  # Started after the settings change, unlike `live_server`.
+    yield live.url
+    live.stop()
+
+
+def test_smoke_passes_and_writes_one_task(server):
+    assert smoke.main([server]) == 0
+    assert Task.objects.count() == 1
+
+
+def test_read_only_smoke_writes_nothing(server):
+    assert smoke.main([server, "--read-only"]) == 0
+    assert Task.objects.count() == 0
+
+
+def test_smoke_fails_and_names_the_step_when_health_is_broken(server, settings, capsys):
+    settings.ROOT_URLCONF = __name__
+    assert smoke.main([server, "--read-only"]) == 1
+    assert "health" in capsys.readouterr().err
