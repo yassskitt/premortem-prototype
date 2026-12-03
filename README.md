@@ -68,11 +68,12 @@ Containerfile   Image for running Claude Code in Podman
 ## Setup after cloning
 
 1. Create the GitHub repository, add it as `origin`, and install the `gh` CLI on your host (`gh auth login`).
-2. Run `./scripts/pin-actions.sh` and commit the result. Workflows reference tags until you do; see [`docs/security.md`](docs/security.md).
+2. Workflow actions are pinned by commit SHA. After adding or upgrading an action, run `./scripts/pin-actions.sh` and commit the result; see [`docs/security.md`](docs/security.md).
 3. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret, used by the CI review and the `@claude` workflow. For `@claude`, also set the repository variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
-4. In repository settings, turn on **Allow auto-merge** and create a label named `guardrails-approved`.
-5. Protect `main`: require the status checks `check`, `review` and `guardrails`. `make pr` won't turn on auto-merge until all three are required. Require `review` and `guardrails` only once their workflow files are on `main`: GitHub never runs a check that `main` doesn't have yet, so a pull request waiting on it would wait forever. Add a required approving review only if you want a person on every merge; see the PR row in [`docs/security.md`](docs/security.md).
+4. In repository settings, turn on **Allow auto-merge** and **Allow squash merging**, and create a label named `guardrails-approved`.
+5. Allow `pull_request_target` for `guardrails.yml`: **Settings → Actions → Policies**, create a policy that allows that event for that workflow, and set it to **Active**. GitHub blocks the event on public repositories by default, and without the policy `guardrails` fails on every PR. A policy is an allowlist: one that covers the whole repository must also list every other event the workflows use (`push`, `pull_request`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`).
+6. Protect `main`: require the status checks `check`, `review` and `guardrails`. `make pr` won't turn on auto-merge until all three are required. Require `review` and `guardrails` only once their workflow files are on `main`: GitHub never runs a check that `main` doesn't have yet, so a pull request waiting on it would wait forever. Add a required approving review only if you want a person on every merge; see the PR row in [`docs/security.md`](docs/security.md).
 
 ## What hasn't been verified
 
-Nothing that runs on GitHub or on the host has run yet: the workflows (including the new CI review), `pin-actions.sh`, `make pr` and the deploy pipeline (`make verify-deploy`). Treat them as untested until each has run once.
+Not yet confirmed: that a Fix now finding from the CI review blocks auto-merge, that a review returning no result fails, that `make pr` turns on auto-merge only when all three checks are required, and the deploy pipeline on a host with Podman (`make verify-deploy`). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
