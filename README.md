@@ -76,4 +76,4 @@ Containerfile   Image for running Claude Code in Podman
 
 ## What hasn't been verified
 
-Not yet confirmed: that a Fix now finding from the CI review blocks auto-merge, that a review returning no result fails, that `make pr` turns on auto-merge only when all three checks are required, and the deploy pipeline on a host with Podman (`make verify-deploy`). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
+Not yet confirmed: that `ci.yml`'s `check` and the `@claude` workflow (`claude.yml`) run as intended, that a Fix now finding from the CI review blocks auto-merge, that a review returning no result fails, that `make pr` turns on auto-merge only when all three checks are required, and the deploy pipeline on a host with Podman (`make verify-deploy`). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).

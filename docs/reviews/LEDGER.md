@@ -8,7 +8,7 @@ Next milestone: Public release as a reference repo.
 - (none)
 
 ## Open: Before public release
-- [ ] **Verify the CI review and `make pr` on a live PR**: `guardrails` is verified (see Closed). Still unconfirmed: a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; `make pr` turns on auto-merge only when `check`, `review` and `guardrails` are all required. *(raised at creation; narrowed 2026-12-03)*
+- [ ] **Verify the CI review and `make pr` on a live PR**: `guardrails` is verified (see Closed). Still unconfirmed: `ci.yml`'s `check` runs and gates merging; the `@claude` workflow (`claude.yml`) responds to a mention; a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; `make pr` turns on auto-merge only when `check`, `review` and `guardrails` are all required. *(raised at creation; narrowed 2026-12-03)*
 
 ## Deferred: trigger stated
 - [ ] **Authentication and per-user data**: trigger: before storing anything that belongs to a person. The API has no accounts. *(raised at creation)*
