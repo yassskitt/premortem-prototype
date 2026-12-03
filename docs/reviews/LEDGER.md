@@ -19,6 +19,7 @@ Next milestone: Public release as a reference repo.
 - [ ] **The guardrails check reads at most 3000 files**: GitHub's pull request files API stops there, so a larger PR could hide a guarded path. trigger: a PR with more than 3000 changed files. *(raised 2026-12-03)*
 - [ ] **Fork PRs can't merge without an admin override**: `claude-review.yml` fails fork PRs on purpose, and `review` is required. trigger: the first outside contributor. *(raised 2026-12-03)*
 - [ ] **Restrict container network egress**: trigger: before running Claude in the container against a repository you don't trust. The container isolates files only. *(raised 2026-12-02)*
+- [ ] **A ruleset bypass can turn auto-merge into an immediate merge** (uncertain): `make pr` checks which checks the rulesets require, not whether you can bypass them. If your account is on a ruleset's bypass list, GitHub may treat the PR as mergeable at once, and `gh pr merge --auto` then merges before the checks finish. Keep the bypass lists on `main`'s rulesets empty. trigger: anyone is added to a bypass list on `main`, or the live `make pr` check shows a PR merging before its checks complete. *(raised 2026-12-03)*
 
 ## Accepted risk
 - **Rollback doesn't reverse migrations**: accepted 2026-12-03 with the local deploy pipeline. Rolling back after a migration runs old code against the new schema. Rationale: local prototype, no real data. Revisit if: a deploy target holds data someone cares about.
