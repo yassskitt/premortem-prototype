@@ -12,3 +12,4 @@ backend/db.sqlite3
 .dev.vars
 .claude/settings.local.json
 .DS_Store
+.tmp

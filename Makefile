@@ -3,15 +3,19 @@ VENV := backend/.venv
 BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
-.PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install
+.PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install \
+	image deploy-staging promote rollback verify-deploy
 
 install:
+	@python3 -c 'import sys; sys.exit(sys.version_info[:2] < (3, 13))' \
+	  || { echo "Python 3.13 or later is required (CI uses 3.13). Found: $$(python3 --version)"; exit 1; }
 	python3 -m venv $(VENV)
 	$(BIN)/pip install -q -r backend/requirements-dev.txt
 	npm --prefix frontend ci --no-audit --no-fund
 
 lint:
-	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+	cd backend && .venv/bin/ruff check --config pyproject.toml . ../scripts \
+	  && .venv/bin/ruff format --config pyproject.toml --check . ../scripts
 
 typecheck:
 	npm --prefix frontend run typecheck
@@ -36,3 +40,19 @@ claude:
 # Install dependencies into the container's volumes (separate from your host's .venv and node_modules).
 container-install:
 	RUN_COMMAND="make install" ./scripts/run-claude.sh
+
+# Local deploy pipeline, run on the host (Podman). See docs/specs/deploy-pipeline.md.
+image:
+	./scripts/deploy.sh image
+
+deploy-staging:
+	./scripts/deploy.sh staging
+
+promote:
+	./scripts/deploy.sh promote "$(VERSION)"
+
+rollback:
+	./scripts/deploy.sh rollback "$(ENV)"
+
+verify-deploy:
+	./scripts/verify-deploy.sh

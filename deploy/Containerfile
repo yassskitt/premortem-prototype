@@ -1,0 +1,34 @@
+# Production image of the app: one process serving the built frontend and the JSON API.
+# Built from the repository root by scripts/deploy.sh:
+#   podman build -f deploy/Containerfile -t agent-ready-app:<sha> .
+
+# Stage 1: build the frontend. The same `npm run build` CI runs, including the typecheck.
+FROM node:22-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 2: the runtime. Python 3.13, the version CI tests with.
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DJANGO_DB_PATH=/data/db.sqlite3 \
+    DJANGO_FRONTEND_DIR=/app/frontend
+
+WORKDIR /app
+COPY backend/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY backend/ ./
+COPY --from=frontend /frontend/dist ./frontend
+COPY deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+# Non-root. /data is the only path the app writes; the deploy mounts a volume there.
+RUN useradd --uid 10001 --no-create-home app && mkdir /data && chown app /data
+USER app
+VOLUME /data
+EXPOSE 8000
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
