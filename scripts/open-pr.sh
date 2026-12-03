@@ -32,9 +32,15 @@ fi
 
 # Auto-merge waits only for the checks GitHub requires; with none it merges at once. So it is
 # turned on only when main requires every check this loop relies on.
+# Required checks can come from classic branch protection or from rulesets, so read both. A
+# source that isn't set up (a 404) contributes nothing, which can only leave auto-merge off.
 required=(check review guardrails)
-contexts="$(gh api "repos/{owner}/{repo}/branches/main/protection/required_status_checks" \
+classic="$(gh api "repos/{owner}/{repo}/branches/main/protection/required_status_checks" \
   --jq '.contexts[]' 2>/dev/null || true)"
+rulesets="$(gh api "repos/{owner}/{repo}/rules/branches/main" \
+  --jq '.[] | select(.type == "required_status_checks")
+        | .parameters.required_status_checks[].context' 2>/dev/null || true)"
+contexts="$(printf '%s\n%s\n' "$classic" "$rulesets")"
 missing=()
 for check in "${required[@]}"; do
   printf '%s\n' "$contexts" | grep -qx "$check" || missing+=("$check")
@@ -44,5 +50,5 @@ if [ "${#missing[@]}" -eq 0 ]; then
   echo "auto-merge is on: the pull request merges when check, review and guardrails pass"
 else
   echo "main doesn't require: ${missing[*]}. Auto-merge was not turned on."
-  echo "Merge it yourself once all checks pass, or protect main (see README)."
+  echo "Merge it yourself once all checks pass, or require them on main (see README)."
 fi
