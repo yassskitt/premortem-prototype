@@ -28,7 +28,7 @@ An agent that reads issues, PR descriptions and comments is reading text written
 - **A long-lived Claude token.** Rotate it if it may have been exposed. It is the one credential the job holds.
 - **Agent-written code.** The agent can write a vulnerability that passes every test. The review step and the human approver are the control; nothing here replaces them.
 - **The container limits files, not network.** A hijacked local session can still reach the internet, and it can modify anything in the mounted project folder. Commit before long sessions. An egress allow-list is the next step if that matters.
-- **Untested here.** The workflows haven't run on GitHub and the container image has never been built. Verify both on a throwaway branch or machine before relying on them.
+- **Untested here.** The workflows haven't run on GitHub. Verify them on a throwaway branch before relying on them.
 
 ## Reporting
 

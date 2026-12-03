@@ -56,7 +56,6 @@ Containerfile   Image for running Claude Code in Podman
 2. To use the `@claude` workflow: add the `CLAUDE_CODE_OAUTH_TOKEN` secret and set the repository variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
 3. Protect `main`: require the CI check and one approving review.
 
-## What has and hasn't been verified
+## What hasn't been verified
 
-- Verified: the backend and frontend test suites, lint, typecheck and production build all pass locally. The two hooks were exercised against sample events: blocked edits to guardrails, workflows, `.env` files and applied migrations, and a Stop hook that blocks on a failing check and passes on a clean one.
-- Not run: the GitHub workflows have never executed on GitHub, `pin-actions.sh` has not been run against the live API, and the container setup was written without a container runtime, so the image has never been built. The launcher's arguments were checked against a stand-in for `podman`. Treat all three as untested until you run them once.
+The GitHub workflows have never run on GitHub, and `pin-actions.sh` has never run against the live API. Treat both as untested until you run them once.
