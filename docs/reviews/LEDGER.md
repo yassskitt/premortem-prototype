@@ -8,7 +8,7 @@ Next milestone: Public release as a reference repo.
 - (none)
 
 ## Open: Before public release
-- [ ] **Verify the blocking paths on a live PR**: the passing path is verified (see Closed). Still unconfirmed: a failing `check` blocks merging; the current `make pr` leaves auto-merge off when a required check is missing (seen live only with the script before #7, and with stub tests since); a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; the `@claude` workflow (`claude.yml`) responds to a mention. *(raised at creation; narrowed 2026-12-03)*
+- [ ] **Verify the blocking paths on a live PR**: the passing path is verified (see Closed). Still unconfirmed: a failing `check` blocks merging; the current `make pr` leaves auto-merge off when a required check is missing (seen live only with the script before #7, and since then only in the stub tests described in PR #7); a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; the `@claude` workflow (`claude.yml`) responds to a mention. *(raised at creation; narrowed 2026-12-03)*
 
 ## Deferred: trigger stated
 - [ ] **Authentication and per-user data**: trigger: before storing anything that belongs to a person. The API has no accounts. *(raised at creation)*
