@@ -27,15 +27,27 @@ make dev-backend    # Django on :8000
 make dev-frontend   # Vite on :5173, proxies /api to Django
 ```
 
+## Run Claude Code in a container
+
+To keep the agent away from the rest of your computer, run it in a Podman container that mounts only this folder:
+
+```sh
+make container-install   # first time: installs dependencies into the container's volumes
+make claude              # start Claude Code in the container
+```
+
+Requires Podman 4.3 or later. Configuration, limits and maintenance are in [`docs/container.md`](docs/container.md).
+
 ## Layout
 
 ```
-backend/    Django JSON API (tasks), pytest, ruff
-frontend/   React + TypeScript (Vite), Vitest
-.claude/    Agent config: permissions, hooks, skills
-.github/    CI, the @claude workflow, Dependabot, PR template
-docs/       Workflow, security, architecture, decisions, review ledger
-scripts/    pin-actions.sh
+backend/        Django JSON API (tasks), pytest, ruff
+frontend/       React + TypeScript (Vite), Vitest
+.claude/        Agent config: permissions, hooks, skills
+.github/        CI, the @claude workflow, Dependabot, PR template
+docs/           Workflow, container, security, architecture, decisions, review ledger
+scripts/        run-claude.sh (container launcher), pin-actions.sh
+Containerfile   Image for running Claude Code in Podman
 ```
 
 ## Setup after cloning
@@ -47,4 +59,4 @@ scripts/    pin-actions.sh
 ## What has and hasn't been verified
 
 - Verified: the backend and frontend test suites, lint, typecheck and production build all pass locally. The two hooks were exercised against sample events: blocked edits to guardrails, workflows, `.env` files and applied migrations, and a Stop hook that blocks on a failing check and passes on a clean one.
-- Not run: the GitHub workflows have never executed on GitHub, and `pin-actions.sh` has not been run against the live API. Treat both as untested until you run them once.
+- Not run: the GitHub workflows have never executed on GitHub, `pin-actions.sh` has not been run against the live API, and the container setup was written without a container runtime, so the image has never been built. The launcher's arguments were checked against a stand-in for `podman`. Treat all three as untested until you run them once.

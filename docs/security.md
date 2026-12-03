@@ -18,6 +18,7 @@ An agent that reads issues, PR descriptions and comments is reading text written
 | A malicious change slips into a PR | A person reads and approves the diff; the same CI checks run on every PR |
 | Secrets in the repo | `.env` files are git-ignored, denied to the agent, and blocked from editing; settings fail closed without a real secret key |
 | Writes without CSRF protection | A test asserts that a write without a token returns 403 |
+| A local session reads files outside the project | Optional: `make claude` runs Claude in a Podman container that mounts only the project folder, masks `.env` files, drops capabilities and uses a read-only root ([`container.md`](container.md)) |
 
 ## Residual risks
 
@@ -26,7 +27,8 @@ An agent that reads issues, PR descriptions and comments is reading text written
 - **Pull requests from forks.** The agent reads PR content from anyone who can open one. The allow-list limits who can invoke it, not what it reads. Keep fork-workflow approval on for outside collaborators in repository settings.
 - **A long-lived Claude token.** Rotate it if it may have been exposed. It is the one credential the job holds.
 - **Agent-written code.** The agent can write a vulnerability that passes every test. The review step and the human approver are the control; nothing here replaces them.
-- **Untested here.** The workflows haven't run on GitHub. Verify the behavior on a throwaway branch before relying on it.
+- **The container limits files, not network.** A hijacked local session can still reach the internet, and it can modify anything in the mounted project folder. Commit before long sessions. An egress allow-list is the next step if that matters.
+- **Untested here.** The workflows haven't run on GitHub and the container image has never been built. Verify both on a throwaway branch or machine before relying on them.
 
 ## Reporting
 

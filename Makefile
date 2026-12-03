@@ -3,7 +3,7 @@ VENV := backend/.venv
 BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
-.PHONY: install lint typecheck test check dev-backend dev-frontend
+.PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install
 
 install:
 	python3 -m venv $(VENV)
@@ -28,3 +28,11 @@ dev-backend:
 
 dev-frontend:
 	npm --prefix frontend run dev
+
+# Claude Code in a Podman container that can only see this folder. See docs/container.md.
+claude:
+	./scripts/run-claude.sh
+
+# Install dependencies into the container's volumes (separate from your host's .venv and node_modules).
+container-install:
+	RUN_COMMAND="make install" ./scripts/run-claude.sh

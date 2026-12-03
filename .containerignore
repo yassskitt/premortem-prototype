@@ -1,0 +1,3 @@
+# The image build copies nothing from this repo, so send nothing but the Containerfile.
+*
+!Containerfile

@@ -7,7 +7,7 @@ A small Django + React demo. This file holds only what the code can't tell you; 
 - `make check` runs lint, typecheck and tests for both halves. It must pass before you call anything done. A Stop hook enforces this, so you can't end a turn with it failing.
 - One backend test: `cd backend && .venv/bin/pytest tasks/test_api.py -k <name>`
 - One frontend test: `npm --prefix frontend test -- src/App.test.tsx`
-- First time in a fresh checkout: `make install`.
+- First time in a fresh checkout: `make install`. In the container, dependencies live in volumes; if `make check` says to install, ask the user to run `make container-install` from their host.
 
 ## Conventions the code won't show
 
