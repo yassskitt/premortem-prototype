@@ -8,7 +8,7 @@ Next milestone: Public release as a reference repo.
 - (none)
 
 ## Open: Before public release
-- [ ] **Verify the CI review and `make pr` on a live PR**: `guardrails` is verified (see Closed). Still unconfirmed: `ci.yml`'s `check` runs and gates merging; the `@claude` workflow (`claude.yml`) responds to a mention; a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; `make pr` turns on auto-merge only when `check`, `review` and `guardrails` are all required. *(raised at creation; narrowed 2026-12-03)*
+- [ ] **Verify the CI review and `make pr` on a live PR**: `guardrails` is verified (see Closed). Still unconfirmed: the `@claude` workflow (`claude.yml`) responds to a mention; a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; `make pr` turns on auto-merge only when `check`, `review` and `guardrails` are all required. *(raised at creation; narrowed 2026-12-03)*
 
 ## Deferred: trigger stated
 - [ ] **Authentication and per-user data**: trigger: before storing anything that belongs to a person. The API has no accounts. *(raised at creation)*
@@ -28,6 +28,7 @@ Next milestone: Public release as a reference repo.
 - **Build the container image and run the isolation check**: closed 2026-12-03. The image built with Podman, `make container-install` and `make claude` ran, and `make check` passes inside the container. Isolation check from inside the container: home is the container's own volume, `~/.ssh` is absent and only `/workspace` comes from the host. Masking of `.env` wasn't exercised because the project has no `.env`.
 - **Pin workflow actions by SHA**: closed 2026-12-03. `pin-actions.sh` ran against the live API (after a fix for macOS `sed`), and every `uses:` line in `.github/workflows/` on `main` names a full commit SHA.
 - **Verify `guardrails` on a live PR**: closed 2026-12-03, on two draft test PRs, one adding a file under `.claude/` and a control adding one under `docs/`. All six scenarios behaved as designed: the guarded PR failed and named the file; the control passed with no label; adding `guardrails-approved` passed; a new push removed the label and failed; re-adding passed; adding an unrelated label removed the approval and failed. This settled the two open questions: `pull-requests: write` is enough to remove a label, and the `pull_request_target` check attaches to the PR's latest commit and shows as required. It needed one setup step, an Actions policy allowing `pull_request_target` (see Deferred).
+- **Run `ci.yml` on GitHub**: closed 2026-12-03. The person confirmed `check` passed on the merged pull requests.
 - **verify-deploy clones the real repo's tags**: closed 2026-12-03 in review, before merge. The clone uses `--no-tags`, so its scenario tags can't collide with real releases.
 
 ## Not applicable: do not re-raise
