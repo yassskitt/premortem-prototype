@@ -9,13 +9,16 @@ cd "$(dirname "$0")/.."
 command -v gh >/dev/null || { echo "The gh CLI is required." >&2; exit 1; }
 
 for file in .github/workflows/*.yml; do
-  grep -oE 'uses: [A-Za-z0-9._-]+/[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' "$file" | sort -u |
+  # `|| true`: a workflow with nothing left to pin (or no `uses:` at all) isn't an error.
+  { grep -oE 'uses: [A-Za-z0-9._-]+/[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' "$file" || true; } | sort -u |
     while read -r _ ref; do
       repo="${ref%@*}"
       tag="${ref#*@}"
       [[ "$tag" =~ ^[0-9a-f]{40}$ ]] && continue # already pinned
       sha="$(gh api "repos/${repo}/commits/${tag}" --jq .sha)"
-      sed -i "s|uses: ${repo}@${tag}\$|uses: ${repo}@${sha} # ${tag}|" "$file"
+      # -i.bak works with both GNU and BSD (macOS) sed; plain -i is GNU-only.
+      sed -i.bak "s|uses: ${repo}@${tag}\$|uses: ${repo}@${sha} # ${tag}|" "$file"
+      rm "$file.bak"
       echo "pinned ${repo}@${tag} -> ${sha:0:12}"
     done
 done

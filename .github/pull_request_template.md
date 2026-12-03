@@ -1,13 +1,21 @@
 ## What and why
 
-<!-- One or two sentences. Link the spec in docs/specs/ if there is one. -->
+<!-- Two sentences. Link the spec in docs/specs/ if there is one. -->
 
-## How I checked it
+## Deviations from the spec
 
-- [ ] `make check` passes locally
-- [ ] New behavior has a test that fails without the change
-- [ ] Anything the agent wrote, I read line by line
+<!-- Copied from the spec's Deviations section, or "None". -->
+
+## Review
+
+<!-- What /review found and how each finding ended: fixed, ledger or dismissed. -->
+
+## How it was checked
+
+- [ ] `make check` passes
+- [ ] Each acceptance criterion is proven by a test that fails without the change, or is listed here with what proves it instead
+- [ ] Anything that needs the host (Podman, `make verify-deploy`) is listed here with its result, or marked not run
 
 ## AI involvement
 
-<!-- Which parts were agent-written, and what did you verify yourself? Honest and short. -->
+<!-- Which parts the agent wrote, and what a person has read or approved (at least the spec). -->

@@ -1,0 +1,59 @@
+name: Guardrails
+
+# A pull request can't approve changes to the rules that check it. Changes to the agent's
+# configuration, CI workflows or CLAUDE.md pass only once a person has read them and added
+# the guardrails-approved label. Make the "guardrails" job a required status check.
+#
+# pull_request_target runs this file as it is on the base branch, so a pull request can't
+# edit this check away; the pull_request workflows run the PR's own copies. It checks out
+# no code from the pull request and runs nothing from it: it only reads the file list.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions: {}
+
+# No concurrency group: cancelling a run could skip the step that removes a stale label.
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # read the file list; remove a stale approval label
+    steps:
+      - name: Guardrail changes need a person
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          ADDED_LABEL: ${{ github.event.label.name }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'guardrails-approved') }}
+        run: |
+          # Old and new paths, so moving a file out of a guarded folder counts too. A failed
+          # API call fails the step (bash -e, pipefail) rather than reading as "no files".
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')"
+          guarded="$(printf '%s\n' "$files" \
+            | grep -E '^(\.claude/|\.github/workflows/|CLAUDE\.md$)' | sort -u || true)"
+          if [ -z "$guarded" ]; then
+            echo "No guardrail files changed."
+            exit 0
+          fi
+
+          # Only the act of approving passes: the event of a person adding the label. Any
+          # other event (a push, a reopen, another label) can't prove the label still covers
+          # the current code, since its payload is a snapshot from when it fired. So it
+          # removes the label and fails, and the person approves again after reading.
+          if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = guardrails-approved ]; then
+            echo "Guardrail changes approved by label:"
+            echo "$guarded"
+            exit 0
+          fi
+          if [ "$LABELED" = true ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label guardrails-approved
+          fi
+          echo "This pull request changes guardrails, which needs a person's approval:" >&2
+          echo "$guarded" >&2
+          echo "Read the diff, then add the guardrails-approved label." >&2
+          exit 1
