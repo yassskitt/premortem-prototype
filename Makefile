@@ -4,7 +4,7 @@ BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
 .PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install \
-	image deploy-staging promote rollback verify-deploy
+	pr image deploy-staging promote rollback verify-deploy
 
 install:
 	@python3 -c 'import sys; sys.exit(sys.version_info[:2] < (3, 13))' \
@@ -40,6 +40,10 @@ claude:
 # Install dependencies into the container's volumes (separate from your host's .venv and node_modules).
 container-install:
 	RUN_COMMAND="make install" ./scripts/run-claude.sh
+
+# Push the branch and open the pull request Claude prepared with /pr. Run on the host.
+pr:
+	./scripts/open-pr.sh
 
 # Local deploy pipeline, run on the host (Podman). See docs/specs/deploy-pipeline.md.
 image:

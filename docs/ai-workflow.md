@@ -13,15 +13,19 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | --- | --- | --- |
 | Run the checks before saying done | Enforced | Stop hook runs `make check` and blocks on failure |
 | The same checks gate merging | Enforced | `ci.yml` runs `make check` |
-| Don't edit guardrails, workflows or `.env` | Enforced | `PreToolUse` hook (`guard_paths.py`), deny rules |
+| Don't edit guardrails, workflows or `.env` | Enforced for Edit/Write tools; a shell command gets past the hook | `PreToolUse` hook (`guard_paths.py`), deny rules |
+| Guardrail changes need a person | Enforced | `guardrails.yml` (required check, runs `main`'s copy) fails until a person adds `guardrails-approved`; a new push removes it |
 | Don't edit applied migrations | Enforced | Same hook; new migration files are allowed |
 | No network tools or force pushes | Enforced | Deny rules in `.claude/settings.json` |
 | Ask before commit, push, open a PR | Enforced | `ask` rules |
-| A person approves the merge | Enforced | Branch protection (set up per repo) |
-| Write a spec for non-trivial features | Advisory | `/spec` skill |
+| Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review` and `guardrails`; `make pr` turns on auto-merge only when `main` requires all three |
+| A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing |
+| Review in a context that didn't write the code | Enforced in CI, advisory locally | CI starts fresh; locally `/review` runs as a subagent |
+| Write a spec for non-trivial features, fact-checked before approval | Advisory | `/spec` skill |
+| Build to the spec, record departures | Advisory | `/build` skill, `docs/rubric.md`, the spec's Deviations |
 | Review the diff, don't re-raise closed findings | Advisory | `/review` skill and the ledger |
 | Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_writes_require_a_csrf_token` fails if CSRF is disabled |
-| Cut releases | Human only | `/release` has `disable-model-invocation: true` |
+| Promote to production and tag a release | Human only | `make promote` waits for a typed `y`; the container has no Podman or GitHub credentials, so the agent can't run it |
 
 If you keep adding emphasis to an advisory line and the agent still misses it, promote it to an enforced rule. If an enforced rule is only a preference, demote it.
 
@@ -36,6 +40,14 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 ## Deliberately not here
 
-- No multi-agent orchestration, scheduled agents or parallel sessions. They solve problems a demo this size doesn't have.
+- No orchestration, scheduled agents or parallel sessions. Two subagents run, each for one reason: the spec fact-check and the review must not share the author's context.
 - No test-coverage target. The tests exist to pin behavior that matters, including a CSRF guardrail.
 - No custom framework or abstraction layers for the agent's benefit.
+
+## Changes
+
+One line per change to a skill, the rubric or a guardrail, with the failure that caused it. Prompts get better one observed failure at a time.
+
+- 2026-12-03: `/review` reports every finding and sorts each into Fix now, Ledger or Dismiss, instead of capping at five: a capped reviewer finds a bug and then leaves it out. It runs in a fresh context, because the deploy pipeline's self-review missed what a fresh reviewer caught (wrong-image rollbacks passing, an empty `DJANGO_SSL_REDIRECT` disabling HTTPS).
+- 2026-12-03: `/spec` gets a fact-check by a fresh subagent: the deploy spec's first draft had six claims that couldn't work as written (hard-coded SQLite path, whitenoise not serving `/`, Secure cookies over HTTP).
+- 2026-12-03: `/build` and `/pr` added; `/release` removed, because `make promote` now tags releases.

@@ -1,0 +1,78 @@
+name: Claude review
+
+# Reviews every pull request in a fresh context, with the same /review skill used locally,
+# and fails when any finding must be fixed before merging. Make the "review" job a required
+# status check so its result gates auto-merge. A PR runs its own copy of this file, so it
+# could edit this check away: guardrails.yml, which a PR can't change, stops that.
+# See docs/security.md for the threat model.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Read the code, comment on the pull request; nothing else. No id-token, as in claude.yml.
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The action skips fork pull requests and still succeeds, which would clear a required
+      # check with no review. Fail instead: a person reviews outside contributions.
+      - name: Refuse pull requests from forks
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "Pull requests from forks get no automated review. A maintainer reviews them." >&2
+          exit 1
+
+      # The base branch, not the pull request: the reviewer's instructions (.claude/skills/)
+      # and permissions (.claude/settings.json) must not come from the change under review.
+      # The reviewer sees the change through `gh pr diff`.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - id: review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number }} by following
+            .claude/skills/review/SKILL.md, including its "In CI" section. The change is
+            what `gh pr diff ${{ github.event.pull_request.number }}` shows. The checked-out
+            tree is the base branch, before the change: read it for the code around each
+            hunk. A file the change adds exists only in the diff.
+            Post the report as one comment with `gh pr comment`, then return the number of
+            open Fix now findings as fix_now.
+          # Read-only tools plus one comment. --permission-mode default keeps this allowlist
+          # strict instead of letting auto mode approve other commands.
+          claude_args: |
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read,Grep,Glob,Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+            --json-schema '{"type":"object","properties":{"fix_now":{"type":"integer","minimum":0}},"required":["fix_now"]}'
+
+      # Fail closed: no result counts as not cleared, never as passed.
+      - name: Gate on the review
+        env:
+          RESULT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          fix_now="$(printf '%s' "${RESULT:-}" | jq -r '.fix_now // empty' 2>/dev/null || true)"
+          if ! [[ "$fix_now" =~ ^[0-9]+$ ]]; then
+            echo "The review returned no result, so this pull request is not cleared." >&2
+            exit 1
+          fi
+          if [ "$fix_now" -gt 0 ]; then
+            echo "$fix_now finding(s) must be fixed before merging. See the review comment." >&2
+            exit 1
+          fi
+          echo "Review passed: no Fix now findings."

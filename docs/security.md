@@ -12,16 +12,18 @@ An agent that reads issues, PR descriptions and comments is reading text written
 | Injected text steals credentials | The agent job's environment holds only the Claude token and the job's `GITHUB_TOKEN`. No cloud or deploy credentials exist in that job |
 | Injected text steals an OIDC token | `claude.yml` doesn't grant `id-token`. It is a permission the job doesn't hold |
 | A hijacked run runs arbitrary commands | The CI agent's allowed tools are read-only `gh` commands. No shell, no network tools, no installs |
-| The agent weakens its own rules | `guard_paths.py` blocks edits to `.claude/settings.json`, hooks and every workflow file |
+| The agent weakens its own rules | `guard_paths.py` blocks Edit and Write tool changes to `.claude/settings.json`, hooks and workflow files. It doesn't see shell commands: a Bash `sed` or redirect gets past it. So the hard control is on GitHub: `guardrails.yml` fails any PR touching `.claude/`, `.github/workflows/` or `CLAUDE.md` until a person adds `guardrails-approved`, and a new push removes that label |
 | Over-broad token permissions | Workflow-level `permissions: {}` with the job granting only what it needs; `ci.yml` is read-only |
 | A runaway run | `timeout-minutes` and `--max-turns` |
-| A malicious change slips into a PR | A person reads and approves the diff; the same CI checks run on every PR |
+| A malicious change slips into a PR | Only collaborators can open same-repo PRs, and fork PRs fail the review check. `make check` and the CI review must pass before auto-merge. No person reads every diff by default: the person's checkpoints are the spec, any change to guardrails (`guardrails.yml`), and `make promote`, which lists every commit before production changes. Require an approving review in branch protection to put a person back on every merge |
+| Injected text in a PR talks the CI reviewer into passing it | `claude-review.yml` has read-only tools plus one PR comment, no shell and no write access to code. A run that returns no result fails the check. A false pass still has to get through `make check`, and reaches production only through a person's `make promote` |
 | Secrets in the repo | `.env` files are git-ignored, denied to the agent, and blocked from editing; settings fail closed without a real secret key |
 | Writes without CSRF protection | A test asserts that a write without a token returns 403 |
 | A local session reads files outside the project | Optional: `make claude` runs Claude in a Podman container that mounts only the project folder, masks `.env` files, drops capabilities and uses a read-only root ([`container.md`](container.md)) |
 
 ## Residual risks
 
+- **A pull request runs its own copy of `ci.yml` and `claude-review.yml`.** On `pull_request`, GitHub uses the workflow files from the change itself, so a PR could edit those checks away. `guardrails.yml` runs on `pull_request_target`, which always uses the base branch's copy, so it still fails such a PR until a person approves it. It checks out no PR code, which is what makes `pull_request_target` safe here.
 - **Action pins.** Workflows reference tags (`@v4`, `@v1`) until you run `scripts/pin-actions.sh`. A moved tag runs new code in your pipeline. Pin by SHA, then let Dependabot update the pins.
 - **Allow-list misconfiguration.** If `CLAUDE_ALLOWED_ACTORS` is empty the workflow never runs, which is safe. If it names someone who shouldn't have write-level influence, that person can steer the agent.
 - **Pull requests from forks.** The agent reads PR content from anyone who can open one. The allow-list limits who can invoke it, not what it reads. Keep fork-workflow approval on for outside collaborators in repository settings.

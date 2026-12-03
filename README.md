@@ -8,12 +8,13 @@ The app is deliberately tiny (a task list). The point is the loop around it.
 
 | Step | What happens | What enforces it |
 | --- | --- | --- |
-| Spec | Non-trivial work starts with a one-page spec and acceptance criteria | `/spec` skill, then a human approves |
-| Build | The agent implements against the checklist | `CLAUDE.md` says how to verify |
+| Spec | A one-page spec with acceptance criteria, fact-checked against the code by a fresh subagent | `/spec` skill, then **a person approves** |
+| Build | The agent builds on a branch against the checklist and records any departure from the spec | `/build` skill, [`docs/rubric.md`](docs/rubric.md) |
 | Check | `make check` runs lint, typecheck and tests for both halves | Stop hook blocks "done" while it fails; CI runs the same command |
-| Guardrails | The agent can't edit its own rules, CI workflows, `.env` files or applied migrations | `PreToolUse` hook, deny rules |
-| Review | A read-only review scoped to the diff, against a ledger of past findings | `/review` skill, `docs/reviews/LEDGER.md` |
-| Merge | A person reads the diff and approves | Branch protection (see below) |
+| Guardrails | The agent can't edit its own rules, CI workflows, `.env` files or applied migrations | `PreToolUse` hook and deny rules locally; on GitHub, `guardrails.yml` holds any PR touching them until **a person approves** |
+| Review | A reviewer that didn't write the code reports every finding as fix now, ledger or dismiss | `/review` skill locally; `claude-review.yml` on every PR, failing on any fix now |
+| Merge | The PR merges itself once CI and the review pass | `make pr`, auto-merge, required status checks |
+| Deploy | Staging gets the merged build; production gets the same image | `make deploy-staging`, then `make promote`, which **a person confirms** |
 
 Read [`docs/ai-workflow.md`](docs/ai-workflow.md) for why each rule is enforced the way it is, and [`docs/security.md`](docs/security.md) for the threat model.
 
@@ -59,17 +60,19 @@ frontend/       React + TypeScript (Vite), Vitest
 .claude/        Agent config: permissions, hooks, skills
 .github/        CI, the @claude workflow, Dependabot, PR template
 docs/           Workflow, container, security, architecture, decisions, review ledger
-scripts/        run-claude.sh (container launcher), deploy.sh, smoke.py, pin-actions.sh
+scripts/        run-claude.sh (container launcher), deploy.sh, smoke.py, open-pr.sh, pin-actions.sh
 deploy/         Production image of the app (Containerfile, entrypoint)
 Containerfile   Image for running Claude Code in Podman
 ```
 
 ## Setup after cloning
 
-1. Run `./scripts/pin-actions.sh` (needs the `gh` CLI) and commit the result. Workflows reference tags until you do; see [`docs/security.md`](docs/security.md).
-2. To use the `@claude` workflow: add the `CLAUDE_CODE_OAUTH_TOKEN` secret and set the repository variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
-3. Protect `main`: require the CI check and one approving review.
+1. Create the GitHub repository, add it as `origin`, and install the `gh` CLI on your host (`gh auth login`).
+2. Run `./scripts/pin-actions.sh` and commit the result. Workflows reference tags until you do; see [`docs/security.md`](docs/security.md).
+3. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret, used by the CI review and the `@claude` workflow. For `@claude`, also set the repository variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
+4. In repository settings, turn on **Allow auto-merge** and create a label named `guardrails-approved`.
+5. Protect `main`: require the status checks `check`, `review` and `guardrails`. `make pr` won't turn on auto-merge until all three are required. Require `review` and `guardrails` only once their workflow files are on `main`: GitHub never runs a check that `main` doesn't have yet, so a pull request waiting on it would wait forever. Add a required approving review only if you want a person on every merge; see the PR row in [`docs/security.md`](docs/security.md).
 
 ## What hasn't been verified
 
-The GitHub workflows have never run on GitHub, `pin-actions.sh` has never run against the live API, and the deploy pipeline (`make verify-deploy`) has never run on a host with Podman. Treat all three as untested until you run them once.
+Nothing that runs on GitHub or on the host has run yet: the workflows (including the new CI review), `pin-actions.sh`, `make pr` and the deploy pipeline (`make verify-deploy`). Treat them as untested until each has run once.

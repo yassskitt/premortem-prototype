@@ -1,11 +1,13 @@
 ---
 name: review
-description: Review the current changes against the ledger of past findings. Use after a meaningful change, before opening a PR.
+description: Review the current branch against its spec, the rubric and the ledger of past findings, in a context that didn't write the code. Use after /build and before /pr. CI runs the same review on every pull request.
 ---
 
-# Ledger-based review
+# Review
 
-Read-only. Report and update the ledger; don't fix anything in this pass.
+**Who reviews.** Not the session that wrote the change: an author reads its own intent into the code and misses what the code actually does. Locally, launch a subagent with no context from this conversation. Give it these instructions and the branch name, not your account of the change. In CI the workflow already starts fresh.
+
+The reviewer reads and reports. It doesn't change code.
 
 ## Step 0: read the ledger first
 
@@ -17,20 +19,39 @@ Read `docs/reviews/LEDGER.md` before any code. Anything under **Accepted risk**,
 
 ## Step 1: scope to the change
 
-Review `git diff main...HEAD` plus new dependencies and migrations. Don't re-audit the whole tree.
+Review `git diff main...HEAD` (locally, plus uncommitted changes), new dependencies and migrations. Don't re-audit the whole tree. Find the spec in `docs/specs/` that the branch implements and read it whole, including its **Deviations**: the code is measured against the spec plus those lines.
 
-## Step 2: what to look for, in priority order
+## Step 2: find what's wrong
+
+Grade through `docs/rubric.md` and cite a rule by its name where one applies. Look hardest at, in order:
 
 1. Things that could end the project: committed secrets, missing authorization or CSRF checks, unvalidated input reaching the database or shell.
 2. Irreversible data loss: destructive migrations, multi-step writes with no transaction.
-3. Things that will hurt in the next milestone, tied to what is being built next.
-4. Everything else: usually leave it out.
+3. Tests that can't fail, and acceptance criteria ticked without a test that proves them.
+4. Departures from the spec that aren't recorded under Deviations, and scope added or cut without a word.
 
-Style and formatting are the linter's job. Skip them. A reviewer told to find problems will always find something, so report only what affects correctness, security or the next milestone.
+Settle every claim in the code. A commit message, a comment, the spec or a ticked box saying something works is where a claim starts, not where it's settled.
 
-## Step 3: report
+Report everything you find, small and uncertain included, and mark the uncertain ones. Deciding what matters is Step 3's job; a reviewer told to be selective tends to find a bug and then not report it. The other half of the bar: a finding says the code is wrong, not that it could do more. Style and formatting belong to the linter, and a preference is not a finding.
 
-- At most five findings. Each has a file and line, why it matters here, and the smallest fix.
-- Give each an urgency: **Now**, **Before <named milestone>**, **When <trigger>**, or **Not worth it**.
-- Say what you couldn't assess (production config, real traffic, whether backups restore).
-- Update `docs/reviews/LEDGER.md` and append nothing else.
+## Step 3: sort and report
+
+Each finding gets its file and line, one plain sentence saying what goes wrong (if you can't write that sentence, go back to the code), the evidence, the smallest fix, and how it ends:
+
+- **Fix now**: blocks the merge.
+- **Ledger**: deferred, with the trigger that should reopen it.
+- **Dismiss**: with the reason.
+
+Then say what you couldn't assess (production config, real traffic, anything that needs the host).
+
+## Step 4: answers (local; the builder's steps, not the reviewer's)
+
+The reviewer's part ends with its report. The builder, the session that launched it:
+
+1. Answers each **Fix now**: fixed, with the fix, or declined, with the reason. It sends the answers to the same reviewer subagent, which judges each one against the code rather than the reply. If any **Fix now** is still open after two rounds, the builder stops and hands it to the person.
+2. Adds **Ledger** items to `docs/reviews/LEDGER.md` and closes entries the change resolved, appending nothing else, and commits the fixes and the ledger together (commits need the person's OK).
+3. Only then saves the result to `.git/pr/<branch>-review.md` (`/` in the branch name becomes `-`): first line `reviewed <commit>` with the full hash of `HEAD`, second line `fix-now-open <n>`, then each finding in a line with how it ended. Writing it last means it covers the commit that will be opened as a pull request. `/pr` reads this file, and any commit after it means the review is out of date.
+
+## In CI
+
+Edit no files, including the ledger. Post the report as a single pull request comment, and return the number of open **Fix now** findings in the structured output the workflow asks for. That number decides whether the pull request can merge.
