@@ -1,6 +1,6 @@
 # Review Ledger: agent-ready-starter
 
-Last reviewed: not yet (seed ledger written at repo creation)
+Last reviewed: 2026-12-03 (guardrails verified on live pull requests)
 Stage: Demo. No real users, no persistent personal data. Deployed only to local Podman environments on 127.0.0.1.
 Next milestone: Public release as a reference repo.
 
@@ -8,8 +8,7 @@ Next milestone: Public release as a reference repo.
 - (none)
 
 ## Open: Before public release
-- [ ] **Pin workflow actions by SHA**: `.github/workflows/*.yml`. Workflows reference tags; run `scripts/pin-actions.sh` and commit. *(raised at creation)*
-- [ ] **Run the workflows once on a throwaway branch**: none has executed on GitHub. Include `claude-review.yml` and `guardrails.yml`, and confirm on a live PR: a Fix now finding blocks auto-merge; a review with no result fails; a PR touching `.claude/` waits for `guardrails-approved` and loses it on a new push; `guardrails` shows up as a check on the PR and can be required, which is unverified for `pull_request_target`; `make pr` turns on auto-merge only when all three checks are required. *(raised at creation; widened 2026-12-03)*
+- [ ] **Verify the CI review and `make pr` on a live PR**: `guardrails` is verified (see Closed). Still unconfirmed: a failing `check` blocks merging; the `@claude` workflow (`claude.yml`) responds to a mention; a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; `make pr` turns on auto-merge only when `check`, `review` and `guardrails` are all required. *(raised at creation; narrowed 2026-12-03)*
 
 ## Deferred: trigger stated
 - [ ] **Authentication and per-user data**: trigger: before storing anything that belongs to a person. The API has no accounts. *(raised at creation)*
@@ -17,6 +16,7 @@ Next milestone: Public release as a reference repo.
 
 - [ ] **Host commands run code the agent can edit**: `make pr`, `make deploy-staging`, `make promote` and `make claude` run scripts and a `Makefile` that the agent in the container can change, on the host, with your GitHub credentials and Podman. Read `git diff` of `scripts/` and `Makefile` before running them after an agent session. trigger: before running the agent against a repository you don't trust. *(raised 2026-12-03)*
 - [ ] **The guardrails check reads at most 3000 files**: GitHub's pull request files API stops there, so a larger PR could hide a guarded path. trigger: a PR with more than 3000 changed files. *(raised 2026-12-03)*
+- [ ] **`guardrails` depends on an Actions policy**: since 2026-12-02 GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it (Settings → Actions → Policies). If that policy is removed or narrowed, `guardrails` errors and every PR blocks, because the check is required. It fails closed, not open. trigger: `guardrails` fails with "GitHub restricts `pull_request_target`". *(raised 2026-12-03)*
 - [ ] **Fork PRs can't merge without an admin override**: `claude-review.yml` fails fork PRs on purpose, and `review` is required. trigger: the first outside contributor. *(raised 2026-12-03)*
 - [ ] **Restrict container network egress**: trigger: before running Claude in the container against a repository you don't trust. The container isolates files only. *(raised 2026-12-02)*
 - [ ] **A ruleset bypass can turn auto-merge into an immediate merge** (uncertain): `make pr` checks which checks the rulesets require, not whether you can bypass them. If your account is on a ruleset's bypass list, GitHub may treat the PR as mergeable at once, and `gh pr merge --auto` then merges before the checks finish. Keep the bypass lists on `main`'s rulesets empty. trigger: anyone is added to a bypass list on `main`, or the live `make pr` check shows a PR merging before its checks complete. *(raised 2026-12-03)*
@@ -27,6 +27,9 @@ Next milestone: Public release as a reference repo.
 
 ## Closed
 - **Build the container image and run the isolation check**: closed 2026-12-03. The image built with Podman, `make container-install` and `make claude` ran, and `make check` passes inside the container. Isolation check from inside the container: home is the container's own volume, `~/.ssh` is absent and only `/workspace` comes from the host. Masking of `.env` wasn't exercised because the project has no `.env`.
+- **Pin workflow actions by SHA**: closed 2026-12-03. `pin-actions.sh` ran against the live API (after a fix for macOS `sed`), and every `uses:` line in `.github/workflows/` on `main` names a full commit SHA.
+- **Verify `guardrails` on a live PR**: closed 2026-12-03, on two draft test PRs, one adding a file under `.claude/` and a control adding one under `docs/`. All six scenarios behaved as designed: the guarded PR failed and named the file; the control passed with no label; adding `guardrails-approved` passed; a new push removed the label and failed; re-adding passed; adding an unrelated label removed the approval and failed. This settled the two open questions: `pull-requests: write` is enough to remove a label, and the `pull_request_target` check attaches to the PR's latest commit and shows as required. It needed one setup step, an Actions policy allowing `pull_request_target` (see Deferred).
+- **Run `ci.yml` on GitHub**: closed 2026-12-03. The person confirmed `check` passed on pull requests #1–#3. That shows it runs; whether a failing `check` blocks a merge is still open above.
 - **verify-deploy clones the real repo's tags**: closed 2026-12-03 in review, before merge. The clone uses `--no-tags`, so its scenario tags can't collide with real releases.
 
 ## Not applicable: do not re-raise

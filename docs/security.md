@@ -24,13 +24,13 @@ An agent that reads issues, PR descriptions and comments is reading text written
 ## Residual risks
 
 - **A pull request runs its own copy of `ci.yml` and `claude-review.yml`.** On `pull_request`, GitHub uses the workflow files from the change itself, so a PR could edit those checks away. `guardrails.yml` runs on `pull_request_target`, which always uses the base branch's copy, so it still fails such a PR until a person approves it. It checks out no PR code, which is what makes `pull_request_target` safe here.
-- **Action pins.** Workflows reference tags (`@v4`, `@v1`) until you run `scripts/pin-actions.sh`. A moved tag runs new code in your pipeline. Pin by SHA, then let Dependabot update the pins.
+- **Action pins.** Every action is pinned by commit SHA, because a moved tag would run new code in your pipeline. After adding or upgrading an action, run `scripts/pin-actions.sh`; Dependabot keeps existing pins up to date.
 - **Allow-list misconfiguration.** If `CLAUDE_ALLOWED_ACTORS` is empty the workflow never runs, which is safe. If it names someone who shouldn't have write-level influence, that person can steer the agent.
 - **Pull requests from forks.** The agent reads PR content from anyone who can open one. The allow-list limits who can invoke it, not what it reads. Keep fork-workflow approval on for outside collaborators in repository settings.
 - **A long-lived Claude token.** Rotate it if it may have been exposed. It is the one credential the job holds.
 - **Agent-written code.** The agent can write a vulnerability that passes every test. The review step and the human approver are the control; nothing here replaces them.
 - **The container limits files, not network.** A hijacked local session can still reach the internet, and it can modify anything in the mounted project folder. Commit before long sessions. An egress allow-list is the next step if that matters.
-- **Untested here.** The workflows haven't run on GitHub. Verify them on a throwaway branch before relying on them.
+- **Partly tested.** `guardrails.yml` is verified on live pull requests; the rest is listed in the README under "What hasn't been verified". Verify those on a throwaway branch before relying on them.
 
 ## Reporting
 
