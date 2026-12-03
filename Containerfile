@@ -1,6 +1,7 @@
 # Claude Code plus the toolchain `make check` needs (Python, Node, make).
 # The only host files it can see are the ones scripts/run-claude.sh mounts.
-FROM node:22-slim
+# Trixie (Debian 13) ships Python 3.13, the version CI uses.
+FROM node:22-trixie-slim
 
 # Pin a version with: podman build --build-arg CLAUDE_CODE_VERSION=2.1.335 ...
 ARG CLAUDE_CODE_VERSION=latest

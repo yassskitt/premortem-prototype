@@ -26,7 +26,7 @@ Inside the container, `make check` works the same as on your machine, and the St
 
 | Piece | Setting | Why |
 | --- | --- | --- |
-| Image | `node:22-slim` plus `git`, `jq`, `make`, `python3`, `ripgrep` and Claude Code (`Containerfile`) | Claude plus the toolchain `make check` needs |
+| Image | `node:22-trixie-slim` plus `git`, `jq`, `make`, `python3` (3.13), `ripgrep` and Claude Code (`Containerfile`) | Claude plus the toolchain `make check` needs |
 | User | Non-root `node` (uid 1000), mapped to your user with `--userns=keep-id:uid=1000,gid=1000` | Files Claude creates in your project belong to you |
 | Project folder | Mounted read-write at `/workspace` | The only host folder the container can see |
 | Dependencies | `backend/.venv` and `frontend/node_modules` are per-project named volumes | An environment built on your machine doesn't work in the Linux container, and the reverse |
@@ -63,4 +63,3 @@ Check the isolation. In a Claude Code session, ask it to run `ls ~` and `cat /wo
 - **Network is not restricted.** Claude can reach the internet from the container. Isolation covers files, not traffic.
 - **The project folder is writable.** Claude can change or delete anything in it. Commit before long sessions.
 - **Your git credentials aren't available.** `~/.ssh` and your host git config aren't mounted, so push and sign commits from outside the container.
-- **Not tested here.** The container setup was written without access to a container runtime. Build it once and run the isolation check before relying on it.

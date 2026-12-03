@@ -10,7 +10,6 @@ Next milestone: Public release as a reference repo.
 ## Open: Before public release
 - [ ] **Pin workflow actions by SHA**: `.github/workflows/*.yml`. Workflows reference tags; run `scripts/pin-actions.sh` and commit. *(raised at creation)*
 - [ ] **Run both workflows once on a throwaway branch**: neither has executed on GitHub. *(raised at creation)*
-- [ ] **Build the container image and run the isolation check**: `Containerfile` and `scripts/run-claude.sh` were written without a container runtime. See `docs/container.md`. *(raised 2026-12-02)*
 
 ## Deferred: trigger stated
 - [ ] **Authentication and per-user data**: trigger: before storing anything that belongs to a person. The API has no accounts. *(raised at creation)*
@@ -22,7 +21,7 @@ Next milestone: Public release as a reference repo.
 - **Unauthenticated task API**: accepted at creation. Rationale: demo data only, CSRF-protected, not deployed. Revisit if: it is deployed with public write access.
 
 ## Closed
-- (none)
+- **Build the container image and run the isolation check**: closed 2026-12-03. The image built with Podman, `make container-install` and `make claude` ran, and `make check` passes inside the container. Isolation check from inside the container: home is the container's own volume, `~/.ssh` is absent and only `/workspace` comes from the host. Masking of `.env` wasn't exercised because the project has no `.env`.
 
 ## Not applicable: do not re-raise
 - Microservices, Kubernetes, event sourcing, a design system: out of proportion for a demo this size.
