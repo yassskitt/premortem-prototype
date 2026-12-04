@@ -324,7 +324,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
         ))}
       </ol>
       {state.owner && <p className="hint">You go last</p>}
-      {!myTurn && round.speaker && available.length > 0 && othersPieces.length > 0 && (
+      {!myTurn && available.length > 0 && othersPieces.length > 0 && (
         <>
           <p className="kicker">Already said by someone else?</p>
           <ol className="rows notes" aria-label="Mark already said">

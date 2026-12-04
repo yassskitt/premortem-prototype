@@ -310,6 +310,35 @@ test("a note is marked already said against someone else's piece, and undone", a
   ).toBeInTheDocument();
 });
 
+test("a note can still be marked already said after everyone has passed", async () => {
+  useFakePolling();
+  const state = phoneOf(1, {
+    notes: ANAS_NOTES,
+    round: round([B1], { speaker: null, over: true }),
+  });
+  const calls = phoneApi(state, {
+    "POST /api/phone/notes/11/already-said/": () => state,
+  });
+  render(<Phone />);
+  await wait(0);
+
+  expect(
+    await shown(() =>
+      screen.getByRole("heading", { name: "Everyone has passed" }),
+    ),
+  ).toBeInTheDocument();
+  const picker = await shown(() => screen.getByLabelText(/Nobody tested/));
+  fireEvent.change(picker, { target: { value: "20" } });
+  fireEvent.click(
+    await shown(() =>
+      screen.getByRole("button", { name: "Mark note 2 already said" }),
+    ),
+  );
+  await wait(0);
+
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({ piece: 20 });
+});
+
 test("the phone says unshared notes are deleted throughout 05", async () => {
   useFakePolling();
   phoneApi(phoneOf(3, { round: round([], { speaker: null, over: true }) }));
