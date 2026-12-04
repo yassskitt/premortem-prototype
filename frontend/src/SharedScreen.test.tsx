@@ -15,6 +15,8 @@ const ROOM: ScreenState = {
   round: null,
   board: null,
   vote: null,
+  correction: null,
+  closing: null,
 };
 
 function screenApi(state: ScreenState | null) {
@@ -78,11 +80,11 @@ test("the screen follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByText("ABC234")).toBeInTheDocument();
 
-  server.state = { ...ROOM, phase: phase("08") };
+  server.state = { ...ROOM, phase: phase("10") };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "The correction" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 08")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Corrected edition" })).toBeInTheDocument();
+  expect(screen.getByText("Phase 10")).toBeInTheDocument();
   expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
 });
 

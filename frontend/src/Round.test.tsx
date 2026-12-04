@@ -78,6 +78,8 @@ function phoneOf(
     round: round<PhonePiece>([]),
     question: null,
     vote: null,
+    correction: null,
+    closing: null,
     notes: [],
     ...changes,
   };
@@ -350,6 +352,8 @@ test("the screen shows the speaker, their piece, the order with the owner last, 
     round: round(pieces, { chosen: true, piece: 20 }),
     board: null,
     vote: null,
+    correction: null,
+    closing: null,
   };
   stubApi({ "GET /api/screen/tok/": () => Response.json(state) });
   render(<SharedScreen token="tok" />);

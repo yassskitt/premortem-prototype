@@ -6,6 +6,7 @@ import { failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
+import { Edition, WorkingItem } from "./Correction";
 import { ScreenVote } from "./Vote";
 
 const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -132,7 +133,16 @@ export function SharedScreen({ token }: { token: string }) {
           <ScreenVote vote={state.vote} />
         </>
       )}
-      {!["02", "03", "04", "05", "06b", "07"].includes(state.phase.code) && (
+      {state.phase.code === "08" && state.correction && (
+        <>
+          <p className="kicker">The correction</p>
+          <WorkingItem correction={state.correction} />
+        </>
+      )}
+      {state.closing?.printed && (
+        <Edition decisionName={state.decision_name} closing={state.closing} items={state.correction?.items ?? []} />
+      )}
+      {!["02", "03", "04", "05", "06b", "07", "08"].includes(state.phase.code) && !state.closing?.printed && (
         <>
           <p className="kicker">Phase {state.phase.code}</p>
           <h1 className="screen-title screen-title-large">{state.phase.name}</h1>

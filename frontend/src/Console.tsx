@@ -21,10 +21,14 @@ import {
   mergeItems,
   nextSpeaker,
   ownerReplied,
+  printEdition,
   removeContributor,
   retitleItem,
   revealVotes,
+  saveCorrection,
+  workOn,
 } from "./api";
+import { ConsoleClosingPanel, ConsoleCorrection, notReadyToPrint } from "./Correction";
 import {
   WRITING_PROMPT,
   failureHeadline,
@@ -291,6 +295,9 @@ export function PressDayConsole({ id }: { id: number }) {
   const vote = state.phase.code === "07" ? state.vote : null;
   const notRevealed = vote !== null && !vote.revealed;
   const tieOpen = vote !== null && vote.revealed && vote.top === null;
+  const correction = state.phase.code === "08" ? state.correction : null;
+  const notReady = correction && notReadyToPrint(correction);
+  const closing = state.phase.code === "10" ? state.closing : null;
   const boardActions: BoardActions = {
     merge: (items) => boardAct(() => mergeItems(id, version, items)),
     keepSeparate: (piece) => boardAct(() => keepSeparate(id, version, piece)),
@@ -301,6 +308,7 @@ export function PressDayConsole({ id }: { id: number }) {
     late.length === 0 &&
     locked.length === 0 &&
     !ownerNeeded &&
+    !notReady &&
     state.owner_replies.length === 0 &&
     !state.over_time;
 
@@ -365,11 +373,27 @@ export function PressDayConsole({ id }: { id: number }) {
               onBreakTie={(top) => act(() => breakTie(id, top))}
             />
           )}
+          {correction && (
+            <ConsoleCorrection
+              correction={correction}
+              contributors={state.contributors}
+              onSave={(item, change) => act(() => saveCorrection(id, item, change))}
+              onWorkOn={(item) => act(() => workOn(id, item))}
+            />
+          )}
+          {closing && (
+            <ConsoleClosingPanel
+              decisionName={state.decision_name}
+              closing={closing}
+              items={state.correction?.items ?? []}
+              onPrint={() => act(() => printEdition(id))}
+            />
+          )}
           {following && (
             <button
               type="button"
               className={roundOn ? "pill pill-secondary" : "pill pill-primary"}
-              disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen}
+              disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen || !!notReady}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
               Advance to {following.code} {following.name}
@@ -380,6 +404,7 @@ export function PressDayConsole({ id }: { id: number }) {
           {roundOn && <p className="hint">The sharing round isn't over</p>}
           {notRevealed && <p className="hint">Reveal the votes first</p>}
           {tieOpen && <p className="hint">Break the tie first</p>}
+          {notReady && <p className="hint">Not ready to print</p>}
         </section>
         <aside>
           <p className="count">{state.here} here</p>
@@ -401,6 +426,13 @@ export function PressDayConsole({ id }: { id: number }) {
               <li>
                 <span>
                   <span className="chip chip-needed">Needed</span> Mark the owner
+                </span>
+              </li>
+            )}
+            {notReady && (
+              <li>
+                <span>
+                  <span className="chip chip-needed">Needed</span> L4 · Not ready to print: {notReady}
                 </span>
               </li>
             )}

@@ -22,6 +22,8 @@ const JOINED: JoinedPhoneState = {
   round: null,
   question: null,
   vote: null,
+  correction: null,
+  closing: null,
   notes: [],
 };
 

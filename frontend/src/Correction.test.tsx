@@ -1,0 +1,421 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+
+import type {
+  Closing,
+  ConsoleClosing,
+  ConsoleCorrectionItem,
+  ConsoleState,
+  Correction,
+  CorrectionItem,
+  JoinedPhoneState,
+  PhoneClosing,
+  ScreenState,
+} from "./api";
+import { PressDayConsole } from "./Console";
+import { Phone } from "./Phone";
+import { SharedScreen } from "./SharedScreen";
+import { consoleApi, phase, phoneApi, shown, stubApi, useFakePolling, visit, wait } from "./testApi";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const ROOM = [
+  { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: true, notes: 2 },
+  { id: 2, name: "Ben", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 1 },
+];
+
+function item(id: number, title: string, changes: Partial<ConsoleCorrectionItem> = {}): ConsoleCorrectionItem {
+  const filled = { fix: "", owner: "", owner_id: null, sign: "", ...changes };
+  const missing = (["fix", "owner", "sign"] as const).filter((part) => !filled[part]);
+  return {
+    id,
+    title,
+    pieces: [{ id: id * 10, speaker: "Ben", text: `${title}, said Ben` }],
+    missing,
+    ...filled,
+  };
+}
+
+const HIRED = item(1, "We hired late");
+const TESTED = item(2, "Nobody tested", {
+  fix: "Test in March",
+  owner: "Ben",
+  owner_id: 2,
+  sign: "No test plan by March 1",
+});
+
+function correcting(items: ConsoleCorrectionItem[], working = items[0]?.id ?? null): Partial<ConsoleState> {
+  return { phase: phase("08"), contributors: ROOM, here: 2, correction: { working, items } };
+}
+
+function sent(calls: { url: string; method: string; body: unknown }[], url: string) {
+  return calls.filter((c) => c.url === url && c.method !== "GET").map((c) => c.body);
+}
+
+const field = (label: string) => screen.getByLabelText(label);
+const type = (label: string, text: string) => fireEvent.change(field(label), { target: { value: text } });
+
+// The console in 08
+
+test("a correction field saves 300 ms after typing stops, one field at a time", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(correcting([HIRED, TESTED]), {
+    "PATCH /api/press-days/7/correction/1/": (body) => ({
+      correction: { working: 1, items: [item(1, "We hired late", body as Partial<ConsoleCorrectionItem>), TESTED] },
+    }),
+  });
+  render(<PressDayConsole id={7} />);
+
+  await shown(() => field("Fix for We hired late"));
+  fireEvent.focus(field("Fix for We hired late"));
+  type("Fix for We hired late", "Hire");
+  await wait(200);
+  type("Fix for We hired late", "Hire in January ");
+  await wait(299);
+  expect(sent(calls, "/api/press-days/7/correction/1/")).toEqual([]);
+  await wait(1);
+  expect(sent(calls, "/api/press-days/7/correction/1/")).toEqual([{ fix: "Hire in January" }]);
+  // What's typed stays while the field is in use, though polls bring the saved value.
+  await wait(1000);
+  expect(field("Fix for We hired late")).toHaveValue("Hire in January ");
+  fireEvent.blur(field("Fix for We hired late"));
+  expect(field("Fix for We hired late")).toHaveValue("Hire in January");
+});
+
+test("an owner named in the room is saved as that contributor, any other name as someone not in the room", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(correcting([HIRED]), {
+    "PATCH /api/press-days/7/correction/1/": () => ({}),
+  });
+  render(<PressDayConsole id={7} />);
+
+  await shown(() => field("Owner for We hired late"));
+  type("Owner for We hired late", "Ana");
+  await wait(300);
+  type("Owner for We hired late", "Dana from finance");
+  await wait(300);
+  type("Sign to watch for We hired late", "No offer by February");
+  await wait(300);
+  expect(sent(calls, "/api/press-days/7/correction/1/")).toEqual([
+    { owner_id: 1 },
+    { owner_name: "Dana from finance" },
+    { sign: "No offer by February" },
+  ]);
+});
+
+test("an emptied field is not sent", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(correcting([TESTED]), {
+    "PATCH /api/press-days/7/correction/2/": () => ({}),
+  });
+  render(<PressDayConsole id={7} />);
+
+  await shown(() => field("Fix for Nobody tested"));
+  type("Fix for Nobody tested", "   ");
+  await wait(300);
+  expect(sent(calls, "/api/press-days/7/correction/2/")).toEqual([]);
+  expect(field("Fix for Nobody tested")).toHaveValue("Test in March");
+});
+
+test("until every top item is complete the console shows Not ready to print, naming what's missing", async () => {
+  useFakePolling();
+  const partly = item(1, "We hired late", { fix: "Hire in January" });
+  consoleApi(correcting([partly, TESTED]), {
+    "PATCH /api/press-days/7/correction/1/": () => ({
+      correction: { working: 1, items: [{ ...partly, owner: "Ana", owner_id: 1, sign: "No offer", missing: [] }, TESTED] },
+    }),
+  });
+  render(<PressDayConsole id={7} />);
+
+  const needed = await shown(() => screen.getByText(/L4 · Not ready to print/));
+  expect(needed).toHaveTextContent("Not ready to print: We hired late needs an owner and a sign to watch");
+  expect(needed.parentElement).toHaveTextContent("Needed");
+  expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeDisabled();
+
+  type("Sign to watch for We hired late", "No offer");
+  await wait(300);
+  expect(screen.queryByText(/Not ready to print/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeEnabled();
+});
+
+test("the facilitator picks which item the screen and phones show", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(correcting([HIRED, TESTED]), {
+    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 2, items: [HIRED, TESTED] } }),
+  });
+  render(<PressDayConsole id={7} />);
+
+  const lead = await shown(() => screen.getByRole("region", { name: "We hired late" }));
+  expect(within(lead).getByText("On the screen and phones")).toBeInTheDocument();
+  expect(within(lead).getByText("Lead story")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Show Nobody tested on the screen" }));
+
+  const second = await shown(() => screen.getByRole("region", { name: "Nobody tested" }));
+  expect(await shown(() => within(second).getByText("On the screen and phones"))).toBeInTheDocument();
+  expect(sent(calls, "/api/press-days/7/correction/working/")).toEqual([{ item: 2 }]);
+});
+
+test("with no top items there is nothing to correct and the console can advance at once", async () => {
+  useFakePolling();
+  consoleApi(correcting([]));
+  render(<PressDayConsole id={7} />);
+
+  expect(await shown(() => screen.getByText("Nothing to correct"))).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeEnabled();
+  expect(screen.queryByText(/Not ready to print/)).not.toBeInTheDocument();
+});
+
+// The screen and phones in 08
+
+const SCREEN: ScreenState = {
+  decision_name: "Launch in April",
+  edition_date: "2027-04-01",
+  story: "We ship on the first.",
+  join_code: "ABC234",
+  phase: phase("08"),
+  seconds_left: null,
+  here: 2,
+  round: null,
+  board: null,
+  vote: null,
+  correction: { working: 1, items: [HIRED, TESTED] },
+  closing: null,
+};
+
+function screenApi(state: ScreenState) {
+  visit("/screen/tok/");
+  const server = { state };
+  stubApi({ "GET /api/screen/tok/": () => Response.json(server.state) });
+  return server;
+}
+
+test("the screen shows the working item and follows each change within a second", async () => {
+  useFakePolling();
+  const server = screenApi(SCREEN);
+  render(<SharedScreen token="tok" />);
+
+  expect(await shown(() => screen.getByRole("heading", { name: "We hired late" }))).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Pieces in We hired late" })).toHaveTextContent(
+    "Ben: We hired late, said Ben",
+  );
+  expect(screen.queryByRole("heading", { name: "Nobody tested" })).not.toBeInTheDocument();
+
+  server.state = { ...SCREEN, correction: { working: 2, items: [HIRED, TESTED] } };
+  await wait(1000);
+  expect(screen.getByRole("heading", { name: "Nobody tested" })).toBeInTheDocument();
+  const fixes = screen.getByLabelText("Correction for Nobody tested");
+  expect(fixes).toHaveTextContent("FixTest in March");
+  expect(fixes).toHaveTextContent("OwnerBen");
+  expect(fixes).toHaveTextContent("Sign to watchNo test plan by March 1");
+
+  server.state = {
+    ...SCREEN,
+    correction: { working: 2, items: [HIRED, { ...TESTED, fix: "Test in February" }] },
+  };
+  await wait(1000);
+  expect(screen.getByText("Test in February")).toBeInTheDocument();
+});
+
+const BENS_PHONE: JoinedPhoneState = {
+  removed: false,
+  id: 2,
+  join_code: "ABC234",
+  name: "Ben",
+  rejoin_code: "K7M4QZ",
+  decision_name: "Launch in April",
+  edition_date: "2027-04-01",
+  story: "We ship on the first.",
+  phase: phase("08"),
+  seconds_left: null,
+  prompt_at_seconds_left: 150,
+  confidence_sealed: true,
+  owner: false,
+  round: null,
+  question: null,
+  vote: null,
+  correction: { working: 2, items: [HIRED, TESTED] },
+  closing: null,
+  notes: [],
+};
+
+beforeEach(() => visit("/join/"));
+
+test("the phone follows along with the working item, read-only", async () => {
+  useFakePolling();
+  phoneApi(BENS_PHONE);
+  render(<Phone />);
+
+  expect(await shown(() => screen.getByText("Follow along"))).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Nobody tested" })).toBeInTheDocument();
+  expect(screen.getByText("No test plan by March 1")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+// Closing answers on the phone
+
+const ASKING: PhoneClosing = {
+  printed: false,
+  call: null,
+  totals: null,
+  ask_confidence: true,
+  confidence_sealed: false,
+  said_sealed: false,
+  call_made: null,
+};
+
+function closingPhone(closing: Partial<PhoneClosing> = {}, changes: Partial<JoinedPhoneState> = {}): JoinedPhoneState {
+  return { ...BENS_PHONE, phase: phase("10"), closing: { ...ASKING, ...closing }, ...changes };
+}
+
+test("the phone asks Said everything? and the closing confidence, each sealed on its own", async () => {
+  useFakePolling();
+  const calls = phoneApi(closingPhone(), {
+    "POST /api/phone/closing/": (body) =>
+      "confidence" in (body as object)
+        ? closingPhone({ said_sealed: true, confidence_sealed: true })
+        : closingPhone({ said_sealed: true }),
+  });
+  render(<Phone />);
+
+  await shown(() => screen.getByText("Said everything?"));
+  expect(screen.getByText("How confident are you that Launch in April will succeed?")).toBeInTheDocument();
+  expect(screen.getAllByText("Nobody sees your number. The room sees only the total.").length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "Not quite" }));
+  await shown(() => expect(screen.queryByRole("button", { name: "Not quite" })).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole("radio", { name: "4" }));
+  fireEvent.click(screen.getByRole("button", { name: "Seal my answer" }));
+  await shown(() => expect(screen.getAllByText("Sealed")).toHaveLength(2));
+
+  expect(sent(calls, "/api/phone/closing/")).toEqual([{ said_everything: false }, { confidence: 4 }]);
+});
+
+test("a contributor who didn't answer the opening question isn't asked the closing one", async () => {
+  useFakePolling();
+  phoneApi(closingPhone({ ask_confidence: false }));
+  render(<Phone />);
+
+  await shown(() => screen.getByText("Said everything?"));
+  expect(screen.queryByText(/How confident are you/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Yes" })).toBeInTheDocument();
+});
+
+test("the owner's phone asks for the call, in plain words, once", async () => {
+  useFakePolling();
+  const calls = phoneApi(closingPhone({ call_made: false }, { owner: true }), {
+    "POST /api/phone/owners-call/": () => closingPhone({ call_made: true }, { owner: true }),
+  });
+  render(<Phone />);
+
+  await shown(() => screen.getByText("Your call, as the owner"));
+  expect(screen.getByRole("button", { name: "Go ahead with the corrections" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Rethink the decision" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Hold until the corrections are in" }));
+
+  expect(await shown(() => screen.getByText("Your call is in"))).toBeInTheDocument();
+  expect(sent(calls, "/api/phone/owners-call/")).toEqual([{ call: "hold" }]);
+});
+
+test("no phone but the owner's is asked for the call", async () => {
+  useFakePolling();
+  phoneApi(closingPhone());
+  render(<Phone />);
+
+  await shown(() => screen.getByText("Said everything?"));
+  expect(screen.queryByText("Your call, as the owner")).not.toBeInTheDocument();
+});
+
+// Printing
+
+const COUNTS: ConsoleClosing = {
+  printed: false,
+  call: null,
+  totals: null,
+  confidence_in: 2,
+  confidence_of: 5,
+  said_in: 3,
+  said_of: 6,
+  call_made: true,
+};
+
+const TOTALS: Closing["totals"] = {
+  confidence: { before: "2.5", after: "3.0" },
+  said_everything: { yes: 4, of: 5 },
+};
+
+const PRINTED: Closing = { printed: true, call: "go", totals: TOTALS };
+
+test("the console counts answers, never what, and prints the corrected edition", async () => {
+  useFakePolling();
+  const done = { correction: { working: 2, items: [TESTED] } as Correction<ConsoleCorrectionItem> };
+  const { calls } = consoleApi(
+    { phase: phase("10"), contributors: ROOM, ...done, closing: COUNTS },
+    { "POST /api/press-days/7/close/": () => ({ closing: { ...COUNTS, ...PRINTED } }) },
+  );
+  render(<PressDayConsole id={7} />);
+
+  const answers = await shown(() => screen.getByRole("list", { name: "Answers in" }));
+  expect(answers).toHaveTextContent("Closing confidence2 of 5");
+  expect(answers).toHaveTextContent("Said everything?3 of 6");
+  expect(answers).toHaveTextContent("The owner's callMade");
+  const print = screen.getByRole("button", { name: "Print the corrected edition" });
+  expect(print).toHaveClass("pill-primary");
+  fireEvent.click(print);
+
+  const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));
+  expect(within(edition).getByText("2.5 before, 3.0 after")).toBeInTheDocument();
+  expect(within(edition).getByText("Test in March")).toBeInTheDocument();
+  expect(sent(calls, "/api/press-days/7/close/")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Print the corrected edition" })).not.toBeInTheDocument();
+});
+
+test("after printing the screen shows the corrected edition", async () => {
+  useFakePolling();
+  screenApi({ ...SCREEN, phase: phase("10"), closing: PRINTED });
+  render(<SharedScreen token="tok" />);
+
+  const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));
+  expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  const struck = within(edition).getByText("Launch in April fails");
+  expect(struck.tagName).toBe("DEL");
+  const revised = within(edition).getByRole("heading", { name: "Plan revised before launch" });
+  expect(revised.compareDocumentPosition(struck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(edition).getByText("Go ahead with the corrections")).toBeInTheDocument();
+  expect(within(edition).getByLabelText("Correction for We hired late")).toHaveTextContent("FixNot yet");
+  expect(within(edition).getByLabelText("Correction for Nobody tested")).toHaveTextContent(
+    "FixTest in MarchOwnerBenSign to watchNo test plan by March 1",
+  );
+  const totals = within(edition).getByRole("region", { name: "Room totals" });
+  expect(totals).toHaveTextContent("Confidence2.5 before, 3.0 after");
+  expect(totals).toHaveTextContent("Said everything?4 of 5 said yes");
+  expect(totals).toHaveTextContent("Nobody sees your number. The room sees only the total.");
+});
+
+test("a total over too few people, and no call, say so on the edition", async () => {
+  useFakePolling();
+  screenApi({
+    ...SCREEN,
+    phase: phase("10"),
+    closing: { printed: true, call: null, totals: { confidence: null, said_everything: null } },
+  });
+  render(<SharedScreen token="tok" />);
+
+  const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));
+  expect(within(edition).getByText("The owner hasn't made the call")).toBeInTheDocument();
+  expect(within(edition).getAllByText("Too few answers to show")).toHaveLength(2);
+});
+
+test("once printed a phone that hadn't answered stops asking and shows the edition", async () => {
+  useFakePolling();
+  const items: CorrectionItem[] = [TESTED];
+  phoneApi(closingPhone({ ...PRINTED }, { correction: { working: 2, items } }));
+  render(<Phone />);
+
+  const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));
+  expect(within(edition).getByText("4 of 5 said yes")).toBeInTheDocument();
+  expect(within(edition).getByText("No test plan by March 1")).toBeInTheDocument();
+  expect(screen.queryByText("Said everything?", { selector: ".label" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Not quite" })).not.toBeInTheDocument();
+});

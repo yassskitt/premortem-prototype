@@ -3,6 +3,7 @@ import re
 import secrets
 from collections.abc import Callable
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from functools import wraps
 from pathlib import Path
 
@@ -51,6 +52,13 @@ VOTES = 3
 MAX_ON_ONE = 2
 # How many items the correction works on, the lead first.
 TOP_ITEMS = 3
+CORRECTION_PHASE = "08"
+CLOSING_PHASE = LAST_PHASE
+MAX_FIX = 280
+MAX_SIGN = 280
+CALLS = ("go", "hold", "rethink")
+# A room total is shown only over at least this many people, so it can't expose one answer.
+MIN_FOR_TOTAL = 4
 # The owner can be marked, or changed, until sharing starts.
 OWNER_PHASES = ("02", "03", "04")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -395,6 +403,123 @@ def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = N
     return shown
 
 
+# The correction (08)
+
+
+def _top_items(press_day: PressDay) -> list[BoardItem]:
+    """The top items in their settled order, the lead first; none until settled."""
+    ids = press_day.top_items or []
+    pieces = Note.objects.select_related("contributor").order_by("shared_at", "id")
+    found = press_day.board_items.filter(pk__in=ids).prefetch_related(
+        Prefetch("pieces", queryset=pieces)
+    )
+    by_id = {item.id: item for item in found}
+    return [by_id[i] for i in ids]
+
+
+def _missing(item: BoardItem) -> list[str]:
+    """What the item still needs before the edition can print (L4)."""
+    have = {"fix": item.fix, "owner": item.fix_owner_name, "sign": item.sign}
+    return [part for part, value in have.items() if not value]
+
+
+def _working_item(press_day: PressDay) -> int | None:
+    if press_day.working_item_id is not None:
+        return press_day.working_item_id
+    return (press_day.top_items or [None])[0]
+
+
+def _correction(press_day: PressDay, surface: str) -> dict | None:
+    """The top items with their fixes, owners and signs to watch; None before 08. The console
+    also gets each owner's contributor id, to show who in the room was picked."""
+    if not _reached(press_day, CORRECTION_PHASE):
+        return None
+
+    def item(i: BoardItem) -> dict:
+        shown = {
+            "id": i.id,
+            "title": i.title,
+            "pieces": [
+                {"id": p.id, "speaker": p.contributor.name, "text": p.text} for p in i.pieces.all()
+            ],
+            "fix": i.fix,
+            "owner": i.fix_owner_name,
+            "sign": i.sign,
+            "missing": _missing(i),
+        }
+        if surface == "console":
+            shown["owner_id"] = i.fix_owner_id
+        return shown
+
+    return {"working": _working_item(press_day), "items": [item(i) for i in _top_items(press_day)]}
+
+
+# Corrected edition (10)
+
+
+def _average(values: list[int]) -> str:
+    """The mean to one decimal place, half up, as text, so no client re-rounds it."""
+    mean = Decimal(sum(values)) / Decimal(len(values))
+    return str(mean.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def _totals(press_day: PressDay) -> dict:
+    """The room totals, over everyone who answered, a contributor removed since included. A
+    total over fewer than MIN_FOR_TOTAL people is None. Only those who answered the opening
+    confidence can answer the closing one, so the confidence totals cover those who answered
+    both."""
+    everyone = list(press_day.contributors.all())
+    both = [c for c in everyone if c.closing_confidence is not None]
+    said = [c.said_everything for c in everyone if c.said_everything is not None]
+    return {
+        "confidence": {
+            "before": _average([c.confidence for c in both]),
+            "after": _average([c.closing_confidence for c in both]),
+        }
+        if len(both) >= MIN_FOR_TOTAL
+        else None,
+        "said_everything": {"yes": sum(said), "of": len(said)}
+        if len(said) >= MIN_FOR_TOTAL
+        else None,
+    }
+
+
+def _closing(press_day: PressDay, surface: str, contributor: Contributor | None = None):
+    """Corrected edition as `surface` may see it; None before 10. Before printing the console
+    gets only how many have answered each question, and a phone only whether it has; nobody
+    gets anyone's answer. From printing, every surface gets the call and the totals."""
+    if not _reached(press_day, CLOSING_PHASE):
+        return None
+    printed = press_day.printed
+    shown: dict = {
+        "printed": printed,
+        "call": (press_day.owners_call or None) if printed else None,
+        "totals": press_day.totals if printed else None,
+    }
+    if surface == "console":
+        everyone = list(press_day.contributors.all())
+        active = [c for c in everyone if not c.removed]
+        confidence_in = sum(c.closing_confidence is not None for c in everyone)
+        said_in = sum(c.said_everything is not None for c in everyone)
+        shown |= {
+            "confidence_in": confidence_in,
+            "confidence_of": confidence_in
+            + sum(c.confidence is not None and c.closing_confidence is None for c in active),
+            "said_in": said_in,
+            "said_of": said_in + sum(c.said_everything is None for c in active),
+            "call_made": bool(press_day.owners_call),
+        }
+    if surface == "phone":
+        is_owner = contributor.id == press_day.owner_id
+        shown |= {
+            "ask_confidence": contributor.confidence is not None,
+            "confidence_sealed": contributor.closing_confidence is not None,
+            "said_sealed": contributor.said_everything is not None,
+            "call_made": bool(press_day.owners_call) if is_owner else None,
+        }
+    return shown
+
+
 def _open_question(contributor: Contributor) -> dict | None:
     """The oldest question to this contributor still waiting for an answer."""
     question = (
@@ -434,6 +559,8 @@ def _console_state(press_day: PressDay) -> dict:
         "round": _round(press_day, "console"),
         "board": _board(press_day, "console"),
         "vote": _vote(press_day, "console"),
+        "correction": _correction(press_day, "console"),
+        "closing": _closing(press_day, "console"),
         "owner_replies": [
             {
                 "id": r.id,
@@ -488,6 +615,8 @@ def _phone_state(contributor: Contributor) -> dict:
         "round": _round(press_day, "phone"),
         "question": _open_question(contributor),
         "vote": _vote(press_day, "phone", contributor),
+        "correction": _correction(press_day, "phone"),
+        "closing": _closing(press_day, "phone", contributor),
         "notes": [
             {
                 "id": n.id,
@@ -584,6 +713,9 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
                 return _error("Reveal the votes first.", 409)
             if press_day.top_items is None:
                 return _error("Break the tie first.", 409)
+        if press_day.phase == showing == CORRECTION_PHASE:
+            if any(_missing(item) for item in _top_items(press_day)):
+                return _error("Not ready to print.", 409)
         now = timezone.now()
         changes = {"phase": following, "phase_started_at": now}
         if following == WRITING_PHASE:
@@ -858,6 +990,83 @@ def tie_break(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     if not settled:
         return _error("There is no tie to break.", 409)
     press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+CORRECTION_FIELDS = ("fix", "sign", "owner_id", "owner_name")
+CORRECTION_ERROR = (
+    "send exactly one of fix (1-280 characters), sign (1-280 characters), owner_id (an active "
+    "contributor's id) or owner_name (1-40 characters)"
+)
+
+
+@require_http_methods(["PATCH"])
+@_own_press_day
+def correction_item(request: HttpRequest, press_day: PressDay, item_id: int) -> JsonResponse:
+    data = json_object(request)
+    if data is None or len(data) != 1 or next(iter(data)) not in CORRECTION_FIELDS:
+        return _error(CORRECTION_ERROR, 400)
+    [(field, value)] = data.items()
+    changes: dict
+    if field == "owner_id":
+        owner_id = _board_number(value)
+        owner = None if owner_id is None else _active(press_day).filter(pk=owner_id).first()
+        if owner is None:
+            return _error(CORRECTION_ERROR, 400)
+        changes = {"fix_owner": owner, "fix_owner_name": owner.name}
+    elif field == "owner_name":
+        name = _text(value, MAX_CONTRIBUTOR_NAME)
+        if name is None:
+            return _error(CORRECTION_ERROR, 400)
+        changes = {"fix_owner": None, "fix_owner_name": name}
+    else:
+        text = _text(value, MAX_FIX if field == "fix" else MAX_SIGN)
+        if text is None:
+            return _error(CORRECTION_ERROR, 400)
+        changes = {field: text}
+    if item_id not in (press_day.top_items or []):
+        return _error("not found", 404)
+    with transaction.atomic():
+        # Locked, so a save can't land after the advance that locked the correction.
+        press_day = _locked(press_day)
+        if press_day.phase != CORRECTION_PHASE:
+            return _error("The correction can change only during the correction.", 409)
+        BoardItem.objects.filter(pk=item_id).update(**changes)
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["PUT"])
+@_own_press_day
+def working(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    item_id = _board_number(data.get("item")) if data else None
+    if item_id is None:
+        return _error("item must be a top item's id", 400)
+    if item_id not in (press_day.top_items or []):
+        return _error("not found", 404)
+    # Conditional, so it can't change once the correction is locked.
+    picked = PressDay.objects.filter(pk=press_day.pk, phase=CORRECTION_PHASE).update(
+        working_item=item_id
+    )
+    if not picked:
+        return _error("The working item can change only during the correction.", 409)
+    press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def close(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    with transaction.atomic():
+        # Locked, so no answer lands between the totals and the print.
+        press_day = _locked(press_day)
+        if press_day.phase != CLOSING_PHASE:
+            return _error("The edition prints only at the corrected edition.", 409)
+        if press_day.printed:
+            return _error("The corrected edition is already printed.", 409)
+        press_day.printed = True
+        press_day.totals = _totals(press_day)
+        press_day.save(update_fields=["printed", "totals"])
     return JsonResponse(_console_state(press_day))
 
 
@@ -1155,6 +1364,68 @@ def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> 
     return JsonResponse(_phone_state(contributor))
 
 
+CLOSING_ERROR = (
+    "send one of confidence (a whole number from 1 to 5) or said_everything (true or false)"
+)
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def closing(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    data = json_object(request)
+    if data is None or len(data) != 1:
+        return _error(CLOSING_ERROR, 400)
+    if "confidence" in data:
+        value = _confidence(data["confidence"])
+        field = "closing_confidence"
+    elif "said_everything" in data:
+        value = data["said_everything"] if isinstance(data["said_everything"], bool) else None
+        field = "said_everything"
+    else:
+        value = None
+    if value is None:
+        return _error(CLOSING_ERROR, 400)
+    if field == "closing_confidence" and contributor.confidence is None:
+        return _error("Only those who answered at the start are asked this.", 409)
+    # Conditional, so each answer is sealed once, and none lands after printing.
+    sealed = Contributor.objects.filter(
+        pk=contributor.pk,
+        **{f"{field}__isnull": True},
+        press_day__phase=CLOSING_PHASE,
+        press_day__printed=False,
+    ).update(**{field: value})
+    if not sealed:
+        contributor.refresh_from_db()
+        if getattr(contributor, field) is not None:
+            return _error("Your answer is already sealed.", 409)
+        return _error("Answers are taken only before the corrected edition prints.", 409)
+    contributor.refresh_from_db()
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def owners_call(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    data = json_object(request)
+    call = data.get("call") if data else None
+    if call not in CALLS:
+        return _error("call must be one of " + ", ".join(CALLS), 400)
+    press_day = contributor.press_day
+    if press_day.owner_id != contributor.id:
+        return _error("Only the owner makes the call.", 403)
+    # Conditional, so the call is made once, by the owner, before printing.
+    made = PressDay.objects.filter(
+        pk=press_day.pk, owner=contributor, phase=CLOSING_PHASE, printed=False, owners_call=""
+    ).update(owners_call=call)
+    if not made:
+        press_day.refresh_from_db()
+        if press_day.owners_call:
+            return _error("You've already made the call.", 409)
+        return _error("The call is made only before the corrected edition prints.", 409)
+    contributor.refresh_from_db()
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
 VOTES_ERROR = (
     "votes must give each item you vote for 1 or 2 votes, by the item's id, "
     "adding up to the votes due"
@@ -1294,6 +1565,8 @@ def screen(_request: HttpRequest, token: str) -> JsonResponse:
             "round": _round(press_day, "screen"),
             "board": _board(press_day, "screen"),
             "vote": _vote(press_day, "screen"),
+            "correction": _correction(press_day, "screen"),
+            "closing": _closing(press_day, "screen"),
         }
     )
 
