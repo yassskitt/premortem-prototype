@@ -354,6 +354,27 @@ body {
   font-size: 32px;
 }
 
+/* The shared screen is read from the back of the room. */
+.page-screen .ae-timer-lg .ae-timer-value {
+  font-size: 160px;
+}
+
+.page-screen .ae-group-name {
+  font-size: 28px;
+}
+
+.page-screen .ae-board .ae-piece-text {
+  font-size: 20px;
+}
+
+.page-screen .ae-vote-name {
+  font-size: 32px;
+}
+
+.page-screen .ae-vote-track {
+  height: 28px;
+}
+
 /* The correction (08) and the corrected edition (10). */
 .correction-item {
   margin-bottom: var(--space-5);

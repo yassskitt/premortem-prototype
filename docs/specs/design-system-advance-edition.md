@@ -127,6 +127,8 @@
   - `VoteStepper` keeps the app's button labels ("Take a vote from …") and sits next to the existing hint rather than carrying the reference's own lines.
 - **`PhaseTimer` has no `budget` prop.** The API sends no phase budget (see Out of scope), so the track and the over-budget state have nothing to show.
 - **`PhaseStrip` takes a `skipped` state for 01**, and requires `num`, because the app's codes (02, 03, … 06b) aren't sequential.
+- **`PhaseStrip` marks the phases before the current one done,** with the reference's ✓ before their names. Today's track marked only the skipped 01 and the current phase.
+- **The shared screen keeps its larger sizes** for the timer, the board's group names and pieces, and the results' names and bars, through `.page-screen` rules in `styles.css`. The reference sizes are for a laptop, and the screen is read from the back of the room.
 - **`GroupBoard` takes its groups as children (`Group`), not as data.** The console's groups carry a select box, a retitle form and per-piece actions, which the reference's data-only API can't hold. There's no "On their own" group, since the app has no loose pieces: a piece on its own is a one-piece item.
 - **`OffRecordCard` adds the reference's ✕ before the sentence,** hidden from screen readers.
 - **Screen tests that read text the components now split across elements:** they read the list item's text (the phase track) or the section's label ("Speaking: Ben") instead. The text itself is unchanged.
