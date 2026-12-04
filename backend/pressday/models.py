@@ -20,6 +20,9 @@ LAST_PHASE = "10"
 # Read aloud and typed on phones, so no characters that look alike (0/O, 1/I).
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 JOIN_CODE_LENGTH = 6
+REJOIN_CODE_LENGTH = 6
+# Wrong rejoin codes before a contributor's place is locked until the facilitator issues a new one.
+MAX_WRONG_REJOIN_CODES = 5
 
 # Off the record: how long the room writes, and when the prompt about "we" appears.
 WRITING_SECONDS = 300
@@ -37,6 +40,10 @@ def new_join_code() -> str:
         code = "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(JOIN_CODE_LENGTH))
         if not PressDay.objects.filter(join_code=code).exists():
             return code
+
+
+def new_rejoin_code() -> str:
+    return "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(REJOIN_CODE_LENGTH))
 
 
 def new_screen_token() -> str:
@@ -69,6 +76,12 @@ class Contributor(models.Model):
     joined_phase = models.CharField(max_length=3)
     removed = models.BooleanField(default=False)
     late_acknowledged = models.BooleanField(default=False)
+    # Shown only on this contributor's own phone; another browser needs it to take the place.
+    rejoin_code = models.CharField(max_length=REJOIN_CODE_LENGTH)
+    wrong_rejoin_codes = models.PositiveSmallIntegerField(default=0)
+    # True while the code is the one given to a contributor who joined before rejoin codes
+    # existed, whose browser's session holds no code yet.
+    code_from_migration = models.BooleanField(default=False)
     # Private: only this contributor's own phone learns even whether it is set.
     confidence = models.PositiveSmallIntegerField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
@@ -78,6 +91,10 @@ class Contributor(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def locked(self) -> bool:
+        return self.wrong_rejoin_codes >= MAX_WRONG_REJOIN_CODES
 
     @property
     def joined_late(self) -> bool:

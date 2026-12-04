@@ -21,6 +21,8 @@ failed=0
 
 cleanup() {
   for env in staging production; do
+    # Tunnels first: Podman won't remove a container whose network another one shares.
+    podman rm -f "$DEPLOY_PREFIX-$env-tunnel" >/dev/null 2>&1 || true
     podman rm -f "$DEPLOY_PREFIX-$env" >/dev/null 2>&1 || true
     podman volume rm -f "$DEPLOY_PREFIX-$env-data" >/dev/null 2>&1 || true
     podman secret rm "$DEPLOY_PREFIX-$env-secret-key" >/dev/null 2>&1 || true
@@ -62,6 +64,28 @@ expect_fail() {
     result 1 "$description (error did not mention '$text')"
   fi
 }
+
+# expect_ok_saying <description> <text the output must contain> <command...>
+expect_ok_saying() {
+  local description="$1" text="$2"
+  shift 2
+  if ! "$@" >"$WORK/last.log" 2>&1; then
+    result 1 "$description (command failed)"
+  elif grep -qF -- "$text" "$WORK/last.log"; then
+    result 0 "$description"
+  else
+    result 1 "$description (output did not mention '$text')"
+  fi
+}
+
+# A stand-in for the tunnel: any container sharing the app container's network, without
+# reaching Cloudflare. It runs staging's own image, so nothing is pulled.
+start_stand_in_tunnel() {
+  podman run -d --name "$DEPLOY_PREFIX-staging-tunnel" \
+    --network "container:$DEPLOY_PREFIX-staging" \
+    --entrypoint sleep "$DEPLOY_PREFIX-app:staging" infinity >/dev/null
+}
+gone() { ! podman container exists "$DEPLOY_PREFIX-$1"; }
 
 not_running() { [ -z "$(podman ps -q --filter "name=^$DEPLOY_PREFIX-$1\$")" ]; }
 smoke() { python3 "$CLONE/scripts/smoke.py" "$@"; }
@@ -117,7 +141,10 @@ expect_ok "...which is the image staging ran before" \
 "${GIT[@]}" reset -q --hard HEAD~1
 
 "${GIT[@]}" commit -q --allow-empty -m "verify-deploy: a new release"
-expect_ok "deploy a newer commit to staging" "$DEPLOY" staging
+start_stand_in_tunnel
+expect_ok_saying "deploy a newer commit to staging, stopping its tunnel first" \
+  "tunnel stopped; run make tunnel ENV=staging again" "$DEPLOY" staging
+expect_ok "...which removed the tunnel container" gone staging-tunnel
 "${GIT[@]}" tag -a v9.9.9 -m "existing tag"
 expect_fail "promote refuses an existing tag" "already exists" promote 9.9.9
 previous="$(image_id "$DEPLOY_PREFIX-app:staging-previous")"

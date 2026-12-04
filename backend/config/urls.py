@@ -23,6 +23,10 @@ urlpatterns = [
         "api/press-days/<int:pk>/contributors/<int:contributor_id>/acknowledge/",
         pressday.acknowledge,
     ),
+    path(
+        "api/press-days/<int:pk>/contributors/<int:contributor_id>/rejoin-code/",
+        pressday.rejoin_code,
+    ),
     path("api/join/", pressday.join),
     path("api/phone/", pressday.phone),
     path("api/phone/confidence/", pressday.confidence),

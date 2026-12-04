@@ -4,7 +4,7 @@ BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
 .PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install \
-	pr ci-review image deploy-staging promote rollback facilitator verify-deploy
+	pr ci-review image deploy-staging promote rollback facilitator verify-deploy tunnel tunnel-stop
 
 install:
 	@python3 -c 'import sys; sys.exit(sys.version_info[:2] < (3, 13))' \
@@ -67,3 +67,10 @@ facilitator:
 
 verify-deploy:
 	./scripts/verify-deploy.sh
+
+# Put an environment on a public https://...trycloudflare.com address, so phones can join.
+tunnel:
+	./scripts/deploy.sh tunnel "$(ENV)"
+
+tunnel-stop:
+	./scripts/deploy.sh tunnel-stop "$(ENV)"

@@ -219,6 +219,18 @@ body {
   font-size: 96px;
 }
 
+/* Black on white in both themes: phone cameras read a light quiet zone most reliably. */
+.qr {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin: 0 0 24px;
+}
+
+.public-link {
+  overflow-wrap: anywhere;
+}
+
 .story {
   margin: 0 0 24px;
   font: 400 18px/1.6 var(--serif);

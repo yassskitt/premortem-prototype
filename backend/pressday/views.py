@@ -1,17 +1,19 @@
 import math
 import re
+import secrets
 from collections.abc import Callable
 from datetime import date, timedelta
 from functools import wraps
 from pathlib import Path
 
 from django.conf import settings
-from django.db.models import Count
+from django.db.models import Count, F
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from config.http import json_object
+from config.tunnel import public_url
 
 from .models import (
     FIRST_PHASE,
@@ -22,6 +24,7 @@ from .models import (
     Note,
     PressDay,
     new_join_code,
+    new_rejoin_code,
     new_screen_token,
     next_phase,
 )
@@ -34,11 +37,13 @@ WRITING_PHASE = "04"
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # This browser's place in a press day, kept in its Django session.
 CONTRIBUTOR_KEY = "contributor_id"
+# The rejoin code this browser last saw; once it no longer matches, another browser holds the place.
+REJOIN_CODE_KEY = "rejoin_code"
 REMOVED_KEY = "removed_from"
 
 
-def _error(message: str, status: int) -> JsonResponse:
-    return JsonResponse({"error": message}, status=status)
+def _error(message: str, status: int, **extra: object) -> JsonResponse:
+    return JsonResponse({"error": message, **extra}, status=status)
 
 
 def _text(value: object, max_length: int) -> str | None:
@@ -84,6 +89,7 @@ def _console_state(press_day: PressDay) -> dict:
         "story": press_day.story,
         "join_code": press_day.join_code,
         "screen_url": f"/screen/{press_day.screen_token}/",
+        "public_url": public_url(),
         "phase": _phase(press_day.phase),
         "phases": [_phase(code) for code in PHASES],
         "seconds_left": _seconds_left(press_day),
@@ -96,6 +102,7 @@ def _console_state(press_day: PressDay) -> dict:
                 "name": c.name,
                 "joined_late": c.joined_late,
                 "late_acknowledged": c.late_acknowledged,
+                "locked": c.locked,
                 "notes": c.note_count,
             }
             for c in active
@@ -120,6 +127,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "removed": False,
         "join_code": press_day.join_code,
         "name": contributor.name,
+        "rejoin_code": contributor.rejoin_code,
         "decision_name": press_day.decision_name,
         "edition_date": press_day.edition_date.isoformat(),
         "story": press_day.story,
@@ -214,17 +222,20 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     return JsonResponse(_console_state(press_day))
 
 
-def _contributor_action(change: Callable[[Contributor], JsonResponse | None]) -> Callable:
+def _contributor_action(change: Callable[[Contributor], JsonResponse | dict | None]) -> Callable:
+    """A console action on one contributor. `change` refuses with a response, or returns what
+    to add to the console's state in the reply."""
+
     @require_http_methods(["POST"])
     @_own_press_day
     def view(_request: HttpRequest, press_day: PressDay, contributor_id: int) -> JsonResponse:
         contributor = _active(press_day).filter(pk=contributor_id).first()
         if contributor is None:
             return _error("not found", 404)
-        refused = change(contributor)
-        if refused is not None:
-            return refused
-        return JsonResponse(_console_state(press_day))
+        outcome = change(contributor)
+        if isinstance(outcome, JsonResponse):
+            return outcome
+        return JsonResponse({**_console_state(press_day), **(outcome or {})})
 
     return view
 
@@ -242,15 +253,68 @@ def _acknowledge(contributor: Contributor) -> JsonResponse | None:
     return None
 
 
+def _issue_rejoin_code(contributor: Contributor) -> dict:
+    """A new code, which unlocks the place and cuts off whichever browser holds it."""
+    contributor.rejoin_code = new_rejoin_code()
+    contributor.wrong_rejoin_codes = 0
+    contributor.code_from_migration = False
+    contributor.save(update_fields=["rejoin_code", "wrong_rejoin_codes", "code_from_migration"])
+    # Only in this reply, so the console shows it once.
+    return {"issued_rejoin_code": {"name": contributor.name, "code": contributor.rejoin_code}}
+
+
 remove = _contributor_action(_remove)
 acknowledge = _contributor_action(_acknowledge)
+rejoin_code = _contributor_action(_issue_rejoin_code)
 
 
-def _this_browsers_contributor(request: HttpRequest) -> Contributor | None:
+class _Moved:
+    """This browser had a place, and another browser has since taken it with the rejoin code."""
+
+
+MOVED = _Moved()
+
+
+def _this_browsers_contributor(request: HttpRequest) -> Contributor | _Moved | None:
+    """The contributor this browser holds. Every phone endpoint finds it through here."""
     contributor_id = request.session.get(CONTRIBUTOR_KEY)
     if contributor_id is None:
         return None
-    return Contributor.objects.select_related("press_day").filter(pk=contributor_id).first()
+    contributor = Contributor.objects.select_related("press_day").filter(pk=contributor_id).first()
+    if contributor is None:
+        return None
+    seen = request.session.get(REJOIN_CODE_KEY)
+    if seen is None and contributor.code_from_migration:
+        # Joined before rejoin codes existed: take the code the migration gave this place.
+        request.session[REJOIN_CODE_KEY] = seen = contributor.rejoin_code
+    if seen != contributor.rejoin_code:
+        return MOVED
+    return contributor
+
+
+def _hold(request: HttpRequest, contributor: Contributor) -> None:
+    request.session[CONTRIBUTOR_KEY] = contributor.id
+    request.session[REJOIN_CODE_KEY] = contributor.rejoin_code
+
+
+def _rejoin(request: HttpRequest, contributor: Contributor, code: str) -> JsonResponse:
+    if contributor.locked:
+        return _error("Ask the facilitator for a new rejoin code", 409)
+    if not secrets.compare_digest(code.encode(), contributor.rejoin_code.encode()):
+        Contributor.objects.filter(pk=contributor.pk).update(
+            wrong_rejoin_codes=F("wrong_rejoin_codes") + 1
+        )
+        return _error("That rejoin code doesn't match.", 400)
+    # Conditional, so the code works once: of two browsers sending it at once, one gets the place.
+    fresh = new_rejoin_code()
+    taken = Contributor.objects.filter(pk=contributor.pk, rejoin_code=code).update(
+        rejoin_code=fresh, code_from_migration=False
+    )
+    if not taken:
+        return _error("That rejoin code doesn't match.", 400)
+    contributor.rejoin_code = fresh
+    _hold(request, contributor)
+    return JsonResponse(_phone_state(contributor))
 
 
 def _phone_write(view: Callable) -> Callable:
@@ -259,7 +323,8 @@ def _phone_write(view: Callable) -> Callable:
     @wraps(view)
     def wrapper(request: HttpRequest, *args, **kwargs) -> JsonResponse:
         contributor = _this_browsers_contributor(request)
-        if contributor is None or contributor.removed:
+        # MOVED too: a browser cut off by a rejoin holds no contributor.
+        if not isinstance(contributor, Contributor) or contributor.removed:
             return _error("not joined", 404)
         return view(request, contributor, *args, **kwargs)
 
@@ -352,12 +417,19 @@ def join(request: HttpRequest) -> JsonResponse:
     name = _text(data.get("name"), MAX_CONTRIBUTOR_NAME)
     if name is None:
         return _error("name must be 1-40 characters", 400)
+    given_rejoin_code = data.get("rejoin_code")
+    if given_rejoin_code is not None and not isinstance(given_rejoin_code, str):
+        return _error("rejoin_code must be text", 400)
+    # A blank code field counts as no code, so a new name can still join.
+    given_rejoin_code = (given_rejoin_code or "").strip().upper() or None
 
     press_day = PressDay.objects.filter(join_code=code.strip().upper()).first()
     if press_day is None:
         return _error("No press day has that code.", 404)
 
     current = _this_browsers_contributor(request)
+    if current is MOVED:
+        current = None
     removed_from = set(request.session.get(REMOVED_KEY, []))
     if current is not None and current.removed:
         removed_from.add(current.press_day_id)
@@ -365,24 +437,38 @@ def join(request: HttpRequest) -> JsonResponse:
         return _error("The facilitator removed you from this press day.", 403)
     if current is not None and current.press_day_id == press_day.id:
         return JsonResponse(_phone_state(current))
-    if press_day.phase == LAST_PHASE:
-        return _error("This press day has finished.", 409)
-    taken = {c.name.casefold() for c in _active(press_day)}
-    if name.casefold() in taken:
-        return _error(f"Someone has already joined as {name}.", 400)
 
-    contributor = Contributor.objects.create(
-        press_day=press_day, name=name, joined_phase=press_day.phase
-    )
+    holder = next((c for c in _active(press_day) if c.name.casefold() == name.casefold()), None)
+    if given_rejoin_code is not None and holder is None:
+        return _error("Nobody here has that name", 400)
+    if holder is not None and given_rejoin_code is None:
+        return _error(
+            "That name is taken. If it's yours, enter your rejoin code.",
+            400,
+            needs_rejoin_code=True,
+        )
     # Remembered even after this browser joins another press day, so it can't come back here.
     request.session[REMOVED_KEY] = sorted(removed_from)
-    request.session[CONTRIBUTOR_KEY] = contributor.id
+    if holder is not None:
+        return _rejoin(request, holder, given_rejoin_code)
+
+    if press_day.phase == LAST_PHASE:
+        return _error("This press day has finished.", 409)
+    contributor = Contributor.objects.create(
+        press_day=press_day,
+        name=name,
+        joined_phase=press_day.phase,
+        rejoin_code=new_rejoin_code(),
+    )
+    _hold(request, contributor)
     return JsonResponse(_phone_state(contributor), status=201)
 
 
 @require_http_methods(["GET"])
 def phone(request: HttpRequest) -> JsonResponse:
     contributor = _this_browsers_contributor(request)
+    if contributor is MOVED:
+        return JsonResponse({"moved": True})
     if contributor is None:
         return _error("not joined", 404)
     return JsonResponse(_phone_state(contributor))

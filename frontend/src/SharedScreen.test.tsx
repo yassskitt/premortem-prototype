@@ -83,6 +83,37 @@ test("the screen follows an advance within a second", async () => {
   expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
 });
 
+test("on the laptop the screen shows the code but no QR, and says where to open it", async () => {
+  screenApi(ROOM);
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("ABC234")).toBeInTheDocument();
+  expect(window.location.hostname).toBe("localhost");
+  expect(screen.queryByRole("img", { name: "QR code to join on your phone" })).not.toBeInTheDocument();
+  expect(screen.getByText("Open this screen from the console's public link")).toBeInTheDocument();
+});
+
+test("after 5 seconds of failed requests the screen says it lost its connection, until one succeeds", async () => {
+  useFakePolling();
+  const { server } = screenApi(ROOM);
+  render(<SharedScreen token="tok" />);
+  await wait(0);
+
+  stubApi({ "GET /api/screen/tok/": () => Promise.reject(new TypeError("Failed to fetch")) });
+  await wait(4000);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await wait(1500);
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Lost connection. Reopen this screen from the console's public link.",
+  );
+  // Still asking, so it recovers on its own.
+  expect(screen.getByText("ABC234")).toBeInTheDocument();
+
+  stubApi({ "GET /api/screen/tok/": () => Response.json(server.state) });
+  await wait(1000);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 test("in 03 the screen shows the masthead, the date and the failure headline", async () => {
   screenApi({ ...ROOM, phase: phase("03") });
   render(<SharedScreen token="tok" />);

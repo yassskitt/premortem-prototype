@@ -4,16 +4,30 @@ import { ApiError, screenState } from "./api";
 import { failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
+import { QrCode } from "./QrCode";
+
+const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Opened on the laptop, phones can't reach this address, so a QR code for it would mislead. */
+function onPublicAddress(): boolean {
+  return !LAPTOP_HOSTS.has(window.location.hostname);
+}
 
 /** The room's screen: read-only, and never shows a contributor's name. */
 export function SharedScreen({ token }: { token: string }) {
   const load = useCallback(() => screenState(token), [token]);
-  const { data: state, error } = usePoll(load);
+  const { data: state, error, lost } = usePoll(load);
+  const lostConnection = lost && (
+    <p role="alert" className="error">
+      Lost connection. Reopen this screen from the console's public link.
+    </p>
+  );
 
   if (!state) {
     return (
       <main className="page page-screen">
         <Masthead />
+        {lostConnection}
         {error instanceof ApiError && error.status === 404 && (
           <h1 className="screen-title">There's no press day here.</h1>
         )}
@@ -24,6 +38,7 @@ export function SharedScreen({ token }: { token: string }) {
   return (
     <main className="page page-screen">
       <Masthead date={state.edition_date} />
+      {lostConnection}
       {state.phase.code === "03" && <h1 className="failure-headline">{failureHeadline(state.decision_name)}</h1>}
       {state.phase.code === "04" && (
         <>
@@ -43,6 +58,14 @@ export function SharedScreen({ token }: { token: string }) {
           <aside>
             <p className="label">Join with code</p>
             <p className="join-code">{state.join_code}</p>
+            {onPublicAddress() ? (
+              <QrCode
+                text={`${window.location.origin}/join/?code=${state.join_code}`}
+                label="QR code to join on your phone"
+              />
+            ) : (
+              <p className="hint">Open this screen from the console's public link</p>
+            )}
             <p className="count">{state.here} here</p>
           </aside>
         </div>
