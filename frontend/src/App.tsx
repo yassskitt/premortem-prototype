@@ -68,7 +68,7 @@ function Console({ username, onSignOut }: { username: string; onSignOut: () => v
       <div className="status">
         <div>
           <p className="kicker">Facilitator console</p>
-          <p>Signed in as {username}</p>
+          <p className="signed-in">Signed in as {username}</p>
         </div>
         <button type="button" className="pill pill-secondary" onClick={onSignOut}>
           Sign out

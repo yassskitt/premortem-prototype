@@ -1,4 +1,4 @@
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_http_methods
 
@@ -35,6 +35,8 @@ def sign_in(request: HttpRequest) -> JsonResponse:
     if not _is_text(password, MAX_PASSWORD_LENGTH):
         return JsonResponse({"error": "password must be 1-1024 characters"}, status=400)
 
+    # Accounts store usernames NFKC-normalised, so normalise what was typed the same way.
+    username = get_user_model().normalize_username(username)
     user = authenticate(request, username=username, password=password)
     if user is None:
         return JsonResponse({"error": WRONG_DETAILS}, status=401)

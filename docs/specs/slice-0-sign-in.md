@@ -47,6 +47,6 @@
 
 ## Deviations
 
-- **The sign-in form has a kicker ("Facilitator console") and a title ("Sign in")**, beyond the fields and button the criterion lists. The Type criterion needs a kicker somewhere this slice shows, and a form without a heading leaves screen readers without a landmark.
+- **The sign-in form has a kicker ("Facilitator console") and a title ("Sign in"), and the console has the same kicker above "Signed in as"**, beyond what the two criteria list. The Type criterion needs a kicker somewhere this slice shows, and a form without a heading leaves screen readers without a landmark.
 - **The Tasks list is restyled, not left exactly as it is today.** It sits inside the signed-in console, uses the underline field and takes the ink-outline pill for "Add", so the console has no unstyled controls. Its behaviour and tests are unchanged.
 - **Vitest is told to process `tokens.css`** (`css.include` in `vite.config.ts`). By default it blanks every CSS file, including a `?raw` import, so the tokens test would read an empty string.

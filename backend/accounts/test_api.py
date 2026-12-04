@@ -93,14 +93,34 @@ def test_bad_input_is_refused_before_credentials_are_checked(monkeypatch, facili
     assert checked == []
 
 
-def test_malformed_json_is_refused():
-    response = Client().post("/api/auth/sign-in/", data="{nope", content_type="application/json")
+@pytest.mark.parametrize(
+    "body",
+    [b"{nope", b'{"username": "\xff"}', b"[" * 100_000],
+    ids=["not JSON", "not UTF-8", "nested too deep"],
+)
+def test_malformed_json_is_refused(body):
+    response = Client().post("/api/auth/sign-in/", data=body, content_type="application/json")
     assert response.status_code == 400
 
 
-def test_longest_allowed_password_is_checked(facilitator):
-    response = sign_in(Client(), {"username": "editor", "password": "p" * 1024})
+@pytest.mark.parametrize(
+    ("username", "password"),
+    [("e" * 150, PASSWORD), ("e", PASSWORD), ("editor", "p"), ("editor", "p" * 1024)],
+    ids=["longest username", "shortest username", "shortest password", "longest password"],
+)
+def test_lengths_at_the_limits_are_checked(monkeypatch, username, password):
+    checked = []
+    monkeypatch.setattr(views, "authenticate", lambda *args, **kwargs: checked.append(kwargs))
+    response = sign_in(Client(), {"username": username, "password": password})
     assert response.status_code == 401
+    assert checked == [{"username": username, "password": password}]
+
+
+def test_username_is_matched_the_way_it_was_stored():
+    get_user_model().objects.create_user("\ufb01ona", password=PASSWORD)  # stored as "fiona"
+    response = sign_in(Client(), {"username": "\ufb01ona", "password": PASSWORD})
+    assert response.status_code == 200
+    assert response.json() == {"username": "fiona"}
 
 
 def test_sign_out_ends_the_session(facilitator):

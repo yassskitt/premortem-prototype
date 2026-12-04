@@ -193,7 +193,7 @@ cmd_facilitator() {
   port_for "$env" >/dev/null
   name="$PREFIX-$env"
   [ -t 0 ] || die "adding a facilitator asks for a password, so it needs a terminal"
-  podman container exists "$name" || die "$env isn't deployed; run make deploy-staging first"
+  podman container exists "$name" || die "$env isn't deployed; run make deploy-staging (or make promote for production) first"
   podman exec -it "$name" python manage.py createsuperuser
 }
 

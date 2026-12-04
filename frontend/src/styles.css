@@ -109,13 +109,6 @@ body {
   color: var(--ink);
 }
 
-.pill:disabled {
-  border-color: var(--rule2);
-  background: var(--rule2);
-  color: var(--dim);
-  cursor: default;
-}
-
 .status {
   display: flex;
   align-items: center;
@@ -126,7 +119,7 @@ body {
   border-bottom: 1px solid var(--rule2);
 }
 
-.status p {
+.signed-in {
   margin: 0;
   font-size: 15px;
 }
