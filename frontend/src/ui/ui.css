@@ -1,0 +1,373 @@
+/* The Advance Edition components. Every colour, space, radius and border is a token from
+   tokens.css; transitions follow --motion, which reduced motion turns off. */
+
+:where(.ae-btn, .ae-field input, .ae-field textarea):focus-visible {
+  outline: var(--border-field) solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Button */
+.ae-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-5);
+  border: var(--border-hair) solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion),
+    border-color var(--motion);
+}
+
+.ae-btn-secondary {
+  font-weight: 400;
+}
+
+.ae-btn-primary {
+  min-height: var(--touch-primary);
+  padding: 0 var(--space-6);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--onAccent);
+  font-size: 16px;
+}
+
+.ae-btn-solid {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.ae-btn-fix {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ae-btn-block {
+  width: 100%;
+}
+
+.ae-btn:disabled,
+.ae-btn[aria-disabled="true"] {
+  border-color: var(--rule2);
+  background: var(--rule2);
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+.ae-btn-link {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Chip */
+.ae-chip {
+  display: inline-block;
+  flex: none;
+  padding: 0 10px;
+  border: var(--border-hair) solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-chip-needed {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--onAccent);
+}
+
+.ae-chip-hold {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ae-chip-acked {
+  border-style: dashed;
+  border-color: var(--dim);
+  color: var(--ink2);
+}
+
+.ae-chip-note {
+  border-color: var(--ink2);
+  color: var(--ink2);
+}
+
+.ae-chip-clear {
+  padding: 0;
+  color: var(--dim);
+}
+
+.ae-chip-ai {
+  border-style: dashed;
+  border-color: var(--dim);
+  color: var(--dim);
+}
+
+.ae-chip-owner {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.ae-chip-role {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.ae-chip-tag {
+  border-color: var(--rule);
+  color: var(--ink2);
+}
+
+.ae-chip-status {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ae-chip-status-on {
+  background: var(--accent);
+  color: var(--onAccent);
+}
+
+/* Kicker */
+.ae-kicker {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ae-kicker-dim {
+  color: var(--dim);
+}
+
+.ae-kicker-ink {
+  color: var(--ink);
+}
+
+/* Title */
+.ae-titleblock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ae-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.ae-title-sm {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.ae-title-lg {
+  font-size: 54px;
+}
+
+.ae-turn {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.ae-standfirst {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ink2);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+/* Masthead */
+.ae-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: var(--border-heavy) solid var(--ink);
+  border-bottom: var(--border-hair) solid var(--ink);
+}
+
+.ae-masthead-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.ae-masthead-date {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* Headline */
+.ae-headline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ae-headline-text {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 72px;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.ae-headline-lg .ae-headline-text {
+  font-size: 112px;
+}
+
+.ae-headline-struck {
+  color: var(--dim);
+  font-size: 44px;
+}
+
+.ae-headline-struck del {
+  text-decoration-thickness: 4px;
+}
+
+.ae-headline-revised {
+  color: var(--ink);
+  font-size: 56px;
+}
+
+.ae-headline-lg .ae-headline-struck {
+  font-size: 56px;
+}
+
+.ae-headline-lg .ae-headline-revised {
+  font-size: 112px;
+}
+
+.ae-headline-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-style: italic;
+}
+
+/* Field */
+.ae-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ae-field label {
+  font-weight: 700;
+}
+
+.ae-field input,
+.ae-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: var(--border-field) solid var(--ink);
+  border-radius: var(--radius-none);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+}
+
+.ae-field textarea {
+  padding: var(--space-2) 2px;
+  font-family: var(--font-display);
+  font-size: 19px;
+  resize: vertical;
+}
+
+.ae-field-display input {
+  min-height: 52px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.ae-field[data-invalid="true"] input,
+.ae-field[data-invalid="true"] textarea {
+  border-bottom-color: var(--accent);
+}
+
+.ae-field-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.ae-field-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phones: titles and headlines stay inside 360px. */
+@media (max-width: 480px) {
+  .ae-title {
+    font-size: 34px;
+  }
+
+  .ae-title-sm {
+    font-size: 28px;
+  }
+
+  .ae-headline-text,
+  .ae-headline-lg .ae-headline-text {
+    font-size: 56px;
+  }
+
+  .ae-headline-revised,
+  .ae-headline-lg .ae-headline-revised {
+    font-size: 44px;
+  }
+
+  .ae-headline-struck,
+  .ae-headline-lg .ae-headline-struck {
+    font-size: 32px;
+  }
+}

@@ -13,6 +13,11 @@ const MONTHS = [
   "December",
 ];
 
+/** "Friday, April 2, 2027" for an ISO date, the same wherever the browser is. */
+export function formatEditionDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { dateStyle: "full", timeZone: "UTC" });
+}
+
 export const WRITING_PROMPT = "Now: what did we do, or not do, that let it fail?";
 
 /**

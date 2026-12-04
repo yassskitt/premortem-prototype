@@ -31,13 +31,13 @@ import {
 import { ConsoleClosingPanel, ConsoleCorrection, notReadyToPrint } from "./Correction";
 import {
   WRITING_PROMPT,
-  failureHeadline,
   formatCountdown,
+  formatEditionDate,
   headlineLine,
 } from "./headline";
-import { formatEditionDate } from "./Masthead";
 import { usePoll } from "./poll";
 import { ConsoleVotePanel } from "./Vote";
+import { Button, Chip, Field, Headline, Kicker, Title } from "./ui";
 
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
@@ -66,37 +66,45 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   return (
     <div className="columns">
       <form onSubmit={onCreate}>
-        <p className="kicker">New press day</p>
-        <h1 className="screen-title">Set the story</h1>
+        <Kicker>New press day</Kicker>
+        <Title>Set the story</Title>
         <p className="hint">These can't be changed once the press day is created.</p>
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        <div className="field">
-          <label htmlFor="decision-name">The decision's name</label>
-          <input
-            id="decision-name"
-            value={decisionName}
-            maxLength={120}
-            onChange={(e) => setDecisionName(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="edition-date">Edition date</label>
-          <input id="edition-date" type="date" value={editionDate} onChange={(e) => setEditionDate(e.target.value)} />
-        </div>
-        <div className="field field-wide">
-          <label htmlFor="story">The story</label>
-          <textarea id="story" value={story} maxLength={5000} onChange={(e) => setStory(e.target.value)} />
-        </div>
-        <button type="submit" className="pill pill-primary">
+        <Field
+          label="The decision's name"
+          id="decision-name"
+          display
+          value={decisionName}
+          maxLength={120}
+          onChange={(e) => setDecisionName(e.target.value)}
+        />
+        <Field
+          label="Edition date"
+          id="edition-date"
+          type="date"
+          value={editionDate}
+          onChange={(e) => setEditionDate(e.target.value)}
+        />
+        <Field
+          className="field-wide"
+          label="The story"
+          id="story"
+          multiline
+          rows={6}
+          value={story}
+          maxLength={5000}
+          onChange={(e) => setStory(e.target.value)}
+        />
+        <Button variant="primary" type="submit">
           Create press day
-        </button>
+        </Button>
       </form>
       <aside>
-        <p className="kicker">Your press days</p>
+        <Kicker tone="dim">Your press days</Kicker>
         {pressDays?.length === 0 && <p className="hint">None yet.</p>}
         <ul className="rows">
           {pressDays?.map((p) => (
@@ -108,9 +116,9 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
                   · {formatEditionDate(p.edition_date)} · {p.phase.code} {p.phase.name}
                 </span>
               </span>
-              <button type="button" className="pill pill-secondary" onClick={() => onOpen(p.id)}>
+              <Button variant="secondary" onClick={() => onOpen(p.id)}>
                 Open
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -137,7 +145,7 @@ function PublicAddress({ state }: { state: ConsoleState }) {
   const base = state.public_url ?? "";
   return (
     <>
-      <p className="kicker">Public address</p>
+      <Kicker tone="dim">Public address</Kicker>
       {state.public_url ? (
         <p className="public-link">{state.public_url}</p>
       ) : (
@@ -199,7 +207,7 @@ function Sharing({ round, onNext, onOwnerReplied }: SharingProps) {
   const piece = round.pieces.find((p) => p.id === round.piece);
   return (
     <>
-      <p className="kicker">Turn order · pass {round.pass}</p>
+      <Kicker tone="dim">Turn order · pass {round.pass}</Kicker>
       <ol className="order" aria-label="Turn order">
         {round.order.map((p) => (
           <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
@@ -214,17 +222,17 @@ function Sharing({ round, onNext, onOwnerReplied }: SharingProps) {
           {piece && <p className="piece">{piece.text}</p>}
           {round.chosen && !piece && <p className="hint">{round.speaker.name} passed</p>}
           {!round.chosen && <p className="hint">Choosing a note…</p>}
-          <button type="button" className="pill pill-primary" onClick={onNext}>
+          <Button variant="primary" onClick={onNext}>
             Next speaker
-          </button>
+          </Button>
         </div>
       ) : (
         <p role="status">Everyone has passed</p>
       )}
-      <button type="button" className="pill pill-secondary" onClick={onOwnerReplied}>
+      <Button variant="secondary" onClick={onOwnerReplied}>
         Owner replied
-      </button>
-      <p className="kicker">On the record</p>
+      </Button>
+      <Kicker tone="dim">On the record</Kicker>
       {round.pieces.length === 0 ? <p className="hint">Nothing shared yet.</p> : <Pieces pieces={round.pieces} />}
     </>
   );
@@ -318,8 +326,8 @@ export function PressDayConsole({ id }: { id: number }) {
       {alert}
       <div className="columns">
         <section>
-          <p className="kicker">Phase {state.phase.code}</p>
-          <h1 className="screen-title">{state.phase.name}</h1>
+          <Kicker>Phase {state.phase.code}</Kicker>
+          <Title>{state.phase.name}</Title>
           {state.phase.code === "02" && (
             <>
               <p className="label">Join code</p>
@@ -331,7 +339,7 @@ export function PressDayConsole({ id }: { id: number }) {
           {state.phase.code === "03" && (
             <div className="paper read-aloud" aria-label="Read aloud">
               <p>{headlineLine(state.edition_date)}</p>
-              <p className="failure-headline">{failureHeadline(state.decision_name)}</p>
+              <Headline name={state.decision_name} as="p" />
             </div>
           )}
           {writing && (
@@ -342,12 +350,12 @@ export function PressDayConsole({ id }: { id: number }) {
               {secondsLeft <= state.prompt_at_seconds_left && (
                 <div className="paper read-aloud" aria-label="Read aloud">
                   <p>
-                    <span className="chip chip-hold">Read the prompt aloud</span>
+                    <Chip level="hold">Read the prompt aloud</Chip>
                   </p>
                   <p>{WRITING_PROMPT}</p>
                 </div>
               )}
-              <p className="kicker">Notes written</p>
+              <Kicker tone="dim">Notes written</Kicker>
               <ul className="rows" aria-label="Notes written">
                 {state.contributors.map((c) => (
                   <li key={c.id}>
@@ -390,14 +398,13 @@ export function PressDayConsole({ id }: { id: number }) {
             />
           )}
           {following && (
-            <button
-              type="button"
-              className={roundOn ? "pill pill-secondary" : "pill pill-primary"}
+            <Button
+              variant={roundOn ? "secondary" : "primary"}
               disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen || !!notReady}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
               Advance to {following.code} {following.name}
-            </button>
+            </Button>
           )}
           {writingOpen && <p className="hint">Writing time isn't over</p>}
           {writing && ownerNeeded && <p className="hint">Mark the owner first</p>}
@@ -419,27 +426,27 @@ export function PressDayConsole({ id }: { id: number }) {
               Confidence sealed: {state.confidence_sealed} of {state.confidence_expected}
             </p>
           )}
-          <p className="kicker">Live checks</p>
+          <Kicker tone="dim">Live checks</Kicker>
           {noChecks && <p className="hint">None.</p>}
           <ul className="rows">
             {ownerNeeded && (
               <li>
                 <span>
-                  <span className="chip chip-needed">Needed</span> Mark the owner
+                  <Chip level="needed">Needed</Chip> Mark the owner
                 </span>
               </li>
             )}
             {notReady && (
               <li>
                 <span>
-                  <span className="chip chip-needed">Needed</span> L4 · Not ready to print: {notReady}
+                  <Chip level="needed">Needed</Chip> L4 · Not ready to print: {notReady}
                 </span>
               </li>
             )}
             {state.over_time && (
               <li>
                 <span>
-                  <span className="chip chip-note">Note</span> L3 · Over time: {state.over_time.phase.name} +
+                  <Chip level="note">Note</Chip> L3 · Over time: {state.over_time.phase.name} +
                   {state.over_time.minutes} min
                 </span>
               </li>
@@ -447,52 +454,46 @@ export function PressDayConsole({ id }: { id: number }) {
             {state.owner_replies.map((r) => (
               <li key={`reply-${r.id}`}>
                 <span>
-                  <span className={r.acknowledged ? "chip chip-ackd" : "chip chip-note"}>
-                    {r.acknowledged ? "Ack'd" : "Note"}
-                  </span>{" "}
+                  <Chip level={r.acknowledged ? "acked" : "note"} />{" "}
                   L2 · {r.speaker ? `Owner replied during ${r.speaker}'s turn` : "Owner replied between turns"} ·{" "}
                   {clockTime(r.at)}
                 </span>
                 {!r.acknowledged && (
-                  <button
-                    type="button"
-                    className="pill pill-secondary"
+                  <Button
+                    variant="secondary"
                     aria-label={`Acknowledge owner reply at ${clockTime(r.at)}`}
                     onClick={() => act(() => acknowledgeOwnerReply(id, r.id))}
                   >
                     Acknowledge
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
             {locked.map((c) => (
               <li key={`locked-${c.id}`}>
                 <span>
-                  <span className="chip chip-hold">Hold</span> Wrong rejoin codes for {c.name}
+                  <Chip level="hold">Hold</Chip> Wrong rejoin codes for {c.name}
                 </span>
               </li>
             ))}
             {late.map((c) => (
               <li key={c.id}>
                 <span>
-                  <span className={c.late_acknowledged ? "chip chip-ackd" : "chip chip-hold"}>
-                    {c.late_acknowledged ? "Ack'd" : "Hold"}
-                  </span>{" "}
+                  <Chip level={c.late_acknowledged ? "acked" : "hold"} />{" "}
                   L1 · {c.name} · Joined late
                 </span>
                 {!c.late_acknowledged && (
-                  <button
-                    type="button"
-                    className="pill pill-secondary"
+                  <Button
+                    variant="secondary"
                     onClick={() => act(() => acknowledgeLateJoin(id, c.id))}
                   >
                     Acknowledge
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
           </ul>
-          <p className="kicker">In the room</p>
+          <Kicker tone="dim">In the room</Kicker>
           <ul className="rows">
             {state.contributors.map((c) => (
               <li key={c.id}>
@@ -502,31 +503,28 @@ export function PressDayConsole({ id }: { id: number }) {
                 </span>
                 <span className="actions">
                   {ownerPhase && !c.owner && (
-                    <button
-                      type="button"
-                      className="pill pill-secondary"
+                    <Button
+                      variant="secondary"
                       aria-label={`Mark ${c.name} as the owner`}
                       onClick={() => act(() => markOwner(id, c.id))}
                     >
                       Mark owner
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
-                    className="pill pill-secondary"
+                  <Button
+                    variant="secondary"
                     aria-label={`New rejoin code for ${c.name}`}
                     onClick={() => newRejoinCode(c.id)}
                   >
                     New rejoin code
-                  </button>
-                  <button
-                    type="button"
-                    className="pill pill-secondary"
+                  </Button>
+                  <Button
+                    variant="secondary"
                     aria-label={`Remove ${c.name}`}
                     onClick={() => act(() => removeContributor(id, c.id))}
                   >
                     Remove
-                  </button>
+                  </Button>
                 </span>
               </li>
             ))}

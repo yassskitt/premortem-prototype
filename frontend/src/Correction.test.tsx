@@ -361,7 +361,7 @@ test("the console counts answers, never what, and prints the corrected edition",
   expect(answers).toHaveTextContent("Said everything?3 of 6");
   expect(answers).toHaveTextContent("The owner's callMade");
   const print = screen.getByRole("button", { name: "Print the corrected edition" });
-  expect(print).toHaveClass("pill-primary");
+  expect(print).toHaveClass("ae-btn-primary");
   fireEvent.click(print);
 
   const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));

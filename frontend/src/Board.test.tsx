@@ -54,7 +54,7 @@ test("the console shows the board as columns with already-said notes and Advance
     "Cy: Late hires",
   );
   const advance = screen.getByRole("button", { name: "Advance to 07 Choosing the lead" });
-  expect(screen.getAllByRole("button").filter((b) => b.classList.contains("pill-primary"))).toEqual([advance]);
+  expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([advance]);
   // A piece alone in its item can't be kept separate.
   expect(screen.queryByRole("button", { name: /Keep separate/ })).not.toBeInTheDocument();
 });

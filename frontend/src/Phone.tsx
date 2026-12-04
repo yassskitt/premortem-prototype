@@ -26,10 +26,10 @@ import {
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
-import { WRITING_PROMPT, failureHeadline, formatCountdown } from "./headline";
-import { Masthead } from "./Masthead";
+import { WRITING_PROMPT, formatCountdown } from "./headline";
 import { usePoll } from "./poll";
 import { PhoneVote } from "./Vote";
+import { Button, Field, Headline, Kicker, Masthead, Title } from "./ui";
 
 /** The code in a join link (/join/?code=...), or "". */
 function linkCode(): string {
@@ -57,36 +57,41 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
 
   return (
     <form onSubmit={onSubmit}>
-      <h1 className="screen-title">{title}</h1>
+      <Title>{title}</Title>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      <div className="field">
-        <label htmlFor="code">Join code</label>
-        <input id="code" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="name">Your name</label>
-        <input id="name" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
+      <Field
+        label="Join code"
+        id="code"
+        autoCapitalize="characters"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+      />
+      <Field
+        label="Your name"
+        id="name"
+        autoComplete="given-name"
+        maxLength={40}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
       {askRejoinCode && (
-        <div className="field">
-          <label htmlFor="rejoin-code">Rejoin code</label>
-          <input
-            id="rejoin-code"
-            autoCapitalize="characters"
-            autoComplete="off"
-            maxLength={6}
-            value={rejoinCode}
-            onChange={(e) => setRejoinCode(e.target.value)}
-          />
-        </div>
+        <Field
+          label="Rejoin code"
+          id="rejoin-code"
+          autoCapitalize="characters"
+          autoComplete="off"
+          maxLength={6}
+          value={rejoinCode}
+          onChange={(e) => setRejoinCode(e.target.value)}
+        />
       )}
-      <button type="submit" className="pill pill-primary">
+      <Button variant="primary" type="submit">
         Join
-      </button>
+      </Button>
     </form>
   );
 }
@@ -126,9 +131,9 @@ function Confidence({ decisionName, sealed, onSeal }: ConfidenceProps) {
         ))}
       </fieldset>
       <p className="hint">{PRIVACY}</p>
-      <button type="submit" className="pill pill-primary" disabled={choice === undefined}>
+      <Button variant="primary" type="submit" disabled={choice === undefined}>
         Seal my answer
-      </button>
+      </Button>
     </form>
   );
 }
@@ -140,12 +145,12 @@ function SaidEverything({ sealed, act }: { sealed: boolean; act: Act }) {
     <div className="paper">
       <p className="label">Said everything?</p>
       <p className="actions">
-        <button type="button" className="pill pill-secondary" onClick={() => void act(() => answerClosing({ said_everything: true }))}>
+        <Button variant="secondary" onClick={() => void act(() => answerClosing({ said_everything: true }))}>
           Yes
-        </button>
-        <button type="button" className="pill pill-secondary" onClick={() => void act(() => answerClosing({ said_everything: false }))}>
+        </Button>
+        <Button variant="secondary" onClick={() => void act(() => answerClosing({ said_everything: false }))}>
           Not quite
-        </button>
+        </Button>
       </p>
       <p className="hint">{PRIVACY}</p>
     </div>
@@ -160,9 +165,9 @@ function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
       <p className="label">Your call, as the owner</p>
       <p className="actions">
         {(Object.keys(CALLS) as OwnersCall[]).map((call) => (
-          <button key={call} type="button" className="pill pill-secondary" onClick={() => void act(() => makeCall(call))}>
+          <Button variant="secondary" key={call} onClick={() => void act(() => makeCall(call))}>
             {CALLS[call]}
-          </button>
+          </Button>
         ))}
       </p>
     </div>
@@ -176,7 +181,7 @@ function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; cl
   }
   return (
     <>
-      <h1 className="screen-title">Before the edition prints</h1>
+      <Title>Before the edition prints</Title>
       {closing.ask_confidence && (
         <Confidence
           decisionName={state.decision_name}
@@ -212,15 +217,20 @@ function NoteRow({ note, number, open, act }: NoteRowProps) {
             if (await act(() => editNote(note.id, draft))) setDraft(undefined);
           }}
         >
-          <label htmlFor={`note-${note.id}`}>Note {number}</label>
-          <textarea id={`note-${note.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Field
+            label={`Note ${number}`}
+            id={`note-${note.id}`}
+            multiline
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
           <div className="actions">
-            <button type="submit" className="pill pill-secondary" disabled={!open}>
+            <Button variant="secondary" type="submit" disabled={!open}>
               Save
-            </button>
-            <button type="button" className="pill pill-secondary" onClick={() => setDraft(undefined)}>
+            </Button>
+            <Button variant="secondary" onClick={() => setDraft(undefined)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       </li>
@@ -233,22 +243,20 @@ function NoteRow({ note, number, open, act }: NoteRowProps) {
       </span>
       {open && (
         <span className="actions">
-          <button
-            type="button"
-            className="pill pill-secondary"
+          <Button
+            variant="secondary"
             aria-label={`Edit note ${number}`}
             onClick={() => setDraft(note.text)}
           >
             Edit
-          </button>
-          <button
-            type="button"
-            className="pill pill-secondary"
+          </Button>
+          <Button
+            variant="secondary"
             aria-label={`Delete note ${number}`}
             onClick={() => void act(() => deleteNote(note.id))}
           >
             Delete
-          </button>
+          </Button>
         </span>
       )}
     </li>
@@ -268,13 +276,13 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
 
   return (
     <>
-      <p className="kicker">
+      <Kicker>
         Phase {state.phase.code} · {state.phase.name}
-      </p>
+      </Kicker>
       <p className="timer" aria-label="Time left">
         {formatCountdown(secondsLeft)}
       </p>
-      <h1 className="screen-title">Alone, in silence, write every reason it failed.</h1>
+      <Title>Alone, in silence, write every reason it failed.</Title>
       {open && secondsLeft <= state.prompt_at_seconds_left && <p className="prompt">{WRITING_PROMPT}</p>}
       <ol className="rows notes" aria-label="Your notes">
         {state.notes.map((note, i) => (
@@ -283,13 +291,19 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
       </ol>
       {!open && <p role="status">Writing time is over</p>}
       <form onSubmit={onAdd}>
-        <div className="field field-wide">
-          <label htmlFor="new-note">One reason</label>
-          <textarea id="new-note" value={text} disabled={!open} onChange={(e) => setText(e.target.value)} />
-        </div>
-        <button type="submit" className="pill pill-primary" disabled={!open}>
+        <Field
+          className="field-wide"
+          label="One reason"
+          id="new-note"
+          multiline
+          rows={4}
+          value={text}
+          disabled={!open}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <Button variant="primary" type="submit" disabled={!open}>
           Add note
-        </button>
+        </Button>
       </form>
       <DeletedAfterSharing />
     </>
@@ -324,14 +338,14 @@ function AlreadySaidPicker({ note, number, pieces, act }: { note: Note; number: 
             </option>
           ))}
         </select>
-        <button
+        <Button
+          variant="secondary"
           type="submit"
-          className="pill pill-secondary"
+          
           aria-label={`Mark note ${number} already said`}
-          disabled={!piece}
-        >
+          disabled={!piece}>
           Already said
-        </button>
+        </Button>
       </form>
     </li>
   );
@@ -351,27 +365,26 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   if (myTurn && !round.chosen) {
     return (
       <>
-        <h1 className="screen-title">Your turn: pick one note to share</h1>
+        <Title>Your turn: pick one note to share</Title>
         <ol className="rows notes" aria-label="Your notes">
           {available.map(({ note, number }) => (
             <li key={note.id}>
               <span>
                 <span className="note-number">{number}.</span> {note.text}
               </span>
-              <button
-                type="button"
-                className="pill pill-primary"
+              <Button
+                variant="primary"
                 aria-label={`Share note ${number}`}
                 onClick={() => void act(() => shareNote(round.turn, note.id))}
               >
                 Share
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
-        <button type="button" className="pill pill-secondary" onClick={() => void act(() => passTurn(round.turn))}>
+        <Button variant="secondary" onClick={() => void act(() => passTurn(round.turn))}>
           Pass
-        </button>
+        </Button>
         <DeletedAfterSharing />
       </>
     );
@@ -381,11 +394,11 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   return (
     <>
       {myTurn ? (
-        <h1 className="screen-title">{shared ? "You shared" : "You passed"}</h1>
+        <Title>{shared ? "You shared" : "You passed"}</Title>
       ) : round.speaker ? (
-        <h1 className="screen-title">Now: {round.speaker.name}</h1>
+        <Title>Now: {round.speaker.name}</Title>
       ) : (
-        <h1 className="screen-title">Everyone has passed</h1>
+        <Title>Everyone has passed</Title>
       )}
       {shared && <p className="piece">{shared.text}</p>}
       <ol className="order" aria-label="Turn order">
@@ -399,7 +412,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
       {state.owner && <p className="hint">You go last</p>}
       {!myTurn && available.length > 0 && othersPieces.length > 0 && (
         <>
-          <p className="kicker">Already said by someone else?</p>
+          <Kicker tone="dim">Already said by someone else?</Kicker>
           <ol className="rows notes" aria-label="Mark already said">
             {available.map(({ note, number }) => (
               <AlreadySaidPicker key={note.id} note={note} number={number} pieces={othersPieces} act={act} />
@@ -409,7 +422,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
       )}
       {marked.length > 0 && (
         <>
-          <p className="kicker">Already said</p>
+          <Kicker tone="dim">Already said</Kicker>
           <ol className="rows notes" aria-label="Already said">
             {marked.map(({ note, number }) => (
               <li key={note.id}>
@@ -418,14 +431,13 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
                   <span className="hint"> · in {pieceOf(note.already_said)?.speaker}'s piece</span>
                 </span>
                 {!myTurn && (
-                  <button
-                    type="button"
-                    className="pill pill-secondary"
+                  <Button
+                    variant="secondary"
                     aria-label={`Undo already said, note ${number}`}
                     onClick={() => void act(() => undoAlreadySaid(note.id))}
                   >
                     Undo
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -451,13 +463,19 @@ function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
       <p className="label">The facilitator asks about your piece:</p>
       <p className="piece">{question.piece}</p>
       <p>{question.text}</p>
-      <div className="field field-wide">
-        <label htmlFor="answer">Your answer</label>
-        <textarea id="answer" maxLength={280} value={text} onChange={(e) => setText(e.target.value)} />
-      </div>
-      <button type="submit" className="pill pill-primary">
+      <Field
+        className="field-wide"
+        label="Your answer"
+        id="answer"
+        multiline
+        rows={4}
+        maxLength={280}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <Button variant="primary" type="submit">
         Send answer
-      </button>
+      </Button>
     </form>
   );
 }
@@ -515,9 +533,9 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   const footer = (
     <>
       <p className="hint rejoin-code">Rejoin code: {state.rejoin_code}</p>
-      <button type="button" className="pill pill-secondary" onClick={onJoinAnother}>
+      <Button variant="secondary" onClick={onJoinAnother}>
         Join a different press day
-      </button>
+      </Button>
     </>
   );
   const alert = error && (
@@ -529,8 +547,8 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <p className="kicker">{state.decision_name}</p>
-        <h1 className="screen-title">You're in, {state.name}</h1>
+        <Kicker>{state.decision_name}</Kicker>
+        <Title>You're in, {state.name}</Title>
         <p className="story">{state.story}</p>
         {alert}
         <Confidence
@@ -547,7 +565,7 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <h1 className="failure-headline">{failureHeadline(state.decision_name)}</h1>
+        <Headline name={state.decision_name} />
         <p className="hint">Listen to the facilitator</p>
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
@@ -569,9 +587,9 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <p className="kicker">
+        <Kicker>
           Phase {state.phase.code} · {state.phase.name}
-        </p>
+        </Kicker>
         {alert}
         <OnTheRecord state={state} act={act} />
         <p className="signed-in">Joined as {state.name}</p>
@@ -583,9 +601,9 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <p className="kicker">
+        <Kicker>
           Phase {state.phase.code} · {state.phase.name}
-        </p>
+        </Kicker>
         {alert}
         {state.question ? (
           // Keyed, so the next question starts with an empty answer.
@@ -602,9 +620,9 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <p className="kicker">
+        <Kicker>
           Phase {state.phase.code} · {state.phase.name}
-        </p>
+        </Kicker>
         {alert}
         <PhoneVote vote={state.vote} onVote={(votes) => act(() => castVotes(votes))} />
         <p className="signed-in">Joined as {state.name}</p>
@@ -616,10 +634,10 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <p className="kicker">
+        <Kicker>
           Phase {state.phase.code} · {state.phase.name}
-        </p>
-        <p className="kicker">Follow along</p>
+        </Kicker>
+        <Kicker tone="dim">Follow along</Kicker>
         <WorkingItem correction={state.correction} />
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
@@ -630,9 +648,9 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     return (
       <>
         {lostConnection}
-        <p className="kicker">
+        <Kicker>
           Phase {state.phase.code} · {state.phase.name}
-        </p>
+        </Kicker>
         {alert}
         <ClosingQuestions state={state} closing={state.closing} act={act} />
         <p className="signed-in">Joined as {state.name}</p>
@@ -643,8 +661,8 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   return (
     <>
       {lostConnection}
-      <p className="kicker">Phase {state.phase.code}</p>
-      <h1 className="screen-title">{state.phase.name}</h1>
+      <Kicker>Phase {state.phase.code}</Kicker>
+      <Title>{state.phase.name}</Title>
       {/* A refusal that came as the phase moved on, such as an answer after the board was fixed. */}
       {alert}
       <p className="signed-in">Joined as {state.name}</p>

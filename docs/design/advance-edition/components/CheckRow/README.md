@@ -1,0 +1,3 @@
+# CheckRow
+
+One readiness or live check. Open rows (Needed, Hold) sit in a paper box so they stand out; acknowledged, Note and clear rows sit on a row rule. Each row: chip, the check in bold, a dim hint, an optional action (`fix` button "Add it" for Needed, `secondary` "Go ahead anyway" for Hold), and the check's id (D5, C3, L4). A list of rows ends with the step's button and a line in Fraunces italic saying what's left ("Add 1 needed item and acknowledge 1 hold to continue."). The list is titled "Before we go to print". In a session it is "Not ready to print" until every top item is complete (L4).

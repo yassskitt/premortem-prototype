@@ -58,7 +58,7 @@ test("signed out, the page shows only the sign-in form", async () => {
   expect(screen.getByLabelText("Username")).toBeInTheDocument();
   expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
   expect(screen.getAllByRole("button")).toHaveLength(1);
-  expect(container.querySelectorAll(".pill-primary")).toHaveLength(1);
+  expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
   expect(calls.some((c) => c.url.startsWith("/api/press-days/"))).toBe(false);
 });
 

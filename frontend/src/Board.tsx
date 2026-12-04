@@ -7,6 +7,7 @@ import type {
   ConsoleBoardPiece,
   ScreenPiece,
 } from "./api";
+import { Button, Field } from "./ui";
 
 /** The console's actions on the board; each sends the board's version where it needs one. */
 export interface BoardActions {
@@ -43,20 +44,21 @@ function AskForm({ piece, actions, onDone }: { piece: ConsoleBoardPiece; actions
 
   return (
     <form className="note-edit" onSubmit={onSubmit}>
-      <label htmlFor={`question-${piece.id}`}>Ask {piece.speaker} about this piece</label>
-      <textarea
+      <Field
+        label={`Ask ${piece.speaker} about this piece`}
         id={`question-${piece.id}`}
+        multiline
         maxLength={200}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       <span className="actions">
-        <button type="submit" className="pill pill-secondary">
+        <Button variant="secondary" type="submit">
           Send question
-        </button>
-        <button type="button" className="pill pill-secondary" onClick={onDone}>
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </span>
     </form>
   );
@@ -99,44 +101,41 @@ function ConsolePieceRow({
       ) : (
         <span className="actions">
           {grouped && (
-            <button
-              type="button"
-              className="pill pill-secondary"
+            <Button
+              variant="secondary"
               aria-label={`Keep separate: ${piece.text}`}
               onClick={() => void actions.keepSeparate(piece.id)}
             >
               Keep separate
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="pill pill-secondary"
+          <Button
+            variant="secondary"
             aria-label={`Ask about: ${piece.text}`}
             onClick={() => setAsking(true)}
           >
             Ask
-          </button>
+          </Button>
         </span>
       )}
     </li>
   );
 }
 
-function Title({ item, actions }: { item: BoardItem<ConsoleBoardPiece>; actions: BoardActions }) {
+function ItemTitle({ item, actions }: { item: BoardItem<ConsoleBoardPiece>; actions: BoardActions }) {
   const [draft, setDraft] = useState<string>();
 
   if (draft === undefined) {
     return (
       <div className="item-heading">
         <h2 className="item-title">{item.title}</h2>
-        <button
-          type="button"
-          className="pill pill-secondary"
+        <Button
+          variant="secondary"
           aria-label={`Retitle ${item.title}`}
           onClick={() => setDraft(item.title)}
         >
           Retitle
-        </button>
+        </Button>
       </div>
     );
   }
@@ -148,15 +147,20 @@ function Title({ item, actions }: { item: BoardItem<ConsoleBoardPiece>; actions:
         if (await actions.retitle(item.id, draft)) setDraft(undefined);
       }}
     >
-      <label htmlFor={`title-${item.id}`}>Title</label>
-      <input id={`title-${item.id}`} maxLength={120} value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <Field
+        label="Title"
+        id={`title-${item.id}`}
+        maxLength={120}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
       <span className="actions">
-        <button type="submit" className="pill pill-secondary">
+        <Button variant="secondary" type="submit">
           Save title
-        </button>
-        <button type="button" className="pill pill-secondary" onClick={() => setDraft(undefined)}>
+        </Button>
+        <Button variant="secondary" onClick={() => setDraft(undefined)}>
           Cancel
-        </button>
+        </Button>
       </span>
     </form>
   );
@@ -179,16 +183,15 @@ export function ConsoleBoard({ board, actions }: { board: Board<ConsoleBoardPiec
   return (
     <>
       <p className="actions">
-        <button
-          type="button"
-          className="pill pill-secondary"
+        <Button
+          variant="secondary"
           disabled={chosen.length < 2}
           onClick={async () => {
             if (await actions.merge(chosen)) setSelected([]);
           }}
         >
           Merge selected
-        </button>
+        </Button>
       </p>
       <ol className="board" aria-label="Board">
         {board.items.map((item) => (
@@ -202,7 +205,7 @@ export function ConsoleBoard({ board, actions }: { board: Board<ConsoleBoardPiec
               />
               Select
             </label>
-            <Title item={item} actions={actions} />
+            <ItemTitle item={item} actions={actions} />
             <ol className="rows" aria-label={`Pieces: ${item.title}`}>
               {item.pieces.map((p) => (
                 <ConsolePieceRow key={p.id} piece={p} grouped={item.pieces.length > 1} actions={actions} />

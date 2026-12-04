@@ -305,7 +305,7 @@ test("in 03 the phone shows the headline, then asks the room to listen", async (
   render(<Phone />);
 
   const headline = await screen.findByRole("heading", { name: "Launch in April fails" });
-  expect(headline).toHaveClass("failure-headline");
+  expect(headline).toHaveClass("ae-headline-text");
   expect(screen.getByText("Listen to the facilitator")).toBeInTheDocument();
 });
 
