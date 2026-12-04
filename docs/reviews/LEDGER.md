@@ -1,6 +1,6 @@
 # Review Ledger: agent-ready-starter
 
-Last reviewed: 2026-12-03 (guardrails, `make pr` and auto-merge verified on live pull requests)
+Last reviewed: 2026-12-04 (blocking paths verified on live pull requests)
 Stage: Demo. No real users, no persistent personal data. Deployed only to local Podman environments on 127.0.0.1.
 Next milestone: Public release as a reference repo.
 
@@ -8,7 +8,7 @@ Next milestone: Public release as a reference repo.
 - (none)
 
 ## Open: Before public release
-- [ ] **Verify the blocking paths on a live PR**: the passing path is verified (see Closed). Still unconfirmed: a failing `check` blocks merging; the current `make pr` leaves auto-merge off when a required check is missing (seen live only with the script before #7, and since then only in the stub tests described in PR #7); a Fix now finding from `claude-review.yml` blocks auto-merge; a review that returns no result fails the check; the `@claude` workflow (`claude.yml`) responds to a mention. *(raised at creation; narrowed 2026-12-03)*
+- [ ] **Verify what's left of the loop on a live PR**: the passing path and the two main blocking paths are verified (see Closed). Still unconfirmed: the current `make pr` leaves auto-merge off when a required check is missing (seen live only with the script before #7, and since then only in the stub tests described in PR #7); a review that returns no result fails the check (the gate's handling of empty, `{}`, invalid and non-numeric results was tested locally, but not live, because producing it means breaking the secret or the workflow); the `@claude` workflow (`claude.yml`) responds to a mention. *(raised at creation; narrowed 2026-12-04)*
 
 ## Deferred: trigger stated
 - [ ] **Authentication and per-user data**: trigger: before storing anything that belongs to a person. The API has no accounts. *(raised at creation)*
@@ -31,7 +31,9 @@ Next milestone: Public release as a reference repo.
 - **Verify `guardrails` on a live PR**: closed 2026-12-03, on two draft test PRs, one adding a file under `.claude/` and a control adding one under `docs/`. All six scenarios behaved as designed: the guarded PR failed and named the file; the control passed with no label; adding `guardrails-approved` passed; a new push removed the label and failed; re-adding passed; adding an unrelated label removed the approval and failed. This settled the two open questions: `pull-requests: write` is enough to remove a label, and the `pull_request_target` check attaches to the PR's latest commit and shows as required. It needed one setup step, an Actions policy allowing `pull_request_target` (see Deferred).
 - **`make pr` and auto-merge on a live PR**: closed 2026-12-03 with PR #7. With `main` protected only by rulesets, `make pr` first reported none of the three checks as required and left auto-merge off, which is the safe direction. After the fix in #7 it read the rulesets, turned on auto-merge by itself, and the PR merged only after `check`, `review` and `guardrails` had all passed. That also shows a clean CI review lets a PR through.
 - **A ruleset bypass can turn auto-merge into an immediate merge**: closed 2026-12-03. Ruleset `28703758` on `main` has `enforcement: active` and `bypass_actors: []`, read from the API, so nobody can bypass `check`, `review` or `guardrails` while that holds. An admin can still edit or disable the ruleset. Reopen if anyone is added to a bypass list on `main`, the ruleset's enforcement changes, or a PR merges before its checks complete.
-- **Run `ci.yml` on GitHub**: closed 2026-12-03. The person confirmed `check` passed on pull requests #1–#3. That shows it runs; whether a failing `check` blocks a merge is still open above.
+- **A failing `check` or a Fix now review blocks merging**: closed 2026-12-04, on two test PRs opened without auto-merge and closed unmerged. One added a test that always fails: `check` failed and GitHub reported the PR as `BLOCKED`. The other added `@csrf_exempt` to `PATCH /api/tasks/<id>/`, which every test still passed: `review` failed and the PR was `BLOCKED`, and its review comment named the CSRF exemption as a Fix now finding (confirmed by the person). Not tested live with auto-merge on: inferred that it would not have merged either, because auto-merge waits on the same required checks.
+- **The CSRF test didn't cover `PATCH`**: closed 2026-12-04. Found by the blocking test above, where `@csrf_exempt` on `PATCH` passed every test. `test_updates_require_a_csrf_token` now fails if `PATCH` accepts a write without a token.
+- **Run `ci.yml` on GitHub**: closed 2026-12-03. The person confirmed `check` passed on pull requests #1–#3. That shows it runs; that a failing `check` blocks a merge was verified separately (see above).
 - **verify-deploy clones the real repo's tags**: closed 2026-12-03 in review, before merge. The clone uses `--no-tags`, so its scenario tags can't collide with real releases.
 
 ## Not applicable: do not re-raise

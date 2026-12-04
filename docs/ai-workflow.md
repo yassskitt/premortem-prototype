@@ -24,7 +24,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | Write a spec for non-trivial features, fact-checked before approval | Advisory | `/spec` skill |
 | Build to the spec, record departures | Advisory | `/build` skill, `docs/rubric.md`, the spec's Deviations |
 | Review the diff, don't re-raise closed findings | Advisory | `/review` skill and the ledger |
-| Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_writes_require_a_csrf_token` fails if CSRF is disabled |
+| Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_writes_require_a_csrf_token` (POST) and `test_updates_require_a_csrf_token` (PATCH) fail if CSRF is disabled |
 | Promote to production and tag a release | Human only | `make promote` waits for a typed `y`; the container has no Podman or GitHub credentials, so the agent can't run it |
 
 If you keep adding emphasis to an advisory line and the agent still misses it, promote it to an enforced rule. If an enforced rule is only a preference, demote it.
