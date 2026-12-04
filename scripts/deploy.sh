@@ -265,16 +265,36 @@ tunnel_failed() {
   die "$*"
 }
 
-# Wait for the new address to answer, then run the real test. The first lookup comes only once the
-# tunnel is connected: a lookup made before Cloudflare has the name can be cached as "no such host".
+# Wait until Cloudflare's own resolver has the new name, asking it directly so this machine's
+# resolver never sees the name before it exists: macOS and many routers cache "no such host" for
+# far longer than the wait. Without dig, the smoke loop below is the only wait.
+wait_for_public_dns() {
+  local host="$1"
+  command -v dig >/dev/null || return 0
+  for _ in $(seq "$PUBLIC_WAIT_SECONDS"); do
+    # Only an address counts: on a timeout dig +short prints its error on stdout.
+    dig +short +time=2 +tries=1 @1.1.1.1 "$host" A 2>/dev/null | grep -Eq '^[0-9.]+$' && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# Wait for the new address to answer, then run the real test. The first lookup comes only once
+# Cloudflare's resolver has the name: a lookup made earlier can be cached as "no such host".
+# The real test's output is left in SMOKE_OUTPUT, so a failure can be told apart.
+SMOKE_OUTPUT=""
 smoke_public() {
-  local url="$1" mode=()
+  local url="$1" mode=() status=0
   [ "$2" = production ] && mode=(--read-only)
+  wait_for_public_dns "${url#https://}" \
+    || echo "deploy: ${url#https://} still isn't in Cloudflare's DNS; trying anyway" >&2
   for _ in $(seq "$PUBLIC_WAIT_SECONDS"); do
     python3 scripts/smoke.py "$url" --public --read-only >/dev/null 2>&1 && break
     sleep 1
   done
-  python3 scripts/smoke.py "$url" --public ${mode[@]+"${mode[@]}"}
+  SMOKE_OUTPUT="$(python3 scripts/smoke.py "$url" --public ${mode[@]+"${mode[@]}"} 2>&1)" || status=$?
+  if [ "$status" -eq 0 ]; then echo "$SMOKE_OUTPUT"; else echo "$SMOKE_OUTPUT" >&2; fi
+  return "$status"
 }
 
 cmd_tunnel() {
@@ -301,6 +321,20 @@ cmd_tunnel() {
     "no tunnel connected after $TUNNEL_WAIT_SECONDS seconds; can this machine reach Cloudflare?"
   echo "tunnel for $env: https://$host (checking it answers; a new address can take a minute)"
   if ! smoke_public "https://$host" "$env"; then
+    # When nothing answered at all, nothing the app refuses was shown to be reachable, so the
+    # tunnel stays: a new one gets a new address, and Cloudflare answers 429 to quick tunnels made
+    # in quick succession. Any answer that failed a check (sign-in not blocked, say) removes it.
+    case "$SMOKE_OUTPUT" in
+      *"failed at health: GET /healthz failed:"*)
+        local read_only=""
+        [ "$env" = production ] && read_only=" --read-only"
+        die "this machine couldn't reach https://$host, so the tunnel is still running.
+  If it says \"nodename nor servname\", this machine cached the name as missing: flush it
+  (macOS: sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder), then check it with
+  python3 scripts/smoke.py https://$host --public$read_only
+  Remove it with make tunnel-stop ENV=$env"
+        ;;
+    esac
     podman rm -f "$name-tunnel" >/dev/null
     die "the public smoke test failed, so the tunnel was stopped"
   fi
