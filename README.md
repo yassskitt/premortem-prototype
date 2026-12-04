@@ -12,7 +12,7 @@ The app is deliberately small: the skeleton of a facilitated pre-mortem, where a
 | Build | The agent builds on a branch against the checklist and records any departure from the spec | `/build` skill, [`docs/rubric.md`](docs/rubric.md) |
 | Check | `make check` runs lint, typecheck and tests for both halves | Stop hook blocks "done" while it fails; CI runs the same command |
 | Guardrails | The agent can't edit its own rules, CI workflows, `.env` files or applied migrations | `PreToolUse` hook and deny rules locally; on GitHub, `guardrails.yml` holds any PR touching them until **a person approves** |
-| Review | A reviewer that didn't write the code reports every finding as fix now, ledger or dismiss | `/review` skill locally; `claude-review.yml` on every PR, failing on any fix now |
+| Review | A reviewer that didn't write the code reports every finding as fix now, ledger or dismiss | `/review` skill locally; `claude-review.yml` on every PR, failing on any fix now; `make ci-review` hands a failed CI review back to the agent |
 | Merge | The PR merges itself once CI and the review pass | `make pr`, auto-merge, required status checks |
 | Deploy | Staging gets any committed build, usually the merged one; production gets the same image, and only from `main` | `make deploy-staging`, then `make promote`, which **a person confirms** |
 
@@ -79,4 +79,4 @@ Containerfile   Image for running Claude Code in Podman
 
 ## What hasn't been verified
 
-Not yet confirmed: that the `@claude` workflow (`claude.yml`) runs as intended, that a review returning no result fails (tested locally only), and that `make pr` leaves auto-merge off when a required check is missing (seen live only before the rulesets fix). `make verify-deploy` passes; what it doesn't cover is listed in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
+Not yet confirmed: that the `@claude` workflow (`claude.yml`) runs as intended, that a review returning no result fails (tested locally only), that `make pr` leaves auto-merge off when a required check is missing (seen live only before the rulesets fix), that `make ci-review` saves a failed review, and that the CI review leaves findings the branch already settled closed. `make verify-deploy` passes; what it doesn't cover is listed in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
