@@ -21,6 +21,9 @@ Agreed by the brief's author on Dec 4, 2026.
 | Who is expected in the room? | No list. Anyone with the join code gets in and the facilitator can remove people; the room count is "n here", not "n of 6", and there is no admit step. |
 | When do the story, the decision's name and the edition date lock? | At creation. The facilitator enters them on press day, which departs from the brief (fixed before press day); approved. |
 | Can the facilitator go back a phase? | No. Phases only advance. |
+| If the tunnel restarts mid-session? | The room rejoins at the new address, in the same phase with everything it had entered; the session isn't restarted. |
+| Is a note marked "already said" kept? | Yes. It counts as shared and stays on the record with the piece it matches. |
+| A unanimous or end-of-scale total? | Shown as it is. |
 | Phase timings: fixed or set by the facilitator? | Fixed defaults from the brief's phase table. Facilitator-set timings can come later. |
 | Remove the Tasks demo first? | No. Slice 1 replaces it. Tasks underpins the CSRF tests, `backend/config/test_deploy.py`, `scripts/smoke.py` (and with it every deploy and `make verify-deploy`), the whole frontend and the API contract in `docs/architecture.md`. It goes when slice 1's endpoints can take over each of these. |
 
@@ -65,7 +68,6 @@ Nothing here is decided. **Open** items are questions the spec asks. **Proposed*
 - **Open: what the public address exposes.** Contributors and the shared screen have no accounts, so anyone with the address can try join codes, and the facilitator's sign-in can be guessed at. The read-only link shows the story, the pieces shared on the record, the votes and the room totals, and during 02 the join code itself, so the link works as an invitation. The spec says what a stranger with the address can do, and whether the facilitator's admit and remove is the only gate.
 - **Ledger: the stage line.** The ledger says the app is deployed only to local Podman environments on 127.0.0.1. That stays true, but the tunnel makes the app reachable from the internet, so the spec updates the line to say so.
 - **Open: the deploy pipeline.** Where `cloudflared` runs (on the host or in a container beside the app), which environments get a tunnel, a smoke test through the tunnel's address, and the `make verify-deploy` scenarios that cover it.
-- **Open: the tunnel restarts mid-session.** A new tunnel means a new address: every phone and the shared screen lose the session, and a rejoin token kept on a phone belongs to the old address. The spec says how the room gets back in, or accepts restarting the session.
 
 **Slice 3**
 
@@ -73,12 +75,11 @@ Nothing here is decided. **Open** items are questions the spec asks. **Proposed*
 
 **Slice 4**
 
-- **Open: "already said".** Whether a note marked "already said" counts as shared (kept) or unshared (deleted).
 - **Proposed, departs from the brief: L2, owner replying.** The tool can't hear the room, so the facilitator records that the owner replied and the tool logs it as a Note. The brief's nudge to the facilitator becomes the facilitator's own action. The brief's author approves the change or names another way.
 
 **Slice 7**
 
-- **Open: totals that reveal individuals.** Three ways a total can show one person's answer. A late joiner has no opening confidence, so opening and closing totals over different people can be subtracted. Showing two closing totals lets one be subtracted from the other. And a unanimous or end-of-scale total, such as "Said everything? 4 of 4", reveals every answer. Proposed starting point: one closing total, over people who answered both, shown only when four or more did. What to show when a total is unanimous or at the end of the scale is the brief author's call.
+- **Open: totals that reveal individuals.** Three ways a total can show one person's answer. A late joiner has no opening confidence, so opening and closing totals over different people can be subtracted. Showing two closing totals lets one be subtracted from the other. And a unanimous or end-of-scale total, such as "Said everything? 4 of 4", reveals every answer. Proposed starting point: one closing total, over people who answered both, shown only when four or more did. A unanimous or end-of-scale total is shown as it is (decided above).
 
 **Slice 8**
 
