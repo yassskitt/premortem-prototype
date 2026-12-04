@@ -7,12 +7,16 @@ import {
   type PhonePiece,
   type PhoneQuestion,
   type PhoneState,
+  type OwnersCall,
+  type PhoneClosing,
   addNote,
+  answerClosing,
   answerQuestion,
   castVotes,
   deleteNote,
   editNote,
   join,
+  makeCall,
   markAlreadySaid,
   passTurn,
   phoneState,
@@ -21,6 +25,7 @@ import {
   shareNote,
   undoAlreadySaid,
 } from "./api";
+import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
 import { WRITING_PROMPT, failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
@@ -88,10 +93,17 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
 
 type Act = (action: () => Promise<PhoneState>) => Promise<boolean>;
 
-function Confidence({ state, act }: { state: JoinedPhoneState; act: Act }) {
+interface ConfidenceProps {
+  decisionName: string;
+  sealed: boolean;
+  onSeal: (confidence: number) => Promise<boolean>;
+}
+
+/** The private confidence question, asked at the start and again at the close. */
+function Confidence({ decisionName, sealed, onSeal }: ConfidenceProps) {
   const [choice, setChoice] = useState<number>();
 
-  if (state.confidence_sealed) {
+  if (sealed) {
     return <p className="paper">Sealed</p>;
   }
   return (
@@ -99,11 +111,11 @@ function Confidence({ state, act }: { state: JoinedPhoneState; act: Act }) {
       className="paper"
       onSubmit={(event) => {
         event.preventDefault();
-        if (choice !== undefined) void act(() => sealConfidence(choice));
+        if (choice !== undefined) void onSeal(choice);
       }}
     >
       <fieldset className="scale">
-        <legend>How confident are you that {state.decision_name} will succeed?</legend>
+        <legend>How confident are you that {decisionName} will succeed?</legend>
         {[1, 2, 3, 4, 5].map((n) => (
           <label key={n}>
             <input type="radio" name="confidence" value={n} checked={choice === n} onChange={() => setChoice(n)} />
@@ -113,11 +125,68 @@ function Confidence({ state, act }: { state: JoinedPhoneState; act: Act }) {
           </label>
         ))}
       </fieldset>
-      <p className="hint">Nobody sees your number. The room sees only the total.</p>
+      <p className="hint">{PRIVACY}</p>
       <button type="submit" className="pill pill-primary" disabled={choice === undefined}>
         Seal my answer
       </button>
     </form>
+  );
+}
+
+/** "Said everything?", sealed once answered. */
+function SaidEverything({ sealed, act }: { sealed: boolean; act: Act }) {
+  if (sealed) return <p className="paper">Sealed</p>;
+  return (
+    <div className="paper">
+      <p className="label">Said everything?</p>
+      <p className="actions">
+        <button type="button" className="pill pill-secondary" onClick={() => void act(() => answerClosing({ said_everything: true }))}>
+          Yes
+        </button>
+        <button type="button" className="pill pill-secondary" onClick={() => void act(() => answerClosing({ said_everything: false }))}>
+          Not quite
+        </button>
+      </p>
+      <p className="hint">{PRIVACY}</p>
+    </div>
+  );
+}
+
+/** The owner's call, made once. */
+function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
+  if (made) return <p className="paper">Your call is in</p>;
+  return (
+    <div className="paper">
+      <p className="label">Your call, as the owner</p>
+      <p className="actions">
+        {(Object.keys(CALLS) as OwnersCall[]).map((call) => (
+          <button key={call} type="button" className="pill pill-secondary" onClick={() => void act(() => makeCall(call))}>
+            {CALLS[call]}
+          </button>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+/** Corrected edition (10): the closing questions until the edition prints, then the edition. */
+function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; closing: PhoneClosing; act: Act }) {
+  if (closing.printed) {
+    return <Edition decisionName={state.decision_name} closing={closing} items={state.correction?.items ?? []} />;
+  }
+  return (
+    <>
+      <h1 className="screen-title">Before the edition prints</h1>
+      {closing.ask_confidence && (
+        <Confidence
+          decisionName={state.decision_name}
+          sealed={closing.confidence_sealed}
+          onSeal={(confidence) => act(() => answerClosing({ confidence }))}
+        />
+      )}
+      <SaidEverything sealed={closing.said_sealed} act={act} />
+      {closing.call_made !== null && <OwnersCallForm made={closing.call_made} act={act} />}
+    </>
   );
 }
 
@@ -464,7 +533,11 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         <h1 className="screen-title">You're in, {state.name}</h1>
         <p className="story">{state.story}</p>
         {alert}
-        <Confidence state={state} act={act} />
+        <Confidence
+          decisionName={state.decision_name}
+          sealed={state.confidence_sealed}
+          onSeal={(confidence) => act(() => sealConfidence(confidence))}
+        />
         <p className="hint">Waiting for the facilitator.</p>
         {footer}
       </>
@@ -534,6 +607,34 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         </p>
         {alert}
         <PhoneVote vote={state.vote} onVote={(votes) => act(() => castVotes(votes))} />
+        <p className="signed-in">Joined as {state.name}</p>
+        {footer}
+      </>
+    );
+  }
+  if (state.phase.code === "08" && state.correction) {
+    return (
+      <>
+        {lostConnection}
+        <p className="kicker">
+          Phase {state.phase.code} · {state.phase.name}
+        </p>
+        <p className="kicker">Follow along</p>
+        <WorkingItem correction={state.correction} />
+        <p className="signed-in">Joined as {state.name}</p>
+        {footer}
+      </>
+    );
+  }
+  if (state.phase.code === "10" && state.closing) {
+    return (
+      <>
+        {lostConnection}
+        <p className="kicker">
+          Phase {state.phase.code} · {state.phase.name}
+        </p>
+        {alert}
+        <ClosingQuestions state={state} closing={state.closing} act={act} />
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
       </>

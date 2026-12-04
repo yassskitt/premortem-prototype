@@ -596,3 +596,55 @@ body {
 .counter button {
   min-width: 44px;
 }
+
+/* The correction (08) and the corrected edition (10). */
+.correction-item {
+  margin-bottom: 24px;
+}
+
+.fixes {
+  margin: 0 0 24px;
+}
+
+.fixes div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule2);
+}
+
+.fixes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-screen .fixes dd {
+  font-size: 28px;
+}
+
+.revised-headline {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font: 900 56px/1 var(--serif);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.page-screen .revised-headline {
+  font-size: 112px;
+}
+
+.failure-headline.struck {
+  font-size: 32px;
+}
+
+.page-screen .failure-headline.struck {
+  font-size: 56px;
+}
+
+.call {
+  margin: 0 0 24px;
+  font: 600 24px/1.3 var(--serif);
+}
+
+.edition-item {
+  margin-bottom: 16px;
+}

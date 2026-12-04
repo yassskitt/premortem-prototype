@@ -86,6 +86,15 @@ class PressDay(models.Model):
     # The board item ids the correction works on, the lead first; null until settled, which is at
     # the reveal, or at the tie-break when a tie decides them.
     top_items = models.JSONField(null=True, blank=True)
+    # The correction (08). The top item the screen and phones show; the lead when unset.
+    working_item = models.ForeignKey(
+        "BoardItem", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # Corrected edition (10). The owner's call stands if the owner is removed after making it.
+    owners_call = models.CharField(max_length=7, blank=True)
+    printed = models.BooleanField(default=False)
+    # The room totals, computed once at print; a total over too few people is null.
+    totals = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -109,6 +118,10 @@ class Contributor(models.Model):
     code_from_migration = models.BooleanField(default=False)
     # Private: only this contributor's own phone learns even whether it is set.
     confidence = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Private, like confidence: asked in 10 only of those who answered confidence in 02.
+    closing_confidence = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Private: "Said everything?", Yes or "Not quite".
+    said_everything = models.BooleanField(null=True, blank=True)
     # Notes deleted unshared at the end of the sharing round; only the count is kept.
     deleted_notes = models.PositiveSmallIntegerField(default=0)
     joined_at = models.DateTimeField(auto_now_add=True)
@@ -146,6 +159,15 @@ class BoardItem(models.Model):
 
     press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="board_items")
     title = models.CharField(max_length=120)
+    # The correction (08), for a top item: its fix, its owner and its sign to watch.
+    fix = models.CharField(max_length=280, blank=True)
+    sign = models.CharField(max_length=280, blank=True)
+    # Kept by name, so an owner removed later still owns the fix; someone not in the room has
+    # only a name.
+    fix_owner = models.ForeignKey(
+        Contributor, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    fix_owner_name = models.CharField(max_length=40, blank=True)
 
 
 class Note(models.Model):

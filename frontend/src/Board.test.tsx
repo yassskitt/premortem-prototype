@@ -223,6 +223,8 @@ const BENS_PHONE: JoinedPhoneState = {
   round: null,
   question: null,
   vote: null,
+  correction: null,
+  closing: null,
   notes: [],
 };
 
@@ -297,6 +299,8 @@ test("the screen shows the items as columns under their titles, with speakers an
     here: 3,
     round: null,
     vote: null,
+    correction: null,
+    closing: null,
     board: {
       version: 5,
       items: [

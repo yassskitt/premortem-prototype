@@ -210,6 +210,75 @@ export interface PhoneVote extends Vote {
   mine: { item: number; votes: number }[] | null;
 }
 
+export interface CorrectionPiece {
+  id: number;
+  speaker: string;
+  text: string;
+}
+
+export type CorrectionPart = "fix" | "owner" | "sign";
+
+/** A top item in the correction (08 on), with its fix, its owner's name and its sign to watch. */
+export interface CorrectionItem {
+  id: number;
+  title: string;
+  pieces: CorrectionPiece[];
+  fix: string;
+  owner: string;
+  sign: string;
+  /** What it still needs before the edition can print (L4). */
+  missing: CorrectionPart[];
+}
+
+export interface ConsoleCorrectionItem extends CorrectionItem {
+  /** The fix owner's contributor id; null for someone not in the room, or no owner yet. */
+  owner_id: number | null;
+}
+
+/** The correction (08 on); null before 08. */
+export interface Correction<Item extends CorrectionItem = CorrectionItem> {
+  /** The top item the screen and phones show; null when there are none. */
+  working: number | null;
+  /** The top items, the lead first. */
+  items: Item[];
+}
+
+export type OwnersCall = "go" | "hold" | "rethink";
+
+/** The room totals, computed at print; a total over too few people is null. */
+export interface Totals {
+  /** Averages over those who answered both confidence questions, already rounded. */
+  confidence: { before: string; after: string } | null;
+  said_everything: { yes: number; of: number } | null;
+}
+
+/** Corrected edition (10), as every surface sees it; null before 10. */
+export interface Closing {
+  printed: boolean;
+  /** The owner's call; null until printed, or when no call was made. */
+  call: OwnersCall | null;
+  /** Null until printed. */
+  totals: Totals | null;
+}
+
+/** How many have answered each question, never what. */
+export interface ConsoleClosing extends Closing {
+  confidence_in: number;
+  confidence_of: number;
+  said_in: number;
+  said_of: number;
+  call_made: boolean;
+}
+
+export interface PhoneClosing extends Closing {
+  /** This contributor answered the opening confidence, so is asked the closing one. */
+  ask_confidence: boolean;
+  confidence_sealed: boolean;
+  said_sealed: boolean;
+  /** Whether the owner has made the call; null on any phone but the owner's. */
+  call_made: boolean | null;
+}
+
 /** L2: the facilitator recorded that the owner replied. */
 export interface OwnerReply {
   id: number;
@@ -238,6 +307,8 @@ export interface ConsoleState extends PressDaySummary {
   round: Round<ConsolePiece> | null;
   board: Board<ConsoleBoardPiece> | null;
   vote: ConsoleVote | null;
+  correction: Correction<ConsoleCorrectionItem> | null;
+  closing: ConsoleClosing | null;
   owner_replies: OwnerReply[];
   contributors: ConsoleContributor[];
 }
@@ -278,6 +349,8 @@ export interface JoinedPhoneState {
   /** The oldest question to this contributor still waiting for an answer. */
   question: PhoneQuestion | null;
   vote: PhoneVote | null;
+  correction: Correction | null;
+  closing: PhoneClosing | null;
   /** This contributor's own notes, oldest first. */
   notes: Note[];
 }
@@ -304,6 +377,8 @@ export interface ScreenState {
   round: Round<ScreenPiece> | null;
   board: Board<ScreenPiece> | null;
   vote: Vote | null;
+  correction: Correction | null;
+  closing: Closing | null;
 }
 
 export async function listPressDays(): Promise<PressDaySummary[]> {
@@ -365,6 +440,23 @@ export function revealVotes(id: number): Promise<ConsoleState> {
 /** Settle a tie: the top items in order, the lead first. */
 export function breakTie(id: number, top: number[]): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/tie-break/`, { top });
+}
+
+/** One field of a top item's correction: a fix, a sign to watch, or its owner, by contributor id
+ * for someone in the room or by name for someone who isn't. */
+export type CorrectionChange = { fix: string } | { sign: string } | { owner_id: number } | { owner_name: string };
+
+export function saveCorrection(id: number, item: number, change: CorrectionChange): Promise<ConsoleState> {
+  return send<ConsoleState>("PATCH", `/api/press-days/${id}/correction/${item}/`, change);
+}
+
+/** Show this top item on the screen and the phones. */
+export function workOn(id: number, item: number): Promise<ConsoleState> {
+  return send<ConsoleState>("PUT", `/api/press-days/${id}/correction/working/`, { item });
+}
+
+export function printEdition(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/close/`);
 }
 
 export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {
@@ -432,4 +524,13 @@ export function answerQuestion(question: number, text: string): Promise<PhoneSta
 /** Seal this phone's votes: item id to 1 or 2, adding up to the votes due. */
 export function castVotes(votes: Record<number, number>): Promise<PhoneState> {
   return post<PhoneState>("/api/phone/votes/", { votes });
+}
+
+/** Seal one closing answer: the closing confidence, or "Said everything?". */
+export function answerClosing(answer: { confidence: number } | { said_everything: boolean }): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/closing/", answer);
+}
+
+export function makeCall(call: OwnersCall): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/owners-call/", { call });
 }

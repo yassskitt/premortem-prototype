@@ -215,6 +215,8 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "round": None,
         "question": None,
         "vote": None,
+        "correction": None,
+        "closing": None,
         "notes": [],
     }
     assert phone.get("/api/phone/").json()["name"] == "Ana"
@@ -406,6 +408,8 @@ def test_screen_shows_the_room_without_names(console, press_day):
         "round": None,
         "board": None,
         "vote": None,
+        "correction": None,
+        "closing": None,
     }
     assert b"Ana" not in response.content
     assert b"Ben" not in response.content
@@ -1083,7 +1087,7 @@ STATE_FIELDS = {
     "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
     "removed", "text", "public_url", "locked", "rejoin_code", "owner", "round", "over_time",
     "owner_replies", "shared", "already_said", "prompt_at_seconds_left", "board", "question",
-    "vote",
+    "vote", "correction", "closing",
 }  # fmt: skip
 # And from 05, the sharing round, where names and shared pieces are on the record.
 ROUND_FIELDS = {

@@ -70,6 +70,8 @@ const BENS_PHONE: JoinedPhoneState = {
   round: null,
   question: null,
   vote: PHONE_VOTE,
+  correction: null,
+  closing: null,
   notes: [],
 };
 
@@ -271,6 +273,8 @@ function onScreen(vote: Vote): ScreenState {
     round: null,
     board: null,
     vote,
+    correction: null,
+    closing: null,
   };
 }
 

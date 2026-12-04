@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
-import type { Round, ScreenPiece, ScreenState } from "./api";
+import type { Correction, Round, ScreenPiece, ScreenState } from "./api";
 import { SharedScreen } from "./SharedScreen";
 import { phase, stubApi, useFakePolling, wait } from "./testApi";
 
@@ -15,6 +15,8 @@ const ROOM: ScreenState = {
   round: null,
   board: null,
   vote: null,
+  correction: null,
+  closing: null,
 };
 
 function screenApi(state: ScreenState | null) {
@@ -71,6 +73,11 @@ test("an unknown screen link says there's no press day there, and stops asking",
   expect(calls).toHaveLength(1);
 });
 
+const CORRECTING: Correction = {
+  working: 1,
+  items: [{ id: 1, title: "We hired late", pieces: [], fix: "", owner: "", sign: "", missing: ["fix", "owner", "sign"] }],
+};
+
 test("the screen follows an advance within a second", async () => {
   useFakePolling();
   const { server } = screenApi(ROOM);
@@ -78,11 +85,10 @@ test("the screen follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByText("ABC234")).toBeInTheDocument();
 
-  server.state = { ...ROOM, phase: phase("08") };
+  server.state = { ...ROOM, phase: phase("08"), correction: CORRECTING };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "The correction" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 08")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "We hired late" })).toBeInTheDocument();
   expect(screen.queryByText("We ship on the first.")).not.toBeInTheDocument();
   expect(within(screen.getByRole("complementary", { name: "Join" })).getByText("ABC234")).toBeInTheDocument();
 });
