@@ -30,7 +30,7 @@ make deploy-staging          # build, run on localhost:8081, smoke-test
 make promote VERSION=x.y.z   # you confirm; same image to :8080, tags the release
 ```
 
-Without the container: `make install`, then `make dev` for the app at http://localhost:5173. The API restarts when a Python file is saved and React changes appear without a rebuild; Ctrl-C stops both. Add a facilitator with `cd backend && .venv/bin/python manage.py createsuperuser`.
+Without the container: `make install`, then `make dev` for the app at http://localhost:5173. The API restarts when a Python file is saved and React changes appear without a rebuild; Ctrl-C stops both. Add a facilitator with `make facilitator ENV=dev`.
 
 ## Rules of thumb
 
@@ -66,7 +66,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | `make deploy-staging` | Build committed work, run on `:8081`, smoke-test (rolls back on failure) |
 | `make promote VERSION=x.y.z` | Same image to `:8080`, tag (you confirm) |
 | `make rollback ENV=staging\|production` | Back to the previous image |
-| `make facilitator ENV=staging` | Add a facilitator account |
+| `make facilitator ENV=dev\|staging\|production` | Add a facilitator account |
 | `make tunnel ENV=staging` / `make tunnel-stop ENV=staging` | Public HTTPS URL so phones can join / take it down |
 | `make verify-deploy` | Every deploy scenario on throwaway environments |
 

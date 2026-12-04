@@ -66,8 +66,14 @@ promote:
 rollback:
 	./scripts/deploy.sh rollback "$(ENV)"
 
+# ENV=dev adds the account to the development database that `make dev` uses.
 facilitator:
+ifeq ($(ENV),dev)
+	@[ -t 0 ] || { echo "facilitator: adding a facilitator asks for a password, so it needs a terminal" >&2; exit 1; }
+	cd backend && .venv/bin/python manage.py migrate --noinput && .venv/bin/python manage.py createsuperuser
+else
 	./scripts/deploy.sh facilitator "$(ENV)"
+endif
 
 verify-deploy:
 	./scripts/verify-deploy.sh

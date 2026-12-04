@@ -37,7 +37,8 @@ A developer runs one command on the host and sees every saved change to the back
 - [x] If `backend/.venv/bin/python` or `frontend/node_modules/.bin/vite` is missing, it starts nothing and exits 1 saying to run `make install` on the host.
 - [ ] Editing a Python file under `backend/` restarts the API without restarting `make dev`. *Manual, on the host.*
 - [ ] Editing a component-only `.tsx` file (e.g. `Phone.tsx`) updates the open page without a full reload. *Manual, on the host.*
-- [x] README's quick start names `make dev` and how to add a facilitator in development (`cd backend && .venv/bin/python manage.py createsuperuser`).
+- [x] README's quick start names `make dev` and how to add a facilitator in development (`make facilitator ENV=dev`).
+- [x] `make facilitator ENV=dev` applies pending migrations, then adds a facilitator to the development database, asking for a username and password; without a terminal it refuses and adds nothing.
 
 ## Edge cases
 
@@ -76,3 +77,4 @@ A developer runs one command on the host and sees every saved change to the back
 - The spec put the commands, ports and migrate step as parameters of `dev.py`'s main function. They are parameters of `run()`, and `main()` passes the real ones; tests call `run()` with fakes.
 - The README's Commands table also gets a `make dev` row, beside the quick-start line the spec asked for, because that table is the list of host commands.
 - A migrate that fails stops `make dev` before either server starts, with the same "exited with status" message. The spec didn't say; starting servers on a half-migrated database would show errors that hide the real one.
+- Added after approval, at the person's request: `make facilitator ENV=dev`, so the development database gets a facilitator the same way staging and production do. It migrates first, because a fresh checkout has no tables, and refuses without a terminal, as the deployed version does, because `createsuperuser` would otherwise add nothing and still succeed. The README points to it instead of the raw `createsuperuser` command.

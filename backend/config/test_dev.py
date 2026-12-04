@@ -5,13 +5,18 @@ prints, so a test can tell it has stopped when the port refuses connections: a k
 can linger as a zombie where nothing reaps it, but its sockets close.
 """
 
+import fcntl
 import importlib.util
 import json
+import os
+import pty
 import queue
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
+import termios
 import textwrap
 import threading
 import time
@@ -270,3 +275,62 @@ def test_make_dev_checks_the_install_and_both_ports_before_starting(monkeypatch)
     assert options["ports"] == (8000, 5173)
     assert options["required"] == (dev.VENV_PYTHON, dev.VITE)
     assert options["setup"].argv[1:] == ["manage.py", "migrate"]
+
+
+def _make_facilitator(db_path: Path, **options) -> subprocess.Popen:
+    return subprocess.Popen(  # noqa: S603
+        ["make", "-s", "facilitator", "ENV=dev"],  # noqa: S607
+        cwd=DEV_PATH.parent.parent,
+        env={**os.environ, "DJANGO_DB_PATH": str(db_path)},
+        **options,
+    )
+
+
+def test_a_dev_facilitator_needs_a_terminal(tmp_path):
+    db_path = tmp_path / "db.sqlite3"
+    process = _make_facilitator(
+        db_path, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
+    output = process.communicate(timeout=DEADLINE_SECONDS)[0].decode()
+    assert process.returncode != 0
+    assert "needs a terminal" in output
+    assert not db_path.exists()
+
+
+def test_a_dev_facilitator_is_added_to_the_development_database(tmp_path):
+    db_path = tmp_path / "db.sqlite3"
+    controller, terminal = pty.openpty()
+
+    def take_the_terminal() -> None:
+        os.setsid()
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+    process = _make_facilitator(
+        db_path,
+        stdin=terminal,
+        stdout=terminal,
+        stderr=terminal,
+        preexec_fn=take_the_terminal,
+    )
+    os.close(terminal)
+    answers = [
+        ("Username", "dev-editor"),
+        ("Email address", ""),
+        ("Password:", "a long dev passphrase"),
+        ("Password (again)", "a long dev passphrase"),
+    ]
+    seen = ""
+    deadline = time.monotonic() + DEADLINE_SECONDS * 2
+    while time.monotonic() < deadline and process.poll() is None:
+        try:
+            seen += os.read(controller, 1024).decode(errors="replace")
+        except OSError:
+            break
+        if answers and answers[0][0] in seen.rsplit("\n", 1)[-1]:
+            os.write(controller, (answers.pop(0)[1] + "\n").encode())
+    process.wait(timeout=DEADLINE_SECONDS)
+    os.close(controller)
+    assert process.returncode == 0, seen
+    with sqlite3.connect(db_path) as db:
+        rows = db.execute("SELECT is_superuser FROM auth_user WHERE username = 'dev-editor'")
+        assert rows.fetchall() == [(1,)]
