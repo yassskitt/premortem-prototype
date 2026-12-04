@@ -20,6 +20,7 @@ const JOINED: JoinedPhoneState = {
   confidence_sealed: false,
   owner: false,
   round: null,
+  question: null,
   notes: [],
 };
 
@@ -78,12 +79,12 @@ test("a refused join shows why and keeps the form", async () => {
 });
 
 test("a phone that has joined comes back to its place, with no join form", async () => {
-  phoneApi({ ...JOINED, phase: phase("06b") });
+  phoneApi({ ...JOINED, phase: phase("07") });
   visit("/join/?code=abc234");
   render(<Phone />);
 
-  expect(await screen.findByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 06b")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
+  expect(screen.getByText("Phase 07")).toBeInTheDocument();
   expect(screen.getByText("Joined as Ana")).toBeInTheDocument();
   expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
 });
@@ -146,10 +147,10 @@ test("the phone follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
 
-  server.state = { ...JOINED, phase: phase("06b") };
+  server.state = { ...JOINED, phase: phase("07") };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
 });
 
 test("the phone learns it was removed within a second", async () => {
@@ -171,9 +172,9 @@ test("the phone shows its rejoin code in every phase", async () => {
   await wait(0);
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
 
-  server.state = { ...JOINED, phase: phase("06b") };
+  server.state = { ...JOINED, phase: phase("07") };
   await wait(1000);
-  expect(screen.getByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
 });
 

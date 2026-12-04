@@ -1,6 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
+import { type BoardActions, ConsoleBoard } from "./Board";
 import {
+  ApiError,
   type ConsolePiece,
   type ConsoleState,
   type PressDaySummary,
@@ -8,14 +10,18 @@ import {
   acknowledgeLateJoin,
   acknowledgeOwnerReply,
   advance,
+  askAuthor,
   consoleState,
   createPressDay,
   issueRejoinCode,
+  keepSeparate,
   listPressDays,
   markOwner,
+  mergeItems,
   nextSpeaker,
   ownerReplied,
   removeContributor,
+  retitleItem,
 } from "./api";
 import {
   WRITING_PROMPT,
@@ -234,6 +240,21 @@ export function PressDayConsole({ id }: { id: number }) {
     }
   }
 
+  /** A board write; refused because the board changed elsewhere, it shows the board as it is now. */
+  async function boardAct(action: () => Promise<ConsoleState>): Promise<boolean> {
+    setError(null);
+    setIssued(null);
+    try {
+      replace(await action());
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      // A failed reload is left to the next poll, which reports it.
+      if (e instanceof ApiError && e.status === 409) void consoleState(id).then(replace, () => undefined);
+      return false;
+    }
+  }
+
   function newRejoinCode(contributorId: number) {
     return act(async () => {
       const { issued_rejoin_code, ...next } = await issueRejoinCode(id, contributorId);
@@ -262,6 +283,14 @@ export function PressDayConsole({ id }: { id: number }) {
   const ownerNeeded = ownerPhase && !state.contributors.some((c) => c.owner);
   const round = state.phase.code === "05" ? state.round : null;
   const roundOn = round !== null && !round.over;
+  const board = state.phase.code === "06b" ? state.board : null;
+  const version = board?.version ?? 0;
+  const boardActions: BoardActions = {
+    merge: (items) => boardAct(() => mergeItems(id, version, items)),
+    keepSeparate: (piece) => boardAct(() => keepSeparate(id, version, piece)),
+    retitle: (item, title) => boardAct(() => retitleItem(id, version, item, title)),
+    ask: (piece, question) => boardAct(() => askAuthor(id, piece, question)),
+  };
   const noChecks =
     late.length === 0 &&
     locked.length === 0 &&
@@ -322,6 +351,7 @@ export function PressDayConsole({ id }: { id: number }) {
               onOwnerReplied={() => act(() => ownerReplied(id))}
             />
           )}
+          {board && <ConsoleBoard board={board} actions={boardActions} />}
           {following && (
             <button
               type="button"

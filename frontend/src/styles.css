@@ -432,3 +432,63 @@ body {
   font: 400 16px/1.5 var(--sans);
   max-width: 100%;
 }
+
+/* The group board (06b): items as columns, each with its pieces under its title. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.board-item {
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule2);
+}
+
+.item-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.item-title {
+  margin: 0 0 8px;
+  font: 600 20px/1.3 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.board-piece {
+  margin: 0 0 4px;
+  font: 400 16px/1.4 var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.page-screen .item-title {
+  font-size: 28px;
+}
+
+.page-screen .board-piece {
+  font-size: 20px;
+}
+
+.board .select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.board .select input {
+  width: 24px;
+  height: 24px;
+}
+
+.questions {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}

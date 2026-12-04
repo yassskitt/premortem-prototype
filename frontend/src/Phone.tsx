@@ -5,8 +5,10 @@ import {
   type JoinedPhoneState,
   type Note,
   type PhonePiece,
+  type PhoneQuestion,
   type PhoneState,
   addNote,
+  answerQuestion,
   deleteNote,
   editNote,
   join,
@@ -364,6 +366,31 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   );
 }
 
+function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="paper"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        // The answer stays in its field if it is refused, so nothing typed is lost.
+        if (await act(() => answerQuestion(question.id, text))) setText("");
+      }}
+    >
+      <p className="label">The facilitator asks about your piece:</p>
+      <p className="piece">{question.piece}</p>
+      <p>{question.text}</p>
+      <div className="field field-wide">
+        <label htmlFor="answer">Your answer</label>
+        <textarea id="answer" maxLength={280} value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <button type="submit" className="pill pill-primary">
+        Send answer
+      </button>
+    </form>
+  );
+}
+
 interface JoinedProps {
   initial: PhoneState;
   onJoined: (state: PhoneState) => void;
@@ -477,11 +504,32 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
+  if (state.phase.code === "06b") {
+    return (
+      <>
+        {lostConnection}
+        <p className="kicker">
+          Phase {state.phase.code} · {state.phase.name}
+        </p>
+        {alert}
+        {state.question ? (
+          // Keyed, so the next question starts with an empty answer.
+          <Question key={state.question.id} question={state.question} act={act} />
+        ) : (
+          <p className="paper">The facilitator is putting the pieces together.</p>
+        )}
+        <p className="signed-in">Joined as {state.name}</p>
+        {footer}
+      </>
+    );
+  }
   return (
     <>
       {lostConnection}
       <p className="kicker">Phase {state.phase.code}</p>
       <h1 className="screen-title">{state.phase.name}</h1>
+      {/* A refusal that came as the phase moved on, such as an answer after the board was fixed. */}
+      {alert}
       <p className="signed-in">Joined as {state.name}</p>
       {footer}
     </>

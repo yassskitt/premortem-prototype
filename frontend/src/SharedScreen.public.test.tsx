@@ -14,6 +14,7 @@ const ROOM: ScreenState = {
   seconds_left: null,
   here: 3,
   round: null,
+  board: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());

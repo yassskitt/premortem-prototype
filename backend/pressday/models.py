@@ -78,6 +78,9 @@ class PressDay(models.Model):
     current_piece = models.ForeignKey(
         "Note", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # Putting it together (06b). Goes up on every merge, split and retitle, so a write made from
+    # an old board is refused.
+    board_version = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -133,6 +136,13 @@ class OwnerReply(models.Model):
         ordering = ["at", "id"]
 
 
+class BoardItem(models.Model):
+    """One item on the group board: one or more pieces that say the same thing."""
+
+    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="board_items")
+    title = models.CharField(max_length=120)
+
+
 class Note(models.Model):
     """A reason written off the record; only its author sees the text until it goes on the
     record, by being shared as a piece or marked already said against one."""
@@ -146,9 +156,28 @@ class Note(models.Model):
     already_said = models.ForeignKey(
         "self", on_delete=models.CASCADE, null=True, blank=True, related_name="also_said"
     )
+    # The board item this piece is in, from 06b.
+    item = models.ForeignKey(
+        BoardItem, on_delete=models.SET_NULL, null=True, blank=True, related_name="pieces"
+    )
 
     class Meta:
         ordering = ["created_at", "id"]
 
     def __str__(self) -> str:
         return f"note {self.pk}"
+
+
+class Question(models.Model):
+    """The facilitator's clarifying question to a piece's author, asked in 06b."""
+
+    piece = models.ForeignKey(Note, on_delete=models.CASCADE, related_name="questions")
+    text = models.CharField(max_length=200)
+    answer = models.CharField(max_length=280, blank=True)
+    answered = models.BooleanField(default=False)
+    # Closed unanswered when the board is fixed or the author is removed.
+    closed = models.BooleanField(default=False)
+    asked_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["asked_at", "id"]

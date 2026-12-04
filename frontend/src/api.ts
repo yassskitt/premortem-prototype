@@ -140,6 +140,39 @@ export interface Round<Piece> {
   pieces: Piece[];
 }
 
+/** The facilitator's question to a piece's author; `closed` once it can no longer be answered. */
+export interface BoardQuestion {
+  id: number;
+  text: string;
+  answer: string | null;
+  closed: boolean;
+}
+
+export interface ConsoleBoardPiece extends ConsolePiece {
+  questions: BoardQuestion[];
+}
+
+export interface BoardItem<Piece> {
+  id: number;
+  title: string;
+  pieces: Piece[];
+}
+
+/** The group board (06b on); null before 06b. Items are in the order of their earliest piece. */
+export interface Board<Piece> {
+  /** Goes up on every merge, split and retitle; a write sent with an old one is refused. */
+  version: number;
+  items: BoardItem<Piece>[];
+}
+
+/** An open question to this phone's contributor about one of their pieces. */
+export interface PhoneQuestion {
+  id: number;
+  /** The text of the piece it asks about. */
+  piece: string;
+  text: string;
+}
+
 /** L2: the facilitator recorded that the owner replied. */
 export interface OwnerReply {
   id: number;
@@ -166,6 +199,7 @@ export interface ConsoleState extends PressDaySummary {
   /** L3: the current phase is this many whole minutes past its budget; null within it. */
   over_time: { phase: Phase; minutes: number } | null;
   round: Round<ConsolePiece> | null;
+  board: Board<ConsoleBoardPiece> | null;
   owner_replies: OwnerReply[];
   contributors: ConsoleContributor[];
 }
@@ -203,6 +237,8 @@ export interface JoinedPhoneState {
   confidence_sealed: boolean;
   owner: boolean;
   round: Round<PhonePiece> | null;
+  /** The oldest question to this contributor still waiting for an answer. */
+  question: PhoneQuestion | null;
   /** This contributor's own notes, oldest first. */
   notes: Note[];
 }
@@ -227,6 +263,7 @@ export interface ScreenState {
   seconds_left: number | null;
   here: number;
   round: Round<ScreenPiece> | null;
+  board: Board<ScreenPiece> | null;
 }
 
 export async function listPressDays(): Promise<PressDaySummary[]> {
@@ -261,6 +298,24 @@ export function ownerReplied(id: number): Promise<ConsoleState> {
 
 export function acknowledgeOwnerReply(id: number, replyId: number): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/owner-replied/${replyId}/acknowledge/`);
+}
+
+/** Move every piece of `items` into the first of them. */
+export function mergeItems(id: number, version: number, items: number[]): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/board/merge/`, { version, items });
+}
+
+/** Take a piece out of its group into an item of its own. */
+export function keepSeparate(id: number, version: number, piece: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/board/split/`, { version, piece });
+}
+
+export function retitleItem(id: number, version: number, item: number, title: string): Promise<ConsoleState> {
+  return send<ConsoleState>("PATCH", `/api/press-days/${id}/board/items/${item}/`, { version, title });
+}
+
+export function askAuthor(id: number, piece: number, question: string): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/board/questions/`, { piece, question });
 }
 
 export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {
@@ -319,4 +374,8 @@ export function markAlreadySaid(note: number, piece: number): Promise<PhoneState
 
 export function undoAlreadySaid(note: number): Promise<PhoneState> {
   return send<PhoneState>("DELETE", `/api/phone/notes/${note}/already-said/`);
+}
+
+export function answerQuestion(question: number, text: string): Promise<PhoneState> {
+  return post<PhoneState>(`/api/phone/questions/${question}/answer/`, { text });
 }
