@@ -71,3 +71,22 @@ def test_writes_require_a_csrf_token():
         HTTP_X_CSRFTOKEN=token,
     )
     assert response.status_code == 201
+
+
+def test_updates_require_a_csrf_token():
+    """The same guardrail on PATCH: no token, no change."""
+    task = Task.objects.create(title="keep me open")
+    strict = Client(enforce_csrf_checks=True)
+    assert post(strict, f"/api/tasks/{task.pk}/", {"done": True}, method="patch").status_code == 403
+    task.refresh_from_db()
+    assert task.done is False
+
+    strict.get("/api/csrf/")
+    token = strict.cookies["csrftoken"].value
+    response = strict.patch(
+        f"/api/tasks/{task.pk}/",
+        data=json.dumps({"done": True}),
+        content_type="application/json",
+        HTTP_X_CSRFTOKEN=token,
+    )
+    assert response.status_code == 200

@@ -22,7 +22,7 @@ Read [`docs/ai-workflow.md`](docs/ai-workflow.md) for why each rule is enforced 
 
 ```sh
 make install        # Python venv + npm install
-make check          # lint, typecheck, tests (18 backend, 3 frontend)
+make check          # lint, typecheck, tests (19 backend, 3 frontend)
 
 make dev-backend    # Django on :8000
 make dev-frontend   # Vite on :5173, proxies /api to Django
@@ -76,4 +76,4 @@ Containerfile   Image for running Claude Code in Podman
 
 ## What hasn't been verified
 
-Not yet confirmed: that a failing `check` blocks merging, that the `@claude` workflow (`claude.yml`) runs as intended, that a Fix now finding from the CI review blocks auto-merge, that a review returning no result fails, that `make pr` leaves auto-merge off when a required check is missing (seen live only before the rulesets fix), and the deploy pipeline on a host with Podman (`make verify-deploy`). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
+Not yet confirmed: that the `@claude` workflow (`claude.yml`) runs as intended, that a review returning no result fails (tested locally only), that `make pr` leaves auto-merge off when a required check is missing (seen live only before the rulesets fix), and the deploy pipeline on a host with Podman (`make verify-deploy`). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
