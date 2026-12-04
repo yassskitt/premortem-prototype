@@ -24,10 +24,6 @@ REJOIN_CODE_LENGTH = 6
 # Wrong rejoin codes before a contributor's place is locked until the facilitator issues a new one.
 MAX_WRONG_REJOIN_CODES = 5
 
-# Off the record: how long the room writes, and when the prompt about "we" appears.
-WRITING_SECONDS = 300
-PROMPT_AT_SECONDS_LEFT = 150
-
 
 def next_phase(phase: str) -> str | None:
     order = list(PHASES)
