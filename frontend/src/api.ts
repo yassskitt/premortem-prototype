@@ -3,6 +3,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The join was refused because the name is taken; a rejoin code would take the place. */
+    readonly needsRejoinCode = false,
   ) {
     super(message);
   }
@@ -24,8 +26,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new ApiError(body.error ?? `Request failed (${response.status})`, response.status);
+    const body = (await response.json().catch(() => ({}))) as { error?: string; needs_rejoin_code?: boolean };
+    throw new ApiError(
+      body.error ?? `Request failed (${response.status})`,
+      response.status,
+      body.needs_rejoin_code === true,
+    );
   }
   return (await response.json()) as T;
 }
@@ -73,12 +79,16 @@ export interface ConsoleContributor {
   name: string;
   joined_late: boolean;
   late_acknowledged: boolean;
+  /** Too many wrong rejoin codes: nobody can take the place until the facilitator issues a new one. */
+  locked: boolean;
 }
 
 export interface ConsoleState extends PressDaySummary {
   story: string;
   join_code: string;
   screen_url: string;
+  /** The tunnel's https:// address, or null when no tunnel is running. */
+  public_url: string | null;
   phases: Phase[];
   here: number;
   contributors: ConsoleContributor[];
@@ -90,9 +100,24 @@ export interface NewPressDay {
   story: string;
 }
 
-export type PhoneState =
-  | { removed: true }
-  | { removed: false; join_code: string; name: string; decision_name: string; story: string; phase: Phase };
+export interface JoinedState {
+  removed: false;
+  moved?: undefined;
+  join_code: string;
+  name: string;
+  rejoin_code: string;
+  decision_name: string;
+  story: string;
+  phase: Phase;
+}
+
+/** `moved`: another browser has taken this browser's place with its rejoin code. */
+export type PhoneState = { removed: true; moved?: undefined } | { moved: true; removed?: undefined } | JoinedState;
+
+/** A console reply to "New rejoin code", the one place the code is shown. */
+export interface IssuedRejoinCode extends ConsoleState {
+  issued_rejoin_code: { name: string; code: string };
+}
 
 export interface ScreenState {
   decision_name: string;
@@ -128,8 +153,13 @@ export function acknowledgeLateJoin(id: number, contributorId: number): Promise<
   return post<ConsoleState>(`/api/press-days/${id}/contributors/${contributorId}/acknowledge/`);
 }
 
-export function join(code: string, name: string): Promise<PhoneState> {
-  return post<PhoneState>("/api/join/", { code, name });
+export function issueRejoinCode(id: number, contributorId: number): Promise<IssuedRejoinCode> {
+  return post<IssuedRejoinCode>(`/api/press-days/${id}/contributors/${contributorId}/rejoin-code/`);
+}
+
+/** Join, or with `rejoinCode` take back the place of whoever joined with that name. */
+export function join(code: string, name: string, rejoinCode?: string): Promise<PhoneState> {
+  return post<PhoneState>("/api/join/", rejoinCode ? { code, name, rejoin_code: rejoinCode } : { code, name });
 }
 
 /** This browser's place in a press day; a 404 means it hasn't joined one. */

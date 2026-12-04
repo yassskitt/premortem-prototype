@@ -1,0 +1,80 @@
+"""The Cloudflare quick tunnel: what it may reach, and the public address it gives the app.
+
+Through the tunnel only the contributors' and the shared screen's surfaces answer. The console,
+sign-in and every facilitator endpoint stay on the laptop, so nobody on the internet can try the
+facilitator's password.
+"""
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http.request import split_domain_port
+from django.utils.http import is_same_domain
+
+# Matched the way ALLOWED_HOSTS matches ".trycloudflare.com": the domain and any subdomain.
+TUNNEL_DOMAIN = ".trycloudflare.com"
+LAPTOP_ONLY_PATHS = {"/", "/api/auth/sign-in/", "/api/auth/sign-out/"}
+LAPTOP_ONLY_PREFIXES = ("/press-days/", "/api/press-days/")
+
+METRICS_TIMEOUT_SECONDS = 1
+PUBLIC_URL_CACHE_SECONDS = 5
+
+
+def through_tunnel(request: HttpRequest) -> bool:
+    domain, _port = split_domain_port(request.get_host())
+    return is_same_domain(domain, TUNNEL_DOMAIN)
+
+
+def laptop_only(path: str) -> bool:
+    return path in LAPTOP_ONLY_PATHS or path.startswith(LAPTOP_ONLY_PREFIXES)
+
+
+class LaptopOnlyMiddleware:
+    """Answers 404 through the tunnel for the console and everything only a facilitator uses.
+
+    Placed before WhiteNoise, which would serve the console's page at "/", and before the CSRF
+    check, so a sign-in through the tunnel is not found rather than refused for its token.
+    """
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        if laptop_only(request.path_info) and through_tunnel(request):
+            return JsonResponse({"error": "not found"}, status=404)
+        return self.get_response(request)
+
+
+_cache_lock = threading.Lock()
+_cached: tuple[float, str | None] | None = None
+
+
+def _read_public_url() -> str | None:
+    metrics = settings.TUNNEL_METRICS_URL
+    if not metrics:
+        return None
+    try:
+        # The URL comes from the deploy's environment, not from a request.
+        with urllib.request.urlopen(  # noqa: S310
+            metrics.rstrip("/") + "/quicktunnel", timeout=METRICS_TIMEOUT_SECONDS
+        ) as response:
+            hostname = json.load(response).get("hostname")
+    except (OSError, ValueError):  # nothing listening, or it stopped mid-answer
+        return None
+    return f"https://{hostname}" if isinstance(hostname, str) and hostname else None
+
+
+def public_url() -> str | None:
+    """The tunnel's https:// address, or None when no tunnel answers. Cached for 5 seconds."""
+    global _cached
+    with _cache_lock:
+        now = time.monotonic()
+        if _cached is None or now - _cached[0] >= PUBLIC_URL_CACHE_SECONDS:
+            _cached = (now, _read_public_url())
+        return _cached[1]

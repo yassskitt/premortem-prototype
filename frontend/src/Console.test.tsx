@@ -1,12 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ConsoleState } from "./api";
 import { PressDayConsole } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false };
-const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false };
+const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false };
+const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, locked: false };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -23,6 +23,11 @@ function consoleApi(initial: Partial<ConsoleState> = {}) {
     "POST /api/press-days/7/contributors/1/remove/": () => {
       server.state = { ...server.state, here: 1, contributors: server.state.contributors.filter((c) => c.id !== 1) };
       return Response.json(server.state);
+    },
+    "POST /api/press-days/7/contributors/1/rejoin-code/": () => {
+      const contributors = server.state.contributors.map((c) => (c.id === 1 ? { ...c, locked: false } : c));
+      server.state = { ...server.state, contributors };
+      return Response.json({ ...server.state, issued_rejoin_code: { name: "Ana", code: "N3W2CD" } });
     },
     "POST /api/press-days/7/contributors/2/acknowledge/": () => {
       const contributors = server.state.contributors.map((c) => (c.id === 2 ? { ...c, late_acknowledged: true } : c));
@@ -149,4 +154,64 @@ test("the console shows a new joiner within a second", async () => {
 
   expect(screen.getByText("1 here")).toBeInTheDocument();
   expect(screen.getByText("Ana")).toBeInTheDocument();
+});
+
+test("the console shows the public address with the screen and phone links on it", async () => {
+  consoleApi({ public_url: "https://abc-def.trycloudflare.com", phase: phase("04") });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByText("https://abc-def.trycloudflare.com")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open the shared screen" })).toHaveAttribute(
+    "href",
+    "https://abc-def.trycloudflare.com/screen/tok/",
+  );
+  const phoneLink = "https://abc-def.trycloudflare.com/join/?code=ABC234";
+  expect(screen.getByRole("link", { name: phoneLink })).toHaveAttribute("href", phoneLink);
+  expect(screen.queryByText(/No tunnel/)).not.toBeInTheDocument();
+});
+
+test("with no tunnel the console says how to start one and links the screen on the laptop", async () => {
+  consoleApi({ public_url: null });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByText("No tunnel: run make tunnel ENV=…")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open the shared screen" })).toHaveAttribute("href", "/screen/tok/");
+  expect(screen.queryByText(/Phone link/)).not.toBeInTheDocument();
+});
+
+test("the console shows a new tunnel address within a second", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ public_url: "https://abc-def.trycloudflare.com" });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  server.state = { ...server.state, public_url: "https://restarted.trycloudflare.com" };
+  await wait(1000);
+
+  expect(screen.getByText("https://restarted.trycloudflare.com")).toBeInTheDocument();
+});
+
+test("wrong rejoin codes are a Hold, and a new rejoin code is shown once and clears it", async () => {
+  useFakePolling();
+  const { calls } = consoleApi({ here: 1, contributors: [{ ...ANA, locked: true }] });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(screen.getByText("Wrong rejoin codes for Ana")).toBeInTheDocument();
+  expect(screen.getByText("Hold")).toHaveClass("chip-hold");
+
+  fireEvent.click(screen.getByRole("button", { name: "New rejoin code for Ana" }));
+  await wait(0);
+  expect(screen.getByRole("status")).toHaveTextContent("New rejoin code for Ana: N3W2CD");
+  expect(screen.queryByText("Wrong rejoin codes for Ana")).not.toBeInTheDocument();
+  expect(calls.some((c) => c.method === "POST" && c.url === "/api/press-days/7/contributors/1/rejoin-code/")).toBe(
+    true,
+  );
+
+  // Polling doesn't take it away; the next action does, and nothing brings it back.
+  await wait(1000);
+  expect(screen.getByText(/N3W2CD/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Advance to 03 The headline" }));
+  await wait(1000);
+  expect(screen.queryByText(/N3W2CD/)).not.toBeInTheDocument();
 });

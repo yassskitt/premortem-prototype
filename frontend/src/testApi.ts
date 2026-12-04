@@ -66,6 +66,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     story: "We ship on the first.",
     join_code: "ABC234",
     screen_url: "/screen/tok/",
+    public_url: null,
     phase: phase("02"),
     phases: PHASES,
     here: 0,

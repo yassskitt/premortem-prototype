@@ -8,9 +8,14 @@
 #                                            only an image built from a commit on main
 #   scripts/deploy.sh rollback <environment> go back to the environment's previous image
 #   scripts/deploy.sh facilitator <environment> add a facilitator account in that environment
+#   scripts/deploy.sh tunnel <environment>     put the environment on a public trycloudflare.com
+#                                            address through a Cloudflare quick tunnel
+#   scripts/deploy.sh tunnel-stop <environment> take it off again
 #
 # Staging listens on 127.0.0.1:8081 and production on 127.0.0.1:8080. A smoke test that fails
 # puts the environment back on the image it ran before. Spec: docs/specs/deploy-pipeline.md.
+# The tunnel runs cloudflared in a container sharing the app container's network, so nothing is
+# installed on the host and the app stays published only on 127.0.0.1. Spec: docs/specs/slice-2-tunnel.md.
 #
 # Environment (used by scripts/verify-deploy.sh to run beside the real environments):
 #   DEPLOY_PREFIX    name prefix for images, containers, volumes and secrets (agent-ready)
@@ -24,6 +29,12 @@ PREFIX="${DEPLOY_PREFIX:-agent-ready}"
 IMAGE="$PREFIX-app"
 LOCK="${TMPDIR:-/tmp}/$PREFIX-deploy.lock"
 REVISION_LABEL="org.opencontainers.image.revision"
+# cloudflared 2026.12.0, pinned by its multi-arch digest.
+CLOUDFLARED_IMAGE="docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
+# cloudflared's metrics, where the app reads the tunnel's address. Inside the app container's
+# network, so the host can't reach it; each environment has its own network, so one port does.
+METRICS_ADDRESS="127.0.0.1:20241"
+TUNNEL_WAIT_SECONDS=30
 
 die() {
   echo "deploy: $*" >&2
@@ -79,10 +90,20 @@ ensure_secret() {
   fi
 }
 
+# Podman won't remove a container whose network another one shares, so the tunnel goes first.
+stop_tunnel() {
+  local env="$1"
+  if podman container exists "$PREFIX-$env-tunnel"; then
+    podman rm -f "$PREFIX-$env-tunnel" >/dev/null
+    echo "tunnel stopped; run make tunnel ENV=$env again"
+  fi
+}
+
 start() {
   local env="$1" ref="$2" port name
   port="$(port_for "$env")"
   name="$PREFIX-$env"
+  stop_tunnel "$env"
   podman rm -f "$name" >/dev/null 2>&1 || true
   podman run -d --name "$name" \
     -p "127.0.0.1:$port:8000" \
@@ -90,7 +111,8 @@ start() {
     -v "$PREFIX-$env-data:/data" \
     --secret "$PREFIX-$env-secret-key,type=env,target=DJANGO_SECRET_KEY" \
     -e DJANGO_SSL_REDIRECT=0 \
-    -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1 \
+    -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,.trycloudflare.com \
+    -e DJANGO_TUNNEL_METRICS_URL="http://$METRICS_ADDRESS" \
     "$ref" >/dev/null
 }
 
@@ -201,6 +223,63 @@ cmd_facilitator() {
   podman exec -it "$name" python manage.py createsuperuser
 }
 
+# The tunnel's hostname, read from cloudflared's metrics by Python in the app container: the host
+# can't reach the metrics, and the cloudflared image has no shell tools.
+tunnel_hostname() {
+  podman exec "$PREFIX-$1" python -c "
+import json, urllib.request
+with urllib.request.urlopen('http://$METRICS_ADDRESS/quicktunnel', timeout=2) as r:
+    print(json.load(r)['hostname'])
+" 2>/dev/null || true
+}
+
+# Wait for the new address to answer (DNS for it can take a few seconds), then run the real test.
+smoke_public() {
+  local url="$1" mode=()
+  [ "$2" = production ] && mode=(--read-only)
+  for _ in $(seq "$TUNNEL_WAIT_SECONDS"); do
+    python3 scripts/smoke.py "$url" --public --read-only >/dev/null 2>&1 && break
+    sleep 1
+  done
+  python3 scripts/smoke.py "$url" --public ${mode[@]+"${mode[@]}"}
+}
+
+cmd_tunnel() {
+  local env="${1:-}" name host=""
+  port_for "$env" >/dev/null
+  name="$PREFIX-$env"
+  [ -n "$(podman ps -q --filter "name=^$name\$")" ] \
+    || die "$env isn't running; run make deploy-staging (or make promote for production) first"
+  podman rm -f "$name-tunnel" >/dev/null 2>&1 || true
+  podman run -d --name "$name-tunnel" \
+    --network "container:$name" \
+    "$CLOUDFLARED_IMAGE" \
+    tunnel --no-autoupdate --url http://127.0.0.1:8000 --metrics "$METRICS_ADDRESS" >/dev/null
+  for _ in $(seq "$TUNNEL_WAIT_SECONDS"); do
+    host="$(tunnel_hostname "$env")"
+    [ -n "$host" ] && break
+    sleep 1
+  done
+  if [ -z "$host" ]; then
+    podman logs --tail 20 "$name-tunnel" >&2 || true
+    podman rm -f "$name-tunnel" >/dev/null
+    die "no tunnel address after $TUNNEL_WAIT_SECONDS seconds; can this machine reach Cloudflare? $env is still on http://localhost:$(port_for "$env")"
+  fi
+  echo "tunnel for $env: https://$host"
+  if ! smoke_public "https://$host" "$env"; then
+    podman rm -f "$name-tunnel" >/dev/null
+    die "the public smoke test failed, so the tunnel was stopped"
+  fi
+  echo "phones join at https://$host/join/; the console stays on http://localhost:$(port_for "$env")"
+}
+
+cmd_tunnel_stop() {
+  local env="${1:-}"
+  port_for "$env" >/dev/null
+  podman rm -f "$PREFIX-$env-tunnel" >/dev/null 2>&1 || true
+  echo "no tunnel for $env"
+}
+
 command -v podman >/dev/null || die "podman not found; run this on the host, not in Claude's container"
 
 # Each step on its own line: bash ignores `set -e` inside functions called from an && list.
@@ -225,5 +304,13 @@ case "${1:-}" in
   facilitator)
     cmd_facilitator "${2:-}"
     ;;
-  *) die "usage: $0 image | staging | promote <x.y.z> | rollback <staging|production> | facilitator <staging|production>" ;;
+  tunnel)
+    lock
+    cmd_tunnel "${2:-}"
+    ;;
+  tunnel-stop)
+    lock
+    cmd_tunnel_stop "${2:-}"
+    ;;
+  *) die "usage: $0 image | staging | promote <x.y.z> | rollback <staging|production> | facilitator <staging|production> | tunnel <staging|production> | tunnel-stop <staging|production>" ;;
 esac

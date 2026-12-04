@@ -42,8 +42,8 @@ def advance_to(console: Client, press_day: dict, phase: str) -> None:
         current = current.json()["phase"]["code"]
 
 
-def join(client: Client, code: str, name: str):
-    return post(client, "/api/join/", {"code": code, "name": name})
+def join(client: Client, code: str, name: str, **extra):
+    return post(client, "/api/join/", {"code": code, "name": name, **extra})
 
 
 # Create and ownership
@@ -138,6 +138,7 @@ def facilitator_endpoints(press_day: dict, contributor_id: int) -> list[tuple[st
         ("post", f"{base}/advance/"),
         ("post", f"{base}/contributors/{contributor_id}/remove/"),
         ("post", f"{base}/contributors/{contributor_id}/acknowledge/"),
+        ("post", f"{base}/contributors/{contributor_id}/rejoin-code/"),
     ]
 
 
@@ -162,10 +163,12 @@ def test_another_facilitators_press_day_is_not_found(press_day):
     join(Client(), press_day["join_code"], "Ana")
     contributor_id = Contributor.objects.get(name="Ana").id
     other = facilitator_client("subeditor")
+    code_before = Contributor.objects.get().rejoin_code
     for method, url in facilitator_endpoints(press_day, contributor_id):
         assert call(other, method, url).status_code == 404, url
     assert PressDay.objects.get().phase == "02"
     assert not Contributor.objects.get().removed
+    assert Contributor.objects.get().rejoin_code == code_before
 
 
 def test_a_contributor_of_another_press_day_is_not_found(console, press_day):
@@ -184,7 +187,11 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
     phone = Client()
     response = join(phone, press_day["join_code"].lower(), "  Ana  ")
     assert response.status_code == 201
-    assert response.json() == {
+    body = response.json()
+    rejoin_code = body.pop("rejoin_code")
+    assert len(rejoin_code) == 6
+    assert set(rejoin_code) <= set(JOIN_CODE_ALPHABET)
+    assert body == {
         "removed": False,
         "join_code": press_day["join_code"],
         "name": "Ana",
@@ -197,6 +204,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
     assert state["here"] == 1
     assert [c["name"] for c in state["contributors"]] == ["Ana"]
     assert state["contributors"][0]["joined_late"] is False
+    assert rejoin_code not in json.dumps(state)
 
 
 def test_unknown_code_is_not_found():
@@ -381,7 +389,7 @@ def test_unknown_screen_token_is_not_found():
 
 
 def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
-    join(Client(), press_day["join_code"], "Ana")
+    ana_code = join(Client(), press_day["join_code"], "Ana").json()["rejoin_code"]
     contributor_id = Contributor.objects.get().id
     strict = Client(enforce_csrf_checks=True)
     strict.login(username="editor", password=PASSWORD)
@@ -391,6 +399,7 @@ def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
         (f"{base}/advance/", {"phase": "02"}),
         (f"{base}/contributors/{contributor_id}/remove/", None),
         (f"{base}/contributors/{contributor_id}/acknowledge/", None),
+        (f"{base}/contributors/{contributor_id}/rejoin-code/", None),
         ("/api/join/", {"code": press_day["join_code"], "name": "Ben"}),
     ]
     for url, payload in writes:
@@ -400,6 +409,7 @@ def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
     assert PressDay.objects.count() == 1
     assert PressDay.objects.get().phase == "02"
     assert Contributor.objects.filter(removed=False).count() == 1
+    assert Contributor.objects.get().rejoin_code == ana_code
 
     strict.get("/api/csrf/")
     token = strict.cookies["csrftoken"].value
@@ -407,3 +417,219 @@ def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
     assert created.status_code == 201
     joined = post(strict, "/api/join/", writes[-1][1], HTTP_X_CSRFTOKEN=token)
     assert joined.status_code == 201
+
+
+# Rejoin code
+
+
+def rejoin(client: Client, press_day: dict, name: str, code: object):
+    return join(client, press_day["join_code"], name, rejoin_code=code)
+
+
+def issue_rejoin_code(console: Client, press_day: dict, contributor_id: int):
+    url = f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/rejoin-code/"
+    return post(console, url)
+
+
+@pytest.fixture
+def ana(press_day) -> tuple[Client, str]:
+    """Ana's phone, and the rejoin code it shows."""
+    phone = Client()
+    return phone, join(phone, press_day["join_code"], "Ana").json()["rejoin_code"]
+
+
+def test_the_rejoin_code_is_only_in_the_contributors_own_phone_state(console, press_day, ana):
+    phone, code = ana
+    ben = Client()
+    join(ben, press_day["join_code"], "Ben")
+    assert phone.get("/api/phone/").json()["rejoin_code"] == code
+    assert code not in ben.get("/api/phone/").content.decode()
+    assert code not in console.get(f"/api/press-days/{press_day['id']}/").content.decode()
+    assert code not in Client().get(f"/api{press_day['screen_url']}").content.decode()
+
+
+def test_a_taken_name_without_a_code_asks_for_one(press_day, ana):
+    response = join(Client(), press_day["join_code"], "ANA")
+    assert response.status_code == 400
+    assert response.json() == {
+        "error": "That name is taken. If it's yours, enter your rejoin code.",
+        "needs_rejoin_code": True,
+    }
+    assert Contributor.objects.count() == 1
+
+
+def test_a_wrong_code_is_refused_and_counted(press_day, ana):
+    response = rejoin(Client(), press_day, "Ana", "ZZZZZZ")
+    assert response.status_code == 400
+    assert response.json() == {"error": "That rejoin code doesn't match."}
+    assert Contributor.objects.get().wrong_rejoin_codes == 1
+
+
+def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day, ana):
+    _, code = ana
+    response = rejoin(Client(), press_day, "Anna", code)
+    assert response.status_code == 400
+    assert response.json() == {"error": "Nobody here has that name"}
+    assert Contributor.objects.count() == 1
+
+
+@pytest.mark.parametrize("code", [7, ["ABC234"], {"code": "ABC234"}, True])
+def test_a_rejoin_code_that_is_not_text_is_refused(press_day, ana, code):
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 400
+    assert Contributor.objects.get().wrong_rejoin_codes == 0
+
+
+def test_a_blank_rejoin_code_is_no_code_so_a_new_name_still_joins(press_day):
+    assert rejoin(Client(), press_day, "Ana", "  ").status_code == 201
+
+
+def test_the_right_code_moves_the_place_to_this_browser(console, press_day, ana):
+    old_phone, code = ana
+    advance_to(console, press_day, "04")
+    new_phone = Client()
+
+    response = rejoin(new_phone, press_day, " ana ", code.lower())
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Ana"
+    assert body["phase"] == {"code": "04", "name": "Off the record"}
+    assert body["rejoin_code"] != code
+    assert Contributor.objects.count() == 1
+    assert new_phone.get("/api/phone/").json() == body
+
+    # The browser that held the place holds nothing now, and can't get it back without the code.
+    assert old_phone.get("/api/phone/").json() == {"moved": True}
+    taken = join(old_phone, press_day["join_code"], "Ana")
+    assert taken.status_code == 400
+    assert "rejoin_code" not in taken.json()
+    assert rejoin(old_phone, press_day, "Ana", code).status_code == 400
+    assert new_phone.get("/api/phone/").json()["rejoin_code"] == body["rejoin_code"]
+
+
+def test_a_rejoin_code_works_once(press_day, ana):
+    _, code = ana
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 200
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 400
+
+
+def test_rejoining_works_at_the_last_phase(console, press_day, ana):
+    _, code = ana
+    advance_to(console, press_day, "10")
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 200
+    assert join(Client(), press_day["join_code"], "Ben").status_code == 409
+
+
+def test_of_two_browsers_sending_the_right_code_at_once_one_gets_the_place(
+    monkeypatch, press_day, ana
+):
+    _, code = ana
+    real_new_rejoin_code = views.new_rejoin_code
+
+    def other_browser_rejoins_first():
+        Contributor.objects.update(rejoin_code="OTHER2")
+        return real_new_rejoin_code()
+
+    monkeypatch.setattr(views, "new_rejoin_code", other_browser_rejoins_first)
+    late = Client()
+    response = rejoin(late, press_day, "Ana", code)
+    assert response.status_code == 400
+    assert Contributor.objects.get().rejoin_code == "OTHER2"
+    assert late.get("/api/phone/").status_code == 404
+
+
+def test_a_removed_browser_is_refused_before_its_code_is_checked(console, press_day, ana):
+    phone, _ = ana
+    contributor_id = Contributor.objects.get().id
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
+    join(Client(), press_day["join_code"], "Ana")
+    assert rejoin(phone, press_day, "Ana", "ZZZZZZ").status_code == 403
+    assert Contributor.objects.get(removed=False).wrong_rejoin_codes == 0
+
+
+def lock(press_day: dict) -> None:
+    for _ in range(5):
+        assert rejoin(Client(), press_day, "Ana", "ZZZZZZ").status_code == 400
+
+
+def test_five_wrong_codes_lock_the_place_even_against_the_right_code(console, press_day, ana):
+    phone, code = ana
+    lock(press_day)
+    refused = rejoin(Client(), press_day, "Ana", code)
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Ask the facilitator for a new rejoin code"}
+    # A taken name without a code is still asked for one, and the holder keeps the place.
+    assert join(Client(), press_day["join_code"], "Ana").status_code == 400
+    assert phone.get("/api/phone/").json()["name"] == "Ana"
+    contributors = console.get(f"/api/press-days/{press_day['id']}/").json()["contributors"]
+    assert [c["locked"] for c in contributors] == [True]
+
+
+def test_four_wrong_codes_do_not_lock_the_place(press_day, ana):
+    _, code = ana
+    for _ in range(4):
+        rejoin(Client(), press_day, "Ana", "ZZZZZZ")
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 200
+
+
+def test_a_new_rejoin_code_unlocks_and_cuts_off_the_holder(console, press_day, ana):
+    phone, old_code = ana
+    contributor_id = Contributor.objects.get().id
+    lock(press_day)
+
+    response = issue_rejoin_code(console, press_day, contributor_id)
+    assert response.status_code == 200
+    body = response.json()
+    issued = body["issued_rejoin_code"]
+    assert issued["name"] == "Ana"
+    assert issued["code"] != old_code
+    assert body["contributors"][0]["locked"] is False
+    # Shown once: the console's own state never carries it.
+    state = console.get(f"/api/press-days/{press_day['id']}/").content.decode()
+    assert issued["code"] not in state
+
+    assert phone.get("/api/phone/").json() == {"moved": True}
+    assert rejoin(Client(), press_day, "Ana", old_code).status_code == 400
+    new_phone = Client()
+    assert rejoin(new_phone, press_day, "Ana", issued["code"]).status_code == 200
+    assert new_phone.get("/api/phone/").json()["name"] == "Ana"
+
+
+def test_a_new_rejoin_code_for_a_removed_contributor_is_not_found(console, press_day, ana):
+    contributor_id = Contributor.objects.get().id
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
+    assert issue_rejoin_code(console, press_day, contributor_id).status_code == 404
+
+
+def forget_the_rejoin_code(phone: Client) -> None:
+    """Make the session look like one from before rejoin codes existed."""
+    session = phone.session
+    del session[views.REJOIN_CODE_KEY]
+    session.save()
+
+
+def test_a_session_from_before_rejoin_codes_keeps_its_place(press_day, ana):
+    phone, code = ana
+    Contributor.objects.update(code_from_migration=True)
+    forget_the_rejoin_code(phone)
+    assert phone.get("/api/phone/").json()["rejoin_code"] == code
+    assert phone.session[views.REJOIN_CODE_KEY] == code
+
+
+def test_a_session_from_before_rejoin_codes_is_cut_off_once_the_code_has_changed(press_day, ana):
+    phone, code = ana
+    Contributor.objects.update(code_from_migration=True)
+    forget_the_rejoin_code(phone)
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 200
+    assert phone.get("/api/phone/").json() == {"moved": True}
+
+
+def test_a_session_without_a_code_is_cut_off_from_a_place_taken_since(press_day, ana):
+    phone, _ = ana
+    forget_the_rejoin_code(phone)
+    assert phone.get("/api/phone/").json() == {"moved": True}
+
+
+def test_a_rejoin_code_with_other_characters_is_just_wrong(press_day, ana):
+    response = rejoin(Client(), press_day, "Ana", "ÄBC234")
+    assert response.status_code == 400
+    assert Contributor.objects.get().wrong_rejoin_codes == 1
