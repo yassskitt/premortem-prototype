@@ -14,7 +14,7 @@ The app is deliberately small: the skeleton of a facilitated pre-mortem, where a
 | Guardrails | The agent can't edit its own rules, CI workflows, `.env` files or applied migrations | `PreToolUse` hook and deny rules locally; on GitHub, `guardrails.yml` holds any PR touching them until **a person approves** |
 | Review | A reviewer that didn't write the code reports every finding as fix now, ledger or dismiss | `/review` skill locally; `claude-review.yml` on every PR, failing on any fix now |
 | Merge | The PR merges itself once CI and the review pass | `make pr`, auto-merge, required status checks |
-| Deploy | Staging gets the merged build; production gets the same image | `make deploy-staging`, then `make promote`, which **a person confirms** |
+| Deploy | Staging gets any committed build, usually the merged one; production gets the same image, and only from `main` | `make deploy-staging`, then `make promote`, which **a person confirms** |
 
 Read [`docs/ai-workflow.md`](docs/ai-workflow.md) for why each rule is enforced the way it is, and [`docs/security.md`](docs/security.md) for the threat model.
 
@@ -44,12 +44,14 @@ Requires Podman 4.3 or later. Configuration, limits and maintenance are in [`doc
 Two Podman environments on your machine, run from the host (not from Claude's container):
 
 ```sh
-make deploy-staging           # build clean main, run it on localhost:8081, smoke-test it
+make deploy-staging           # build the current branch (committed work only), run it on localhost:8081, smoke-test it
 make promote VERSION=0.1.0    # confirm, move that image to localhost:8080, tag v0.1.0
 make rollback ENV=staging     # or ENV=production: back to the previous image
 make facilitator ENV=staging  # add a facilitator account: asks for a username, email (leave blank) and password
 make verify-deploy            # run every deploy scenario against throwaway environments
 ```
+
+Staging keeps its database between deploys, so a branch's migrations stay in it after you deploy something else. If `main` then fails its smoke test on staging, start staging's data afresh: `podman rm -f agent-ready-staging && podman volume rm agent-ready-staging-data`, then `make deploy-staging` and `make facilitator ENV=staging`, since the reset removes the accounts too.
 
 A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`. Writes fail in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP (seen with the earlier task list), so signing in and joining will most likely fail there too. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
 
