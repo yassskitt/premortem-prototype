@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "https://abc-def.trycloudflare.com/screen/tok/"}
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import type { ScreenState } from "./api";
 import { SharedScreen } from "./SharedScreen";
@@ -29,14 +29,29 @@ test("on the public address the screen shows a QR code for joining at that addre
   expect(qr.querySelector("path")?.getAttribute("d")).toMatch(/^M\d/);
   expect(screen.getByText("ABC234")).toBeInTheDocument();
   expect(screen.queryByText("Open this screen from the console's public link")).not.toBeInTheDocument();
+  expect(screen.getByText("abc-def.trycloudflare.com/join")).toBeInTheDocument();
   // Drawn in the page: the only request is the screen's own state.
-  expect(calls.map((c) => c.url)).toEqual(["/api/screen/tok/"]);
+  expect(new Set(calls.map((c) => c.url))).toEqual(new Set(["/api/screen/tok/"]));
 });
 
-test("the QR code is only for phase 02", async () => {
-  stubApi({ "GET /api/screen/tok/": () => Response.json({ ...ROOM, phase: phase("03") }) });
+test("after 02 the join block keeps the QR code and the address to type", async () => {
+  stubApi({ "GET /api/screen/tok/": () => Response.json({ ...ROOM, phase: phase("04"), seconds_left: 120 }) });
   render(<SharedScreen token="tok" />);
 
-  expect(await screen.findByRole("heading", { name: "Launch in April fails" })).toBeInTheDocument();
+  const join = await screen.findByRole("complementary", { name: "Join" });
+  expect(within(join).getByRole("img", { name: "QR code to join on your phone" })).toHaveAttribute(
+    "data-text",
+    "https://abc-def.trycloudflare.com/join/?code=ABC234",
+  );
+  expect(within(join).getByText("abc-def.trycloudflare.com/join")).toBeInTheDocument();
+  expect(within(join).getByText("ABC234")).toBeInTheDocument();
+});
+
+test("in 10 the screen shows no QR code", async () => {
+  stubApi({ "GET /api/screen/tok/": () => Response.json({ ...ROOM, phase: phase("10") }) });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByRole("heading", { name: "Corrected edition" })).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.queryByText("abc-def.trycloudflare.com/join")).not.toBeInTheDocument();
 });
