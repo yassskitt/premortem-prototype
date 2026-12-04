@@ -17,11 +17,12 @@ from django.urls import path
 from pytest_django.live_server_helper import LiveServer
 
 from accounts import views as accounts_views
+from config import tunnel
 from config.urls import urlpatterns as app_urlpatterns
+from pressday.models import Contributor
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 SMOKE_PATH = BACKEND_DIR.parent / "scripts" / "smoke.py"
-INDEX_HTML = '<!doctype html><html><body><div id="root"></div></body></html>'
 
 _spec = importlib.util.spec_from_file_location("smoke", SMOKE_PATH)
 smoke = importlib.util.module_from_spec(_spec)
@@ -63,17 +64,6 @@ def test_db_path_and_frontend_dir_come_from_the_environment(tmp_path):
 def test_defaults_keep_the_development_database_and_serve_no_frontend():
     loaded = _settings_from_env(DJANGO_DB_PATH="", DJANGO_FRONTEND_DIR="")
     assert loaded == {"db": str(BACKEND_DIR / "db.sqlite3"), "root": None, "index": False}
-
-
-@pytest.fixture
-def frontend(settings, tmp_path):
-    """A stand-in for the built frontend, so tests don't need `vite build`."""
-    (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text(INDEX_HTML)
-    (tmp_path / "assets" / "app.js").write_text("console.log('app');")
-    settings.WHITENOISE_ROOT = str(tmp_path)
-    settings.WHITENOISE_INDEX_FILE = True
-    return tmp_path
 
 
 def test_frontend_is_served_beside_the_api(frontend, db):
@@ -128,3 +118,63 @@ def test_smoke_fails_and_names_the_step_when_health_is_broken(server, settings, 
     settings.ROOT_URLCONF = __name__
     assert smoke.main([server, "--read-only"]) == 1
     assert "health" in capsys.readouterr().err
+
+
+@pytest.fixture
+def through_tunnel(monkeypatch):
+    """Treat the live server's localhost as a tunnel host, as abc.trycloudflare.com would be."""
+    monkeypatch.setattr(tunnel, "TUNNEL_DOMAIN", "localhost")
+
+
+@pytest.mark.parametrize("mode", [[], ["--read-only"]], ids=["full", "read-only"])
+def test_public_smoke_passes_through_the_tunnel_and_writes_nothing(server, through_tunnel, mode):
+    assert smoke.main([server, "--public", *mode]) == 0
+    assert Session.objects.count() == 0
+    assert Contributor.objects.count() == 0
+
+
+def test_public_smoke_fails_when_sign_in_is_reachable(server, capsys):
+    # Without the tunnel host, sign-in answers GET with 405, as it would without the block.
+    assert smoke.main([server, "--public", "--read-only"]) == 1
+    assert "sign-in" in capsys.readouterr().err
+
+
+def test_public_smoke_posts_a_join_with_its_csrf_token_and_origin(
+    server, through_tunnel, monkeypatch
+):
+    sent = []
+    real_urlopen = smoke.urllib.request.urlopen
+
+    def recording_urlopen(request, **kwargs):
+        sent.append(request)
+        return real_urlopen(request, **kwargs)
+
+    monkeypatch.setattr(smoke.urllib.request, "urlopen", recording_urlopen)
+    assert smoke.main([server, "--public"]) == 0
+
+    posts = [r for r in sent if r.get_method() == "POST"]
+    assert [r.full_url for r in posts] == [f"{server}/api/join/"]
+    post = posts[0]
+    assert json.loads(post.data) == {"code": "000000", "name": "Smoke test"}
+    assert post.get_header("Origin") == server
+    assert post.get_header("Referer") == f"{server}/join/"
+    token = post.get_header("X-csrftoken")
+    assert token
+    assert post.get_header("Cookie") == f"csrftoken={token}"
+    assert "/api/auth/sign-in/" in [r.full_url.removeprefix(server) for r in sent]
+
+
+def test_public_smoke_fails_when_the_join_is_refused_its_csrf_check(
+    server, through_tunnel, monkeypatch, capsys
+):
+    monkeypatch.setattr(smoke, "_csrf_headers", lambda _base: {})
+    assert smoke.main([server, "--public"]) == 1
+    assert "join" in capsys.readouterr().err
+
+
+def test_public_smoke_fails_when_the_join_page_is_not_the_app(
+    server, through_tunnel, settings, capsys
+):
+    settings.WHITENOISE_ROOT = None  # /join/ is then a 404
+    assert smoke.main([server, "--public", "--read-only"]) == 1
+    assert "join page" in capsys.readouterr().err

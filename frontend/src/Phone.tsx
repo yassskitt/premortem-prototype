@@ -25,14 +25,18 @@ function linkCode(): string {
 function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; title: string }) {
   const [code, setCode] = useState(linkCode);
   const [name, setName] = useState("");
+  // Asked for once the name turns out to be taken, so the person can take their place back.
+  const [askRejoinCode, setAskRejoinCode] = useState(false);
+  const [rejoinCode, setRejoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     try {
-      onJoined(await join(code, name));
+      onJoined(await join(code, name, askRejoinCode ? rejoinCode : undefined));
     } catch (e) {
+      if (e instanceof ApiError && e.needsRejoinCode) setAskRejoinCode(true);
       setError((e as Error).message);
     }
   }
@@ -53,6 +57,19 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
         <label htmlFor="name">Your name</label>
         <input id="name" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
+      {askRejoinCode && (
+        <div className="field">
+          <label htmlFor="rejoin-code">Rejoin code</label>
+          <input
+            id="rejoin-code"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={6}
+            value={rejoinCode}
+            onChange={(e) => setRejoinCode(e.target.value)}
+          />
+        </div>
+      )}
       <button type="submit" className="pill pill-primary">
         Join
       </button>
@@ -209,7 +226,7 @@ interface JoinedProps {
 }
 
 function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
-  const { data, replace } = usePoll(phoneState);
+  const { data, lost, replace } = usePoll(phoneState);
   const [error, setError] = useState<string | null>(null);
   const state = data ?? initial;
 
@@ -225,6 +242,16 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
     }
   };
 
+  if (state.moved) {
+    return (
+      <>
+        <p role="status" className="error">
+          You rejoined on another device
+        </p>
+        <JoinForm onJoined={onJoined} title="Join the press day" />
+      </>
+    );
+  }
   if (state.removed) {
     return (
       <>
@@ -235,10 +262,19 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
-  const joinAnother = (
-    <button type="button" className="pill pill-secondary" onClick={onJoinAnother}>
-      Join a different press day
-    </button>
+  const lostConnection = lost && (
+    <p role="alert" className="error">
+      Lost connection. Scan the new code on the shared screen, then rejoin with your name and code{" "}
+      {state.rejoin_code}.
+    </p>
+  );
+  const footer = (
+    <>
+      <p className="hint rejoin-code">Rejoin code: {state.rejoin_code}</p>
+      <button type="button" className="pill pill-secondary" onClick={onJoinAnother}>
+        Join a different press day
+      </button>
+    </>
   );
   const alert = error && (
     <p role="alert" className="error">
@@ -248,42 +284,46 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   if (state.phase.code === "02") {
     return (
       <>
+        {lostConnection}
         <p className="kicker">{state.decision_name}</p>
         <h1 className="screen-title">You're in, {state.name}</h1>
         <p className="story">{state.story}</p>
         {alert}
         <Confidence state={state} act={act} />
         <p className="hint">Waiting for the facilitator.</p>
-        {joinAnother}
+        {footer}
       </>
     );
   }
   if (state.phase.code === "03") {
     return (
       <>
+        {lostConnection}
         <h1 className="failure-headline">{failureHeadline(state.decision_name)}</h1>
         <p className="hint">Listen to the facilitator</p>
         <p className="signed-in">Joined as {state.name}</p>
-        {joinAnother}
+        {footer}
       </>
     );
   }
   if (state.phase.code === "04") {
     return (
       <>
+        {lostConnection}
         {alert}
         <OffTheRecord state={state} act={act} />
         <p className="signed-in">Joined as {state.name}</p>
-        {joinAnother}
+        {footer}
       </>
     );
   }
   return (
     <>
+      {lostConnection}
       <p className="kicker">Phase {state.phase.code}</p>
       <h1 className="screen-title">{state.phase.name}</h1>
       <p className="signed-in">Joined as {state.name}</p>
-      {joinAnother}
+      {footer}
     </>
   );
 }
@@ -299,7 +339,8 @@ export function Phone() {
       .then((state) => {
         // A link to another press day's code offers the join form, not the place this browser had.
         const code = linkCode().trim().toUpperCase();
-        setJoined(!state.removed && code && code !== state.join_code ? null : state);
+        const elsewhere = !state.removed && !state.moved && code && code !== state.join_code;
+        setJoined(elsewhere ? null : state);
       })
       .catch((e: Error) => (e instanceof ApiError && e.status === 404 ? setJoined(null) : setError(e.message)));
   }, []);
@@ -316,7 +357,7 @@ export function Phone() {
       {/* Keyed by press day, so joining another starts its polling afresh. */}
       {joined && (
         <Joined
-          key={joined.removed ? "removed" : joined.join_code}
+          key={joined.removed ? "removed" : joined.moved ? "moved" : joined.join_code}
           initial={joined}
           onJoined={setJoined}
           onJoinAnother={() => setJoined(null)}

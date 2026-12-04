@@ -1,7 +1,7 @@
 # Review Ledger: agent-ready-starter
 
 Last reviewed: 2026-12-04 (blocking paths verified on live pull requests; deploy pipeline verified on the host)
-Stage: Demo. No real users; the only personal data is facilitator accounts (a username and a password hash), the names contributors join a press day with, each contributor's private confidence answer and their off-the-record notes. Deployed only to local Podman environments on 127.0.0.1.
+Stage: Demo. No real users; the only personal data is facilitator accounts (a username and a password hash), the names contributors join a press day with, each contributor's private confidence answer and their off-the-record notes. Deployed to local Podman environments on 127.0.0.1, reachable from the internet through a Cloudflare quick tunnel while one runs.
 Next milestone: Public release as a reference repo.
 
 ## Open: Now
@@ -23,6 +23,8 @@ Next milestone: Public release as a reference repo.
 - [ ] **`make ci-review` takes the last check named `review`** (uncertain): a second run on the same commit, or another workflow posting a check with that name, could be the one it reads. Fix: also select on the workflow name. trigger: it saves the wrong run or a cancelled one. *(raised 2026-12-04)*
 - [ ] **The CI review may read the old pull request body** (uncertain): `make pr` pushes, which starts the review, before it edits the body, and the review doesn't re-run on `edited`. Setting up the action likely takes longer than the edit. trigger: a CI review re-raises a finding the updated body had settled. *(raised 2026-12-04)*
 - [ ] **The CI review trusts the PR body's record of who ended a finding**: the agent writes that record, so a finding falsely marked as ended by the reviewer or the person closes in CI unseen. trigger: a CI review passes a finding the local review never sorted. *(raised 2026-12-04)*
+- [ ] **Cloudflare reads press-day traffic at its edge**: the quick tunnel ends HTTPS at Cloudflare, so names, notes and everything else a press day sends pass through it in the clear. trigger: real data. *(raised 2026-12-04)*
+- [ ] **The image's `chmod -R a+rX /app` isn't in the slice 2 spec**: `deploy/Containerfile` makes the app's files world-readable so an owner-only file in the checkout can't crash startup (commit a64aaad). The change is harmless (`/app` holds only code and `.env` is excluded), but neither the spec nor its Deviations records it (`scope-exact-both-ways`). Fix: one Deviation line in `docs/specs/slice-2-tunnel.md`. trigger: public release as a reference repo. *(raised 2026-12-04)*
 - [ ] **Retention policy**: nothing decides what is kept after a press-day session (shared pieces, names, individual answers) or for how long. Feature 1 is a demo with no real data. trigger: before a session with real data. *(raised 2026-12-04)*
 - [ ] **Restrict container network egress**: trigger: before running Claude in the container against a repository you don't trust. The container isolates files only. *(raised 2026-12-02)*
 

@@ -22,6 +22,11 @@ Agreed by the brief's author on Dec 4, 2026.
 | When do the story, the decision's name and the edition date lock? | At creation. The facilitator enters them on press day, which departs from the brief (fixed before press day); approved. |
 | Can the facilitator go back a phase? | No. Phases only advance. |
 | If the tunnel restarts mid-session? | The room rejoins at the new address, in the same phase with everything it had entered; the session isn't restarted. |
+| Which addresses does the app answer through the tunnel? | Any `.trycloudflare.com` host, so the tunnel's random address needn't be known in advance. Django reads Cloudflare's `X-Forwarded-Proto`, so the phone's `https://` origin passes the CSRF check with no list of trusted origins; safe because the app is published only on the laptop's `127.0.0.1` and Cloudflare replaces the header a visitor sends. |
+| Where does the console connect? | On the laptop at `http://localhost`, in Chrome or Firefox. Through the tunnel the console, sign-in and every facilitator endpoint answer `404`, so nobody on the internet can try the facilitator's password. |
+| What can a stranger with the address do? | Join under a new name until 10, which the facilitator can see and undo by removing them; nothing more. Taking an existing name needs that person's rejoin code, locked after 5 wrong codes. Join codes and sign-in aren't throttled: a join code is one of 32⁶ and sign-in isn't reachable. |
+| How do people get back in after a restart? | Each phone shows a rejoin code; with their name and that code a person takes their place back from any browser, which cuts off the one that held it. The facilitator can issue a new code from the console. |
+| How does the tunnel run? | `make tunnel ENV=staging\|production` runs `cloudflared` in a container sharing the app container's network, prints the address and runs a smoke test through it. A deploy, promote or rollback stops that environment's tunnel and says to start it again. |
 | Is a note marked "already said" kept? | Yes. It counts as shared and stays on the record with the piece it matches. |
 | A unanimous or end-of-scale total? | Shown as it is. |
 | The proposals in the slice 2–9 specs? | Approved with the specs on Dec 4, including those that depart from the brief (L2 as the facilitator's button, "It's \<Month\>", "Print the corrected edition", suggestions as new reasons), and slice 2's rejoin code, shown on the phone and needed to take back a name, with the facilitator issuing a new one as the fallback. |
@@ -60,15 +65,6 @@ Nothing here is decided. **Open** items are questions the spec asks. **Proposed*
 - **Ledger: "Unauthenticated task API"** closes when Tasks is removed.
 - **Proposed: identity on rejoin.** Contributors join by name, but a rejoin is recognised by a token kept on the phone, so nobody can type another person's name and read their notes.
 - **Proposed: phase numbering.** The phase table starts at 02 and the console shows an 11-step track; 01 is owner prep (Feature 2) and is shown as skipped.
-
-**Slice 2**
-
-- **Open: an address the app can't know in advance.** Django answers only the hosts in its `ALLOWED_HOSTS` setting, and the tunnel's address is random. The spec chooses between learning the address when the tunnel starts and passing it to the app, and accepting any `trycloudflare.com` address. Once Django reads Cloudflare's forwarded-protocol header (next item), the CSRF check needs no list of trusted origins.
-- **Open: HTTPS ends at Cloudflare.** The tunnel delivers plain HTTP to the app. Django's CSRF check compares the browser's `https://` origin with the app's own, which it builds from whether the request arrived over HTTPS, so unless Django reads Cloudflare's forwarded-protocol header every write is refused with 403. Trusting that header is safe only while the app listens on the laptop alone, as `scripts/deploy.sh` has it now, and only if Cloudflare replaces the header when a visitor sends their own; the spec tests that through a real tunnel.
-- **Open: where the console connects.** Through the tunnel, a restart signs the facilitator out along with everyone else. On the laptop at `http://localhost`, Safari most likely won't send the secure sign-in cookie, as adding a task failed there, most likely for the same reason, so the console needs Chrome or Firefox, as the deploy docs already say.
-- **Open: what the public address exposes.** Contributors and the shared screen have no accounts, so anyone with the address can try join codes, and the facilitator's sign-in can be guessed at. The read-only link shows the story, the pieces shared on the record, the votes and the room totals, and during 02 the join code itself, so the link works as an invitation. The spec says what a stranger with the address can do, and whether the facilitator's admit and remove is the only gate.
-- **Ledger: the stage line.** The ledger says the app is deployed only to local Podman environments on 127.0.0.1. That stays true, but the tunnel makes the app reachable from the internet, so the spec updates the line to say so.
-- **Open: the deploy pipeline.** Where `cloudflared` runs (on the host or in a container beside the app), which environments get a tunnel, a smoke test through the tunnel's address, and the `make verify-deploy` scenarios that cover it.
 
 **Slice 3**
 

@@ -7,6 +7,7 @@ import {
   advance,
   consoleState,
   createPressDay,
+  issueRejoinCode,
   listPressDays,
   removeContributor,
 } from "./api";
@@ -113,18 +114,54 @@ function PhaseTrack({ state }: { state: ConsoleState }) {
   );
 }
 
+/** Where the room connects: the tunnel's address, with the screen and phone links on it. */
+function PublicAddress({ state }: { state: ConsoleState }) {
+  const base = state.public_url ?? "";
+  return (
+    <>
+      <p className="kicker">Public address</p>
+      {state.public_url ? (
+        <p className="public-link">{state.public_url}</p>
+      ) : (
+        <p className="hint">No tunnel: run make tunnel ENV=…</p>
+      )}
+      <p>
+        <a href={`${base}${state.screen_url}`} target="_blank" rel="noreferrer">
+          Open the shared screen
+        </a>
+      </p>
+      {state.public_url && (
+        <p className="public-link">
+          Phone link: <a href={`${base}/join/?code=${state.join_code}`}>{`${base}/join/?code=${state.join_code}`}</a>
+        </p>
+      )}
+    </>
+  );
+}
+
 export function PressDayConsole({ id }: { id: number }) {
   const load = useCallback(() => consoleState(id), [id]);
   const { data: state, error: loadError, replace } = usePoll(load);
   const [error, setError] = useState<string | null>(null);
+  // A new rejoin code is in one reply only, so it shows until the next action and never again.
+  const [issued, setIssued] = useState<{ name: string; code: string } | null>(null);
 
   async function act(action: () => Promise<ConsoleState>) {
     setError(null);
+    setIssued(null);
     try {
       replace(await action());
     } catch (e) {
       setError((e as Error).message);
     }
+  }
+
+  function newRejoinCode(contributorId: number) {
+    return act(async () => {
+      const { issued_rejoin_code, ...next } = await issueRejoinCode(id, contributorId);
+      setIssued(issued_rejoin_code);
+      return next;
+    });
   }
 
   // A failed refresh says so, rather than leaving an old state on screen as if it were current.
@@ -139,6 +176,7 @@ export function PressDayConsole({ id }: { id: number }) {
   const order = state.phases.map((p) => p.code);
   const following = state.phases[order.indexOf(state.phase.code) + 1];
   const late = state.contributors.filter((c) => c.joined_late);
+  const locked = state.contributors.filter((c) => c.locked);
   const writing = state.phase.code === "04";
   const secondsLeft = state.seconds_left ?? 0;
   const writingOpen = writing && secondsLeft > 0;
@@ -155,11 +193,6 @@ export function PressDayConsole({ id }: { id: number }) {
             <>
               <p className="label">Join code</p>
               <p className="join-code">{state.join_code}</p>
-              <p>
-                <a href={state.screen_url} target="_blank" rel="noreferrer">
-                  Open the shared screen
-                </a>
-              </p>
               <p className="label">{state.decision_name}</p>
               <p className="story">{state.story}</p>
             </>
@@ -208,14 +241,27 @@ export function PressDayConsole({ id }: { id: number }) {
         </section>
         <aside>
           <p className="count">{state.here} here</p>
+          <PublicAddress state={state} />
+          {issued && (
+            <p role="status">
+              New rejoin code for {issued.name}: <strong>{issued.code}</strong>
+            </p>
+          )}
           {state.phase.code === "02" && (
             <p>
               Confidence sealed: {state.confidence_sealed} of {state.confidence_expected}
             </p>
           )}
           <p className="kicker">Live checks</p>
-          {late.length === 0 && <p className="hint">None.</p>}
+          {late.length === 0 && locked.length === 0 && <p className="hint">None.</p>}
           <ul className="rows">
+            {locked.map((c) => (
+              <li key={`locked-${c.id}`}>
+                <span>
+                  <span className="chip chip-hold">Hold</span> Wrong rejoin codes for {c.name}
+                </span>
+              </li>
+            ))}
             {late.map((c) => (
               <li key={c.id}>
                 <span>
@@ -241,14 +287,24 @@ export function PressDayConsole({ id }: { id: number }) {
             {state.contributors.map((c) => (
               <li key={c.id}>
                 <span>{c.name}</span>
-                <button
-                  type="button"
-                  className="pill pill-secondary"
-                  aria-label={`Remove ${c.name}`}
-                  onClick={() => act(() => removeContributor(id, c.id))}
-                >
-                  Remove
-                </button>
+                <span className="actions">
+                  <button
+                    type="button"
+                    className="pill pill-secondary"
+                    aria-label={`New rejoin code for ${c.name}`}
+                    onClick={() => newRejoinCode(c.id)}
+                  >
+                    New rejoin code
+                  </button>
+                  <button
+                    type="button"
+                    className="pill pill-secondary"
+                    aria-label={`Remove ${c.name}`}
+                    onClick={() => act(() => removeContributor(id, c.id))}
+                  >
+                    Remove
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

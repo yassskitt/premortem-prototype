@@ -53,7 +53,16 @@ make verify-deploy            # run every deploy scenario against throwaway envi
 
 Staging keeps its database between deploys, so a branch's migrations stay in it after you deploy something else. If `main` then fails its smoke test on staging, start staging's data afresh: `podman rm -f agent-ready-staging && podman volume rm agent-ready-staging-data`, then `make deploy-staging` and `make facilitator ENV=staging`, since the reset removes the accounts too.
 
-A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`. Writes fail in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP (seen with the earlier task list), so signing in and joining will most likely fail there too. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
+A failed smoke test puts the environment back on its previous image. Open the console in Chrome or Firefox at `http://localhost:8080` (staging: `8081`). Writes fail in Safari there, most likely because it won't send the app's `Secure` cookie over plain HTTP (seen with the earlier task list). Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
+
+To let phones join, put the environment on a public address:
+
+```bash
+make tunnel ENV=staging       # start a Cloudflare quick tunnel, print its https://…trycloudflare.com address, smoke-test it
+make tunnel-stop ENV=staging  # take it off the internet again
+```
+
+The console stays on `localhost`: through the tunnel, sign-in and every facilitator page answer `404`. Phones, any browser including Safari, join over HTTPS at the address the console shows, by the QR code on the shared screen; open the shared screen from the console's public link too. Each start gives a new address, and a deploy, promote or rollback stops the tunnel, so run `make tunnel` again after one. `cloudflared` runs in a container, so nothing is installed on the host; the tunnel needs internet access and no Cloudflare account. Details are in [`docs/specs/slice-2-tunnel.md`](docs/specs/slice-2-tunnel.md).
 
 ## Layout
 

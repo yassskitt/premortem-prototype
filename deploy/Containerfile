@@ -25,6 +25,10 @@ COPY backend/ ./
 COPY --from=frontend /frontend/dist ./frontend
 COPY deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
 
+# COPY keeps each file's mode from the working tree, where an owner-only file would be
+# unreadable to the app user and crash it at startup. Make everything readable, nothing writable.
+RUN chmod -R a+rX /app && chmod a+rx /usr/local/bin/entrypoint.sh
+
 # Non-root. /data is the only path the app writes; the deploy mounts a volume there.
 RUN useradd --uid 10001 --no-create-home app && mkdir /data && chown app /data
 USER app

@@ -7,7 +7,7 @@ description: Prepare the pull request for a built and reviewed branch, for the p
 
 Claude's container has no GitHub credentials and no `gh`, so Claude writes the pull request and the person opens it from the host with `make pr`. That pushes the branch, opens the pull request and turns on auto-merge, so it merges by itself once CI, the CI review and the guardrails check pass.
 
-1. Check the branch is ready, and stop with the reason if it isn't: not on `main`, a clean working tree, `make check` passing, and `.git/pr/<branch>-review.md` saying `reviewed` the current `HEAD` with `fix-now-open 0`. A missing file or an older commit means `/review` runs again first.
+1. Check the branch is ready, and stop with the reason if it isn't: not on `main`, a clean working tree, `make check` passing, and `.git/pr/<branch>-review.md` saying `reviewed` the current `HEAD` with `fix-now-open 0`. A missing file or an older commit means `/review` runs again first; for an older commit that is a re-review of the change since (its Step 1), not the whole branch.
 2. Write `.git/pr/<branch>.md`, where `<branch>` is the current branch name with `/` replaced by `-`. It lives inside `.git`, so it's never committed. The first line is the title, under 70 characters, in the imperative ("Add …", "Fix …"). Then a blank line and the body, following `.github/pull_request_template.md`:
    - **What and why**: two sentences, with a link to the spec in `docs/specs/`.
    - **Deviations**: copied from the spec, or "None".

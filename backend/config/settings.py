@@ -35,6 +35,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.tunnel.LaptopOnlyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -71,6 +72,15 @@ FRONTEND_DIR = os.environ.get("DJANGO_FRONTEND_DIR", "")
 if FRONTEND_DIR:
     WHITENOISE_ROOT = FRONTEND_DIR
     WHITENOISE_INDEX_FILE = True
+
+# Cloudflare's tunnel ends HTTPS and sets X-Forwarded-Proto to the protocol the visitor used,
+# replacing any value the visitor sent. The app is published only on the host's 127.0.0.1, so
+# every request that carries the header came through Cloudflare.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# cloudflared's metrics endpoint, where the app reads the tunnel's public address. Unset, the
+# console shows no public address.
+TUNNEL_METRICS_URL = os.environ.get("DJANGO_TUNNEL_METRICS_URL", "")
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
