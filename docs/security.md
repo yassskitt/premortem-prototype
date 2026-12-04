@@ -30,7 +30,7 @@ An agent that reads issues, PR descriptions and comments is reading text written
 - **A long-lived Claude token.** Rotate it if it may have been exposed. It is the one credential the job holds.
 - **Agent-written code.** The agent can write a vulnerability that passes every test. The review step and the human approver are the control; nothing here replaces them.
 - **The container limits files, not network.** A hijacked local session can still reach the internet, and it can modify anything in the mounted project folder. Commit before long sessions. An egress allow-list is the next step if that matters.
-- **Partly tested.** On live pull requests: `guardrails.yml` in all its scenarios, `make pr` and auto-merge on the passing path, and a failing `check` or a Fix now review blocking a merge. The rest is listed in the README under "What hasn't been verified". Verify those on a throwaway branch before relying on them.
+- **Partly tested.** On live pull requests: `guardrails.yml` in all its scenarios, `make pr` and auto-merge on the passing path, and a failing `check` or a Fix now review blocking a merge. On the host: every `make verify-deploy` scenario. The rest is listed in the README under "What hasn't been verified". Verify those on a throwaway branch before relying on them.
 
 ## Reporting
 
