@@ -31,13 +31,12 @@ import {
 import { ConsoleClosingPanel, ConsoleCorrection, notReadyToPrint } from "./Correction";
 import {
   WRITING_PROMPT,
-  formatCountdown,
   formatEditionDate,
   headlineLine,
 } from "./headline";
 import { usePoll } from "./poll";
 import { ConsoleVotePanel } from "./Vote";
-import { Button, Chip, Field, Headline, Kicker, Title } from "./ui";
+import { Button, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
@@ -128,15 +127,18 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
 }
 
 function PhaseTrack({ state }: { state: ConsoleState }) {
+  const now = state.phases.findIndex((p) => p.code === state.phase.code);
   return (
-    <ol className="track" aria-label="Phases">
-      <li className="skipped">01 Prep · skipped</li>
-      {state.phases.map((p) => (
-        <li key={p.code} aria-current={p.code === state.phase.code ? "step" : undefined}>
-          {p.code} {p.name}
-        </li>
-      ))}
-    </ol>
+    <PhaseStrip
+      phases={[
+        { num: "01", label: "Prep · skipped", state: "skipped" },
+        ...state.phases.map((p, i) => ({
+          num: p.code,
+          label: p.name,
+          state: i < now ? ("done" as const) : i === now ? ("now" as const) : ("later" as const),
+        })),
+      ]}
+    />
   );
 }
 
@@ -174,13 +176,10 @@ function clockTime(iso: string): string {
 
 function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
   return (
-    <ol className="rows pieces" aria-label="On the record">
+    <ol className="pieces" aria-label="On the record">
       {pieces.map((p) => (
         <li key={p.id}>
-          <div>
-            <p className="piece">
-              <strong>{p.speaker}</strong>: {p.text}
-            </p>
+          <Piece text={p.text} author={p.speaker}>
             {p.also_said.length > 0 && (
               <ul className="also-said" aria-label={`Already said by others: ${p.text}`}>
                 {p.also_said.map((a, i) => (
@@ -190,7 +189,7 @@ function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
                 ))}
               </ul>
             )}
-          </div>
+          </Piece>
         </li>
       ))}
     </ol>
@@ -217,15 +216,15 @@ function Sharing({ round, onNext, onOwnerReplied }: SharingProps) {
         ))}
       </ol>
       {round.speaker ? (
-        <div className="paper">
-          <p className="label">Speaking: {round.speaker.name}</p>
-          {piece && <p className="piece">{piece.text}</p>}
-          {round.chosen && !piece && <p className="hint">{round.speaker.name} passed</p>}
-          {!round.chosen && <p className="hint">Choosing a note…</p>}
+        <TurnCard
+          name={round.speaker.name}
+          text={piece?.text}
+          status={round.chosen ? `${round.speaker.name} passed` : "Choosing a note…"}
+        >
           <Button variant="primary" onClick={onNext}>
             Next speaker
           </Button>
-        </div>
+        </TurnCard>
       ) : (
         <p role="status">Everyone has passed</p>
       )}
@@ -344,9 +343,7 @@ export function PressDayConsole({ id }: { id: number }) {
           )}
           {writing && (
             <>
-              <p className="timer" aria-label="Time left">
-                {formatCountdown(secondsLeft)}
-              </p>
+              <PhaseTimer secondsLeft={secondsLeft} />
               {secondsLeft <= state.prompt_at_seconds_left && (
                 <div className="paper read-aloud" aria-label="Read aloud">
                   <p>

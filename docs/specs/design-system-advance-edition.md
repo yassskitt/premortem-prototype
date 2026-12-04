@@ -54,7 +54,7 @@
 
 **PR 2: press-day components**
 
-- [ ] `frontend/src/ui/` adds ports of these components, each replacing today's markup:
+- [x] `frontend/src/ui/` adds ports of these components, each replacing today's markup:
 
   | Component | Replaces |
   | --- | --- |
@@ -66,11 +66,11 @@
   | `VoteBars` | `Vote.tsx`'s results |
   | `OffRecordCard` | the phone's `.paper off-the-record` |
 
-- [ ] `VoteBars`:
+- [x] `VoteBars`:
   - Before the reveal, it still shows only "Votes in: n of m".
   - After the reveal, it keeps tied items side by side in one row, with the "Lead story" and "Tie: the facilitator decides" chips.
-- [ ] `OffRecordCard` shows only the fixed sentence: "Unshared notes are deleted after the sharing round. Only the count is kept."
-- [ ] Some rules have no component in the system and stay in `styles.css`: `.paper`, `.rows`, `.hint`, `.error`, `.order`, `.scale`, `.actions` and the layout rules. Every space, border and radius in them uses a token where one exists.
+- [x] `OffRecordCard` shows only the fixed sentence: "Unshared notes are deleted after the sharing round. Only the count is kept."
+- [x] Some rules have no component in the system and stay in `styles.css`: `.paper`, `.rows`, `.hint`, `.error`, `.order`, `.scale`, `.actions` and the layout rules. Every space, border and radius in them uses a token where one exists.
 
 ## Edge cases
 
@@ -120,3 +120,17 @@
 - **Spacing between components on a page lives in `styles.css`.** That covers margins under the masthead, titles, headlines and fields, and the field's 360 px width. The components keep the reference's zero margins.
 - **`ui.css` keeps the reference's off-scale spacings:** 10px chip padding, a 6px field gap and 2px field padding. No token matches them, so the "every space is a `var(--…)`" criterion holds for every space with a token. The test checks colours and transitions only.
 - **The console's read-aloud headline is set at 40 px in `styles.css`,** as it was before. At the component's 72 px it would not fit the read-aloud box.
+- **PR 2's components keep the app's text and markup where the reference differs:**
+  - `TurnCard` labels its section "Speaking: [name]" and uses a "Speaking" kicker, not "On the record · pass n". The console shows "Choosing a note…" or "[name] passed" when there's no piece; the shared screen shows neither, as before.
+  - `Piece` puts the author first ("Ben: …"), as the screens do today. The text is in a `<q>`, so the browser adds the quotes without changing the text.
+  - `VoteBars` shows each item's count as a bare number and has no rank column, as today's results do.
+  - `VoteStepper` keeps the app's button labels ("Take a vote from …") and sits next to the existing hint rather than carrying the reference's own lines.
+- **`PhaseTimer` has no `budget` prop.** The API sends no phase budget (see Out of scope), so the track and the over-budget state have nothing to show.
+- **`PhaseStrip` takes a `skipped` state for 01**, and requires `num`, because the app's codes (02, 03, … 06b) aren't sequential.
+- **`PhaseStrip` marks the phases before the current one done,** with the reference's ✓ before their names. Today's track marked only the skipped 01 and the current phase.
+- **The shared screen keeps its larger sizes** for the timer, the board's group names and pieces, and the results' names and bars, through `.page-screen` rules in `styles.css`. The reference sizes are for a laptop, and the screen is read from the back of the room.
+- **`GroupBoard` takes its groups as children (`Group`), not as data.** The console's groups carry a select box, a retitle form and per-piece actions, which the reference's data-only API can't hold. There's no "On their own" group, since the app has no loose pieces: a piece on its own is a one-piece item.
+- **`OffRecordCard` adds the reference's ✕ before the sentence,** hidden from screen readers.
+- **Screen tests that read text the components now split across elements:** they read the list item's text (the phase track) or the section's label ("Speaking: Ben") instead. The text itself is unchanged.
+- **`.paper` now has the system's `rule` border** in place of `rule2`, matching the paper box's rules.
+- **`styles.css` keeps a few off-scale values** with no token: 20px paper and list padding, and a 6px gap.

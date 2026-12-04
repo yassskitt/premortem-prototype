@@ -251,7 +251,7 @@ test("the phone shows the facilitator's question about a piece and sends the ans
   render(<Phone />);
 
   expect(await shown(() => screen.getByText("The facilitator asks about your piece:"))).toBeInTheDocument();
-  expect(screen.getByText("We hired late")).toHaveClass("piece");
+  expect(screen.getByText("We hired late")).toHaveClass("ae-piece-quote");
   expect(screen.getByText("How late?")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Three months" } });
   fireEvent.click(screen.getByRole("button", { name: "Send answer" }));

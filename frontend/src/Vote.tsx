@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import type { ConsoleVote, PhoneVote as PhoneVoteState, Vote, VoteResult } from "./api";
-import { Button, Chip, Kicker, Title } from "./ui";
+import { Button, Kicker, Title, VoteBars, VoteStepper } from "./ui";
 
 const MAX_ON_ONE = 2;
 
@@ -25,36 +25,14 @@ function rows(results: VoteResult[]): VoteResult[][] {
 export function Results({ vote }: { vote: Vote }) {
   const results = vote.results ?? [];
   if (results.length === 0) return <p className="hint">Nothing to vote on</p>;
-  const most = Math.max(1, ...results.map((r) => r.votes));
   const lead = vote.top?.[0];
   return (
-    <ol className="results" aria-label="Results">
-      {rows(results).map((row) => (
-        <li key={row.map((r) => r.id).join("-")} className="result-row">
-          {row.map((r) => (
-            <div key={r.id} className="result" aria-label={`${r.title}: ${votes(r.votes)}`}>
-              <p className="result-title">
-                {r.title}
-                {r.id === lead && <Chip level="needed">Lead story</Chip>}
-                {r.tied && <Chip level="hold">Tie: the facilitator decides</Chip>}
-              </p>
-              <div className="result-bar">
-                <span style={{ width: `${(100 * r.votes) / most}%` }} />
-              </div>
-              <p className="result-votes">{r.votes}</p>
-            </div>
-          ))}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function VotesIn({ vote }: { vote: Vote }) {
-  return (
-    <p className="count">
-      Votes in: {vote.in} of {vote.of}
-    </p>
+    <VoteBars
+      revealed
+      rows={rows(results).map((row) =>
+        row.map((r) => ({ id: r.id, name: r.title, votes: r.votes, lead: r.id === lead, tied: r.tied })),
+      )}
+    />
   );
 }
 
@@ -62,12 +40,7 @@ function VotesIn({ vote }: { vote: Vote }) {
 export function ScreenVote({ vote }: { vote: Vote }) {
   if (vote.revealed) return <Results vote={vote} />;
   if (vote.due === 0) return <p className="hint">Nothing to vote on</p>;
-  return (
-    <>
-      <VotesIn vote={vote} />
-      <p className="hint">Results after everyone has voted</p>
-    </>
-  );
+  return <VoteBars revealed={false} voted={vote.in} voters={vote.of} note="Results after everyone has voted" />;
 }
 
 function TieBreak({ vote, places, onBreakTie }: TieBreakProps) {
@@ -147,7 +120,11 @@ export function ConsoleVotePanel({ vote, onReveal, onBreakTie }: ConsoleVoteProp
   const everyone = vote.in === vote.of;
   return (
     <>
-      {vote.due === 0 ? <p className="hint">Nothing to vote on</p> : <VotesIn vote={vote} />}
+      {vote.due === 0 ? (
+        <p className="hint">Nothing to vote on</p>
+      ) : (
+        <VoteBars revealed={false} voted={vote.in} voters={vote.of} />
+      )}
       {vote.voted.length > 0 && (
         <ul className="rows" aria-label="Voted">
           {vote.voted.map((name, i) => (
@@ -194,9 +171,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
     );
   }
 
-  const placed = Object.values(counts).reduce((a, b) => a + b, 0);
-  const left = vote.due - placed;
-  const change = (item: number, by: number) => setCounts((now) => ({ ...now, [item]: (now[item] ?? 0) + by }));
+  const left = vote.due - Object.values(counts).reduce((a, b) => a + b, 0);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -207,36 +182,13 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
     <form onSubmit={onSubmit}>
       <Title>Choose the lead</Title>
       <p className="hint">At most {MAX_ON_ONE} on one item. Nobody sees your votes.</p>
-      <ol className="rows" aria-label="Items">
-        {vote.items.map((item) => {
-          const n = counts[item.id] ?? 0;
-          return (
-            <li key={item.id}>
-              <span>{item.title}</span>
-              <span className="actions counter">
-                <Button
-                  variant="secondary"
-                  aria-label={`Take a vote from ${item.title}`}
-                  disabled={n === 0}
-                  onClick={() => change(item.id, -1)}
-                >
-                  −
-                </Button>
-                <span aria-label={`Votes on ${item.title}`}>{n}</span>
-                <Button
-                  variant="secondary"
-                  aria-label={`Add a vote to ${item.title}`}
-                  disabled={n === MAX_ON_ONE || left === 0}
-                  onClick={() => change(item.id, 1)}
-                >
-                  +
-                </Button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <p role="status">{votes(left)} left</p>
+      <VoteStepper
+        items={vote.items.map((i) => ({ id: i.id, name: i.title }))}
+        votes={counts}
+        onChange={setCounts}
+        total={vote.due}
+        perItemMax={MAX_ON_ONE}
+      />
       <Button variant="primary" type="submit" disabled={left !== 0}>
         Send votes
       </Button>

@@ -26,10 +26,10 @@ import {
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
-import { WRITING_PROMPT, formatCountdown } from "./headline";
+import { WRITING_PROMPT } from "./headline";
 import { usePoll } from "./poll";
 import { PhoneVote } from "./Vote";
-import { Button, Field, Headline, Kicker, Masthead, Title } from "./ui";
+import { Button, Field, Headline, Kicker, Masthead, OffRecordCard, PhaseTimer, Piece, Title } from "./ui";
 
 /** The code in a join link (/join/?code=...), or "". */
 function linkCode(): string {
@@ -279,9 +279,7 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
       <Kicker>
         Phase {state.phase.code} · {state.phase.name}
       </Kicker>
-      <p className="timer" aria-label="Time left">
-        {formatCountdown(secondsLeft)}
-      </p>
+      <PhaseTimer secondsLeft={secondsLeft} />
       <Title>Alone, in silence, write every reason it failed.</Title>
       {open && secondsLeft <= state.prompt_at_seconds_left && <p className="prompt">{WRITING_PROMPT}</p>}
       <ol className="rows notes" aria-label="Your notes">
@@ -305,14 +303,8 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
           Add note
         </Button>
       </form>
-      <DeletedAfterSharing />
+      <OffRecordCard />
     </>
-  );
-}
-
-function DeletedAfterSharing() {
-  return (
-    <p className="paper off-the-record">Unshared notes are deleted after the sharing round. Only the count is kept.</p>
   );
 }
 
@@ -385,7 +377,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
         <Button variant="secondary" onClick={() => void act(() => passTurn(round.turn))}>
           Pass
         </Button>
-        <DeletedAfterSharing />
+        <OffRecordCard />
       </>
     );
   }
@@ -400,7 +392,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
       ) : (
         <Title>Everyone has passed</Title>
       )}
-      {shared && <p className="piece">{shared.text}</p>}
+      {shared && <Piece text={shared.text} />}
       <ol className="order" aria-label="Turn order">
         {round.order.map((p) => (
           <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
@@ -444,7 +436,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
           </ol>
         </>
       )}
-      <DeletedAfterSharing />
+      <OffRecordCard />
     </>
   );
 }
@@ -461,7 +453,7 @@ function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
       }}
     >
       <p className="label">The facilitator asks about your piece:</p>
-      <p className="piece">{question.piece}</p>
+      <Piece text={question.piece} />
       <p>{question.text}</p>
       <Field
         className="field-wide"

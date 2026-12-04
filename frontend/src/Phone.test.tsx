@@ -361,7 +361,7 @@ test("in 04 the phone shows the instruction, the time left, numbered notes and t
     expect.stringContaining("2. We hired late"),
   ]);
   const card = screen.getByText("Unshared notes are deleted after the sharing round. Only the count is kept.");
-  expect(card).toHaveClass("paper");
+  expect(card.parentElement).toHaveClass("ae-offrecord", "ae-paper");
   expect(screen.queryByText("Now: what did we do, or not do, that let it fail?")).not.toBeInTheDocument();
 });
 
