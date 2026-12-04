@@ -7,8 +7,8 @@ from functools import wraps
 from pathlib import Path
 
 from django.conf import settings
-from django.db import transaction
-from django.db.models import Count, F, Min, Prefetch, QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import Count, F, Min, Prefetch, QuerySet, Sum
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -21,12 +21,14 @@ from .models import (
     FIRST_PHASE,
     LAST_PHASE,
     PHASES,
+    Ballot,
     BoardItem,
     Contributor,
     Note,
     OwnerReply,
     PressDay,
     Question,
+    Vote,
     new_join_code,
     new_rejoin_code,
     new_screen_token,
@@ -43,6 +45,12 @@ BOARD_PHASE = "06b"
 MAX_TITLE = 120
 MAX_QUESTION = 200
 MAX_ANSWER = 280
+VOTING_PHASE = "07"
+# Each ballot's votes, and the most it may put on one item.
+VOTES = 3
+MAX_ON_ONE = 2
+# How many items the correction works on, the lead first.
+TOP_ITEMS = 3
 # The owner can be marked, or changed, until sharing starts.
 OWNER_PHASES = ("02", "03", "04")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -250,21 +258,26 @@ def _close_questions(questions: QuerySet[Question]) -> None:
     questions.filter(answered=False, closed=False).update(closed=True)
 
 
-def _board(press_day: PressDay, surface: str) -> dict | None:
-    """The group board as `surface` ("console" or "screen") may see it; None before 06b.
-    Items are in the order of their earliest piece, so columns stay put as the board changes."""
+def _reached(press_day: PressDay, phase: str) -> bool:
     phases = list(PHASES)
-    if phases.index(press_day.phase) < phases.index(BOARD_PHASE):
+    return phases.index(press_day.phase) >= phases.index(phase)
+
+
+def _board_items(press_day: PressDay) -> QuerySet[BoardItem]:
+    """The board's items in board order: that of their earliest piece, so columns stay put as
+    the board changes."""
+    return press_day.board_items.annotate(first=Min("pieces__shared_at")).order_by("first", "id")
+
+
+def _board(press_day: PressDay, surface: str) -> dict | None:
+    """The group board as `surface` ("console" or "screen") may see it; None before 06b."""
+    if not _reached(press_day, BOARD_PHASE):
         return None
     pieces = Note.objects.select_related("contributor").order_by("shared_at", "id")
     pieces = pieces.prefetch_related("also_said__contributor")
     if surface == "console":
         pieces = pieces.prefetch_related("questions")
-    items = (
-        press_day.board_items.annotate(first=Min("pieces__shared_at"))
-        .order_by("first", "id")
-        .prefetch_related(Prefetch("pieces", queryset=pieces))
-    )
+    items = _board_items(press_day).prefetch_related(Prefetch("pieces", queryset=pieces))
 
     def piece(p: Note) -> dict:
         also = list(p.also_said.all())
@@ -291,6 +304,95 @@ def _board(press_day: PressDay, surface: str) -> dict | None:
             for i in items
         ],
     }
+
+
+# Choosing the lead (07)
+
+
+def _votes_due(item_count: int) -> int:
+    """Each ballot's votes: three, or two on a one-item board, which can hold no more."""
+    return min(VOTES, MAX_ON_ONE * item_count)
+
+
+def _ballots(press_day: PressDay) -> QuerySet[Ballot]:
+    """Every ballot cast, a removed contributor's included: once cast, a vote stays counted."""
+    return Ballot.objects.filter(contributor__press_day=press_day)
+
+
+def _owing(press_day: PressDay) -> QuerySet[Contributor]:
+    """Active contributors who still owe votes: nobody on an empty board, or once revealed."""
+    if press_day.revealed or not press_day.board_items.exists():
+        return Contributor.objects.none()
+    return _active(press_day).filter(ballot__isnull=True)
+
+
+def _standing(press_day: PressDay) -> tuple[list[tuple[BoardItem, int]], list[list[int]]]:
+    """The items with their totals, highest first and in board order among equals, and for
+    each top place the items that may fill it: one, or the tied group when equal totals cross
+    first or third place."""
+    totals = dict(
+        Vote.objects.filter(item__press_day=press_day)
+        .values_list("item")
+        .annotate(total=Sum("count"))
+    )
+    ranked = sorted(
+        ((item, totals.get(item.id, 0)) for item in _board_items(press_day)),
+        key=lambda pair: -pair[1],
+    )
+    voted = [item.id for item, total in ranked if total > 0]
+    top = min(TOP_ITEMS, len(voted))
+    places = []
+    for place in range(top):
+        total = totals[voted[place]]
+        group = [i for i in voted if totals[i] == total]
+        start, end = voted.index(group[0]), voted.index(group[-1]) + 1
+        tied = (start == 0 and len(group) > 1) or (start < top <= end - 1)
+        places.append(group if tied else [voted[place]])
+    return ranked, places
+
+
+def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = None) -> dict | None:
+    """Choosing the lead as `surface` ("console", "screen" or "phone") may see it; None before
+    07. Until the reveal no surface gets a total: only how many have voted, and on a phone its
+    own votes."""
+    if not _reached(press_day, VOTING_PHASE):
+        return None
+    ballots = _ballots(press_day)
+    cast = len(ballots)
+    items = list(_board_items(press_day))
+    shown: dict = {
+        "due": _votes_due(len(items)),
+        "in": cast,
+        "of": cast + _owing(press_day).count(),
+        "revealed": press_day.revealed,
+        "results": None,
+        "top": press_day.top_items,
+    }
+    if surface == "console":
+        shown["voted"] = [b.contributor.name for b in ballots.select_related("contributor")]
+    if surface == "phone":
+        shown["items"] = [{"id": i.id, "title": i.title} for i in items]
+        ballot = Ballot.objects.filter(contributor=contributor).first()
+        shown["mine"] = (
+            None
+            if ballot is None
+            else [{"item": v.item_id, "votes": v.count} for v in ballot.votes.order_by("id")]
+        )
+    if press_day.revealed:
+        ranked, places = _standing(press_day)
+        undecided = press_day.top_items is None
+        tied = {i for place in places if len(place) > 1 for i in place} if undecided else set()
+        if not undecided:
+            # The settled top items first, in the order the tie-break gave them.
+            order = {item: place for place, item in enumerate(press_day.top_items)}
+            ranked.sort(key=lambda pair: order.get(pair[0].id, len(order)))
+        shown["results"] = [
+            {"id": i.id, "title": i.title, "votes": total, "tied": i.id in tied}
+            for i, total in ranked
+        ]
+        if surface == "console" and undecided:
+            shown["places"] = places
+    return shown
 
 
 def _open_question(contributor: Contributor) -> dict | None:
@@ -331,6 +433,7 @@ def _console_state(press_day: PressDay) -> dict:
         "over_time": _over_time(press_day),
         "round": _round(press_day, "console"),
         "board": _board(press_day, "console"),
+        "vote": _vote(press_day, "console"),
         "owner_replies": [
             {
                 "id": r.id,
@@ -384,6 +487,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "owner": contributor.id == press_day.owner_id,
         "round": _round(press_day, "phone"),
         "question": _open_question(contributor),
+        "vote": _vote(press_day, "phone", contributor),
         "notes": [
             {
                 "id": n.id,
@@ -475,6 +579,11 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
             return _error("Mark the owner first.", 409)
         if press_day.phase == showing == SHARING_PHASE and _speaker_id(press_day) is not None:
             return _error("The sharing round isn't over.", 409)
+        if press_day.phase == showing == VOTING_PHASE:
+            if not press_day.revealed:
+                return _error("Reveal the votes first.", 409)
+            if press_day.top_items is None:
+                return _error("Break the tie first.", 409)
         now = timezone.now()
         changes = {"phase": following, "phase_started_at": now}
         if following == WRITING_PHASE:
@@ -696,6 +805,59 @@ def ask(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         if Contributor.objects.get(pk=piece.contributor_id).removed:
             return _error("That piece's author has been removed.", 409)
         Question.objects.create(piece=piece, text=text)
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def reveal(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    with transaction.atomic():
+        # Locked, so no ballot lands between the count and the reveal.
+        press_day = _locked(press_day)
+        if press_day.phase != VOTING_PHASE:
+            return _error("Votes are revealed only while choosing the lead.", 409)
+        if press_day.revealed:
+            return _error("The votes are already revealed.", 409)
+        if _owing(press_day).exists():
+            return _error("Not everyone has voted.", 409)
+        press_day.revealed = True
+        _ranked, places = _standing(press_day)
+        if all(len(place) == 1 for place in places):
+            press_day.top_items = [place[0] for place in places]
+        press_day.save(update_fields=["revealed", "top_items"])
+    return JsonResponse(_console_state(press_day))
+
+
+TOP_ERROR = "top must be the top items' ids, one for each place, the lead first"
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def tie_break(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    top = data.get("top") if data else None
+    if not isinstance(top, list) or any(_board_number(i) is None for i in top):
+        return _error(TOP_ERROR, 400)
+    if press_day.phase != VOTING_PHASE:
+        return _error("Ties are broken only while choosing the lead.", 409)
+    if not press_day.revealed:
+        return _error("Reveal the votes first.", 409)
+    if press_day.top_items is not None:
+        return _error("There is no tie to break.", 409)
+    _ranked, places = _standing(press_day)
+    if (
+        len(top) != len(places)
+        or len(set(top)) != len(top)
+        or any(item not in place for item, place in zip(top, places, strict=False))
+    ):
+        return _error(TOP_ERROR, 400)
+    # Conditional, so of two tie-breaks at once only the first is kept.
+    settled = PressDay.objects.filter(
+        pk=press_day.pk, phase=VOTING_PHASE, top_items__isnull=True
+    ).update(top_items=top)
+    if not settled:
+        return _error("There is no tie to break.", 409)
+    press_day.refresh_from_db()
     return JsonResponse(_console_state(press_day))
 
 
@@ -993,6 +1155,60 @@ def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> 
     return JsonResponse(_phone_state(contributor))
 
 
+VOTES_ERROR = (
+    "votes must give each item you vote for 1 or 2 votes, by the item's id, "
+    "adding up to the votes due"
+)
+
+
+def _ballot(data: dict | None, items: set[str], due: int) -> dict[int, int] | None:
+    """The votes by item id, if `data` holds a valid ballot for a board of `items`."""
+    votes = data.get("votes") if data else None
+    if not isinstance(votes, dict):
+        return None
+    if any(key not in items for key in votes):
+        return None
+    counts = list(votes.values())
+    if any(_whole_number(n) is None or not 1 <= n <= MAX_ON_ONE for n in counts):
+        return None
+    if sum(counts) != due:
+        return None
+    return {int(key): n for key, n in votes.items()}
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def votes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    press_day = contributor.press_day
+    if press_day.phase != VOTING_PHASE:
+        return _error("Voting is open only while choosing the lead.", 409)
+    items = {str(i) for i in press_day.board_items.values_list("id", flat=True)}
+    if not items:
+        return _error("There's nothing to vote on.", 409)
+    if press_day.revealed:
+        return _error("The votes have been revealed.", 409)
+    if Ballot.objects.filter(contributor=contributor).exists():
+        return _error("Your votes are already in.", 409)
+    ballot = _ballot(json_object(request), items, _votes_due(len(items)))
+    if ballot is None:
+        return _error(VOTES_ERROR, 400)
+    with transaction.atomic():
+        # Locked, so the ballot can't land after a reveal or an advance has counted the rest.
+        press_day = _locked(press_day)
+        if press_day.phase != VOTING_PHASE or press_day.revealed:
+            return _error("Voting has closed.", 409)
+        try:
+            with transaction.atomic():
+                cast = Ballot.objects.create(contributor=contributor)
+        except IntegrityError:
+            return _error("Your votes are already in.", 409)
+        Vote.objects.bulk_create(
+            Vote(ballot=cast, item_id=item, count=n) for item, n in ballot.items()
+        )
+    contributor.press_day = press_day
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
 @require_http_methods(["POST"])
 def join(request: HttpRequest) -> JsonResponse:
     data = json_object(request)
@@ -1077,6 +1293,7 @@ def screen(_request: HttpRequest, token: str) -> JsonResponse:
             "here": _active(press_day).count(),
             "round": _round(press_day, "screen"),
             "board": _board(press_day, "screen"),
+            "vote": _vote(press_day, "screen"),
         }
     )
 

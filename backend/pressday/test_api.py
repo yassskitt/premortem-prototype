@@ -31,7 +31,8 @@ def facilitator_client(username: str = "editor") -> Client:
 
 def advance_to(console: Client, press_day: dict, phase: str) -> None:
     """Advance to `phase`. Passing 04, it ends the writing time early and marks the first
-    contributor as the owner if nobody is; passing 05, it passes every turn left."""
+    contributor as the owner if nobody is; passing 05, it passes every turn left; passing 07,
+    it reveals the votes, which needs everyone to have voted."""
     base = f"/api/press-days/{press_day['id']}"
     current = PressDay.objects.get(pk=press_day["id"]).phase
     while current != phase:
@@ -44,6 +45,8 @@ def advance_to(console: Client, press_day: dict, phase: str) -> None:
         if current == "05":
             while (state := console.get(f"{base}/").json())["round"]["speaker"]:
                 post(console, f"{base}/turn/next/", {"turn": state["round"]["turn"]})
+        if current == "07" and not PressDay.objects.get(pk=press_day["id"]).revealed:
+            post(console, f"{base}/reveal/")
         current = post(console, f"{base}/advance/", {"phase": current}).json()["phase"]["code"]
 
 
@@ -211,6 +214,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "owner": False,
         "round": None,
         "question": None,
+        "vote": None,
         "notes": [],
     }
     assert phone.get("/api/phone/").json()["name"] == "Ana"
@@ -335,6 +339,8 @@ def test_advance_moves_through_the_phases_in_order_and_stops_at_the_last(console
     while seen[-1] != "10":
         if seen[-1] == "04":
             clock.at(settings.WRITING_SECONDS)
+        if seen[-1] == "07":
+            post(console, f"/api/press-days/{press_day['id']}/reveal/")
         response = post(console, url, {"phase": seen[-1]})
         assert response.status_code == 200
         seen.append(response.json()["phase"]["code"])
@@ -399,6 +405,7 @@ def test_screen_shows_the_room_without_names(console, press_day):
         "here": 2,
         "round": None,
         "board": None,
+        "vote": None,
     }
     assert b"Ana" not in response.content
     assert b"Ben" not in response.content
@@ -1076,6 +1083,7 @@ STATE_FIELDS = {
     "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
     "removed", "text", "public_url", "locked", "rejoin_code", "owner", "round", "over_time",
     "owner_replies", "shared", "already_said", "prompt_at_seconds_left", "board", "question",
+    "vote",
 }  # fmt: skip
 # And from 05, the sharing round, where names and shared pieces are on the record.
 ROUND_FIELDS = {

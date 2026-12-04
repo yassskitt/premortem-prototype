@@ -77,6 +77,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     over_time: null,
     round: null,
     board: null,
+    vote: null,
     owner_replies: [],
     contributors: [],
     ...changes,

@@ -9,6 +9,7 @@ import {
   type PhoneState,
   addNote,
   answerQuestion,
+  castVotes,
   deleteNote,
   editNote,
   join,
@@ -23,6 +24,7 @@ import {
 import { WRITING_PROMPT, failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
+import { PhoneVote } from "./Vote";
 
 /** The code in a join link (/join/?code=...), or "". */
 function linkCode(): string {
@@ -518,6 +520,20 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         ) : (
           <p className="paper">The facilitator is putting the pieces together.</p>
         )}
+        <p className="signed-in">Joined as {state.name}</p>
+        {footer}
+      </>
+    );
+  }
+  if (state.phase.code === "07" && state.vote) {
+    return (
+      <>
+        {lostConnection}
+        <p className="kicker">
+          Phase {state.phase.code} · {state.phase.name}
+        </p>
+        {alert}
+        <PhoneVote vote={state.vote} onVote={(votes) => act(() => castVotes(votes))} />
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
       </>

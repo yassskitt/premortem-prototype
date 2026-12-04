@@ -222,6 +222,7 @@ const BENS_PHONE: JoinedPhoneState = {
   owner: false,
   round: null,
   question: null,
+  vote: null,
   notes: [],
 };
 
@@ -264,7 +265,7 @@ test("an answer that lands as the board is fixed says it wasn't sent, after the 
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () => Response.json(server.state),
     "POST /api/phone/questions/9/answer/": () => {
-      server.state = { ...BENS_PHONE, phase: phase("07") };
+      server.state = { ...BENS_PHONE, phase: phase("08") };
       return Response.json({ error: "The board is fixed. Your answer wasn't sent." }, { status: 409 });
     },
   });
@@ -274,7 +275,7 @@ test("an answer that lands as the board is fixed says it wasn't sent, after the 
   fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
   await wait(500);
 
-  expect(await shown(() => screen.getByRole("heading", { name: "Choosing the lead" }))).toBeInTheDocument();
+  expect(await shown(() => screen.getByRole("heading", { name: "The correction" }))).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("The board is fixed. Your answer wasn't sent.");
 });
 
@@ -295,6 +296,7 @@ test("the screen shows the items as columns under their titles, with speakers an
     seconds_left: null,
     here: 3,
     round: null,
+    vote: null,
     board: {
       version: 5,
       items: [
