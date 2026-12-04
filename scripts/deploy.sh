@@ -35,6 +35,8 @@ CLOUDFLARED_IMAGE="docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e21
 # network, so the host can't reach it; each environment has its own network, so one port does.
 METRICS_ADDRESS="127.0.0.1:20241"
 TUNNEL_WAIT_SECONDS=30
+# How long a new address may take to answer once the tunnel is connected, mostly for DNS.
+PUBLIC_WAIT_SECONDS=60
 
 die() {
   echo "deploy: $*" >&2
@@ -223,21 +225,49 @@ cmd_facilitator() {
   podman exec -it "$name" python manage.py createsuperuser
 }
 
-# The tunnel's hostname, read from cloudflared's metrics by Python in the app container: the host
-# can't reach the metrics, and the cloudflared image has no shell tools.
+# Python in the app container reads cloudflared's metrics: the host can't reach them, and the
+# cloudflared image has no shell tools.
+metrics_python() {
+  podman exec "$PREFIX-$1" python -c "$2" 2>/dev/null
+}
+
+# The tunnel's hostname, or nothing yet.
 tunnel_hostname() {
-  podman exec "$PREFIX-$1" python -c "
+  metrics_python "$1" "
 import json, urllib.request
 with urllib.request.urlopen('http://$METRICS_ADDRESS/quicktunnel', timeout=2) as r:
     print(json.load(r)['hostname'])
-" 2>/dev/null || true
+" || true
 }
 
-# Wait for the new address to answer (DNS for it can take a few seconds), then run the real test.
+# Succeeds once cloudflared has a connection to Cloudflare (its /ready answers 200, else 503).
+tunnel_ready() {
+  metrics_python "$1" "
+import urllib.request
+urllib.request.urlopen('http://$METRICS_ADDRESS/ready', timeout=2)
+"
+}
+
+tunnel_running() {
+  [ "$(podman inspect --format '{{.State.Running}}' "$PREFIX-$1-tunnel" 2>/dev/null)" = true ]
+}
+
+# Show cloudflared's own account of what went wrong, remove the tunnel and stop.
+tunnel_failed() {
+  local env="$1"
+  shift
+  podman logs --tail 20 "$PREFIX-$env-tunnel" >&2 || true
+  podman rm -f "$PREFIX-$env-tunnel" >/dev/null 2>&1 || true
+  echo "$env is still on http://localhost:$(port_for "$env")" >&2
+  die "$*"
+}
+
+# Wait for the new address to answer, then run the real test. The first lookup comes only once the
+# tunnel is connected: a lookup made before Cloudflare has the name can be cached as "no such host".
 smoke_public() {
   local url="$1" mode=()
   [ "$2" = production ] && mode=(--read-only)
-  for _ in $(seq "$TUNNEL_WAIT_SECONDS"); do
+  for _ in $(seq "$PUBLIC_WAIT_SECONDS"); do
     python3 scripts/smoke.py "$url" --public --read-only >/dev/null 2>&1 && break
     sleep 1
   done
@@ -245,7 +275,7 @@ smoke_public() {
 }
 
 cmd_tunnel() {
-  local env="${1:-}" name host=""
+  local env="${1:-}" name host="" ready=""
   port_for "$env" >/dev/null
   name="$PREFIX-$env"
   [ -n "$(podman ps -q --filter "name=^$name\$")" ] \
@@ -256,16 +286,17 @@ cmd_tunnel() {
     "$CLOUDFLARED_IMAGE" \
     tunnel --no-autoupdate --url http://127.0.0.1:8000 --metrics "$METRICS_ADDRESS" >/dev/null
   for _ in $(seq "$TUNNEL_WAIT_SECONDS"); do
-    host="$(tunnel_hostname "$env")"
-    [ -n "$host" ] && break
+    tunnel_running "$env" || tunnel_failed "$env" "cloudflared exited (its log is above)"
+    [ -n "$host" ] || host="$(tunnel_hostname "$env")"
+    if [ -n "$host" ] && tunnel_ready "$env"; then
+      ready=1
+      break
+    fi
     sleep 1
   done
-  if [ -z "$host" ]; then
-    podman logs --tail 20 "$name-tunnel" >&2 || true
-    podman rm -f "$name-tunnel" >/dev/null
-    die "no tunnel address after $TUNNEL_WAIT_SECONDS seconds; can this machine reach Cloudflare? $env is still on http://localhost:$(port_for "$env")"
-  fi
-  echo "tunnel for $env: https://$host"
+  [ -n "$ready" ] || tunnel_failed "$env" \
+    "no tunnel connected after $TUNNEL_WAIT_SECONDS seconds; can this machine reach Cloudflare?"
+  echo "tunnel for $env: https://$host (checking it answers; a new address can take a minute)"
   if ! smoke_public "https://$host" "$env"; then
     podman rm -f "$name-tunnel" >/dev/null
     die "the public smoke test failed, so the tunnel was stopped"
