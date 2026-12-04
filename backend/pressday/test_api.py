@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from unittest import mock
 
 import pytest
@@ -28,25 +28,22 @@ def facilitator_client(username: str = "editor") -> Client:
     return client
 
 
-@pytest.fixture
-def console():
-    return facilitator_client()
-
-
-@pytest.fixture
-def press_day(console) -> dict:
-    return post(console, "/api/press-days/", VALID).json()
-
-
 def advance_to(console: Client, press_day: dict, phase: str) -> None:
-    """Advance to `phase`, ending 04's writing time early if it has to pass it."""
+    """Advance to `phase`. Passing 04, it ends the writing time early and marks the first
+    contributor as the owner if nobody is; passing 05, it passes every turn left."""
+    base = f"/api/press-days/{press_day['id']}"
     current = PressDay.objects.get(pk=press_day["id"]).phase
     while current != phase:
         if current == "04":
             writing_over = timezone.now() - timedelta(seconds=WRITING_SECONDS)
             PressDay.objects.filter(pk=press_day["id"]).update(writing_started_at=writing_over)
-        current = post(console, f"/api/press-days/{press_day['id']}/advance/", {"phase": current})
-        current = current.json()["phase"]["code"]
+            if PressDay.objects.get(pk=press_day["id"]).owner is None:
+                first = Contributor.objects.filter(press_day_id=press_day["id"], removed=False)[0]
+                post(console, f"{base}/owner/", {"contributor": first.id})
+        if current == "05":
+            while (state := console.get(f"{base}/").json())["round"]["speaker"]:
+                post(console, f"{base}/turn/next/", {"turn": state["round"]["turn"]})
+        current = post(console, f"{base}/advance/", {"phase": current}).json()["phase"]["code"]
 
 
 def join(client: Client, code: str, name: str, **extra):
@@ -200,6 +197,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
     assert set(rejoin_code) <= set(JOIN_CODE_ALPHABET)
     assert body == {
         "removed": False,
+        "id": Contributor.objects.get().id,
         "join_code": press_day["join_code"],
         "name": "Ana",
         "decision_name": "Launch in April",
@@ -208,6 +206,8 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
         "confidence_sealed": False,
+        "owner": False,
+        "round": None,
         "notes": [],
     }
     assert phone.get("/api/phone/").json()["name"] == "Ana"
@@ -262,9 +262,10 @@ def test_a_removed_contributors_name_is_free_again(console, press_day):
 
 
 def test_joining_at_the_last_phase_is_refused(console, press_day):
+    join(Client(), press_day["join_code"], "Ana")
     advance_to(console, press_day, "10")
-    assert join(Client(), press_day["join_code"], "Ana").status_code == 409
-    assert Contributor.objects.count() == 0
+    assert join(Client(), press_day["join_code"], "Ben").status_code == 409
+    assert Contributor.objects.count() == 1
 
 
 def test_joining_again_from_the_same_browser_keeps_one_place(press_day):
@@ -324,6 +325,9 @@ def test_phone_without_a_place_is_not_found():
 
 def test_advance_moves_through_the_phases_in_order_and_stops_at_the_last(console, press_day, clock):
     url = f"/api/press-days/{press_day['id']}/advance/"
+    join(Client(), press_day["join_code"], "Ana")
+    owner = {"contributor": Contributor.objects.get().id}
+    post(console, f"/api/press-days/{press_day['id']}/owner/", owner)
     seen = ["02"]
     while seen[-1] != "10":
         if seen[-1] == "04":
@@ -390,6 +394,7 @@ def test_screen_shows_the_room_without_names(console, press_day):
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
         "here": 2,
+        "round": None,
     }
     assert b"Ana" not in response.content
     assert b"Ben" not in response.content
@@ -784,24 +789,6 @@ def test_the_console_counts_sealed_answers_of_those_who_joined_in_02(console, pr
 # Writing time (04)
 
 
-class Clock:
-    """Django's clock, held still from when it is made until a test moves it."""
-
-    def __init__(self) -> None:
-        self.start = datetime.now(UTC)
-        self.now = self.start
-
-    def at(self, seconds: float) -> None:
-        self.now = self.start + timedelta(seconds=seconds)
-
-
-@pytest.fixture
-def clock():
-    held = Clock()
-    with mock.patch("django.utils.timezone.now", side_effect=lambda: held.now):
-        yield held
-
-
 @pytest.fixture
 def writing(console, press_day, ana, clock) -> dict:
     """Ana's press day, its writing time started at the clock's start."""
@@ -850,6 +837,11 @@ def test_time_left_is_null_outside_04(console, press_day, ana, clock, phase):
 
 def test_advancing_from_04_waits_for_the_writing_time(console, writing, clock):
     url = f"/api/press-days/{writing['id']}/advance/"
+    post(
+        console,
+        f"/api/press-days/{writing['id']}/owner/",
+        {"contributor": Contributor.objects.get().id},
+    )
     clock.at(299.9)
     refused = post(console, url, {"phase": "04"})
     assert refused.status_code == 409
@@ -890,7 +882,9 @@ def test_a_note_is_edited_and_deleted(writing, ana):
     note_id = Note.objects.get().id
     edited = patch(ana, note_id, {"text": " Too little budget "})
     assert edited.status_code == 200
-    assert edited.json()["notes"] == [{"id": note_id, "text": "Too little budget"}]
+    assert edited.json()["notes"] == [
+        {"id": note_id, "text": "Too little budget", "shared": False, "already_said": None}
+    ]
 
     deleted = delete(ana, note_id)
     assert deleted.status_code == 200
@@ -1044,14 +1038,24 @@ STATE_FIELDS = {
     "press_days", "id", "decision_name", "edition_date", "story", "join_code", "screen_url",
     "phase", "phases", "code", "name", "seconds_left", "here", "confidence_sealed",
     "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
-    "removed", "text", "public_url", "locked", "rejoin_code",
+    "removed", "text", "public_url", "locked", "rejoin_code", "owner", "round", "over_time",
+    "owner_replies", "shared", "already_said",
+}  # fmt: skip
+# And from 05, the sharing round, where names and shared pieces are on the record.
+ROUND_FIELDS = {
+    "order", "speaker", "pass", "turn", "chosen", "piece", "over", "pieces", "speaker_id",
+    "also_said",
 }  # fmt: skip
 
 
-def test_no_state_endpoint_shows_another_persons_confidence_or_notes(console, press_day, clock):
+def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
+    console, press_day, clock
+):
     ana, ben = Client(), Client()
     join(ana, press_day["join_code"], "Ana")
     join(ben, press_day["join_code"], "Ben")
+    ben_id = Contributor.objects.get(name="Ben").id
+    post(console, f"/api/press-days/{press_day['id']}/owner/", {"contributor": ben_id})
     seal(ana, {"confidence": 4})
     seal(ben, {"confidence": 2})
 
@@ -1064,16 +1068,25 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_notes(console, pr
             "ana's phone": ana.get("/api/phone/").json(),
         }
 
-    for phase in ["02", "03", "04"]:
+    for phase in ["02", "03", "04", "05"]:
         advance_to(console, press_day, phase)
         if phase == "04":
             add(ana, "ANA-PRIVATE-REASON")
             add(ben, "BEN-PRIVATE-REASON")
+        if phase == "05":
+            # Ana goes first and shares hers, which puts it on the record; Ben's stays unshared.
+            turn = ana.get("/api/phone/").json()["round"]["turn"]
+            post(
+                ana,
+                "/api/phone/turn/",
+                {"turn": turn, "note": Note.objects.get(contributor__name="Ana").id},
+            )
+        allowed = STATE_FIELDS | (ROUND_FIELDS if phase == "05" else set())
         for where, state in state_endpoints().items():
             # Nobody's number is carried, not even to its own phone, which shows only "Sealed".
-            assert keys(state) <= STATE_FIELDS, (phase, where, keys(state) - STATE_FIELDS)
+            assert keys(state) <= allowed, (phase, where, keys(state) - allowed)
             text = json.dumps(state)
-            if where != "ana's phone":
+            if where != "ana's phone" and phase != "05":
                 assert "ANA-PRIVATE-REASON" not in text, (phase, where)
             if where != "ben's phone":
                 assert "BEN-PRIVATE-REASON" not in text, (phase, where)
@@ -1082,4 +1095,5 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_notes(console, pr
         if phase == "04":
             counts = [c["notes"] for c in endpoints["console"]["contributors"]]
             assert counts == [1, 1]  # counts only, never the notes themselves
-    assert "ANA-PRIVATE-REASON" in json.dumps(state_endpoints()["ana's phone"])
+    assert "ANA-PRIVATE-REASON" in json.dumps(state_endpoints()["screen"])
+    assert "BEN-PRIVATE-REASON" in json.dumps(state_endpoints()["ben's phone"])

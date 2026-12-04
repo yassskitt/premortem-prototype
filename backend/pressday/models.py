@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 # The phases a press day moves through, in order, with the names every surface shows.
 PHASES = {
@@ -27,6 +28,9 @@ MAX_WRONG_REJOIN_CODES = 5
 # Off the record: how long the room writes, and when the prompt about "we" appears.
 WRITING_SECONDS = 300
 PROMPT_AT_SECONDS_LEFT = 150
+
+# Each phase's time budget in minutes; past it, the console shows the overrun (L3).
+BUDGET_MINUTES = {"02": 3, "03": 1, "04": 5, "05": 15, "06b": 7, "07": 3, "08": 15, "10": 5}
 
 
 def next_phase(phase: str) -> str | None:
@@ -61,6 +65,23 @@ class PressDay(models.Model):
     screen_token = models.CharField(max_length=64, unique=True)
     phase = models.CharField(max_length=3, default=FIRST_PHASE)
     writing_started_at = models.DateTimeField(null=True, blank=True)
+    phase_started_at = models.DateTimeField(default=timezone.now)
+    owner = models.ForeignKey(
+        "Contributor", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # On the record (05). The order is contributor ids, fixed on entering 05, the owner last.
+    turn_order = models.JSONField(default=list)
+    # Index into turn_order of the current speaker; None before 05 and once the round is over.
+    speaker_index = models.PositiveSmallIntegerField(null=True, blank=True)
+    pass_number = models.PositiveSmallIntegerField(default=0)
+    # Goes up on every share, pass, Next and skip, so a stale choice can be refused.
+    turn_number = models.PositiveIntegerField(default=0)
+    pass_shared = models.BooleanField(default=False)
+    # The current speaker has shared or passed; the turn waits for the facilitator's Next.
+    turn_chosen = models.BooleanField(default=False)
+    current_piece = models.ForeignKey(
+        "Note", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -84,6 +105,8 @@ class Contributor(models.Model):
     code_from_migration = models.BooleanField(default=False)
     # Private: only this contributor's own phone learns even whether it is set.
     confidence = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Notes deleted unshared at the end of the sharing round; only the count is kept.
+    deleted_notes = models.PositiveSmallIntegerField(default=0)
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -101,12 +124,32 @@ class Contributor(models.Model):
         return self.joined_phase != FIRST_PHASE
 
 
+class OwnerReply(models.Model):
+    """L2: the facilitator recorded that the owner replied during the sharing round."""
+
+    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="owner_replies")
+    # Who had the turn; blank between turns.
+    speaker_name = models.CharField(max_length=40, blank=True)
+    at = models.DateTimeField(default=timezone.now)
+    acknowledged = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["at", "id"]
+
+
 class Note(models.Model):
-    """A reason written off the record; only its author sees the text."""
+    """A reason written off the record; only its author sees the text until it goes on the
+    record, by being shared as a piece or marked already said against one."""
 
     contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="notes")
     text = models.CharField(max_length=280)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Set when its author shares it on their turn: it is then a piece.
+    shared_at = models.DateTimeField(null=True, blank=True)
+    # The piece someone else shared that this note says already.
+    already_said = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="also_said"
+    )
 
     class Meta:
         ordering = ["created_at", "id"]

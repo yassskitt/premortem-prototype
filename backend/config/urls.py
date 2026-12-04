@@ -18,6 +18,13 @@ urlpatterns = [
     path("api/press-days/", pressday.collection),
     path("api/press-days/<int:pk>/", pressday.detail),
     path("api/press-days/<int:pk>/advance/", pressday.advance),
+    path("api/press-days/<int:pk>/owner/", pressday.owner),
+    path("api/press-days/<int:pk>/turn/next/", pressday.turn_next),
+    path("api/press-days/<int:pk>/owner-replied/", pressday.owner_replied),
+    path(
+        "api/press-days/<int:pk>/owner-replied/<int:reply_id>/acknowledge/",
+        pressday.acknowledge_reply,
+    ),
     path("api/press-days/<int:pk>/contributors/<int:contributor_id>/remove/", pressday.remove),
     path(
         "api/press-days/<int:pk>/contributors/<int:contributor_id>/acknowledge/",
@@ -32,6 +39,8 @@ urlpatterns = [
     path("api/phone/confidence/", pressday.confidence),
     path("api/phone/notes/", pressday.notes),
     path("api/phone/notes/<int:note_id>/", pressday.note),
+    path("api/phone/notes/<int:note_id>/already-said/", pressday.already_said),
+    path("api/phone/turn/", pressday.turn),
     path("api/screen/<str:token>/", pressday.screen),
     # Pages the browser can load directly; the app routes them itself.
     path("join/", pressday.app_page),

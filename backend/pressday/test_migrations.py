@@ -13,6 +13,12 @@ BEFORE = [("pressday", "0001_initial")]
 AFTER = [("pressday", "0003_merge_0002_headline_off_the_record_0002_rejoin_code")]
 
 
+def latest() -> list[tuple[str, str]]:
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    return executor.loader.graph.leaf_nodes()
+
+
 def migrate(targets):
     executor = MigrationExecutor(connection)
     executor.loader.build_graph()
@@ -44,6 +50,8 @@ def joined_before_rejoin_codes(transactional_db):
     session[CONTRIBUTOR_KEY] = ana.id
     session.save()
     migrate(AFTER)
+    # The rest of the schema, so the views can read these contributors.
+    migrate(latest())
     return phone
 
 
