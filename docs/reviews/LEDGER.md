@@ -1,7 +1,7 @@
 # Review Ledger: agent-ready-starter
 
 Last reviewed: 2026-12-04 (blocking paths verified on live pull requests; deploy pipeline verified on the host)
-Stage: Demo. No real users; the only personal data is facilitator accounts (a username and a password hash) and the names contributors join a press day with. Deployed only to local Podman environments on 127.0.0.1.
+Stage: Demo. No real users; the only personal data is facilitator accounts (a username and a password hash), the names contributors join a press day with, each contributor's private confidence answer and their off-the-record notes. Deployed only to local Podman environments on 127.0.0.1.
 Next milestone: Public release as a reference repo.
 
 ## Open: Now
