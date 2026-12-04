@@ -22,7 +22,7 @@ Bad input is checked first (`400`), then unknown things (`404`), then phase and 
 ## Edge cases
 
 - No top items (nothing was shared, or no votes): 08 shows "Nothing to correct" and can be advanced at once.
-- No owner, because the owner was removed before 05 or never had a phone in 10: nobody can make the call, and the edition says so.
+- No owner, because the owner was removed from 05 on (slice 4 un-marks a removed owner): nobody can make the call, and the edition says "The owner hasn't made the call".
 - Three people answered: every total is `null` and says "Too few answers to show", though the edition still prints.
 - A contributor removed in 10 after answering: their answers stay in the totals, since they were given.
 - Typing in two console tabs: each save names one field, so different fields don't clobber each other; the last save of a field wins.

@@ -24,7 +24,7 @@ Agreed by the brief's author on Dec 4, 2026.
 | If the tunnel restarts mid-session? | The room rejoins at the new address, in the same phase with everything it had entered; the session isn't restarted. |
 | Is a note marked "already said" kept? | Yes. It counts as shared and stays on the record with the piece it matches. |
 | A unanimous or end-of-scale total? | Shown as it is. |
-| The proposals in the slice 2–9 specs? | Approved with the specs on Dec 4, including those that depart from the brief (L2 as the facilitator's button, "It's \<Month\>", "Print the corrected edition", suggestions as new reasons). |
+| The proposals in the slice 2–9 specs? | Approved with the specs on Dec 4, including those that depart from the brief (L2 as the facilitator's button, "It's \<Month\>", "Print the corrected edition", suggestions as new reasons), and slice 2's rejoin code, shown on the phone and needed to take back a name, with the facilitator issuing a new one as the fallback. |
 | Phase timings: fixed or set by the facilitator? | Fixed defaults from the brief's phase table. Facilitator-set timings can come later. |
 | Remove the Tasks demo first? | No. Slice 1 replaces it. Tasks underpins the CSRF tests, `backend/config/test_deploy.py`, `scripts/smoke.py` (and with it every deploy and `make verify-deploy`), the whole frontend and the API contract in `docs/architecture.md`. It goes when slice 1's endpoints can take over each of these. |
 
