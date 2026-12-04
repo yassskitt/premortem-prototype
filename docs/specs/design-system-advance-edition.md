@@ -118,4 +118,5 @@
 - **The inline edit fields also use `Field`:** a note's edit on the phone, a group's title and a question on the board. They are text fields with labels, so they fall under "text and textarea fields".
 - **`ui.css` adds a 480 px breakpoint.** It sets titles to 28–34 px and headlines to 32–56 px, so they stay inside 360 px. The reference has no phone sizes.
 - **Spacing between components on a page lives in `styles.css`.** That covers margins under the masthead, titles, headlines and fields, and the field's 360 px width. The components keep the reference's zero margins.
+- **`ui.css` keeps the reference's off-scale spacings:** 10px chip padding, a 6px field gap and 2px field padding. No token matches them, so the "every space is a `var(--…)`" criterion holds for every space with a token. The test checks colours and transitions only.
 - **The console's read-aloud headline is set at 40 px in `styles.css`,** as it was before. At the component's 72 px it would not fit the read-aloud box.

@@ -55,7 +55,7 @@ Next milestone: Public release as a reference repo.
 - **verify-deploy clones the real repo's tags**: closed 2026-12-03 in review, before merge. The clone uses `--no-tags`, so its scenario tags can't collide with real releases.
 
 ## Not applicable: do not re-raise
-- Microservices, Kubernetes, event sourcing, a design system: out of proportion for a demo this size.
+- Microservices, Kubernetes, event sourcing: out of proportion for a demo this size.
 - Test coverage percentage: tests pin behavior that matters; a number would not add signal.
 
 ## Product
