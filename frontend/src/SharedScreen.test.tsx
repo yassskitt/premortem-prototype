@@ -13,6 +13,7 @@ const ROOM: ScreenState = {
   seconds_left: null,
   here: 3,
   round: null,
+  board: null,
 };
 
 function screenApi(state: ScreenState | null) {
@@ -76,11 +77,11 @@ test("the screen follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByText("ABC234")).toBeInTheDocument();
 
-  server.state = { ...ROOM, phase: phase("06b") };
+  server.state = { ...ROOM, phase: phase("07") };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 06b")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
+  expect(screen.getByText("Phase 07")).toBeInTheDocument();
   expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
 });
 

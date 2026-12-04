@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 
-import type { ConsoleState, Phase } from "./api";
+import type { ConsoleState, Phase, PhoneState } from "./api";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
@@ -76,8 +76,65 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     confidence_expected: 0,
     over_time: null,
     round: null,
+    board: null,
     owner_replies: [],
     contributors: [],
     ...changes,
   };
+}
+
+/** A server holding this phone's state; each route's answer becomes the state polls then see. */
+export function phoneApi(
+  state: PhoneState,
+  routes: Record<string, (body: unknown) => PhoneState> = {},
+) {
+  const server = { state };
+  const handlers = Object.fromEntries(
+    Object.entries(routes).map(([route, answer]) => [
+      route,
+      (body: unknown) => {
+        server.state = answer(body);
+        return Response.json(server.state);
+      },
+    ]),
+  );
+  return stubApi({
+    "GET /api/csrf/": () => Response.json({ ok: true }),
+    "GET /api/phone/": () => Response.json(server.state),
+    ...handlers,
+  });
+}
+
+/** The query's result once the stubbed requests have answered; retried on real time, so a slow
+ * machine waits rather than failing. */
+export function shown<T>(query: () => T): Promise<T> {
+  return vi.waitFor(async () => {
+    await wait(0);
+    return query();
+  }, 4000);
+}
+
+/** A server holding the console's state for press day 7; each route's changes become the state
+ * polls then see. A route that answers with a Response, such as a refusal, changes nothing. */
+export function consoleApi(
+  initial: Partial<ConsoleState>,
+  routes: Record<string, (body: unknown) => Partial<ConsoleState> | Response> = {},
+) {
+  const server = { state: consoleData(initial) };
+  const handlers = Object.fromEntries(
+    Object.entries(routes).map(([route, change]) => [
+      route,
+      (body: unknown) => {
+        const changed = change(body);
+        if (changed instanceof Response) return changed;
+        server.state = { ...server.state, ...changed };
+        return Response.json(server.state);
+      },
+    ]),
+  );
+  const calls = stubApi({
+    "GET /api/press-days/7/": () => Response.json(server.state),
+    ...handlers,
+  });
+  return { server, calls };
 }

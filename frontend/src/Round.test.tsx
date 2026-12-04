@@ -2,10 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import type {
   ConsolePiece,
-  ConsoleState,
   JoinedPhoneState,
   PhonePiece,
-  PhoneState,
   Round,
   ScreenPiece,
   ScreenState,
@@ -14,8 +12,10 @@ import { PressDayConsole } from "./Console";
 import { Phone } from "./Phone";
 import { SharedScreen } from "./SharedScreen";
 import {
-  consoleData,
+  consoleApi,
   phase,
+  phoneApi,
+  shown,
   stubApi,
   useFakePolling,
   visit,
@@ -76,6 +76,7 @@ function phoneOf(
     confidence_sealed: true,
     owner: id === 1,
     round: round<PhonePiece>([]),
+    question: null,
     notes: [],
     ...changes,
   };
@@ -85,37 +86,6 @@ const ANAS_NOTES = [
   { id: 10, text: "No budget", shared: false, already_said: null },
   { id: 11, text: "Nobody tested", shared: false, already_said: null },
 ];
-
-/** A server holding this phone's state; each route's answer becomes the state polls then see. */
-function phoneApi(
-  state: PhoneState,
-  routes: Record<string, (body: unknown) => PhoneState> = {},
-) {
-  const server = { state };
-  const handlers = Object.fromEntries(
-    Object.entries(routes).map(([route, answer]) => [
-      route,
-      (body: unknown) => {
-        server.state = answer(body);
-        return Response.json(server.state);
-      },
-    ]),
-  );
-  return stubApi({
-    "GET /api/csrf/": () => Response.json({ ok: true }),
-    "GET /api/phone/": () => Response.json(server.state),
-    ...handlers,
-  });
-}
-
-/** The query's result once the stubbed requests have answered; retried on real time, so a slow
- * machine waits rather than failing. */
-function shown<T>(query: () => T): Promise<T> {
-  return vi.waitFor(async () => {
-    await wait(0);
-    return query();
-  }, 4000);
-}
 
 function buttonNames(): string[] {
   return screen
@@ -377,6 +347,7 @@ test("the screen shows the speaker, their piece, the order with the owner last, 
     seconds_left: null,
     here: 3,
     round: round(pieces, { chosen: true, piece: 20 }),
+    board: null,
   };
   stubApi({ "GET /api/screen/tok/": () => Response.json(state) });
   render(<SharedScreen token="tok" />);
@@ -404,27 +375,6 @@ test("the screen shows the speaker, their piece, the order with the owner last, 
 });
 
 // The console
-
-function consoleApi(
-  initial: Partial<ConsoleState>,
-  routes: Record<string, () => Partial<ConsoleState>> = {},
-) {
-  const server = { state: consoleData(initial) };
-  const handlers = Object.fromEntries(
-    Object.entries(routes).map(([route, change]) => [
-      route,
-      () => {
-        server.state = { ...server.state, ...change() };
-        return Response.json(server.state);
-      },
-    ]),
-  );
-  const calls = stubApi({
-    "GET /api/press-days/7/": () => Response.json(server.state),
-    ...handlers,
-  });
-  return { server, calls };
-}
 
 const CONSOLE_B1: ConsolePiece = {
   id: 20,

@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import { ApiError, type Round, type ScreenPiece, screenState } from "./api";
+import { ScreenBoard } from "./Board";
 import { failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
@@ -118,7 +119,13 @@ export function SharedScreen({ token }: { token: string }) {
           <OnTheRecord round={state.round} />
         </>
       )}
-      {!["02", "03", "04", "05"].includes(state.phase.code) && (
+      {state.phase.code === "06b" && state.board && (
+        <>
+          <p className="kicker">Putting it together</p>
+          <ScreenBoard board={state.board} />
+        </>
+      )}
+      {!["02", "03", "04", "05", "06b"].includes(state.phase.code) && (
         <>
           <p className="kicker">Phase {state.phase.code}</p>
           <h1 className="screen-title screen-title-large">{state.phase.name}</h1>
