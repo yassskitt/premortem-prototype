@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { PhoneState } from "./api";
@@ -7,6 +7,7 @@ import { phase, stubApi, useFakePolling, visit, wait } from "./testApi";
 
 const JOINED: Extract<PhoneState, { removed: false }> = {
   removed: false,
+  join_code: "ABC234",
   name: "Ana",
   decision_name: "Launch in April",
   story: "We ship on the first.",
@@ -22,8 +23,10 @@ function phoneApi(state: PhoneState | null) {
       server.state ? Response.json(server.state) : Response.json({ error: "not joined" }, { status: 404 }),
     "POST /api/join/": (body) => {
       const { code, name } = body as { code: string; name: string };
-      if (code !== "ABC234") return Response.json({ error: "No press day has that code." }, { status: 404 });
-      server.state = { ...JOINED, name };
+      if (!["ABC234", "XYZ789"].includes(code)) {
+        return Response.json({ error: "No press day has that code." }, { status: 404 });
+      }
+      server.state = { ...JOINED, join_code: code, name };
       return Response.json(server.state, { status: 201 });
     },
   });
@@ -66,6 +69,7 @@ test("a refused join shows why and keeps the form", async () => {
 
 test("a phone that has joined comes back to its place, with no join form", async () => {
   phoneApi({ ...JOINED, phase: phase("04") });
+  visit("/join/?code=abc234");
   render(<Phone />);
 
   expect(await screen.findByRole("heading", { name: "Off the record" })).toBeInTheDocument();
@@ -74,14 +78,43 @@ test("a phone that has joined comes back to its place, with no join form", async
   expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
 });
 
-test("a removed phone says so", async () => {
+test("a removed phone says so, and can join another press day", async () => {
   phoneApi({ removed: true });
   render(<Phone />);
 
-  expect(
-    await screen.findByRole("heading", { name: "The facilitator removed you from this press day." }),
-  ).toBeInTheDocument();
-  expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+  expect(await screen.findByText("The facilitator removed you from this press day.")).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Join code"), "XYZ789");
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  expect(await screen.findByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+  expect(screen.queryByText("The facilitator removed you from this press day.")).not.toBeInTheDocument();
+});
+
+test("a press day joined after a removal shows at once, not after the next poll", async () => {
+  useFakePolling();
+  phoneApi({ removed: true });
+  render(<Phone />);
+  await wait(0);
+
+  fireEvent.change(screen.getByLabelText("Join code"), { target: { value: "XYZ789" } });
+  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ana" } });
+  fireEvent.click(screen.getByRole("button", { name: "Join" }));
+  await wait(0);
+
+  expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+});
+
+test("a phone with a place in one press day can follow a link to another", async () => {
+  phoneApi(JOINED);
+  visit("/join/?code=XYZ789");
+  render(<Phone />);
+
+  expect(await screen.findByLabelText("Join code")).toHaveValue("XYZ789");
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  expect(await screen.findByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
 });
 
 test("the phone follows an advance within a second", async () => {
@@ -106,5 +139,5 @@ test("the phone learns it was removed within a second", async () => {
   server.state = { removed: true };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "The facilitator removed you from this press day." })).toBeInTheDocument();
+  expect(screen.getByText("The facilitator removed you from this press day.")).toBeInTheDocument();
 });

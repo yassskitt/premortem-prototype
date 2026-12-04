@@ -4,8 +4,13 @@ import { ApiError, type PhoneState, join, phoneState, primeCsrf } from "./api";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
 
-function JoinForm({ onJoined }: { onJoined: (state: PhoneState) => void }) {
-  const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("code") ?? "");
+/** The code in a join link (/join/?code=...), or "". */
+function linkCode(): string {
+  return new URLSearchParams(window.location.search).get("code") ?? "";
+}
+
+function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; title: string }) {
+  const [code, setCode] = useState(linkCode);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +26,7 @@ function JoinForm({ onJoined }: { onJoined: (state: PhoneState) => void }) {
 
   return (
     <form onSubmit={onSubmit}>
-      <h1 className="screen-title">Join the press day</h1>
+      <h1 className="screen-title">{title}</h1>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -42,12 +47,19 @@ function JoinForm({ onJoined }: { onJoined: (state: PhoneState) => void }) {
   );
 }
 
-function Joined({ initial }: { initial: PhoneState }) {
+function Joined({ initial, onJoined }: { initial: PhoneState; onJoined: (state: PhoneState) => void }) {
   const { data } = usePoll(phoneState);
   const state = data ?? initial;
 
   if (state.removed) {
-    return <h1 className="screen-title">The facilitator removed you from this press day.</h1>;
+    return (
+      <>
+        <p role="status" className="error">
+          The facilitator removed you from this press day.
+        </p>
+        <JoinForm onJoined={onJoined} title="Join another press day" />
+      </>
+    );
   }
   if (state.phase.code === "02") {
     return (
@@ -76,7 +88,11 @@ export function Phone() {
   useEffect(() => {
     primeCsrf()
       .then(phoneState)
-      .then(setJoined)
+      .then((state) => {
+        // A link to another press day's code offers the join form, not the place this browser had.
+        const code = linkCode().trim().toUpperCase();
+        setJoined(!state.removed && code && code !== state.join_code ? null : state);
+      })
       .catch((e: Error) => (e instanceof ApiError && e.status === 404 ? setJoined(null) : setError(e.message)));
   }, []);
 
@@ -88,8 +104,11 @@ export function Phone() {
           {error}
         </p>
       )}
-      {joined === null && <JoinForm onJoined={setJoined} />}
-      {joined && <Joined initial={joined} />}
+      {joined === null && <JoinForm onJoined={setJoined} title="Join the press day" />}
+      {/* Keyed by press day, so joining another starts its polling afresh. */}
+      {joined && (
+        <Joined key={joined.removed ? "removed" : joined.join_code} initial={joined} onJoined={setJoined} />
+      )}
     </main>
   );
 }

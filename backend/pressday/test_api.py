@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
 
-from . import views
+from . import models, views
 from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, PressDay
 
 pytestmark = pytest.mark.django_db
@@ -65,10 +65,19 @@ def test_create_returns_a_join_code_and_a_screen_link(console):
     assert body["here"] == 0
 
 
-def test_join_codes_and_screen_tokens_are_unique(console):
-    made = [post(console, "/api/press-days/", VALID).json() for _ in range(20)]
-    assert len({p["join_code"] for p in made}) == 20
-    assert len({p["screen_url"] for p in made}) == 20
+def test_a_join_code_already_in_use_is_drawn_again(console, press_day, monkeypatch):
+    PressDay.objects.update(join_code="AAAAAA")
+    draws = iter("AAAAAA" + "BBBBBB")
+    real_choice = models.secrets.choice
+
+    def choice(alphabet):
+        # Only the join code's draws; Django draws session keys with secrets.choice too.
+        return next(draws) if alphabet == JOIN_CODE_ALPHABET else real_choice(alphabet)
+
+    monkeypatch.setattr(models.secrets, "choice", choice)
+    created = post(console, "/api/press-days/", VALID)
+    assert created.status_code == 201
+    assert created.json()["join_code"] == "BBBBBB"
 
 
 @pytest.mark.parametrize(
@@ -177,6 +186,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
     assert response.status_code == 201
     assert response.json() == {
         "removed": False,
+        "join_code": press_day["join_code"],
         "name": "Ana",
         "decision_name": "Launch in April",
         "story": "We ship.",
@@ -313,7 +323,9 @@ def test_a_stale_phase_is_refused_and_changes_nothing(console, press_day):
     assert PressDay.objects.get().phase == "03"
 
 
-@pytest.mark.parametrize("payload", [{}, {"phase": "09"}, {"phase": 2}, []])
+@pytest.mark.parametrize(
+    "payload", [{}, {"phase": "09"}, {"phase": 2}, {"phase": []}, {"phase": {}}, []]
+)
 def test_advance_refuses_bad_input(console, press_day, payload):
     response = post(console, f"/api/press-days/{press_day['id']}/advance/", payload)
     assert response.status_code == 400

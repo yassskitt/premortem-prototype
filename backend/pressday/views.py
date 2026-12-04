@@ -96,6 +96,7 @@ def _phone_state(contributor: Contributor) -> dict:
     press_day = contributor.press_day
     return {
         "removed": False,
+        "join_code": press_day.join_code,
         "name": contributor.name,
         "decision_name": press_day.decision_name,
         "story": press_day.story,
@@ -169,7 +170,7 @@ def detail(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
 def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     data = json_object(request)
     showing = data.get("phase") if data else None
-    if showing not in PHASES:
+    if not isinstance(showing, str) or showing not in PHASES:
         return _error("phase must be one of " + ", ".join(PHASES), 400)
     following = next_phase(showing)
     if following is None:

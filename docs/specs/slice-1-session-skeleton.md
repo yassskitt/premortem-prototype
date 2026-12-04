@@ -49,6 +49,7 @@
 
 ## Deviations
 
-- **Joining twice from one browser.** The spec doesn't say what happens when a browser that already has a place in a press day joins it again. It gets its existing place back (`200`, its original name) rather than a second contributor, so a double-tapped Join can't put one person in the room twice.
+- **Joining twice from one browser.** The spec doesn't say what happens when a browser that already has a place in a press day joins it again. It gets its existing place back (`200`, its original name) rather than a second contributor, so opening the join link again and joining keeps one place. Two joins sent at the same instant from a browser with no place yet can both get in; the facilitator removes the extra.
+- **A phone can move on to another press day.** The spec doesn't say what a phone that has joined one press day does with another's link. A join link with a different code shows the join form, and a removed phone shows the form under the notice that it was removed, so a phone used once (in a rehearsal, say) isn't stuck there. The server still refuses a removed browser for the press day it was removed from; the phone's state carries the join code so the page can tell the two apart.
 - **The phone names the decision.** At phase 02 the phone shows the decision's name above "You're in, \<name\>", as the console and the screen do, so the story has a title. In later phases it shows "Joined as \<name\>" under the phase, which the Rejoin criterion needs.
 - **A list of your press days.** The console's home page lists your press days, with Open, beside the create form. The spec names the list endpoint but no page for it; without one, a facilitator who leaves a press day's address can't get back to it.

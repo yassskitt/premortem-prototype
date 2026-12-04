@@ -92,7 +92,7 @@ export interface NewPressDay {
 
 export type PhoneState =
   | { removed: true }
-  | { removed: false; name: string; decision_name: string; story: string; phase: Phase };
+  | { removed: false; join_code: string; name: string; decision_name: string; story: string; phase: Phase };
 
 export interface ScreenState {
   decision_name: string;
