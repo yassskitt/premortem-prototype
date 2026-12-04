@@ -2,8 +2,10 @@
 # Local deploy pipeline: two Podman environments on this machine.
 #
 #   scripts/deploy.sh image                  build agent-ready-app:<sha> from HEAD
-#   scripts/deploy.sh staging                build clean main, run it as staging, smoke-test it
-#   scripts/deploy.sh promote <x.y.z>        move the staging image to production, tag vx.y.z
+#   scripts/deploy.sh staging                build HEAD of any branch, committed work only, run it
+#                                            as staging, smoke-test it
+#   scripts/deploy.sh promote <x.y.z>        move the staging image to production, tag vx.y.z;
+#                                            only an image built from a commit on main
 #   scripts/deploy.sh rollback <environment> go back to the environment's previous image
 #   scripts/deploy.sh facilitator <environment> add a facilitator account in that environment
 #
@@ -134,10 +136,8 @@ deploy_env() {
 revision() { podman image inspect --format "{{index .Labels \"$REVISION_LABEL\"}}" "$1"; }
 
 cmd_staging() {
-  local branch
   [ -z "$(git status --porcelain)" ] || die "uncommitted changes; staging deploys commits only"
-  branch="$(git rev-parse --abbrev-ref HEAD)"
-  [ "$branch" = main ] || die "on '$branch'; staging deploys main only"
+  echo "deploying $(git rev-parse --abbrev-ref HEAD) at $(git rev-parse --short HEAD) to staging"
   build
   deploy_env staging "$BUILT"
 }
@@ -152,6 +152,10 @@ cmd_promote() {
   ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "tag v$version already exists"
   rev="$(revision "$IMAGE:staging")"
   git cat-file -e "$rev^{commit}" 2>/dev/null || die "staging's commit $rev is not in this repository"
+  # Staging can run any branch; production runs only merged code. Pull requests squash-merge,
+  # so a branch's own commits never reach main: after merging, deploy main to staging again.
+  git merge-base --is-ancestor "$rev" main \
+    || die "staging runs ${rev:0:12}, which isn't on main; merge it, pull main and run 'make deploy-staging' on main first"
   # Checked now, because the tag is written after production has already changed.
   git var GIT_COMMITTER_IDENT >/dev/null 2>&1 \
     || die "git has no user.name/user.email here, so the release tag can't be written"

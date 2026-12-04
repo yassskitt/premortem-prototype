@@ -126,6 +126,15 @@ expect_ok "...and staging runs that image" runs staging "$previous"
 expect_ok "...and passes its smoke test" smoke "$STAGING_URL"
 expect_fail "rollback refuses an unknown environment" "unknown environment" "$DEPLOY" rollback qa
 
+"${GIT[@]}" checkout -q -b verify-deploy-branch
+"${GIT[@]}" commit -q --allow-empty -m "verify-deploy: work on a branch"
+expect_ok "deploy a branch to staging" "$DEPLOY" staging
+expect_ok "...which passes the full smoke test" smoke "$STAGING_URL"
+released="$(image_id "$DEPLOY_PREFIX-app:production")"
+expect_fail "promote refuses a commit that isn't on main" "isn't on main" promote 0.0.3
+expect_ok "...and production still runs the released image" runs production "$released"
+"${GIT[@]}" checkout -q main
+
 echo
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
