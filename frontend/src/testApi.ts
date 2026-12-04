@@ -70,6 +70,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     phase: phase("02"),
     phases: PHASES,
     seconds_left: null,
+    prompt_at_seconds_left: 150,
     here: 0,
     confidence_sealed: 0,
     confidence_expected: 0,

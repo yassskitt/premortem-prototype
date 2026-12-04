@@ -35,22 +35,30 @@ urlpatterns = [
 ]
 
 
-def _settings_from_env(**env: str) -> dict:
+_PRINT_SETTINGS = (
+    "import json; from django.conf import settings; "
+    "print(json.dumps({'db': str(settings.DATABASES['default']['NAME']), "
+    "'root': getattr(settings, 'WHITENOISE_ROOT', None), "
+    "'index': getattr(settings, 'WHITENOISE_INDEX_FILE', False), "
+    "'writing': settings.WRITING_SECONDS}))"
+)
+
+
+def _load_settings(**env: str) -> subprocess.CompletedProcess:
     """Import the settings module in a fresh interpreter with the given environment."""
-    code = (
-        "import json; from django.conf import settings; "
-        "print(json.dumps({'db': str(settings.DATABASES['default']['NAME']), "
-        "'root': getattr(settings, 'WHITENOISE_ROOT', None), "
-        "'index': getattr(settings, 'WHITENOISE_INDEX_FILE', False)}))"
-    )
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code],
+    return subprocess.run(  # noqa: S603
+        [sys.executable, "-c", _PRINT_SETTINGS],
         cwd=BACKEND_DIR,
         env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings", "DJANGO_DEBUG": "1", **env},
         capture_output=True,
         text=True,
-        check=True,
+        check=False,
     )
+
+
+def _settings_from_env(**env: str) -> dict:
+    result = _load_settings(**env)
+    assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
 
@@ -58,12 +66,34 @@ def test_db_path_and_frontend_dir_come_from_the_environment(tmp_path):
     loaded = _settings_from_env(
         DJANGO_DB_PATH=str(tmp_path / "data.sqlite3"), DJANGO_FRONTEND_DIR=str(tmp_path)
     )
-    assert loaded == {"db": str(tmp_path / "data.sqlite3"), "root": str(tmp_path), "index": True}
+    assert loaded == {
+        "db": str(tmp_path / "data.sqlite3"),
+        "root": str(tmp_path),
+        "index": True,
+        "writing": 300,
+    }
 
 
 def test_defaults_keep_the_development_database_and_serve_no_frontend():
     loaded = _settings_from_env(DJANGO_DB_PATH="", DJANGO_FRONTEND_DIR="")
-    assert loaded == {"db": str(BACKEND_DIR / "db.sqlite3"), "root": None, "index": False}
+    assert loaded == {
+        "db": str(BACKEND_DIR / "db.sqlite3"),
+        "root": None,
+        "index": False,
+        "writing": 300,
+    }
+
+
+@pytest.mark.parametrize(("value", "seconds"), [("", 300), ("60", 60), ("10", 10), ("3600", 3600)])
+def test_writing_time_comes_from_the_environment(value, seconds):
+    assert _settings_from_env(DJANGO_WRITING_SECONDS=value)["writing"] == seconds
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "-5", "9", "3601", "60.5", " 60"])
+def test_a_bad_writing_time_stops_startup(value):
+    result = _load_settings(DJANGO_WRITING_SECONDS=value)
+    assert result.returncode != 0
+    assert "ImproperlyConfigured: DJANGO_WRITING_SECONDS" in result.stderr
 
 
 def test_frontend_is_served_beside_the_api(frontend, db):

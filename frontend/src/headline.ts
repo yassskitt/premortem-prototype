@@ -13,9 +13,6 @@ const MONTHS = [
   "December",
 ];
 
-/** The prompt about "we" appears once this much writing time is left. */
-export const PROMPT_AT_SECONDS_LEFT = 150;
-
 export const WRITING_PROMPT = "Now: what did we do, or not do, that let it fail?";
 
 /**

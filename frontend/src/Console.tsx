@@ -12,7 +12,6 @@ import {
   removeContributor,
 } from "./api";
 import {
-  PROMPT_AT_SECONDS_LEFT,
   WRITING_PROMPT,
   failureHeadline,
   formatCountdown,
@@ -208,7 +207,7 @@ export function PressDayConsole({ id }: { id: number }) {
               <p className="timer" aria-label="Time left">
                 {formatCountdown(secondsLeft)}
               </p>
-              {secondsLeft <= PROMPT_AT_SECONDS_LEFT && (
+              {secondsLeft <= state.prompt_at_seconds_left && (
                 <div className="paper read-aloud" aria-label="Read aloud">
                   <p>
                     <span className="chip chip-hold">Read the prompt aloud</span>

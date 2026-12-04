@@ -3,12 +3,13 @@ from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
 from . import models, views
-from .models import JOIN_CODE_ALPHABET, PHASES, WRITING_SECONDS, Contributor, Note, PressDay
+from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, Note, PressDay
 
 pytestmark = pytest.mark.django_db
 
@@ -43,7 +44,7 @@ def advance_to(console: Client, press_day: dict, phase: str) -> None:
     current = PressDay.objects.get(pk=press_day["id"]).phase
     while current != phase:
         if current == "04":
-            writing_over = timezone.now() - timedelta(seconds=WRITING_SECONDS)
+            writing_over = timezone.now() - timedelta(seconds=settings.WRITING_SECONDS)
             PressDay.objects.filter(pk=press_day["id"]).update(writing_started_at=writing_over)
         current = post(console, f"/api/press-days/{press_day['id']}/advance/", {"phase": current})
         current = current.json()["phase"]["code"]
@@ -207,6 +208,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "story": "We ship.",
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
+        "prompt_at_seconds_left": 150,
         "confidence_sealed": False,
         "notes": [],
     }
@@ -327,7 +329,7 @@ def test_advance_moves_through_the_phases_in_order_and_stops_at_the_last(console
     seen = ["02"]
     while seen[-1] != "10":
         if seen[-1] == "04":
-            clock.at(WRITING_SECONDS)
+            clock.at(settings.WRITING_SECONDS)
         response = post(console, url, {"phase": seen[-1]})
         assert response.status_code == 200
         seen.append(response.json()["phase"]["code"])
@@ -860,6 +862,33 @@ def test_advancing_from_04_waits_for_the_writing_time(console, writing, clock):
     assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
 
 
+def test_a_shorter_writing_time_counts_down_from_its_own_length(
+    console, press_day, ana, clock, settings
+):
+    settings.WRITING_SECONDS = 60
+    advance_to(console, press_day, "04")
+    url = f"/api/press-days/{press_day['id']}/advance/"
+    assert seconds_left(ana, "/api/phone/") == 60
+
+    clock.at(59.9)
+    assert seconds_left(ana, "/api/phone/") == 1
+    assert post(console, url, {"phase": "04"}).status_code == 409
+
+    clock.at(60)
+    assert seconds_left(ana, "/api/phone/") == 0
+    assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
+
+
+@pytest.mark.parametrize(("writing_seconds", "prompt_at"), [(300, 150), (60, 30), (61, 30)])
+def test_console_and_phone_carry_when_the_prompt_appears(
+    console, press_day, ana, settings, writing_seconds, prompt_at
+):
+    settings.WRITING_SECONDS = writing_seconds
+    console_state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    assert console_state["prompt_at_seconds_left"] == prompt_at
+    assert ana.get("/api/phone/").json()["prompt_at_seconds_left"] == prompt_at
+
+
 # Notes
 
 
@@ -1045,6 +1074,7 @@ STATE_FIELDS = {
     "phase", "phases", "code", "name", "seconds_left", "here", "confidence_sealed",
     "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
     "removed", "text", "public_url", "locked", "rejoin_code",
+    "prompt_at_seconds_left",
 }  # fmt: skip
 
 

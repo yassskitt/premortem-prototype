@@ -102,9 +102,11 @@ stop_tunnel() {
 }
 
 start() {
-  local env="$1" ref="$2" port name
+  local env="$1" ref="$2" port name extra=()
   port="$(port_for "$env")"
   name="$PREFIX-$env"
+  # Staging writes for a minute in Off the record so it can be tested by hand; production keeps 5.
+  [ "$env" = staging ] && extra=(-e DJANGO_WRITING_SECONDS=60)
   stop_tunnel "$env"
   podman rm -f "$name" >/dev/null 2>&1 || true
   podman run -d --name "$name" \
@@ -115,6 +117,7 @@ start() {
     -e DJANGO_SSL_REDIRECT=0 \
     -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,.trycloudflare.com \
     -e DJANGO_TUNNEL_METRICS_URL="http://$METRICS_ADDRESS" \
+    ${extra[@]+"${extra[@]}"} \
     "$ref" >/dev/null
 }
 

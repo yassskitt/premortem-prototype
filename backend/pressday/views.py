@@ -19,7 +19,6 @@ from .models import (
     FIRST_PHASE,
     LAST_PHASE,
     PHASES,
-    WRITING_SECONDS,
     Contributor,
     Note,
     PressDay,
@@ -75,8 +74,13 @@ def _seconds_left(press_day: PressDay) -> int | None:
     """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
     if press_day.phase != WRITING_PHASE:
         return None
-    ends = press_day.writing_started_at + timedelta(seconds=WRITING_SECONDS)
+    ends = press_day.writing_started_at + timedelta(seconds=settings.WRITING_SECONDS)
     return max(0, math.ceil((ends - timezone.now()).total_seconds()))
+
+
+def _prompt_at_seconds_left() -> int:
+    """When Off the record's prompt about "we" appears: halfway through the writing time."""
+    return settings.WRITING_SECONDS // 2
 
 
 def _console_state(press_day: PressDay) -> dict:
@@ -93,6 +97,7 @@ def _console_state(press_day: PressDay) -> dict:
         "phase": _phase(press_day.phase),
         "phases": [_phase(code) for code in PHASES],
         "seconds_left": _seconds_left(press_day),
+        "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "here": len(active),
         "confidence_sealed": sum(c.confidence is not None for c in on_time),
         "confidence_expected": len(on_time),
@@ -133,6 +138,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "story": press_day.story,
         "phase": _phase(press_day.phase),
         "seconds_left": _seconds_left(press_day),
+        "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "confidence_sealed": contributor.confidence is not None,
         "notes": [{"id": n.id, "text": n.text} for n in contributor.notes.all()],
     }

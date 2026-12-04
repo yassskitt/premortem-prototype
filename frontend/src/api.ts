@@ -98,6 +98,8 @@ export interface ConsoleState extends PressDaySummary {
   phases: Phase[];
   /** Writing time left in 04, in whole seconds; null in every other phase. */
   seconds_left: number | null;
+  /** The prompt about "we" shows once this much writing time is left. */
+  prompt_at_seconds_left: number;
   here: number;
   confidence_sealed: number;
   confidence_expected: number;
@@ -126,6 +128,8 @@ export interface JoinedPhoneState {
   story: string;
   phase: Phase;
   seconds_left: number | null;
+  /** The prompt about "we" shows once this much writing time is left. */
+  prompt_at_seconds_left: number;
   confidence_sealed: boolean;
   /** This contributor's own notes, oldest first. */
   notes: Note[];
