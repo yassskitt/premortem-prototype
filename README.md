@@ -78,7 +78,7 @@ npm --prefix frontend test -- src/App.test.tsx
 
 | Message | Meaning / action |
 | --- | --- |
-| `Blocked by guard_paths.py` | Agent tried to edit a guardrail, workflow, `.env` or applied migration. You make the change and approve it with the label. |
+| `Blocked by guard_paths.py` | Guardrail or workflow: you make the change; the PR needs `guardrails-approved`. `.env`: secrets stay in your environment, never committed. Applied migration: ask for a new migration instead. |
 | `make check failed` | Stop hook. The agent keeps working; after a few failed attempts the turn ends and it's yours. |
 | `make check skipped: run make install` | Run `make container-install` on the host. |
 | Frontend tests time out in the container | Busy host. Run `make check` on the host before suspecting the code. |
@@ -115,6 +115,6 @@ deploy/     Production image
 
 ## More
 
-Not yet verified end to end: the `@claude` workflow, auto-merge staying off when a check is missing, and `make ci-review` round trips. See [`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md).
+Not yet verified on a live PR: `make pr` leaving auto-merge off when a required check is missing, a review that returns no result failing the check, the `@claude` workflow responding, and the CI review leaving settled findings closed. See [`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md).
 
 For the reasoning behind each rule (advisory vs enforced, safeguard layers, review outcomes, the rubric, the paper trail), open [`ai-workflow.html`](ai-workflow.html) in a browser.

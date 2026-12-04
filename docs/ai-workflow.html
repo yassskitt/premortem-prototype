@@ -802,7 +802,7 @@ make check passes          → exit 0</code></pre>
       <p class="tldr">Most "the agent won't do X" moments are a safeguard working. Here's what each one means.</p>
     </div>
     <div class="grid g2">
-      <div class="card"><h3>"Blocked by guard_paths.py"</h3><p>The agent tried to edit a guardrail, workflow, <code>.env</code> or applied migration. It should <em>tell you</em> what change is needed, not work around the block. You make the change and approve it with the label.</p></div>
+      <div class="card"><h3>"Blocked by guard_paths.py"</h3><p>The agent tried to edit a guardrail, workflow, <code>.env</code> or applied migration. It should <em>tell you</em> what change is needed, not work around the block. Guardrail or workflow: you make the change and approve the PR with the label. <code>.env</code>: secrets stay in your environment, never committed. Applied migration: ask for a new migration instead.</p></div>
       <div class="card"><h3>"make check failed. Fix these before finishing"</h3><p>That's the Stop hook. The agent keeps working until the check is green. If it can't get there, the turn ends after a few attempts and the failure is yours to look at.</p></div>
       <div class="card"><h3>"make check skipped: run make install"</h3><p>The container's dependency volumes are empty. Run <code>make container-install</code> on the host. Don't install inside the session.</p></div>
       <div class="card"><h3>Frontend tests time out in the container</h3><p>Vitest is sensitive to a busy host. Run <code>make check</code> on the host to confirm before suspecting the code.</p></div>
@@ -822,7 +822,7 @@ make check passes          → exit 0</code></pre>
       <div class="card"><div class="kicker">Host scripts</div><p>The host commands run a <code>Makefile</code> and <code>scripts/</code> the agent can edit, with your credentials. Read the diff before running them after a session.</p></div>
       <div class="card"><div class="kicker">Network</div><p>The container isolates files, not traffic. An egress allow-list is the next step if that matters.</p></div>
       <div class="card"><div class="kicker">Self-reported closure</div><p>The PR body's record of <em>who</em> ended a finding is written by the agent. A false attribution would close a finding in CI, so <code>make check</code> and your <code>make promote</code> are what remain behind it.</p></div>
-      <div class="card"><div class="kicker">Partly verified</div><p>Some paths, like auto-merge staying off when a check is missing and <code>@claude</code> responding, are tested only in stubs. Dependabot PRs probably fail <code>review</code> for lack of the token.</p></div>
+      <div class="card"><div class="kicker">Partly verified</div><p>Auto-merge staying off when a check is missing is tested only in stubs; <code>@claude</code> responding hasn't been tested. Dependabot PRs probably fail <code>review</code> for lack of the token.</p></div>
     </div>
 
     <blockquote class="pull">
