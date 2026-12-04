@@ -38,7 +38,7 @@ Report everything you find, small and uncertain included, and mark the uncertain
 
 Each finding gets its file and line, one plain sentence saying what goes wrong (if you can't write that sentence, go back to the code), the evidence, the smallest fix, and how it ends:
 
-- **Fix now**: blocks the merge.
+- **Fix now**: blocks the merge. Only what clears the bar `bar-matches-stage` sets for the ledger's Stage line; below it, a finding is Ledger at most.
 - **Ledger**: deferred, with the trigger that should reopen it.
 - **Dismiss**: with the reason.
 
