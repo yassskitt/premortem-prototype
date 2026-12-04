@@ -294,3 +294,93 @@ body {
   border: 1px dashed var(--dim);
   color: var(--dim);
 }
+
+.failure-headline {
+  margin: 0 0 24px;
+  color: var(--accent);
+  font: 900 56px/1 var(--serif);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.page-screen .failure-headline {
+  font-size: 112px;
+}
+
+.paper {
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  background: var(--paper);
+  border: 1px solid var(--rule2);
+}
+
+.read-aloud p {
+  margin: 0 0 12px;
+  font: 400 20px/1.5 var(--serif);
+}
+
+.read-aloud .failure-headline {
+  margin: 0;
+  font-size: 40px;
+}
+
+.timer {
+  margin: 0 0 16px;
+  font: 800 48px/1 var(--serif);
+}
+
+.timer-large {
+  font-size: 160px;
+}
+
+.prompt {
+  margin: 0 0 16px;
+  font: 400 italic 20px/1.4 var(--serif);
+}
+
+.scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.scale legend {
+  margin-bottom: 12px;
+  font: 600 16px/1.4 var(--sans);
+}
+
+.scale label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+}
+
+.notes li {
+  align-items: flex-start;
+}
+
+.note-number {
+  color: var(--dim);
+}
+
+.note-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.pill:disabled {
+  background: var(--rule2);
+  border-color: var(--rule2);
+  color: var(--dim);
+  cursor: default;
+}

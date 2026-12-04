@@ -11,6 +11,13 @@ import {
   listPressDays,
   removeContributor,
 } from "./api";
+import {
+  PROMPT_AT_SECONDS_LEFT,
+  WRITING_PROMPT,
+  failureHeadline,
+  formatCountdown,
+  headlineLine,
+} from "./headline";
 import { formatEditionDate } from "./Masthead";
 import { usePoll } from "./poll";
 
@@ -170,6 +177,9 @@ export function PressDayConsole({ id }: { id: number }) {
   const following = state.phases[order.indexOf(state.phase.code) + 1];
   const late = state.contributors.filter((c) => c.joined_late);
   const locked = state.contributors.filter((c) => c.locked);
+  const writing = state.phase.code === "04";
+  const secondsLeft = state.seconds_left ?? 0;
+  const writingOpen = writing && secondsLeft > 0;
 
   return (
     <>
@@ -187,15 +197,47 @@ export function PressDayConsole({ id }: { id: number }) {
               <p className="story">{state.story}</p>
             </>
           )}
+          {state.phase.code === "03" && (
+            <div className="paper read-aloud" aria-label="Read aloud">
+              <p>{headlineLine(state.edition_date)}</p>
+              <p className="failure-headline">{failureHeadline(state.decision_name)}</p>
+            </div>
+          )}
+          {writing && (
+            <>
+              <p className="timer" aria-label="Time left">
+                {formatCountdown(secondsLeft)}
+              </p>
+              {secondsLeft <= PROMPT_AT_SECONDS_LEFT && (
+                <div className="paper read-aloud" aria-label="Read aloud">
+                  <p>
+                    <span className="chip chip-hold">Read the prompt aloud</span>
+                  </p>
+                  <p>{WRITING_PROMPT}</p>
+                </div>
+              )}
+              <p className="kicker">Notes written</p>
+              <ul className="rows" aria-label="Notes written">
+                {state.contributors.map((c) => (
+                  <li key={c.id}>
+                    <span>{c.name}</span>
+                    <span>{c.notes}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {following && (
             <button
               type="button"
               className="pill pill-primary"
+              disabled={writingOpen}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
               Advance to {following.code} {following.name}
             </button>
           )}
+          {writingOpen && <p className="hint">Writing time isn't over</p>}
         </section>
         <aside>
           <p className="count">{state.here} here</p>
@@ -203,6 +245,11 @@ export function PressDayConsole({ id }: { id: number }) {
           {issued && (
             <p role="status">
               New rejoin code for {issued.name}: <strong>{issued.code}</strong>
+            </p>
+          )}
+          {state.phase.code === "02" && (
+            <p>
+              Confidence sealed: {state.confidence_sealed} of {state.confidence_expected}
             </p>
           )}
           <p className="kicker">Live checks</p>

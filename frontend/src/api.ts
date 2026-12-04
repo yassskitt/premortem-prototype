@@ -36,8 +36,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
 function post<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+  return send<T>("POST", path, body);
 }
 
 /** Ask Django to set the CSRF cookie; call once before the first write. */
@@ -81,6 +85,8 @@ export interface ConsoleContributor {
   late_acknowledged: boolean;
   /** Too many wrong rejoin codes: nobody can take the place until the facilitator issues a new one. */
   locked: boolean;
+  /** How many notes they have written off the record; never the text. */
+  notes: number;
 }
 
 export interface ConsoleState extends PressDaySummary {
@@ -90,7 +96,11 @@ export interface ConsoleState extends PressDaySummary {
   /** The tunnel's https:// address, or null when no tunnel is running. */
   public_url: string | null;
   phases: Phase[];
+  /** Writing time left in 04, in whole seconds; null in every other phase. */
+  seconds_left: number | null;
   here: number;
+  confidence_sealed: number;
+  confidence_expected: number;
   contributors: ConsoleContributor[];
 }
 
@@ -100,19 +110,32 @@ export interface NewPressDay {
   story: string;
 }
 
-export interface JoinedState {
+export interface Note {
+  id: number;
+  text: string;
+}
+
+export interface JoinedPhoneState {
   removed: false;
   moved?: undefined;
   join_code: string;
   name: string;
   rejoin_code: string;
   decision_name: string;
+  edition_date: string;
   story: string;
   phase: Phase;
+  seconds_left: number | null;
+  confidence_sealed: boolean;
+  /** This contributor's own notes, oldest first. */
+  notes: Note[];
 }
 
 /** `moved`: another browser has taken this browser's place with its rejoin code. */
-export type PhoneState = { removed: true; moved?: undefined } | { moved: true; removed?: undefined } | JoinedState;
+export type PhoneState =
+  | { removed: true; moved?: undefined }
+  | { moved: true; removed?: undefined }
+  | JoinedPhoneState;
 
 /** A console reply to "New rejoin code", the one place the code is shown. */
 export interface IssuedRejoinCode extends ConsoleState {
@@ -125,6 +148,7 @@ export interface ScreenState {
   story: string;
   join_code: string;
   phase: Phase;
+  seconds_left: number | null;
   here: number;
 }
 
@@ -169,4 +193,20 @@ export function phoneState(): Promise<PhoneState> {
 
 export function screenState(token: string): Promise<ScreenState> {
   return request<ScreenState>(`/api/screen/${encodeURIComponent(token)}/`);
+}
+
+export function sealConfidence(confidence: number): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/confidence/", { confidence });
+}
+
+export function addNote(text: string): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/notes/", { text });
+}
+
+export function editNote(id: number, text: string): Promise<PhoneState> {
+  return send<PhoneState>("PATCH", `/api/phone/notes/${id}/`, { text });
+}
+
+export function deleteNote(id: number): Promise<PhoneState> {
+  return send<PhoneState>("DELETE", `/api/phone/notes/${id}/`);
 }

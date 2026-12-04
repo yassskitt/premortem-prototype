@@ -11,6 +11,7 @@ const ROOM: ScreenState = {
   story: "We ship on the first.",
   join_code: "ABC234",
   phase: phase("02"),
+  seconds_left: null,
   here: 3,
 };
 
@@ -33,6 +34,6 @@ test("the QR code is only for phase 02", async () => {
   stubApi({ "GET /api/screen/tok/": () => Response.json({ ...ROOM, phase: phase("03") }) });
   render(<SharedScreen token="tok" />);
 
-  expect(await screen.findByRole("heading", { name: "The headline" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Launch in April fails" })).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
 });

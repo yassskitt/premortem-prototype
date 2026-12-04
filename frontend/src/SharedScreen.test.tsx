@@ -10,6 +10,7 @@ const ROOM: ScreenState = {
   story: "We ship on the first.",
   join_code: "ABC234",
   phase: phase("02"),
+  seconds_left: null,
   here: 3,
 };
 
@@ -74,11 +75,11 @@ test("the screen follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByText("ABC234")).toBeInTheDocument();
 
-  server.state = { ...ROOM, phase: phase("03") };
+  server.state = { ...ROOM, phase: phase("05") };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "The headline" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 03")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "On the record" })).toBeInTheDocument();
+  expect(screen.getByText("Phase 05")).toBeInTheDocument();
   expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
 });
 
@@ -111,4 +112,29 @@ test("after 5 seconds of failed requests the screen says it lost its connection,
   stubApi({ "GET /api/screen/tok/": () => Response.json(server.state) });
   await wait(1000);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("in 03 the screen shows the masthead, the date and the failure headline", async () => {
+  screenApi({ ...ROOM, phase: phase("03") });
+  render(<SharedScreen token="tok" />);
+
+  const headline = await screen.findByRole("heading", { name: "Launch in April fails" });
+  expect(headline).toHaveClass("failure-headline");
+  expect(screen.getByText("The Advance Edition")).toBeInTheDocument();
+  expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
+});
+
+test("in 04 the screen counts down and says alone, in silence", async () => {
+  useFakePolling();
+  const { server } = screenApi({ ...ROOM, phase: phase("04"), seconds_left: 300 });
+  render(<SharedScreen token="tok" />);
+  await wait(0);
+
+  expect(screen.getByRole("heading", { name: "Alone, in silence" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Time left")).toHaveTextContent("5:00");
+
+  server.state = { ...ROOM, phase: phase("04"), seconds_left: 59 };
+  await wait(1000);
+
+  expect(screen.getByLabelText("Time left")).toHaveTextContent("0:59");
 });

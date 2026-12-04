@@ -1,11 +1,14 @@
 import json
+from datetime import UTC, datetime, timedelta
+from unittest import mock
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
+from django.utils import timezone
 
 from . import models, views
-from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, PressDay
+from .models import JOIN_CODE_ALPHABET, PHASES, WRITING_SECONDS, Contributor, Note, PressDay
 
 pytestmark = pytest.mark.django_db
 
@@ -36,8 +39,12 @@ def press_day(console) -> dict:
 
 
 def advance_to(console: Client, press_day: dict, phase: str) -> None:
-    current = press_day["phase"]["code"]
+    """Advance to `phase`, ending 04's writing time early if it has to pass it."""
+    current = PressDay.objects.get(pk=press_day["id"]).phase
     while current != phase:
+        if current == "04":
+            writing_over = timezone.now() - timedelta(seconds=WRITING_SECONDS)
+            PressDay.objects.filter(pk=press_day["id"]).update(writing_started_at=writing_over)
         current = post(console, f"/api/press-days/{press_day['id']}/advance/", {"phase": current})
         current = current.json()["phase"]["code"]
 
@@ -196,8 +203,12 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "join_code": press_day["join_code"],
         "name": "Ana",
         "decision_name": "Launch in April",
+        "edition_date": "2027-04-01",
         "story": "We ship.",
         "phase": {"code": "02", "name": "Before we start"},
+        "seconds_left": None,
+        "confidence_sealed": False,
+        "notes": [],
     }
     assert phone.get("/api/phone/").json()["name"] == "Ana"
     state = console.get(f"/api/press-days/{press_day['id']}/").json()
@@ -311,10 +322,12 @@ def test_phone_without_a_place_is_not_found():
 # Advance
 
 
-def test_advance_moves_through_the_phases_in_order_and_stops_at_the_last(console, press_day):
+def test_advance_moves_through_the_phases_in_order_and_stops_at_the_last(console, press_day, clock):
     url = f"/api/press-days/{press_day['id']}/advance/"
     seen = ["02"]
     while seen[-1] != "10":
+        if seen[-1] == "04":
+            clock.at(WRITING_SECONDS)
         response = post(console, url, {"phase": seen[-1]})
         assert response.status_code == 200
         seen.append(response.json()["phase"]["code"])
@@ -375,6 +388,7 @@ def test_screen_shows_the_room_without_names(console, press_day):
         "story": "We ship.",
         "join_code": press_day["join_code"],
         "phase": {"code": "02", "name": "Before we start"},
+        "seconds_left": None,
         "here": 2,
     }
     assert b"Ana" not in response.content
@@ -432,14 +446,16 @@ def issue_rejoin_code(console: Client, press_day: dict, contributor_id: int):
 
 
 @pytest.fixture
-def ana(press_day) -> tuple[Client, str]:
+def ana_with_code(press_day) -> tuple[Client, str]:
     """Ana's phone, and the rejoin code it shows."""
     phone = Client()
     return phone, join(phone, press_day["join_code"], "Ana").json()["rejoin_code"]
 
 
-def test_the_rejoin_code_is_only_in_the_contributors_own_phone_state(console, press_day, ana):
-    phone, code = ana
+def test_the_rejoin_code_is_only_in_the_contributors_own_phone_state(
+    console, press_day, ana_with_code
+):
+    phone, code = ana_with_code
     ben = Client()
     join(ben, press_day["join_code"], "Ben")
     assert phone.get("/api/phone/").json()["rejoin_code"] == code
@@ -448,7 +464,7 @@ def test_the_rejoin_code_is_only_in_the_contributors_own_phone_state(console, pr
     assert code not in Client().get(f"/api{press_day['screen_url']}").content.decode()
 
 
-def test_a_taken_name_without_a_code_asks_for_one(press_day, ana):
+def test_a_taken_name_without_a_code_asks_for_one(press_day, ana_with_code):
     response = join(Client(), press_day["join_code"], "ANA")
     assert response.status_code == 400
     assert response.json() == {
@@ -458,15 +474,15 @@ def test_a_taken_name_without_a_code_asks_for_one(press_day, ana):
     assert Contributor.objects.count() == 1
 
 
-def test_a_wrong_code_is_refused_and_counted(press_day, ana):
+def test_a_wrong_code_is_refused_and_counted(press_day, ana_with_code):
     response = rejoin(Client(), press_day, "Ana", "ZZZZZZ")
     assert response.status_code == 400
     assert response.json() == {"error": "That rejoin code doesn't match."}
     assert Contributor.objects.get().wrong_rejoin_codes == 1
 
 
-def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day, ana):
-    _, code = ana
+def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day, ana_with_code):
+    _, code = ana_with_code
     response = rejoin(Client(), press_day, "Anna", code)
     assert response.status_code == 400
     assert response.json() == {"error": "Nobody here has that name"}
@@ -474,7 +490,7 @@ def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day,
 
 
 @pytest.mark.parametrize("code", [7, ["ABC234"], {"code": "ABC234"}, True])
-def test_a_rejoin_code_that_is_not_text_is_refused(press_day, ana, code):
+def test_a_rejoin_code_that_is_not_text_is_refused(press_day, ana_with_code, code):
     assert rejoin(Client(), press_day, "Ana", code).status_code == 400
     assert Contributor.objects.get().wrong_rejoin_codes == 0
 
@@ -483,8 +499,8 @@ def test_a_blank_rejoin_code_is_no_code_so_a_new_name_still_joins(press_day):
     assert rejoin(Client(), press_day, "Ana", "  ").status_code == 201
 
 
-def test_the_right_code_moves_the_place_to_this_browser(console, press_day, ana):
-    old_phone, code = ana
+def test_the_right_code_moves_the_place_to_this_browser(console, press_day, ana_with_code):
+    old_phone, code = ana_with_code
     advance_to(console, press_day, "04")
     new_phone = Client()
 
@@ -511,23 +527,23 @@ def test_the_right_code_moves_the_place_to_this_browser(console, press_day, ana)
     assert new_phone.get("/api/phone/").json() == {"moved": True}
 
 
-def test_a_rejoin_code_works_once(press_day, ana):
-    _, code = ana
+def test_a_rejoin_code_works_once(press_day, ana_with_code):
+    _, code = ana_with_code
     assert rejoin(Client(), press_day, "Ana", code).status_code == 200
     assert rejoin(Client(), press_day, "Ana", code).status_code == 400
 
 
-def test_rejoining_works_at_the_last_phase(console, press_day, ana):
-    _, code = ana
+def test_rejoining_works_at_the_last_phase(console, press_day, ana_with_code):
+    _, code = ana_with_code
     advance_to(console, press_day, "10")
     assert rejoin(Client(), press_day, "Ana", code).status_code == 200
     assert join(Client(), press_day["join_code"], "Ben").status_code == 409
 
 
 def test_of_two_browsers_sending_the_right_code_at_once_one_gets_the_place(
-    monkeypatch, press_day, ana
+    monkeypatch, press_day, ana_with_code
 ):
-    _, code = ana
+    _, code = ana_with_code
     real_new_rejoin_code = views.new_rejoin_code
 
     def other_browser_rejoins_first():
@@ -542,8 +558,8 @@ def test_of_two_browsers_sending_the_right_code_at_once_one_gets_the_place(
     assert late.get("/api/phone/").status_code == 404
 
 
-def test_a_removed_browser_is_refused_before_its_code_is_checked(console, press_day, ana):
-    phone, _ = ana
+def test_a_removed_browser_is_refused_before_its_code_is_checked(console, press_day, ana_with_code):
+    phone, _ = ana_with_code
     contributor_id = Contributor.objects.get().id
     post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
     join(Client(), press_day["join_code"], "Ana")
@@ -556,8 +572,10 @@ def lock(press_day: dict) -> None:
         assert rejoin(Client(), press_day, "Ana", "ZZZZZZ").status_code == 400
 
 
-def test_five_wrong_codes_lock_the_place_even_against_the_right_code(console, press_day, ana):
-    phone, code = ana
+def test_five_wrong_codes_lock_the_place_even_against_the_right_code(
+    console, press_day, ana_with_code
+):
+    phone, code = ana_with_code
     lock(press_day)
     refused = rejoin(Client(), press_day, "Ana", code)
     assert refused.status_code == 409
@@ -569,15 +587,15 @@ def test_five_wrong_codes_lock_the_place_even_against_the_right_code(console, pr
     assert [c["locked"] for c in contributors] == [True]
 
 
-def test_four_wrong_codes_do_not_lock_the_place(press_day, ana):
-    _, code = ana
+def test_four_wrong_codes_do_not_lock_the_place(press_day, ana_with_code):
+    _, code = ana_with_code
     for _ in range(4):
         rejoin(Client(), press_day, "Ana", "ZZZZZZ")
     assert rejoin(Client(), press_day, "Ana", code).status_code == 200
 
 
-def test_a_new_rejoin_code_unlocks_and_cuts_off_the_holder(console, press_day, ana):
-    phone, old_code = ana
+def test_a_new_rejoin_code_unlocks_and_cuts_off_the_holder(console, press_day, ana_with_code):
+    phone, old_code = ana_with_code
     contributor_id = Contributor.objects.get().id
     lock(press_day)
 
@@ -599,7 +617,9 @@ def test_a_new_rejoin_code_unlocks_and_cuts_off_the_holder(console, press_day, a
     assert new_phone.get("/api/phone/").json()["name"] == "Ana"
 
 
-def test_a_new_rejoin_code_for_a_removed_contributor_is_not_found(console, press_day, ana):
+def test_a_new_rejoin_code_for_a_removed_contributor_is_not_found(
+    console, press_day, ana_with_code
+):
     contributor_id = Contributor.objects.get().id
     post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
     assert issue_rejoin_code(console, press_day, contributor_id).status_code == 404
@@ -612,37 +632,454 @@ def forget_the_rejoin_code(phone: Client) -> None:
     session.save()
 
 
-def test_a_session_from_before_rejoin_codes_keeps_its_place(press_day, ana):
-    phone, code = ana
+def test_a_session_from_before_rejoin_codes_keeps_its_place(press_day, ana_with_code):
+    phone, code = ana_with_code
     Contributor.objects.update(code_from_migration=True)
     forget_the_rejoin_code(phone)
     assert phone.get("/api/phone/").json()["rejoin_code"] == code
     assert phone.session[views.REJOIN_CODE_KEY] == code
 
 
-def test_a_session_from_before_rejoin_codes_is_cut_off_once_the_code_has_changed(press_day, ana):
-    phone, code = ana
+def test_a_session_from_before_rejoin_codes_is_cut_off_once_the_code_has_changed(
+    press_day, ana_with_code
+):
+    phone, code = ana_with_code
     Contributor.objects.update(code_from_migration=True)
     forget_the_rejoin_code(phone)
     assert rejoin(Client(), press_day, "Ana", code).status_code == 200
     assert phone.get("/api/phone/").json() == {"moved": True}
 
 
-def test_a_session_without_a_code_is_cut_off_from_a_place_taken_since(press_day, ana):
-    phone, _ = ana
+def test_a_session_without_a_code_is_cut_off_from_a_place_taken_since(press_day, ana_with_code):
+    phone, _ = ana_with_code
     forget_the_rejoin_code(phone)
     assert phone.get("/api/phone/").json() == {"moved": True}
 
 
-def test_a_rejoin_code_with_other_characters_is_just_wrong(press_day, ana):
+def test_a_rejoin_code_with_other_characters_is_just_wrong(press_day, ana_with_code):
     response = rejoin(Client(), press_day, "Ana", "ÄBC234")
     assert response.status_code == 400
     assert Contributor.objects.get().wrong_rejoin_codes == 1
 
 
-def test_a_new_rejoin_code_cuts_off_a_session_from_before_rejoin_codes(console, press_day, ana):
-    phone, _ = ana
+def test_a_new_rejoin_code_cuts_off_a_session_from_before_rejoin_codes(
+    console, press_day, ana_with_code
+):
+    phone, _ = ana_with_code
     Contributor.objects.update(code_from_migration=True)
     forget_the_rejoin_code(phone)
     issue_rejoin_code(console, press_day, Contributor.objects.get().id)
     assert phone.get("/api/phone/").json() == {"moved": True}
+
+
+# Confidence (02)
+
+
+@pytest.fixture
+def ana(press_day) -> Client:
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    return phone
+
+
+def seal(phone: Client, payload: object):
+    return post(phone, "/api/phone/confidence/", payload)
+
+
+def test_a_browser_cut_off_by_a_rejoin_cannot_write(press_day, ana):
+    code = ana.get("/api/phone/").json()["rejoin_code"]
+    assert rejoin(Client(), press_day, "Ana", code).status_code == 200
+    assert seal(ana, {"confidence": 3}).status_code == 404
+    assert Contributor.objects.get().confidence is None
+
+
+def test_confidence_is_sealed_on_the_contributor(ana):
+    response = seal(ana, {"confidence": 4})
+    assert response.status_code == 201
+    assert response.json()["confidence_sealed"] is True
+    assert Contributor.objects.get().confidence == 4
+    assert ana.get("/api/phone/").json()["confidence_sealed"] is True
+
+
+@pytest.mark.parametrize("value", [1, 5])
+def test_confidence_accepts_both_ends_of_the_scale(ana, value):
+    assert seal(ana, {"confidence": value}).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"confidence": True},
+        {"confidence": 3.0},
+        {"confidence": "3"},
+        {"confidence": 0},
+        {"confidence": 6},
+        {"confidence": None},
+        {},
+        [],
+    ],
+)
+def test_confidence_refuses_anything_but_an_integer_from_1_to_5(ana, payload):
+    response = seal(ana, payload)
+    assert response.status_code == 400
+    assert "error" in response.json()
+    assert Contributor.objects.get().confidence is None
+
+
+def test_a_second_confidence_answer_is_refused(ana):
+    seal(ana, {"confidence": 4})
+    assert seal(ana, {"confidence": 1}).status_code == 409
+    assert Contributor.objects.get().confidence == 4
+
+
+def test_confidence_outside_02_is_refused(console, press_day, ana):
+    advance_to(console, press_day, "03")
+    refused = seal(ana, {"confidence": 4})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Confidence is asked only before the press day starts."}
+    assert Contributor.objects.get().confidence is None
+
+
+def test_confidence_checks_input_before_phase(console, press_day, ana):
+    advance_to(console, press_day, "03")
+    assert seal(ana, {"confidence": 9}).status_code == 400
+
+
+def test_confidence_that_loses_a_race_with_an_advance_is_refused(press_day, ana):
+    """The advance lands after this request has read the press day."""
+    real_confidence = views._confidence
+
+    def advance_first(value):
+        PressDay.objects.update(phase="03")
+        return real_confidence(value)
+
+    with mock.patch.object(views, "_confidence", advance_first):
+        assert seal(ana, {"confidence": 4}).status_code == 409
+    assert Contributor.objects.get().confidence is None
+
+
+def test_a_browser_without_a_contributor_cannot_answer(console, press_day, ana):
+    assert seal(Client(), {"confidence": 4}).status_code == 404
+    contributor_id = Contributor.objects.get().id
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
+    assert seal(ana, {"confidence": 4}).status_code == 404
+    assert Contributor.objects.get().confidence is None
+
+
+def test_the_console_counts_sealed_answers_of_those_who_joined_in_02(console, press_day, ana):
+    ben = Client()
+    join(ben, press_day["join_code"], "Ben")
+    seal(ana, {"confidence": 2})
+    state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    assert (state["confidence_sealed"], state["confidence_expected"]) == (1, 2)
+
+    advance_to(console, press_day, "03")
+    join(Client(), press_day["join_code"], "Cy")
+    ben_id = Contributor.objects.get(name="Ben").id
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{ben_id}/remove/")
+    state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    assert (state["confidence_sealed"], state["confidence_expected"]) == (1, 1)
+
+
+# Writing time (04)
+
+
+class Clock:
+    """Django's clock, held still from when it is made until a test moves it."""
+
+    def __init__(self) -> None:
+        self.start = datetime.now(UTC)
+        self.now = self.start
+
+    def at(self, seconds: float) -> None:
+        self.now = self.start + timedelta(seconds=seconds)
+
+
+@pytest.fixture
+def clock():
+    held = Clock()
+    with mock.patch("django.utils.timezone.now", side_effect=lambda: held.now):
+        yield held
+
+
+@pytest.fixture
+def writing(console, press_day, ana, clock) -> dict:
+    """Ana's press day, its writing time started at the clock's start."""
+    advance_to(console, press_day, "04")
+    return press_day
+
+
+def seconds_left(client: Client, url: str) -> int | None:
+    return client.get(url).json()["seconds_left"]
+
+
+def test_advancing_into_04_starts_the_writing_time(writing, clock):
+    assert PressDay.objects.get().writing_started_at == clock.start
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "left"),
+    [
+        (0, 300),
+        (0.6, 300),
+        (1, 299),
+        (150, 150),
+        (299.2, 1),
+        (299.6, 1),
+        (300, 0),
+        (301, 0),
+        (9999, 0),
+    ],
+)
+def test_every_state_endpoint_carries_the_time_left_rounded_up(
+    console, writing, ana, clock, elapsed, left
+):
+    clock.at(elapsed)
+    assert seconds_left(console, f"/api/press-days/{writing['id']}/") == left
+    assert seconds_left(ana, "/api/phone/") == left
+    assert seconds_left(Client(), f"/api{writing['screen_url']}") == left
+
+
+@pytest.mark.parametrize("phase", ["02", "03", "05"])
+def test_time_left_is_null_outside_04(console, press_day, ana, clock, phase):
+    advance_to(console, press_day, phase)
+    assert seconds_left(console, f"/api/press-days/{press_day['id']}/") is None
+    assert seconds_left(ana, "/api/phone/") is None
+    assert seconds_left(Client(), f"/api{press_day['screen_url']}") is None
+
+
+def test_advancing_from_04_waits_for_the_writing_time(console, writing, clock):
+    url = f"/api/press-days/{writing['id']}/advance/"
+    clock.at(299.9)
+    refused = post(console, url, {"phase": "04"})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Writing time isn't over."}
+    assert PressDay.objects.get().phase == "04"
+
+    clock.at(300)
+    assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
+
+
+# Notes
+
+
+def add(phone: Client, text: object):
+    return post(phone, "/api/phone/notes/", {"text": text})
+
+
+def patch(phone: Client, note_id: int, payload: object):
+    body = json.dumps(payload)
+    return phone.patch(f"/api/phone/notes/{note_id}/", data=body, content_type="application/json")
+
+
+def delete(phone: Client, note_id: int):
+    return phone.delete(f"/api/phone/notes/{note_id}/")
+
+
+def test_notes_are_added_newest_last(writing, ana, clock):
+    first = add(ana, "  No budget  ")
+    assert first.status_code == 201
+    clock.at(10)
+    add(ana, "We hired late")
+    notes = ana.get("/api/phone/").json()["notes"]
+    assert [n["text"] for n in notes] == ["No budget", "We hired late"]
+
+
+def test_a_note_is_edited_and_deleted(writing, ana):
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    edited = patch(ana, note_id, {"text": " Too little budget "})
+    assert edited.status_code == 200
+    assert edited.json()["notes"] == [{"id": note_id, "text": "Too little budget"}]
+
+    deleted = delete(ana, note_id)
+    assert deleted.status_code == 200
+    assert deleted.json()["notes"] == []
+    assert Note.objects.count() == 0
+
+
+@pytest.mark.parametrize("text", ["x" * 280, "😀" * 280, " " + "x" * 280 + "\n"])
+def test_a_note_may_be_280_characters_after_trimming(writing, ana, text):
+    assert add(ana, text).status_code == 201
+
+
+@pytest.mark.parametrize("text", ["", "   \n", "x" * 281, "😀" * 281, None, 7, ["x"]])
+def test_a_note_outside_1_to_280_characters_is_refused(writing, ana, text):
+    assert add(ana, text).status_code == 400
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    assert patch(ana, note_id, {"text": text}).status_code == 400
+    assert Note.objects.get().text == "No budget"
+
+
+def test_a_note_body_must_be_an_object(writing, ana):
+    assert post(ana, "/api/phone/notes/", ["No budget"]).status_code == 400
+
+
+def test_another_contributors_note_or_an_unknown_one_is_not_found(writing, ana):
+    ben = Client()
+    join(ben, writing["join_code"], "Ben")
+    add(ben, "Ben's reason")
+    bens = Note.objects.get().id
+    assert patch(ana, bens, {"text": "Mine now"}).status_code == 404
+    assert delete(ana, bens).status_code == 404
+    assert patch(ana, bens + 1, {"text": "Mine now"}).status_code == 404
+    assert Note.objects.get().text == "Ben's reason"
+
+
+def test_a_browser_without_an_active_contributor_cannot_write_notes(console, writing, ana):
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    stranger = Client()
+    assert add(stranger, "Hello").status_code == 404
+    assert patch(stranger, note_id, {"text": "Hello"}).status_code == 404
+    assert delete(stranger, note_id).status_code == 404
+
+    contributor_id = Contributor.objects.get().id
+    post(console, f"/api/press-days/{writing['id']}/contributors/{contributor_id}/remove/")
+    assert add(ana, "Hello").status_code == 404
+    assert patch(ana, note_id, {"text": "Hello"}).status_code == 404
+    assert delete(ana, note_id).status_code == 404
+    # Kept until the sharing round ends.
+    assert Note.objects.get().text == "No budget"
+
+
+@pytest.mark.parametrize("phase", ["02", "03"])
+def test_notes_cannot_be_written_before_04(console, press_day, ana, phase):
+    advance_to(console, press_day, phase)
+    assert add(ana, "No budget").status_code == 409
+    assert Note.objects.count() == 0
+
+
+def test_every_note_write_is_refused_once_writing_has_closed(writing, ana, clock):
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    clock.at(300)
+    for response in (add(ana, "Late"), patch(ana, note_id, {"text": "Late"}), delete(ana, note_id)):
+        assert response.status_code == 409
+        assert response.json() == {"error": "Writing time is over"}
+    assert [n.text for n in Note.objects.all()] == ["No budget"]
+
+
+def test_notes_cannot_be_written_after_04(console, writing, ana, clock):
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    clock.at(300)
+    advance_to(console, writing, "05")
+    assert add(ana, "Late").status_code == 409
+    assert patch(ana, note_id, {"text": "Late"}).status_code == 409
+    assert delete(ana, note_id).status_code == 409
+
+
+def test_bad_input_is_refused_before_closed_time(writing, ana, clock):
+    clock.at(300)
+    assert add(ana, "").status_code == 400
+
+
+def test_a_late_joiner_in_04_writes_until_time_is_up(writing, clock):
+    clock.at(200)
+    cy = Client()
+    join(cy, writing["join_code"], "Cy")
+    assert add(cy, "Nobody told me").status_code == 201
+    assert cy.get("/api/phone/").json()["seconds_left"] == 100
+
+
+def test_two_tabs_on_one_phone_each_add_their_note(writing, ana):
+    tab = Client()
+    tab.cookies = ana.cookies
+    add(ana, "From the first tab")
+    add(tab, "From the second tab")
+    texts = [n["text"] for n in ana.get("/api/phone/").json()["notes"]]
+    assert texts == ["From the first tab", "From the second tab"]
+
+
+def test_the_console_counts_notes_per_contributor(console, writing, ana):
+    ben = Client()
+    join(ben, writing["join_code"], "Ben")
+    add(ana, "One")
+    add(ana, "Two")
+    add(ben, "Three")
+    contributors = console.get(f"/api/press-days/{writing['id']}/").json()["contributors"]
+    assert {c["name"]: c["notes"] for c in contributors} == {"Ana": 2, "Ben": 1}
+
+
+def test_a_phone_that_reloads_in_04_gets_its_notes_and_time_left(writing, ana, clock):
+    add(ana, "No budget")
+    clock.at(90)
+    again = Client()
+    again.cookies = ana.cookies
+    state = again.get("/api/phone/").json()
+    assert [n["text"] for n in state["notes"]] == ["No budget"]
+    assert state["seconds_left"] == 210
+
+
+def test_phone_writes_need_a_csrf_token(writing, ana):
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    strict = Client(enforce_csrf_checks=True)
+    strict.cookies = ana.cookies
+    assert post(strict, "/api/phone/notes/", {"text": "x"}).status_code == 403
+    assert post(strict, "/api/phone/confidence/", {"confidence": 3}).status_code == 403
+    body = json.dumps({"text": "x"})
+    url = f"/api/phone/notes/{note_id}/"
+    assert strict.patch(url, data=body, content_type="application/json").status_code == 403
+    assert strict.delete(url).status_code == 403
+    assert [n.text for n in Note.objects.all()] == ["No budget"]
+
+
+# Privacy
+
+
+def keys(value: object) -> set[str]:
+    if isinstance(value, dict):
+        return set(value) | {k for v in value.values() for k in keys(v)}
+    if isinstance(value, list):
+        return {k for v in value for k in keys(v)}
+    return set()
+
+
+# Every field a state endpoint may carry in 02-04. A new one has to be added here on purpose,
+# so a confidence number can't leak under another name.
+STATE_FIELDS = {
+    "press_days", "id", "decision_name", "edition_date", "story", "join_code", "screen_url",
+    "phase", "phases", "code", "name", "seconds_left", "here", "confidence_sealed",
+    "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
+    "removed", "text", "public_url", "locked", "rejoin_code",
+}  # fmt: skip
+
+
+def test_no_state_endpoint_shows_another_persons_confidence_or_notes(console, press_day, clock):
+    ana, ben = Client(), Client()
+    join(ana, press_day["join_code"], "Ana")
+    join(ben, press_day["join_code"], "Ben")
+    seal(ana, {"confidence": 4})
+    seal(ben, {"confidence": 2})
+
+    def state_endpoints() -> dict[str, object]:
+        return {
+            "list": console.get("/api/press-days/").json(),
+            "console": console.get(f"/api/press-days/{press_day['id']}/").json(),
+            "screen": Client().get(f"/api{press_day['screen_url']}").json(),
+            "ben's phone": ben.get("/api/phone/").json(),
+            "ana's phone": ana.get("/api/phone/").json(),
+        }
+
+    for phase in ["02", "03", "04"]:
+        advance_to(console, press_day, phase)
+        if phase == "04":
+            add(ana, "ANA-PRIVATE-REASON")
+            add(ben, "BEN-PRIVATE-REASON")
+        for where, state in state_endpoints().items():
+            # Nobody's number is carried, not even to its own phone, which shows only "Sealed".
+            assert keys(state) <= STATE_FIELDS, (phase, where, keys(state) - STATE_FIELDS)
+            text = json.dumps(state)
+            if where != "ana's phone":
+                assert "ANA-PRIVATE-REASON" not in text, (phase, where)
+            if where != "ben's phone":
+                assert "BEN-PRIVATE-REASON" not in text, (phase, where)
+        endpoints = state_endpoints()
+        assert endpoints["ana's phone"]["confidence_sealed"] is True
+        if phase == "04":
+            counts = [c["notes"] for c in endpoints["console"]["contributors"]]
+            assert counts == [1, 1]  # counts only, never the notes themselves
+    assert "ANA-PRIVATE-REASON" in json.dumps(state_endpoints()["ana's phone"])

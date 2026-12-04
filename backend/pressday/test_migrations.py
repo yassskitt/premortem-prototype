@@ -10,7 +10,7 @@ from .models import JOIN_CODE_ALPHABET, Contributor
 from .views import CONTRIBUTOR_KEY
 
 BEFORE = [("pressday", "0001_initial")]
-AFTER = [("pressday", "0002_rejoin_code")]
+AFTER = [("pressday", "0003_merge_0002_headline_off_the_record_0002_rejoin_code")]
 
 
 def migrate(targets):
