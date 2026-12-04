@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     // Same-origin in development: the browser talks to Vite, Vite forwards /api to Django.
     proxy: { "/api": "http://localhost:8000" },
+    // A busy port is an error, so the address printed at startup is the one in use.
+    strictPort: true,
   },
   test: {
     environment: "jsdom",
