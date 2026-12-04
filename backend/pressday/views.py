@@ -8,7 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, F, QuerySet
+from django.db.models import Count, F, Min, Prefetch, QuerySet
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -21,10 +21,12 @@ from .models import (
     FIRST_PHASE,
     LAST_PHASE,
     PHASES,
+    BoardItem,
     Contributor,
     Note,
     OwnerReply,
     PressDay,
+    Question,
     new_join_code,
     new_rejoin_code,
     new_screen_token,
@@ -37,6 +39,10 @@ MAX_CONTRIBUTOR_NAME = 40
 MAX_NOTE = 280
 WRITING_PHASE = "04"
 SHARING_PHASE = "05"
+BOARD_PHASE = "06b"
+MAX_TITLE = 120
+MAX_QUESTION = 200
+MAX_ANSWER = 280
 # The owner can be marked, or changed, until sharing starts.
 OWNER_PHASES = ("02", "03", "04")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -218,6 +224,87 @@ def _round(press_day: PressDay, surface: str) -> dict | None:
     }
 
 
+# Putting it together (06b)
+
+
+def _cut_title(text: str) -> str:
+    """The text as an item's first title: whole if it fits, else cut at a word boundary with
+    "…", within MAX_TITLE characters in all."""
+    if len(text) <= MAX_TITLE:
+        return text
+    cut = text[: MAX_TITLE - 1]
+    space = cut.rfind(" ")
+    if space > 0:
+        cut = cut[:space]
+    return cut.rstrip() + "…"
+
+
+def _build_board(press_day: PressDay) -> None:
+    """One item per piece shared on the record, titled with the piece."""
+    for piece in _pieces(press_day).order_by("shared_at", "id"):
+        piece.item = BoardItem.objects.create(press_day=press_day, title=_cut_title(piece.text))
+        piece.save(update_fields=["item"])
+
+
+def _close_questions(questions: QuerySet[Question]) -> None:
+    questions.filter(answered=False, closed=False).update(closed=True)
+
+
+def _board(press_day: PressDay, surface: str) -> dict | None:
+    """The group board as `surface` ("console" or "screen") may see it; None before 06b.
+    Items are in the order of their earliest piece, so columns stay put as the board changes."""
+    phases = list(PHASES)
+    if phases.index(press_day.phase) < phases.index(BOARD_PHASE):
+        return None
+    pieces = Note.objects.select_related("contributor").order_by("shared_at", "id")
+    pieces = pieces.prefetch_related("also_said__contributor")
+    if surface == "console":
+        pieces = pieces.prefetch_related("questions")
+    items = (
+        press_day.board_items.annotate(first=Min("pieces__shared_at"))
+        .order_by("first", "id")
+        .prefetch_related(Prefetch("pieces", queryset=pieces))
+    )
+
+    def piece(p: Note) -> dict:
+        also = list(p.also_said.all())
+        shown = {"id": p.id, "speaker": p.contributor.name, "text": p.text}
+        if surface == "console":
+            shown["also_said"] = [{"name": n.contributor.name, "text": n.text} for n in also]
+            shown["questions"] = [
+                {
+                    "id": q.id,
+                    "text": q.text,
+                    "answer": q.answer if q.answered else None,
+                    "closed": q.closed,
+                }
+                for q in p.questions.all()
+            ]
+        else:
+            shown["also_said"] = len(also)
+        return shown
+
+    return {
+        "version": press_day.board_version,
+        "items": [
+            {"id": i.id, "title": i.title, "pieces": [piece(p) for p in i.pieces.all()]}
+            for i in items
+        ],
+    }
+
+
+def _open_question(contributor: Contributor) -> dict | None:
+    """The oldest question to this contributor still waiting for an answer."""
+    question = (
+        Question.objects.filter(piece__contributor=contributor, answered=False, closed=False)
+        .select_related("piece")
+        .first()
+    )
+    if question is None:
+        return None
+    return {"id": question.id, "piece": question.piece.text, "text": question.text}
+
+
 def _prompt_at_seconds_left() -> int:
     """When Off the record's prompt about "we" appears: halfway through the writing time."""
     return settings.WRITING_SECONDS // 2
@@ -243,6 +330,7 @@ def _console_state(press_day: PressDay) -> dict:
         "confidence_expected": len(on_time),
         "over_time": _over_time(press_day),
         "round": _round(press_day, "console"),
+        "board": _board(press_day, "console"),
         "owner_replies": [
             {
                 "id": r.id,
@@ -295,6 +383,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "confidence_sealed": contributor.confidence is not None,
         "owner": contributor.id == press_day.owner_id,
         "round": _round(press_day, "phone"),
+        "question": _open_question(contributor),
         "notes": [
             {
                 "id": n.id,
@@ -399,6 +488,10 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
             _start_round(press_day)
         if showing == SHARING_PHASE:
             _delete_unshared(press_day)
+        if following == BOARD_PHASE:
+            _build_board(press_day)
+        if showing == BOARD_PHASE:
+            _close_questions(Question.objects.filter(piece__contributor__press_day=press_day))
     return JsonResponse(_console_state(press_day))
 
 
@@ -475,6 +568,137 @@ def acknowledge_reply(_request: HttpRequest, press_day: PressDay, reply_id: int)
     return JsonResponse(_console_state(press_day))
 
 
+VERSION_ERROR = "version must be the board's version number"
+# Above any version or id the board reaches, and inside what the database can store.
+MAX_BOARD_NUMBER = 2**31 - 1
+
+
+def _board_number(value: object) -> int | None:
+    """A version or an id: a whole number the database can take, with room to add one."""
+    value = _whole_number(value)
+    return value if value is not None and 0 <= value < MAX_BOARD_NUMBER else None
+
+
+def _version(data: dict | None) -> int | None:
+    return _board_number(data.get("version")) if data else None
+
+
+def _take_version(press_day: PressDay, version: int) -> JsonResponse | None:
+    """Inside a transaction: moves the board on from `version` in one conditional update, so of
+    two writes made from the same board only one goes through. Refuses if the board has moved
+    on or isn't open to changes."""
+    taken = PressDay.objects.filter(
+        pk=press_day.pk, phase=BOARD_PHASE, board_version=version
+    ).update(board_version=version + 1)
+    if taken:
+        return None
+    if PressDay.objects.filter(pk=press_day.pk, phase=BOARD_PHASE).exists():
+        return _error("The board has changed since you loaded it.", 409)
+    return _error("The board can change only while putting it together.", 409)
+
+
+def _board_reply(press_day: PressDay) -> JsonResponse:
+    press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def merge(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    version = _version(data)
+    if version is None:
+        return _error(VERSION_ERROR, 400)
+    ids = data.get("items")
+    if (
+        not isinstance(ids, list)
+        or any(_board_number(i) is None for i in ids)
+        or len(ids) < 2
+        or len(set(ids)) != len(ids)
+    ):
+        return _error("items must be two or more different items' ids", 400)
+    if press_day.board_items.filter(pk__in=ids).count() != len(ids):
+        return _error("not found", 404)
+    into, *rest = ids
+    with transaction.atomic():
+        refused = _take_version(press_day, version)
+        if refused is not None:
+            return refused
+        Note.objects.filter(item__in=rest).update(item=into)
+        BoardItem.objects.filter(pk__in=rest).delete()
+    return _board_reply(press_day)
+
+
+@require_http_methods(["PATCH"])
+@_own_press_day
+def board_item(request: HttpRequest, press_day: PressDay, item_id: int) -> JsonResponse:
+    data = json_object(request)
+    version = _version(data)
+    if version is None:
+        return _error(VERSION_ERROR, 400)
+    title = _text(data.get("title"), MAX_TITLE)
+    if title is None:
+        return _error("title must be 1-120 characters", 400)
+    if not press_day.board_items.filter(pk=item_id).exists():
+        return _error("not found", 404)
+    with transaction.atomic():
+        refused = _take_version(press_day, version)
+        if refused is not None:
+            return refused
+        BoardItem.objects.filter(pk=item_id).update(title=title)
+    return _board_reply(press_day)
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def split(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    version = _version(data)
+    if version is None:
+        return _error(VERSION_ERROR, 400)
+    piece_id = _board_number(data.get("piece"))
+    if piece_id is None:
+        return _error("piece must be a shared piece's id", 400)
+    piece = _pieces(press_day).filter(pk=piece_id).first()
+    if piece is None:
+        return _error("not found", 404)
+    with transaction.atomic():
+        refused = _take_version(press_day, version)
+        if refused is not None:
+            return refused
+        piece.refresh_from_db()
+        if piece.item.pieces.count() == 1:
+            transaction.set_rollback(True)
+            return _error("That piece is already on its own.", 409)
+        piece.item = BoardItem.objects.create(press_day=press_day, title=_cut_title(piece.text))
+        piece.save(update_fields=["item"])
+    return _board_reply(press_day)
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def ask(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    piece_id = _board_number(data.get("piece")) if data else None
+    if piece_id is None:
+        return _error("piece must be a shared piece's id", 400)
+    text = _text(data.get("question"), MAX_QUESTION)
+    if text is None:
+        return _error("question must be 1-200 characters", 400)
+    piece = _pieces(press_day).filter(pk=piece_id).first()
+    if piece is None:
+        return _error("not found", 404)
+    with transaction.atomic():
+        # Locked, so the question can't slip in after an advance or a removal has closed the rest.
+        press_day = _locked(press_day)
+        if press_day.phase != BOARD_PHASE:
+            return _error("Questions are asked only while putting it together.", 409)
+        if Contributor.objects.get(pk=piece.contributor_id).removed:
+            return _error("That piece's author has been removed.", 409)
+        Question.objects.create(piece=piece, text=text)
+    return JsonResponse(_console_state(press_day))
+
+
 def _contributor_action(change: Callable[[Contributor], JsonResponse | dict | None]) -> Callable:
     """A console action on one contributor. `change` refuses with a response, or returns what
     to add to the console's state in the reply."""
@@ -499,6 +723,7 @@ def _remove(contributor: Contributor) -> None:
         press_day = _locked(contributor.press_day)
         contributor.removed = True
         contributor.save(update_fields=["removed"])
+        _close_questions(Question.objects.filter(piece__contributor=contributor))
         if press_day.owner_id == contributor.id:
             press_day.owner = None
             press_day.save(update_fields=["owner"])
@@ -747,6 +972,28 @@ def already_said(request: HttpRequest, contributor: Contributor, note_id: int) -
 
 
 @require_http_methods(["POST"])
+@_phone_write
+def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> JsonResponse:
+    data = json_object(request)
+    text = _text(data.get("text"), MAX_ANSWER) if data else None
+    if text is None:
+        return _error("an answer must be 1-280 characters", 400)
+    question = Question.objects.filter(pk=question_id, piece__contributor=contributor).first()
+    if question is None:
+        return _error("not found", 404)
+    # Conditional, so a question takes one answer, and none once the board is fixed.
+    sent = Question.objects.filter(pk=question.pk, answered=False, closed=False).update(
+        answered=True, answer=text
+    )
+    if not sent:
+        question.refresh_from_db()
+        if question.answered:
+            return _error("You've already answered that question.", 409)
+        return _error("The board is fixed. Your answer wasn't sent.", 409)
+    return JsonResponse(_phone_state(contributor))
+
+
+@require_http_methods(["POST"])
 def join(request: HttpRequest) -> JsonResponse:
     data = json_object(request)
     if data is None:
@@ -829,6 +1076,7 @@ def screen(_request: HttpRequest, token: str) -> JsonResponse:
             "seconds_left": _seconds_left(press_day),
             "here": _active(press_day).count(),
             "round": _round(press_day, "screen"),
+            "board": _board(press_day, "screen"),
         }
     )
 
