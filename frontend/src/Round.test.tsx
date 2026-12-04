@@ -411,7 +411,7 @@ test("the console shows the speaker's piece with Next speaker as the accent acti
   await wait(0);
 
   expect(
-    await shown(() => screen.getByText("Speaking: Ben")),
+    await shown(() => screen.getByRole("region", { name: "Speaking: Ben" })),
   ).toBeInTheDocument();
   const next = await shown(() =>
     screen.getByRole("button", { name: "Next speaker" }),
@@ -441,7 +441,7 @@ test("the console shows the speaker's piece with Next speaker as the accent acti
     calls.find((c) => c.url === "/api/press-days/7/turn/next/")?.body,
   ).toEqual({ turn: 4 });
   expect(
-    await shown(() => screen.getByText("Speaking: Ana")),
+    await shown(() => screen.getByRole("region", { name: "Speaking: Ana" })),
   ).toBeInTheDocument();
 });
 
@@ -593,7 +593,7 @@ test("from 05 the owner can't be changed from the console", async () => {
   render(<PressDayConsole id={7} />);
   await wait(0);
 
-  await shown(() => screen.getByText("Speaking: Ben"));
+  await shown(() => screen.getByRole("region", { name: "Speaking: Ben" }));
   expect(
     screen.queryByRole("button", { name: /as the owner/ }),
   ).not.toBeInTheDocument();

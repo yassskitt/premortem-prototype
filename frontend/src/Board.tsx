@@ -7,7 +7,7 @@ import type {
   ConsoleBoardPiece,
   ScreenPiece,
 } from "./api";
-import { Button, Field } from "./ui";
+import { Button, Field, Group, GroupBoard, Piece } from "./ui";
 
 /** The console's actions on the board; each sends the board's version where it needs one. */
 export interface BoardActions {
@@ -77,47 +77,42 @@ function ConsolePieceRow({
   const [asking, setAsking] = useState(false);
   return (
     <li>
-      <p className="board-piece">
-        <strong>{piece.speaker}</strong>: {piece.text}
-      </p>
-      {piece.also_said.length > 0 && (
-        <ul className="also-said" aria-label={`Already said by others: ${piece.text}`}>
-          {piece.also_said.map((a, i) => (
-            <li key={i}>
-              {a.name}: {a.text}
-            </li>
-          ))}
-        </ul>
-      )}
-      {piece.questions.length > 0 && (
-        <ul className="questions" aria-label={`Questions: ${piece.text}`}>
-          {piece.questions.map((q) => (
-            <QuestionLine key={q.id} question={q} />
-          ))}
-        </ul>
-      )}
-      {asking ? (
-        <AskForm piece={piece} actions={actions} onDone={() => setAsking(false)} />
-      ) : (
-        <span className="actions">
-          {grouped && (
-            <Button
-              variant="secondary"
-              aria-label={`Keep separate: ${piece.text}`}
-              onClick={() => void actions.keepSeparate(piece.id)}
-            >
-              Keep separate
+      <Piece text={piece.text} author={piece.speaker}>
+        {piece.also_said.length > 0 && (
+          <ul className="also-said" aria-label={`Already said by others: ${piece.text}`}>
+            {piece.also_said.map((a, i) => (
+              <li key={i}>
+                {a.name}: {a.text}
+              </li>
+            ))}
+          </ul>
+        )}
+        {piece.questions.length > 0 && (
+          <ul className="questions" aria-label={`Questions: ${piece.text}`}>
+            {piece.questions.map((q) => (
+              <QuestionLine key={q.id} question={q} />
+            ))}
+          </ul>
+        )}
+        {asking ? (
+          <AskForm piece={piece} actions={actions} onDone={() => setAsking(false)} />
+        ) : (
+          <span className="actions">
+            {grouped && (
+              <Button
+                variant="secondary"
+                aria-label={`Keep separate: ${piece.text}`}
+                onClick={() => void actions.keepSeparate(piece.id)}
+              >
+                Keep separate
+              </Button>
+            )}
+            <Button variant="secondary" aria-label={`Ask about: ${piece.text}`} onClick={() => setAsking(true)}>
+              Ask
             </Button>
-          )}
-          <Button
-            variant="secondary"
-            aria-label={`Ask about: ${piece.text}`}
-            onClick={() => setAsking(true)}
-          >
-            Ask
-          </Button>
-        </span>
-      )}
+          </span>
+        )}
+      </Piece>
     </li>
   );
 }
@@ -128,7 +123,7 @@ function ItemTitle({ item, actions }: { item: BoardItem<ConsoleBoardPiece>; acti
   if (draft === undefined) {
     return (
       <div className="item-heading">
-        <h2 className="item-title">{item.title}</h2>
+        <h2 className="ae-group-name">{item.title}</h2>
         <Button
           variant="secondary"
           aria-label={`Retitle ${item.title}`}
@@ -193,27 +188,30 @@ export function ConsoleBoard({ board, actions }: { board: Board<ConsoleBoardPiec
           Merge selected
         </Button>
       </p>
-      <ol className="board" aria-label="Board">
+      <GroupBoard>
         {board.items.map((item) => (
-          <li key={item.id} className="board-item">
-            <label className="select">
-              <input
-                type="checkbox"
-                checked={chosen.includes(item.id)}
-                onChange={() => toggle(item.id)}
-                aria-label={`Select ${item.title}`}
-              />
-              Select
-            </label>
-            <ItemTitle item={item} actions={actions} />
-            <ol className="rows" aria-label={`Pieces: ${item.title}`}>
-              {item.pieces.map((p) => (
-                <ConsolePieceRow key={p.id} piece={p} grouped={item.pieces.length > 1} actions={actions} />
-              ))}
-            </ol>
-          </li>
+          <Group
+            key={item.id}
+            name={item.title}
+            before={
+              <label className="select">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(item.id)}
+                  onChange={() => toggle(item.id)}
+                  aria-label={`Select ${item.title}`}
+                />
+                Select
+              </label>
+            }
+            head={<ItemTitle item={item} actions={actions} />}
+          >
+            {item.pieces.map((p) => (
+              <ConsolePieceRow key={p.id} piece={p} grouped={item.pieces.length > 1} actions={actions} />
+            ))}
+          </Group>
         ))}
-      </ol>
+      </GroupBoard>
     </>
   );
 }
@@ -224,22 +222,18 @@ export function ScreenBoard({ board }: { board: Board<ScreenPiece> }) {
     return <p className="hint">Nothing was shared on the record</p>;
   }
   return (
-    <ol className="board" aria-label="Board">
+    <GroupBoard>
       {board.items.map((item) => (
-        <li key={item.id} className="board-item">
-          <h2 className="item-title">{item.title}</h2>
-          <ol className="rows" aria-label={`Pieces: ${item.title}`}>
-            {item.pieces.map((p) => (
-              <li key={p.id}>
-                <span className="board-piece">
-                  <strong>{p.speaker}</strong>: {p.text}
-                </span>
+        <Group key={item.id} name={item.title}>
+          {item.pieces.map((p) => (
+            <li key={p.id}>
+              <Piece text={p.text} author={p.speaker}>
                 {p.also_said > 0 && <span className="hint">Also said by {p.also_said}</span>}
-              </li>
-            ))}
-          </ol>
-        </li>
+              </Piece>
+            </li>
+          ))}
+        </Group>
       ))}
-    </ol>
+    </GroupBoard>
   );
 }

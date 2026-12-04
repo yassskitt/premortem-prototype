@@ -13,6 +13,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
     // Tests read tokens.css as text; Vitest blanks CSS files it is not told to process.
-    css: { include: [/(tokens|ui)\.css/] },
+    css: { include: [/(tokens|ui|styles)\.css/] },
   },
 });

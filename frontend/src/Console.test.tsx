@@ -50,8 +50,10 @@ test("phase 02 shows the track, the code, the screen link, the room and one acce
 
   expect(await screen.findByText("ABC234")).toBeInTheDocument();
   const track = screen.getByRole("list", { name: "Phases" });
-  expect(within(track).getByText("01 Prep · skipped")).toBeInTheDocument();
-  expect(within(track).getByText("02 Before we start")).toHaveAttribute("aria-current", "step");
+  const [skipped, now] = within(track).getAllByRole("listitem");
+  expect(skipped).toHaveTextContent("01Prep · skipped");
+  expect(now).toHaveTextContent("02Before we start");
+  expect(now).toHaveAttribute("aria-current", "step");
   expect(screen.getByRole("link", { name: "Open the shared screen" })).toHaveAttribute("href", "/screen/tok/");
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("2 here")).toBeInTheDocument();
@@ -234,6 +236,17 @@ test("in 03 the console has the read-aloud script: the fixed line, then the head
   expect(script).toHaveClass("paper");
   const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
   expect(lines).toEqual(["It's April. It failed. Each of you may hold a piece of why.", "Launch in April fails"]);
+});
+
+test("the track marks the phases before the current one as done", async () => {
+  consoleApi({ phase: phase("03") });
+  render(<PressDayConsole id={7} />);
+
+  const track = await screen.findByRole("list", { name: "Phases" });
+  const [, before, now, after] = within(track).getAllByRole("listitem");
+  expect(before).toHaveClass("ae-phase-done");
+  expect(now).toHaveAttribute("aria-current", "step");
+  expect(after).toHaveClass("ae-phase-later");
 });
 
 test("the script's month is the edition date's, even on the 1st west of UTC", async () => {

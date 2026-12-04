@@ -2,12 +2,12 @@ import { useCallback } from "react";
 
 import { ApiError, type Round, type ScreenPiece, screenState } from "./api";
 import { ScreenBoard } from "./Board";
-import { formatCountdown, formatEditionDate } from "./headline";
+import { formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, WorkingItem } from "./Correction";
 import { ScreenVote } from "./Vote";
-import { Headline, Kicker, Masthead, Title } from "./ui";
+import { Headline, Kicker, Masthead, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
 const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -44,22 +44,17 @@ function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
     <div className="columns">
       <section>
         {round.speaker ? (
-          <>
-            <Kicker>Speaking</Kicker>
-            <Title size="lg">{round.speaker.name}</Title>
-            {piece && <p className="piece">{piece.text}</p>}
-          </>
+          <TurnCard name={round.speaker.name} text={piece?.text} size="lg" />
         ) : (
           <Title size="lg">Everyone has passed</Title>
         )}
         <Kicker tone="dim">On the record</Kicker>
-        <ol className="rows pieces" aria-label="On the record">
+        <ol className="pieces" aria-label="On the record">
           {round.pieces.map((p) => (
             <li key={p.id}>
-              <span>
-                <strong>{p.speaker}</strong>: {p.text}
-              </span>
-              {p.also_said > 0 && <span className="hint">Also said by {p.also_said}</span>}
+              <Piece text={p.text} author={p.speaker}>
+                {p.also_said > 0 && <span className="hint">Also said by {p.also_said}</span>}
+              </Piece>
             </li>
           ))}
         </ol>
@@ -109,9 +104,7 @@ export function SharedScreen({ token }: { token: string }) {
         <>
           <Kicker>Off the record</Kicker>
           <Title size="lg">Alone, in silence</Title>
-          <p className="timer timer-large" aria-label="Time left">
-            {formatCountdown(state.seconds_left ?? 0)}
-          </p>
+          <PhaseTimer secondsLeft={state.seconds_left ?? 0} size="lg" />
         </>
       )}
       {state.phase.code === "02" && (
