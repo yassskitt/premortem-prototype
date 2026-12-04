@@ -1,0 +1,26 @@
+/* The Advance Edition colour tokens. One set of names, two themes; the theme follows the device. */
+:root {
+  --bg: #F4F1EA;
+  --paper: #FBF9F4;
+  --ink: #16140F;
+  --ink2: #3A362D;
+  --dim: #5E5A50;
+  --rule: #CFC8B8;
+  --rule2: #DED8CB;
+  --accent: #8C1C13;
+  --onAccent: #F4F1EA;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15130F;
+    --paper: #1E1B16;
+    --ink: #EDE8DD;
+    --ink2: #CFC8B8;
+    --dim: #A39D90;
+    --rule: #3A352C;
+    --rule2: #2C2822;
+    --accent: #E0705F;
+    --onAccent: #15130F;
+  }
+}

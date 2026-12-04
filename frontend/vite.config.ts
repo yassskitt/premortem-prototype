@@ -12,5 +12,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
+    // Tests read tokens.css as text; Vitest blanks CSS files it is not told to process.
+    css: { include: [/tokens\.css/] },
   },
 });
