@@ -82,6 +82,12 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # console shows no public address.
 TUNNEL_METRICS_URL = os.environ.get("DJANGO_TUNNEL_METRICS_URL", "")
 
+# Off the record: how long the room writes. Staging runs a short time so it can be tested by hand.
+_writing_seconds = os.environ.get("DJANGO_WRITING_SECONDS") or "300"
+if not _writing_seconds.isdecimal() or not 10 <= int(_writing_seconds) <= 3600:
+    raise ImproperlyConfigured("DJANGO_WRITING_SECONDS must be a whole number from 10 to 3600")
+WRITING_SECONDS = int(_writing_seconds)
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

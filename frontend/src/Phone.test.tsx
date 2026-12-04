@@ -16,6 +16,7 @@ const JOINED: JoinedPhoneState = {
   story: "We ship on the first.",
   phase: phase("02"),
   seconds_left: null,
+  prompt_at_seconds_left: 150,
   confidence_sealed: false,
   owner: false,
   round: null,
@@ -388,18 +389,18 @@ test("a note is added, edited and deleted", async () => {
   expect(writes.every((c) => c.csrf !== null)).toBe(true);
 });
 
-test("the prompt about what we did appears from two and a half minutes left", async () => {
+test("the prompt about what we did appears once the time left reaches the server's threshold", async () => {
   useFakePolling();
-  const { server } = writingApi({ ...WRITING, seconds_left: 151 });
+  const { server } = writingApi({ ...WRITING, seconds_left: 31, prompt_at_seconds_left: 30 });
   render(<Phone />);
   await wait(0);
   expect(screen.queryByText("Now: what did we do, or not do, that let it fail?")).not.toBeInTheDocument();
 
-  server.state = { ...server.state, seconds_left: 150 };
+  server.state = { ...server.state, seconds_left: 30 };
   await wait(1000);
 
   expect(screen.getByText("Now: what did we do, or not do, that let it fail?")).toBeInTheDocument();
-  expect(screen.getByLabelText("Time left")).toHaveTextContent("2:30");
+  expect(screen.getByLabelText("Time left")).toHaveTextContent("0:30");
 });
 
 test("at 0 the phone stops adding and editing and says writing time is over", async () => {

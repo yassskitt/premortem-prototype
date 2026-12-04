@@ -72,6 +72,7 @@ function phoneOf(
     story: "We ship on the first.",
     phase: phase("05"),
     seconds_left: null,
+    prompt_at_seconds_left: 150,
     confidence_sealed: true,
     owner: id === 1,
     round: round<PhonePiece>([]),

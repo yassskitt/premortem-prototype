@@ -18,7 +18,7 @@ import {
   shareNote,
   undoAlreadySaid,
 } from "./api";
-import { PROMPT_AT_SECONDS_LEFT, WRITING_PROMPT, failureHeadline, formatCountdown } from "./headline";
+import { WRITING_PROMPT, failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
 
@@ -202,7 +202,7 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
         {formatCountdown(secondsLeft)}
       </p>
       <h1 className="screen-title">Alone, in silence, write every reason it failed.</h1>
-      {open && secondsLeft <= PROMPT_AT_SECONDS_LEFT && <p className="prompt">{WRITING_PROMPT}</p>}
+      {open && secondsLeft <= state.prompt_at_seconds_left && <p className="prompt">{WRITING_PROMPT}</p>}
       <ol className="rows notes" aria-label="Your notes">
         {state.notes.map((note, i) => (
           <NoteRow key={note.id} note={note} number={i + 1} open={open} act={act} />

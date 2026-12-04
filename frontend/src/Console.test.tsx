@@ -244,11 +244,12 @@ test("the script's month is the edition date's, even on the 1st west of UTC", as
   expect(await screen.findByText("It's May. It failed. Each of you may hold a piece of why.")).toBeInTheDocument();
 });
 
-test("in 04 the console shows the time, notes per person and, from half-way, the prompt cue", async () => {
+test("in 04 the console shows the time, notes per person and, at the server's threshold, the prompt cue", async () => {
   useFakePolling();
   const { server } = consoleApi({
     phase: phase("04"),
-    seconds_left: 151,
+    seconds_left: 31,
+    prompt_at_seconds_left: 30,
     here: 2,
     contributors: [
       { ...ANA, notes: 3 },
@@ -258,12 +259,12 @@ test("in 04 the console shows the time, notes per person and, from half-way, the
   render(<PressDayConsole id={7} />);
   await wait(0);
 
-  expect(screen.getByLabelText("Time left")).toHaveTextContent("2:31");
+  expect(screen.getByLabelText("Time left")).toHaveTextContent("0:31");
   const counts = within(screen.getByRole("list", { name: "Notes written" })).getAllByRole("listitem");
   expect(counts.map((li) => li.textContent)).toEqual(["Ana3", "Ben0"]);
   expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
 
-  server.state = { ...server.state, seconds_left: 150 };
+  server.state = { ...server.state, seconds_left: 30 };
   await wait(1000);
 
   expect(screen.getByText("Read the prompt aloud")).toBeInTheDocument();

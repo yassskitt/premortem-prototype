@@ -25,10 +25,6 @@ REJOIN_CODE_LENGTH = 6
 # Wrong rejoin codes before a contributor's place is locked until the facilitator issues a new one.
 MAX_WRONG_REJOIN_CODES = 5
 
-# Off the record: how long the room writes, and when the prompt about "we" appears.
-WRITING_SECONDS = 300
-PROMPT_AT_SECONDS_LEFT = 150
-
 # Each phase's time budget in minutes; past it, the console shows the overrun (L3).
 BUDGET_MINUTES = {"02": 3, "03": 1, "04": 5, "05": 15, "06b": 7, "07": 3, "08": 15, "10": 5}
 
