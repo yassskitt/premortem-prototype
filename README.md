@@ -50,7 +50,7 @@ make rollback ENV=staging     # or ENV=production: back to the previous image
 make verify-deploy            # run every deploy scenario against throwaway environments
 ```
 
-A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`: adding a task fails in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
+A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`: adding a task works in both and fails in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
 
 ## Layout
 
@@ -76,4 +76,4 @@ Containerfile   Image for running Claude Code in Podman
 
 ## What hasn't been verified
 
-Not yet confirmed: that the `@claude` workflow (`claude.yml`) runs as intended, that a review returning no result fails (tested locally only), that `make pr` leaves auto-merge off when a required check is missing (seen live only before the rulesets fix), and that Firefox accepts the `Secure` CSRF cookie on `http://localhost` (Chrome does; Safari doesn't, as expected). `make verify-deploy` passes; what it doesn't cover is listed in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
+Not yet confirmed: that the `@claude` workflow (`claude.yml`) runs as intended, that a review returning no result fails (tested locally only), and that `make pr` leaves auto-merge off when a required check is missing (seen live only before the rulesets fix). `make verify-deploy` passes; what it doesn't cover is listed in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md). Treat these as untested until each has run once. What has been verified is recorded in the ledger's Closed section ([`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md)).
