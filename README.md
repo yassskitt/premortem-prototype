@@ -1,6 +1,8 @@
 # Pre-mortem Panel Prototype
 
-A Django + React demo app wrapped in the scaffolding that makes agent-written changes safe to merge. **The agent proposes, CI verifies, a person approves.**
+**Product:** A multi-user app to facilitate running an effective pre-mortem for teams of 4 or more people. 
+
+**Tech Stack:** A Django + React demo app wrapped in the scaffolding that makes agent-written changes safe to merge. **The agent proposes, CI verifies, a person approves.**
 
 ## Quick start
 
