@@ -30,7 +30,7 @@ make deploy-staging          # build, run on localhost:8081, smoke-test
 make promote VERSION=x.y.z   # you confirm; same image to :8080, tags the release
 ```
 
-Without the container: `make install`, then `make dev-backend` (`:8000`) and `make dev-frontend` (`:5173`).
+Without the container: `make install`, then `make dev` for the app at http://localhost:5173. The API restarts when a Python file is saved and React changes appear without a rebuild; Ctrl-C stops both. Add a facilitator with `cd backend && .venv/bin/python manage.py createsuperuser`.
 
 ## Rules of thumb
 
@@ -58,6 +58,7 @@ Without the container: `make install`, then `make dev-backend` (`:8000`) and `ma
 
 | On the host | Does |
 | --- | --- |
+| `make dev` | API and frontend for development on `:5173`, reloading on save |
 | `make claude` | Start Claude in the Podman sandbox |
 | `make container-install` | Install deps into the container's volumes |
 | `make pr` | Push, open or update the PR, enable auto-merge |
