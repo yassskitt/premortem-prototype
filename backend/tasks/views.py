@@ -1,7 +1,7 @@
 import json
 
 from django.http import HttpRequest, JsonResponse
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from .models import Task
@@ -42,6 +42,7 @@ def collection(request: HttpRequest) -> JsonResponse:
     return JsonResponse(_serialize(task), status=201)
 
 
+@csrf_exempt
 @require_http_methods(["PATCH"])
 def detail(request: HttpRequest, pk: int) -> JsonResponse:
     task = Task.objects.filter(pk=pk).first()
