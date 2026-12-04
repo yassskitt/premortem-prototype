@@ -81,6 +81,11 @@ class PressDay(models.Model):
     # Putting it together (06b). Goes up on every merge, split and retitle, so a write made from
     # an old board is refused.
     board_version = models.PositiveIntegerField(default=0)
+    # Choosing the lead (07). No total is shown anywhere until the facilitator reveals the votes.
+    revealed = models.BooleanField(default=False)
+    # The board item ids the correction works on, the lead first; null until settled, which is at
+    # the reveal, or at the tie-break when a tie decides them.
+    top_items = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -181,3 +186,21 @@ class Question(models.Model):
 
     class Meta:
         ordering = ["asked_at", "id"]
+
+
+class Ballot(models.Model):
+    """A contributor's votes in 07, sealed once cast. One each: a second is refused."""
+
+    contributor = models.OneToOneField(Contributor, on_delete=models.CASCADE, related_name="ballot")
+    cast_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["cast_at", "id"]
+
+
+class Vote(models.Model):
+    """The votes, 1 or 2, a ballot puts on one board item."""
+
+    ballot = models.ForeignKey(Ballot, on_delete=models.CASCADE, related_name="votes")
+    item = models.ForeignKey(BoardItem, on_delete=models.CASCADE, related_name="votes")
+    count = models.PositiveSmallIntegerField()

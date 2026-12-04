@@ -11,6 +11,7 @@ import {
   acknowledgeOwnerReply,
   advance,
   askAuthor,
+  breakTie,
   consoleState,
   createPressDay,
   issueRejoinCode,
@@ -22,6 +23,7 @@ import {
   ownerReplied,
   removeContributor,
   retitleItem,
+  revealVotes,
 } from "./api";
 import {
   WRITING_PROMPT,
@@ -31,6 +33,7 @@ import {
 } from "./headline";
 import { formatEditionDate } from "./Masthead";
 import { usePoll } from "./poll";
+import { ConsoleVotePanel } from "./Vote";
 
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
@@ -285,6 +288,9 @@ export function PressDayConsole({ id }: { id: number }) {
   const roundOn = round !== null && !round.over;
   const board = state.phase.code === "06b" ? state.board : null;
   const version = board?.version ?? 0;
+  const vote = state.phase.code === "07" ? state.vote : null;
+  const notRevealed = vote !== null && !vote.revealed;
+  const tieOpen = vote !== null && vote.revealed && vote.top === null;
   const boardActions: BoardActions = {
     merge: (items) => boardAct(() => mergeItems(id, version, items)),
     keepSeparate: (piece) => boardAct(() => keepSeparate(id, version, piece)),
@@ -352,11 +358,18 @@ export function PressDayConsole({ id }: { id: number }) {
             />
           )}
           {board && <ConsoleBoard board={board} actions={boardActions} />}
+          {vote && (
+            <ConsoleVotePanel
+              vote={vote}
+              onReveal={() => act(() => revealVotes(id))}
+              onBreakTie={(top) => act(() => breakTie(id, top))}
+            />
+          )}
           {following && (
             <button
               type="button"
               className={roundOn ? "pill pill-secondary" : "pill pill-primary"}
-              disabled={writingOpen || (writing && ownerNeeded) || roundOn}
+              disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
               Advance to {following.code} {following.name}
@@ -365,6 +378,8 @@ export function PressDayConsole({ id }: { id: number }) {
           {writingOpen && <p className="hint">Writing time isn't over</p>}
           {writing && ownerNeeded && <p className="hint">Mark the owner first</p>}
           {roundOn && <p className="hint">The sharing round isn't over</p>}
+          {notRevealed && <p className="hint">Reveal the votes first</p>}
+          {tieOpen && <p className="hint">Break the tie first</p>}
         </section>
         <aside>
           <p className="count">{state.here} here</p>

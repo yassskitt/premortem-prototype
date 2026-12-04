@@ -6,6 +6,7 @@ import { failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
+import { ScreenVote } from "./Vote";
 
 const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -142,7 +143,13 @@ export function SharedScreen({ token }: { token: string }) {
           <ScreenBoard board={state.board} />
         </>
       )}
-      {!["02", "03", "04", "05", "06b"].includes(state.phase.code) && (
+      {state.phase.code === "07" && state.vote && (
+        <>
+          <p className="kicker">Choosing the lead</p>
+          <ScreenVote vote={state.vote} />
+        </>
+      )}
+      {!["02", "03", "04", "05", "06b", "07"].includes(state.phase.code) && (
         <>
           <p className="kicker">Phase {state.phase.code}</p>
           <h1 className="screen-title screen-title-large">{state.phase.name}</h1>
