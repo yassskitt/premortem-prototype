@@ -53,7 +53,7 @@ Then say what you couldn't assess (production config, real traffic, anything tha
 The reviewer's part ends with its report. The builder, the session that launched it:
 
 1. Answers each **Fix now**: fixed, with the fix, or declined, with the reason. It sends the answers to the same reviewer subagent, which judges each one against the code rather than the reply. If any **Fix now** is still open after that one round, the builder stops and hands it to the person.
-2. Adds **Ledger** items to `docs/reviews/LEDGER.md` and closes entries the change resolved, appending nothing else, and commits the fixes and the ledger together (commits need the person's OK).
+2. Adds **Ledger** items to `docs/reviews/LEDGER.md` and closes entries the change resolved, appending nothing else, and commits the fixes and the ledger together.
 3. Only then saves the result to `.git/pr/<branch>-review.md` (`/` in the branch name becomes `-`): first line `reviewed <commit>` with the full hash of `HEAD`, second line `fix-now-open <n>`, then each finding in a line with how it ended and who ended it: the reviewer (a fix it confirmed, a Ledger or Dismiss it sorted, a decline it accepted) or the person. A re-review keeps the earlier findings' lines and adds its own, so the file stays the branch's whole record. Writing it last means it covers the commit that will be opened as a pull request. `/pr` reads this file, and any commit after it means the review is out of date.
 
 ## In CI

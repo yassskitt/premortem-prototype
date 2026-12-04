@@ -12,7 +12,7 @@ Hold the work to `docs/rubric.md`. `/review` grades by the same rules, so read t
 3. Prove each acceptance criterion with a test that fails without the code. Check that it can: break the line the test names, watch it go red, and restore it. While iterating, run just that test (the commands are in `CLAUDE.md`); the full `make check` belongs at the end. Tick the criterion in the spec once a test proves it. A criterion only provable outside `make check` (for example, one that needs Podman on the host) stays unticked, with a note saying what proves it.
 4. Record every departure from the spec under **Deviations**: what the spec said, what you did, and why. Review measures the code against the spec plus these lines, so an unrecorded departure becomes a finding.
 5. Keep the process out of the code. Comments, test names and commit messages explain the code; one that names the spec, the review or an agent has no reader once it merges.
-6. `make check` passes before you finish (the Stop hook enforces this). Commit in coherent steps; commits need the person's OK.
+6. `make check` passes before you finish (the Stop hook enforces this). Commit in coherent steps.
 7. Run `/review`.
 
 ## When the CI review fails
