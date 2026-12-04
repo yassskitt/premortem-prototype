@@ -50,7 +50,9 @@ jobs:
             .claude/skills/review/SKILL.md, including its "In CI" section. The change is
             what `gh pr diff ${{ github.event.pull_request.number }}` shows. The checked-out
             tree is the base branch, before the change: read it for the code around each
-            hunk. A file the change adds exists only in the diff.
+            hunk. A file the change adds exists only in the diff. What the branch already
+            settled is in the diff's ledger and the pull request body: read both, as the
+            "In CI" section says, before reviewing.
             Post the report as one comment with `gh pr comment`, then return the number of
             open Fix now findings as fix_now.
           # Read-only tools plus one comment. --permission-mode default keeps this allowlist

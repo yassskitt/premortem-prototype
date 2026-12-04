@@ -23,7 +23,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | Review in a context that didn't write the code | Enforced in CI, advisory locally | CI starts fresh; locally `/review` runs as a subagent |
 | Write a spec for non-trivial features, fact-checked before approval | Advisory | `/spec` skill |
 | Build to the spec, record departures | Advisory | `/build` skill, `docs/rubric.md`, the spec's Deviations |
-| Review the diff, don't re-raise closed findings | Advisory | `/review` skill and the ledger |
+| Review the diff, don't re-raise closed findings | Advisory | `/review` skill, the ledger, and in CI the pull request's Review section (only what a reviewer or the person ended counts as closed) |
 | Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_writes_require_a_csrf_token` (POST) and `test_updates_require_a_csrf_token` (PATCH) fail if CSRF is disabled |
 | Promote to production and tag a release | Human only | `make promote` waits for a typed `y`; the container has no Podman or GitHub credentials, so the agent can't run it |
 
@@ -48,6 +48,7 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 One line per change to a skill, the rubric or a guardrail, with the failure that caused it. Prompts get better one observed failure at a time.
 
+- 2026-12-04: the CI review kept raising findings the local review hadn't, and the person had to relay each round to Claude by hand. `make ci-review` now saves a failed CI review where Claude in the container can read it, and `/build` sends its findings through the local reviewer. The CI review also reads what the branch settled (its ledger and the pull request's Review section), so a finding the local reviewer or the person already ended isn't raised again; a decline by the builder alone still counts as open. Whether re-raised findings were part of the problem is unconfirmed on a live PR.
 - 2026-12-03: `/review` reports every finding and sorts each into Fix now, Ledger or Dismiss, instead of capping at five: a capped reviewer finds a bug and then leaves it out. It runs in a fresh context, because the deploy pipeline's self-review missed what a fresh reviewer caught (wrong-image rollbacks passing, an empty `DJANGO_SSL_REDIRECT` disabling HTTPS).
 - 2026-12-03: `/spec` gets a fact-check by a fresh subagent: the deploy spec's first draft had six claims that couldn't work as written (hard-coded SQLite path, whitenoise not serving `/`, Secure cookies over HTTP).
 - 2026-12-03: `/build` and `/pr` added; `/release` removed, because `make promote` now tags releases.

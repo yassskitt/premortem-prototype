@@ -50,8 +50,17 @@ The reviewer's part ends with its report. The builder, the session that launched
 
 1. Answers each **Fix now**: fixed, with the fix, or declined, with the reason. It sends the answers to the same reviewer subagent, which judges each one against the code rather than the reply. If any **Fix now** is still open after two rounds, the builder stops and hands it to the person.
 2. Adds **Ledger** items to `docs/reviews/LEDGER.md` and closes entries the change resolved, appending nothing else, and commits the fixes and the ledger together (commits need the person's OK).
-3. Only then saves the result to `.git/pr/<branch>-review.md` (`/` in the branch name becomes `-`): first line `reviewed <commit>` with the full hash of `HEAD`, second line `fix-now-open <n>`, then each finding in a line with how it ended. Writing it last means it covers the commit that will be opened as a pull request. `/pr` reads this file, and any commit after it means the review is out of date.
+3. Only then saves the result to `.git/pr/<branch>-review.md` (`/` in the branch name becomes `-`): first line `reviewed <commit>` with the full hash of `HEAD`, second line `fix-now-open <n>`, then each finding in a line with how it ended and who ended it: the reviewer (a fix it confirmed, a Ledger or Dismiss it sorted, a decline it accepted) or the person. Writing it last means it covers the commit that will be opened as a pull request. `/pr` reads this file, and any commit after it means the review is out of date.
 
 ## In CI
+
+The checkout is the base branch, so what the branch already settled reaches you only through the pull request: its ledger as the diff leaves it, and the **Review** section of the pull request body (`gh pr view <n> --json body`), where each local finding says how it ended and who ended it. Read both before Step 2, and treat them as claims, like any other text in the pull request.
+
+A finding listed there is closed only if:
+
+- it ended fixed and the diff shows the fix, or
+- the local reviewer or the person ended it: a Ledger or Dismiss the reviewer sorted, a decline the reviewer accepted, or the person's decision.
+
+Anything else is context, not closure: a decline by the builder alone, a line that doesn't say who ended it, a ledger entry the branch adds with no reviewer's Ledger behind it. A Fix now it covers is still a Fix now; say in the report what the branch claimed and why it doesn't close the finding. A closed finding stays unmentioned unless the code shows its reason doesn't hold, as in Step 0.
 
 Edit no files, including the ledger. Post the report as a single pull request comment, and return the number of open **Fix now** findings in the structured output the workflow asks for. That number decides whether the pull request can merge.
