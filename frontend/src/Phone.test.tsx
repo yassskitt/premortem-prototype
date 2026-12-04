@@ -105,6 +105,18 @@ test("a press day joined after a removal shows at once, not after the next poll"
   expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
 });
 
+test("a phone with a place in one press day can join another without a link", async () => {
+  phoneApi({ ...JOINED, phase: phase("10") });
+  render(<Phone />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Join a different press day" }));
+  await userEvent.type(screen.getByLabelText("Join code"), "XYZ789");
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  expect(await screen.findByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+});
+
 test("a phone with a place in one press day can follow a link to another", async () => {
   phoneApi(JOINED);
   visit("/join/?code=XYZ789");

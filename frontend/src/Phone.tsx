@@ -47,7 +47,14 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
   );
 }
 
-function Joined({ initial, onJoined }: { initial: PhoneState; onJoined: (state: PhoneState) => void }) {
+interface JoinedProps {
+  initial: PhoneState;
+  onJoined: (state: PhoneState) => void;
+  /** Show the join form; the place stays on the server, so a reload comes back to it. */
+  onJoinAnother: () => void;
+}
+
+function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   const { data } = usePoll(phoneState);
   const state = data ?? initial;
 
@@ -61,6 +68,11 @@ function Joined({ initial, onJoined }: { initial: PhoneState; onJoined: (state: 
       </>
     );
   }
+  const joinAnother = (
+    <button type="button" className="pill pill-secondary" onClick={onJoinAnother}>
+      Join a different press day
+    </button>
+  );
   if (state.phase.code === "02") {
     return (
       <>
@@ -68,6 +80,7 @@ function Joined({ initial, onJoined }: { initial: PhoneState; onJoined: (state: 
         <h1 className="screen-title">You're in, {state.name}</h1>
         <p className="story">{state.story}</p>
         <p className="hint">Waiting for the facilitator.</p>
+        {joinAnother}
       </>
     );
   }
@@ -76,6 +89,7 @@ function Joined({ initial, onJoined }: { initial: PhoneState; onJoined: (state: 
       <p className="kicker">Phase {state.phase.code}</p>
       <h1 className="screen-title">{state.phase.name}</h1>
       <p className="signed-in">Joined as {state.name}</p>
+      {joinAnother}
     </>
   );
 }
@@ -107,7 +121,12 @@ export function Phone() {
       {joined === null && <JoinForm onJoined={setJoined} title="Join the press day" />}
       {/* Keyed by press day, so joining another starts its polling afresh. */}
       {joined && (
-        <Joined key={joined.removed ? "removed" : joined.join_code} initial={joined} onJoined={setJoined} />
+        <Joined
+          key={joined.removed ? "removed" : joined.join_code}
+          initial={joined}
+          onJoined={setJoined}
+          onJoinAnother={() => setJoined(null)}
+        />
       )}
     </main>
   );
