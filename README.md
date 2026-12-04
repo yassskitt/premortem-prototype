@@ -50,7 +50,7 @@ make rollback ENV=staging     # or ENV=production: back to the previous image
 make verify-deploy            # run every deploy scenario against throwaway environments
 ```
 
-A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`: Safari won't send the app's `Secure` cookie over plain HTTP, so adding a task fails there. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
+A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`: adding a task fails in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
 
 ## Layout
 
