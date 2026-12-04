@@ -14,6 +14,27 @@ function onPublicAddress(): boolean {
   return !LAPTOP_HOSTS.has(window.location.hostname);
 }
 
+/** The QR code and, for typing, the address it leads to; on the public address only. */
+function JoinQr({ code }: { code: string }) {
+  return (
+    <>
+      <QrCode text={`${window.location.origin}/join/?code=${code}`} label="QR code to join on your phone" />
+      <p className="join-address">{window.location.host}/join</p>
+    </>
+  );
+}
+
+/** Beside every phase after 02, so a latecomer can still join. A new name can't join in 10. */
+function JoinCorner({ code }: { code: string }) {
+  return (
+    <aside className="join-corner" aria-label="Join">
+      <p className="label">Join with code</p>
+      <p className="join-code">{code}</p>
+      {onPublicAddress() && <JoinQr code={code} />}
+    </aside>
+  );
+}
+
 /** The sharing round: speakers go on the record by name. */
 function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
   const piece = round.pieces.find((p) => p.id === round.piece);
@@ -78,10 +99,9 @@ export function SharedScreen({ token }: { token: string }) {
     );
   }
 
-  return (
-    <main className="page page-screen">
-      <Masthead date={state.edition_date} />
-      {lostConnection}
+  const code = state.phase.code;
+  const content = (
+    <>
       {state.phase.code === "03" && <h1 className="failure-headline">{failureHeadline(state.decision_name)}</h1>}
       {state.phase.code === "04" && (
         <>
@@ -98,14 +118,11 @@ export function SharedScreen({ token }: { token: string }) {
             <p className="kicker">{state.decision_name}</p>
             <p className="story">{state.story}</p>
           </section>
-          <aside>
+          <aside aria-label="Join">
             <p className="label">Join with code</p>
             <p className="join-code">{state.join_code}</p>
             {onPublicAddress() ? (
-              <QrCode
-                text={`${window.location.origin}/join/?code=${state.join_code}`}
-                label="QR code to join on your phone"
-              />
+              <JoinQr code={state.join_code} />
             ) : (
               <p className="hint">Open this screen from the console's public link</p>
             )}
@@ -130,6 +147,21 @@ export function SharedScreen({ token }: { token: string }) {
           <p className="kicker">Phase {state.phase.code}</p>
           <h1 className="screen-title screen-title-large">{state.phase.name}</h1>
         </>
+      )}
+    </>
+  );
+
+  return (
+    <main className="page page-screen">
+      <Masthead date={state.edition_date} />
+      {lostConnection}
+      {code === "02" || code === "10" ? (
+        content
+      ) : (
+        <div className="with-join">
+          <div>{content}</div>
+          <JoinCorner code={state.join_code} />
+        </div>
       )}
     </main>
   );
