@@ -152,7 +152,7 @@ cmd_promote() {
   ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "tag v$version already exists"
   rev="$(revision "$IMAGE:staging")"
   git cat-file -e "$rev^{commit}" 2>/dev/null || die "staging's commit $rev is not in this repository"
-  # Staging can run any branch; production runs only merged code. Pull requests squash-merge,
+  # Staging can run any branch; production runs only commits on main. Pull requests squash-merge,
   # so a branch's own commits never reach main: after merging, deploy main to staging again.
   git merge-base --is-ancestor "$rev" main \
     || die "staging runs ${rev:0:12}, which isn't on main; merge it, pull main and run 'make deploy-staging' on main first"

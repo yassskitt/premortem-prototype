@@ -51,6 +51,8 @@ make facilitator ENV=staging  # add a facilitator account: asks for a username, 
 make verify-deploy            # run every deploy scenario against throwaway environments
 ```
 
+Staging keeps its database between deploys, so a branch's migrations stay in it after you deploy something else. If `main` then fails its smoke test on staging, start staging's data afresh: `podman rm -f agent-ready-staging && podman volume rm agent-ready-staging-data`, then `make deploy-staging` and `make facilitator ENV=staging`, since the reset removes the accounts too.
+
 A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`: signing in and adding a task work in both. Adding a task fails in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP, and signing in will most likely fail there too. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
 
 ## Layout
