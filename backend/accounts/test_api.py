@@ -183,3 +183,18 @@ def test_sign_out_requires_a_csrf_token_and_a_write_after_sign_in_passes(facilit
 def test_weak_passwords_are_refused(password):
     with pytest.raises(ValidationError):
         validate_password(password)
+
+
+@pytest.mark.parametrize(("host", "status"), [("localhost:5173", 200), ("localhost:8000", 403)])
+def test_sign_in_through_the_dev_server_needs_its_host_kept(facilitator, host, status):
+    # In development the browser is on Vite's localhost:5173, which forwards /api here. Django
+    # trusts only an Origin that matches the Host it receives, so the proxy must not rewrite it.
+    strict = Client(enforce_csrf_checks=True, HTTP_HOST=host)
+    strict.get("/api/csrf/")
+    response = sign_in(
+        strict,
+        {"username": "editor", "password": PASSWORD},
+        HTTP_ORIGIN="http://localhost:5173",
+        HTTP_X_CSRFTOKEN=strict.cookies["csrftoken"].value,
+    )
+    assert response.status_code == status
