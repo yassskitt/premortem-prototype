@@ -73,6 +73,9 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     here: 0,
     confidence_sealed: 0,
     confidence_expected: 0,
+    over_time: null,
+    round: null,
+    owner_replies: [],
     contributors: [],
     ...changes,
   };

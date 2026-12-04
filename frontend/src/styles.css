@@ -290,6 +290,17 @@ body {
   color: var(--ink);
 }
 
+.chip-needed {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--onAccent);
+}
+
+.chip-note {
+  border: 1px solid var(--ink2);
+  color: var(--ink2);
+}
+
 .chip-ackd {
   border: 1px dashed var(--dim);
   color: var(--dim);
@@ -383,4 +394,41 @@ body {
   border-color: var(--rule2);
   color: var(--dim);
   cursor: default;
+}
+
+.order {
+  margin: 0 0 16px;
+  padding-left: 24px;
+  font: 400 16px/1.6 var(--sans);
+}
+
+.order li[aria-current="step"] {
+  font-weight: 700;
+}
+
+.piece {
+  margin: 0 0 8px;
+  font: 400 20px/1.4 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.page-screen .piece {
+  font-size: 40px;
+}
+
+.also-said {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink2);
+}
+
+.note-edit select {
+  min-height: 44px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  padding: 0 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--sans);
+  max-width: 100%;
 }

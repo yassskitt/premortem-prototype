@@ -5,8 +5,8 @@ import type { ConsoleState } from "./api";
 import { PressDayConsole } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, notes: 0 };
-const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, locked: false, notes: 0 };
+const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 0 };
+const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, locked: false, owner: false, notes: 0 };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -272,7 +272,7 @@ test("in 04 the console shows the time, notes per person and, from half-way, the
 
 test("advance stays disabled in 04 until writing time is over", async () => {
   useFakePolling();
-  const { server } = consoleApi({ phase: phase("04"), seconds_left: 1 });
+  const { server } = consoleApi({ phase: phase("04"), seconds_left: 1, contributors: [{ ...ANA, owner: true }] });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
