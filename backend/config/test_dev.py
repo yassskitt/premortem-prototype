@@ -118,8 +118,12 @@ def closed(port: int) -> bool:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.5):
                 pass
-        except OSError:
+        except ConnectionRefusedError:
             return True
+        except OSError:
+            # A timeout means the port is still open: fake servers never accept, so their
+            # backlog fills and connections hang instead of being refused.
+            pass
         time.sleep(0.1)
     return False
 
@@ -256,3 +260,13 @@ def test_the_real_commands_migrate_then_run_both_servers_unbuffered():
     assert api.argv[1:] == ["manage.py", "runserver", "127.0.0.1:8000"]
     assert web.argv == ["npm", "--prefix", "frontend", "run", "dev"]
     assert setup.env["PYTHONUNBUFFERED"] == api.env["PYTHONUNBUFFERED"] == "1"
+
+
+def test_make_dev_checks_the_install_and_both_ports_before_starting(monkeypatch):
+    calls = []
+    monkeypatch.setattr(dev, "run", lambda servers, **options: calls.append(options) or 0)
+    assert dev.main() == 0
+    [options] = calls
+    assert options["ports"] == (8000, 5173)
+    assert options["required"] == (dev.VENV_PYTHON, dev.VITE)
+    assert options["setup"].argv[1:] == ["manage.py", "migrate"]
