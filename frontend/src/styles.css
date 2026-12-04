@@ -1,0 +1,130 @@
+/* Rules, not cards. Accent is only for the next action (and, in later screens, Needed, Hold and
+   the failure headline); never decoration. */
+:root {
+  color-scheme: light dark;
+  --serif: "Fraunces Variable", Georgia, serif;
+  --sans: "Public Sans Variable", system-ui, sans-serif;
+  --motion: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--sans);
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.masthead {
+  border-top: 3px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  padding: 12px 0;
+  margin-bottom: 32px;
+}
+
+.masthead-name {
+  margin: 0;
+  font: 800 32px/1.1 var(--serif);
+}
+
+.kicker {
+  margin: 0 0 4px;
+  color: var(--ink2);
+  font: 600 12px/1.4 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.screen-title {
+  margin: 0 0 24px;
+  font: 800 40px/1.1 var(--serif);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+  max-width: 360px;
+}
+
+.field label {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.field input {
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 16px/1.5 var(--sans);
+}
+
+.field input:focus-visible,
+.pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font: 600 15px/1 var(--sans);
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion),
+    border-color var(--motion);
+}
+
+.pill-primary {
+  min-height: 56px;
+  border: 0;
+  background: var(--accent);
+  color: var(--onAccent);
+}
+
+.pill-secondary {
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--rule2);
+}
+
+.signed-in {
+  margin: 0;
+  font-size: 15px;
+}
+
+.error {
+  margin: 0 0 16px;
+  font-size: 15px;
+}

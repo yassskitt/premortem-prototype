@@ -4,7 +4,7 @@ BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
 .PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install \
-	pr image deploy-staging promote rollback verify-deploy
+	pr image deploy-staging promote rollback facilitator verify-deploy
 
 install:
 	@python3 -c 'import sys; sys.exit(sys.version_info[:2] < (3, 13))' \
@@ -57,6 +57,9 @@ promote:
 
 rollback:
 	./scripts/deploy.sh rollback "$(ENV)"
+
+facilitator:
+	./scripts/deploy.sh facilitator "$(ENV)"
 
 verify-deploy:
 	./scripts/verify-deploy.sh

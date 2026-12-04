@@ -42,3 +42,21 @@ export function createTask(title: string): Promise<Task> {
 export function setDone(id: number, done: boolean): Promise<Task> {
   return request<Task>(`/api/tasks/${id}/`, { method: "PATCH", body: JSON.stringify({ done }) });
 }
+
+interface SignedIn {
+  username: string | null;
+}
+
+/** The facilitator signed in on this browser, or null. */
+export async function whoIsSignedIn(): Promise<string | null> {
+  return (await request<SignedIn>("/api/auth/me/")).username;
+}
+
+export async function signIn(username: string, password: string): Promise<string | null> {
+  const body = JSON.stringify({ username, password });
+  return (await request<SignedIn>("/api/auth/sign-in/", { method: "POST", body })).username;
+}
+
+export async function signOut(): Promise<void> {
+  await request<SignedIn>("/api/auth/sign-out/", { method: "POST" });
+}

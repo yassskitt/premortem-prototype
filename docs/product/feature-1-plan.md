@@ -17,6 +17,7 @@ Agreed by the brief's author on Dec 4, 2026.
 | Does The other ending (09) ship in Feature 1? | Yes, last: slice 9, after the core loop works. |
 | Dark theme at launch, or light only? | Both. The tokens are defined for both themes, so the second costs almost nothing. |
 | How is the owner identified without an account? | The facilitator marks one joined contributor as the owner on the console. |
+| Accent on kickers? | No. Accent stays for the next action, Needed, Hold and the failure headline. |
 | Phase timings: fixed or set by the facilitator? | Fixed defaults from the brief's phase table. Facilitator-set timings can come later. |
 | Remove the Tasks demo first? | No. Slice 1 replaces it. Tasks underpins the CSRF tests, `backend/config/test_deploy.py`, `scripts/smoke.py` (and with it every deploy and `make verify-deploy`), the whole frontend and the API contract in `docs/architecture.md`. It goes when slice 1's endpoints can take over each of these. |
 
@@ -44,7 +45,6 @@ Nothing here is decided. **Open** items are questions the spec asks. **Proposed*
 **Slice 0**
 
 - **Ledger: "Authentication and per-user data"** fires here with the facilitator's sign-in, and again in slice 1.
-- **Open: accent on kickers.** The brief limits accent to the next action, Needed, Hold and the failure headline, and also sets kickers in accent. The brief's author picks one.
 
 **Slice 1**
 
@@ -61,7 +61,7 @@ Nothing here is decided. **Open** items are questions the spec asks. **Proposed*
 - **Open: an address the app can't know in advance.** Django answers only the hosts in its `ALLOWED_HOSTS` setting, and the tunnel's address is random. The spec chooses between learning the address when the tunnel starts and passing it to the app, and accepting any `trycloudflare.com` address. Once Django reads Cloudflare's forwarded-protocol header (next item), the CSRF check needs no list of trusted origins.
 - **Open: HTTPS ends at Cloudflare.** The tunnel delivers plain HTTP to the app. Django's CSRF check compares the browser's `https://` origin with the app's own, which it builds from whether the request arrived over HTTPS, so unless Django reads Cloudflare's forwarded-protocol header every write is refused with 403. Trusting that header is safe only while the app listens on the laptop alone, as `scripts/deploy.sh` has it now, and only if Cloudflare replaces the header when a visitor sends their own; the spec tests that through a real tunnel.
 - **Open: where the console connects.** Through the tunnel, a restart signs the facilitator out along with everyone else. On the laptop at `http://localhost`, Safari most likely won't send the secure sign-in cookie, as adding a task failed there, most likely for the same reason, so the console needs Chrome or Firefox, as the deploy docs already say.
-- **Open: what the public address exposes.** Contributors and the shared screen have no accounts, so anyone with the address can try join codes. The read-only link shows the story, the pieces shared on the record, the votes and the room totals, and during 02 the join code itself, so the link works as an invitation. The spec says what a stranger with the address can do, and whether the facilitator's admit and remove is the only gate.
+- **Open: what the public address exposes.** Contributors and the shared screen have no accounts, so anyone with the address can try join codes, and the facilitator's sign-in can be guessed at. The read-only link shows the story, the pieces shared on the record, the votes and the room totals, and during 02 the join code itself, so the link works as an invitation. The spec says what a stranger with the address can do, and whether the facilitator's admit and remove is the only gate.
 - **Ledger: the stage line.** The ledger says the app is deployed only to local Podman environments on 127.0.0.1. That stays true, but the tunnel makes the app reachable from the internet, so the spec updates the line to say so.
 - **Open: the deploy pipeline.** Where `cloudflared` runs (on the host or in a container beside the app), which environments get a tunnel, a smoke test through the tunnel's address, and the `make verify-deploy` scenarios that cover it.
 - **Open: the tunnel restarts mid-session.** A new tunnel means a new address: every phone and the shared screen lose the session, and a rejoin token kept on a phone belongs to the old address. The spec says how the room gets back in, or accepts restarting the session.

@@ -5,6 +5,7 @@
 #   scripts/deploy.sh staging                build clean main, run it as staging, smoke-test it
 #   scripts/deploy.sh promote <x.y.z>        move the staging image to production, tag vx.y.z
 #   scripts/deploy.sh rollback <environment> go back to the environment's previous image
+#   scripts/deploy.sh facilitator <environment> add a facilitator account in that environment
 #
 # Staging listens on 127.0.0.1:8081 and production on 127.0.0.1:8080. A smoke test that fails
 # puts the environment back on the image it ran before. Spec: docs/specs/deploy-pipeline.md.
@@ -185,6 +186,17 @@ cmd_rollback() {
   echo "rolled back $env to $(revision "$IMAGE:$env")"
 }
 
+# Django's createsuperuser asks for a username, an email (left blank) and a password. Without a
+# terminal it skips creating the account and still exits 0, so refuse to run without one.
+cmd_facilitator() {
+  local env="$1" name
+  port_for "$env" >/dev/null
+  name="$PREFIX-$env"
+  [ -t 0 ] || die "adding a facilitator asks for a password, so it needs a terminal"
+  podman container exists "$name" || die "$env isn't deployed; run make deploy-staging (or make promote for production) first"
+  podman exec -it "$name" python manage.py createsuperuser
+}
+
 command -v podman >/dev/null || die "podman not found; run this on the host, not in Claude's container"
 
 # Each step on its own line: bash ignores `set -e` inside functions called from an && list.
@@ -206,5 +218,8 @@ case "${1:-}" in
     lock
     cmd_rollback "${2:-}"
     ;;
-  *) die "usage: $0 image | staging | promote <x.y.z> | rollback <staging|production>" ;;
+  facilitator)
+    cmd_facilitator "${2:-}"
+    ;;
+  *) die "usage: $0 image | staging | promote <x.y.z> | rollback <staging|production> | facilitator <staging|production>" ;;
 esac
