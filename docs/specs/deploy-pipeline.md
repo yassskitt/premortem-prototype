@@ -40,7 +40,8 @@ Serving and Smoke test are proven by `make check`; the rest need Podman and are 
 Host results, 2026-12-04: `make verify-deploy` passed all 22 scenarios, and a real `make deploy-staging` from `main` passed its smoke test. Two boxes stay open, and two ticked ones have parts no scenario asserts:
 - **Local HTTP**: the smoke test sends the `Secure` cookie itself, so nothing has shown a browser accepting it over `http://localhost`. Open staging in Chrome or Firefox and add a task.
 - **Deploy to staging**: the deploy works, but no scenario runs it from a dirty tree or another branch, so those refusals are untested.
-- **Image**: no scenario checks the user or the Python version; they come from the Containerfile. Data and secrets is shown indirectly: the app can't start without `DJANGO_SECRET_KEY`, and writes succeed after the migrations ran.
+- **Image**: no scenario checks the user or the Python version; they come from the Containerfile. Data and secrets is shown only in part, indirectly: the app can't start without `DJANGO_SECRET_KEY`, and writes succeed after the migrations ran. No scenario checks that each environment has its own volume, that the secret is passed with `type=env`, or that no `.env` is read; those come from `scripts/deploy.sh`.
+- **Promote**: the scenarios answer `y` through a pipe, so nothing checks that the staging commit and the commits since the last tag are shown, that any other answer refuses, that the push command is printed, or that the tag is annotated rather than just present.
 - **Rollback**: only staging's is exercised. Production's rollback, with its read-only smoke test, isn't.
 
 ## Deviations
