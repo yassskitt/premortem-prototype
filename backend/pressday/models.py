@@ -1,0 +1,77 @@
+import secrets
+
+from django.conf import settings
+from django.db import models
+
+# The phases a press day moves through, in order, with the names every surface shows.
+PHASES = {
+    "02": "Before we start",
+    "03": "The headline",
+    "04": "Off the record",
+    "05": "On the record",
+    "06b": "Putting it together",
+    "07": "Choosing the lead",
+    "08": "The correction",
+    "10": "Corrected edition",
+}
+FIRST_PHASE = "02"
+LAST_PHASE = "10"
+
+# Read aloud and typed on phones, so no characters that look alike (0/O, 1/I).
+JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+JOIN_CODE_LENGTH = 6
+
+
+def next_phase(phase: str) -> str | None:
+    order = list(PHASES)
+    index = order.index(phase)
+    return order[index + 1] if index + 1 < len(order) else None
+
+
+def new_join_code() -> str:
+    while True:
+        code = "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(JOIN_CODE_LENGTH))
+        if not PressDay.objects.filter(join_code=code).exists():
+            return code
+
+
+def new_screen_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class PressDay(models.Model):
+    facilitator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="press_days"
+    )
+    decision_name = models.CharField(max_length=120)
+    edition_date = models.DateField()
+    story = models.TextField()
+    join_code = models.CharField(max_length=JOIN_CODE_LENGTH, unique=True)
+    screen_token = models.CharField(max_length=64, unique=True)
+    phase = models.CharField(max_length=3, default=FIRST_PHASE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return self.decision_name
+
+
+class Contributor(models.Model):
+    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="contributors")
+    name = models.CharField(max_length=40)
+    joined_phase = models.CharField(max_length=3)
+    removed = models.BooleanField(default=False)
+    late_acknowledged = models.BooleanField(default=False)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["joined_at", "id"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def joined_late(self) -> bool:
+        return self.joined_phase != FIRST_PHASE

@@ -4,14 +4,15 @@ Small on purpose, so the workflow around it is easy to read.
 
 ## Shape
 
-- **Backend**: Django 5.2 serving a JSON API. SQLite for the demo. Django's `auth` and `sessions` apps hold facilitator accounts and sign-ins; there is no admin, sign-up page or email. Accounts are made with `make facilitator`, which runs `createsuperuser`.
-- **Frontend**: React 19 + TypeScript built with Vite. In development, Vite proxies `/api` to Django so the browser sees one origin.
-- **Contract**: `GET /api/csrf/` sets the CSRF cookie. `GET /api/auth/me/` returns `{"username": ...}`, `null` when signed out. `POST /api/auth/sign-in/` takes `{"username", "password"}` and returns `401` for wrong details, the same for every cause. `POST /api/auth/sign-out/` ends the session. `GET/POST /api/tasks/` lists and creates. `PATCH /api/tasks/<id>/` toggles `done`. `GET /healthz` reports liveness.
+- **Backend**: Django 5.2 serving a JSON API. SQLite for the demo. Django's `auth` and `sessions` apps hold facilitator accounts and sign-ins; there is no admin, sign-up page or email. Accounts are made with `make facilitator`, which runs `createsuperuser`. The `pressday` app holds press days, each owned by one facilitator, and their contributors. A contributor has no account: the phone's Django session remembers which contributor it is, and which press days it was removed from.
+- **Frontend**: React 19 + TypeScript built with Vite. In development, Vite proxies `/api` to Django so the browser sees one origin. One app serves three surfaces, chosen by the address: the facilitator's console (`/`, `/press-days/<id>/`), the phone (`/join/`) and the room's shared screen (`/screen/<token>/`). In the deployed build Django returns `index.html` for those addresses, so a reload works.
+- **Live updates**: each surface asks for its own state every 500 ms, so an advance shows everywhere within a second. There are no websockets, and gunicorn runs one process.
+- **Contract**: `GET /api/csrf/` sets the CSRF cookie. `GET /api/auth/me/` returns `{"username": ...}`, `null` when signed out. `POST /api/auth/sign-in/` takes `{"username", "password"}` and returns `401` for wrong details, the same for every cause. `POST /api/auth/sign-out/` ends the session. Signed in: `GET/POST /api/press-days/` lists your own and creates one; `GET /api/press-days/<id>/` is the console's state; `POST /api/press-days/<id>/advance/` takes `{"phase"}`, the phase the console is showing, and returns `409` if the press day has moved on; `POST /api/press-days/<id>/contributors/<id>/remove/` and `.../acknowledge/`. Anyone else's press day is `404`. Without an account: `POST /api/join/` takes `{"code", "name"}`; `GET /api/phone/` is this browser's place; `GET /api/screen/<token>/` is the shared screen's state, which never includes a name. `GET /healthz` reports liveness.
 - **Look**: `frontend/src/tokens.css` holds the colour tokens for both themes, which follow the device's setting; fonts are bundled from `@fontsource-variable` packages.
 
 ## Request flow
 
-1. The app loads and calls `/api/csrf/`, which sets the `csrftoken` cookie.
+1. The console and the phone call `/api/csrf/` when they load, which sets the `csrftoken` cookie. The shared screen only reads, so it doesn't.
 2. Every request sends the cookie value back as `X-CSRFToken`.
 3. Django's CSRF middleware rejects any write without a matching token. Signing in rotates the token, which is why the app reads the cookie on every request rather than once.
 4. Views validate input and return `400 {"error": "..."}` on bad input, so malformed data never reaches the model.

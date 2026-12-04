@@ -18,6 +18,9 @@ Agreed by the brief's author on Dec 4, 2026.
 | Dark theme at launch, or light only? | Both. The tokens are defined for both themes, so the second costs almost nothing. |
 | How is the owner identified without an account? | The facilitator marks one joined contributor as the owner on the console. |
 | Accent on kickers? | No. Accent stays for the next action, Needed, Hold and the failure headline. |
+| Who is expected in the room? | No list. Anyone with the join code gets in and the facilitator can remove people; the room count is "n here", not "n of 6", and there is no admit step. |
+| When do the story, the decision's name and the edition date lock? | At creation. The facilitator enters them on press day, which departs from the brief (fixed before press day); approved. |
+| Can the facilitator go back a phase? | No. Phases only advance. |
 | Phase timings: fixed or set by the facilitator? | Fixed defaults from the brief's phase table. Facilitator-set timings can come later. |
 | Remove the Tasks demo first? | No. Slice 1 replaces it. Tasks underpins the CSRF tests, `backend/config/test_deploy.py`, `scripts/smoke.py` (and with it every deploy and `make verify-deploy`), the whole frontend and the API contract in `docs/architecture.md`. It goes when slice 1's endpoints can take over each of these. |
 
@@ -51,9 +54,7 @@ Nothing here is decided. **Open** items are questions the spec asks. **Proposed*
 - **Proposed: live sync by polling.** The sync design has to work through the quick tunnel slice 2 adds. Quick tunnels don't support Server-Sent Events, Cloudflare's page says nothing about WebSockets, and WebSockets would move Django off the WSGI server it runs on now. Each surface asks for the session's state about twice a second, which keeps within the 1-second criterion and within one process.
 - **Ledger: "Move from SQLite to Postgres"** fires with more than one process or real data. The app runs one gunicorn process with four threads (`deploy/entrypoint.sh`) and a demo holds no real data, so polling keeps the trigger quiet. A design that holds a connection open per surface (eight for a room of six) would not.
 - **Ledger: "Unauthenticated task API"** closes when Tasks is removed.
-- **Open: expected contributors.** Phase 02 admits or removes "unlisted" joiners and shows "n of 6 here", so something lists who is expected. The spec says who enters that list, and when.
 - **Proposed: identity on rejoin.** Contributors join by name, but a rejoin is recognised by a token kept on the phone, so nobody can type another person's name and read their notes.
-- **Proposed, departs from the brief: who enters the story.** Owner prep is out of scope, so the facilitator enters the story, the decision's name and the edition date on the console, on press day. The name and date lock when the session opens to joiners, so the headline can't change once anyone can join; the brief has them fixed before press day. The brief's author approves the change.
 - **Proposed: phase numbering.** The phase table starts at 02 and the console shows an 11-step track; 01 is owner prep (Feature 2) and is shown as skipped.
 
 **Slice 2**

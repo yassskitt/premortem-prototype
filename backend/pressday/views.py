@@ -1,0 +1,295 @@
+import re
+from collections.abc import Callable
+from datetime import date
+from functools import wraps
+from pathlib import Path
+
+from django.conf import settings
+from django.http import FileResponse, Http404, HttpRequest, JsonResponse
+from django.views.decorators.http import require_http_methods
+
+from config.http import json_object
+
+from .models import (
+    LAST_PHASE,
+    PHASES,
+    Contributor,
+    PressDay,
+    new_join_code,
+    new_screen_token,
+    next_phase,
+)
+
+MAX_DECISION_NAME = 120
+MAX_STORY = 5000
+MAX_CONTRIBUTOR_NAME = 40
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# This browser's place in a press day, kept in its Django session.
+CONTRIBUTOR_KEY = "contributor_id"
+REMOVED_KEY = "removed_from"
+
+
+def _error(message: str, status: int) -> JsonResponse:
+    return JsonResponse({"error": message}, status=status)
+
+
+def _text(value: object, max_length: int) -> str | None:
+    """The value stripped, if it is a string of 1 to max_length characters."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value if 1 <= len(value) <= max_length else None
+
+
+def _edition_date(value: object) -> date | None:
+    if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _phase(code: str) -> dict:
+    return {"code": code, "name": PHASES[code]}
+
+
+def _active(press_day: PressDay):
+    return press_day.contributors.filter(removed=False)
+
+
+def _console_state(press_day: PressDay) -> dict:
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "story": press_day.story,
+        "join_code": press_day.join_code,
+        "screen_url": f"/screen/{press_day.screen_token}/",
+        "phase": _phase(press_day.phase),
+        "phases": [_phase(code) for code in PHASES],
+        "here": _active(press_day).count(),
+        "contributors": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "joined_late": c.joined_late,
+                "late_acknowledged": c.late_acknowledged,
+            }
+            for c in _active(press_day)
+        ],
+    }
+
+
+def _summary(press_day: PressDay) -> dict:
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "phase": _phase(press_day.phase),
+    }
+
+
+def _phone_state(contributor: Contributor) -> dict:
+    if contributor.removed:
+        return {"removed": True}
+    press_day = contributor.press_day
+    return {
+        "removed": False,
+        "join_code": press_day.join_code,
+        "name": contributor.name,
+        "decision_name": press_day.decision_name,
+        "story": press_day.story,
+        "phase": _phase(press_day.phase),
+    }
+
+
+def _signed_in(view: Callable) -> Callable:
+    @wraps(view)
+    def wrapper(request: HttpRequest, *args, **kwargs) -> JsonResponse:
+        if not request.user.is_authenticated:
+            return _error("sign in first", 401)
+        return view(request, *args, **kwargs)
+
+    return wrapper
+
+
+def _own_press_day(view: Callable) -> Callable:
+    """Passes the signed-in facilitator's press day; anyone else's is not found."""
+
+    @_signed_in
+    @wraps(view)
+    def wrapper(request: HttpRequest, pk: int, *args, **kwargs) -> JsonResponse:
+        press_day = PressDay.objects.filter(pk=pk, facilitator=request.user).first()
+        if press_day is None:
+            return _error("not found", 404)
+        return view(request, press_day, *args, **kwargs)
+
+    return wrapper
+
+
+@require_http_methods(["GET", "POST"])
+@_signed_in
+def collection(request: HttpRequest) -> JsonResponse:
+    if request.method == "GET":
+        own = PressDay.objects.filter(facilitator=request.user)
+        return JsonResponse({"press_days": [_summary(p) for p in own]})
+
+    data = json_object(request)
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    decision_name = _text(data.get("decision_name"), MAX_DECISION_NAME)
+    if decision_name is None:
+        return _error("decision_name must be 1-120 characters", 400)
+    edition_date = _edition_date(data.get("edition_date"))
+    if edition_date is None:
+        return _error("edition_date must be a date as YYYY-MM-DD", 400)
+    story = _text(data.get("story"), MAX_STORY)
+    if story is None:
+        return _error("story must be 1-5000 characters", 400)
+
+    press_day = PressDay.objects.create(
+        facilitator=request.user,
+        decision_name=decision_name,
+        edition_date=edition_date,
+        story=story,
+        join_code=new_join_code(),
+        screen_token=new_screen_token(),
+    )
+    return JsonResponse(_console_state(press_day), status=201)
+
+
+@require_http_methods(["GET"])
+@_own_press_day
+def detail(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    showing = data.get("phase") if data else None
+    if not isinstance(showing, str) or showing not in PHASES:
+        return _error("phase must be one of " + ", ".join(PHASES), 400)
+    following = next_phase(showing)
+    if following is None:
+        return _error("this is the last phase", 409)
+    # Conditional, so two requests from the same phase move the press day on only once.
+    moved = PressDay.objects.filter(pk=press_day.pk, phase=showing).update(phase=following)
+    if not moved:
+        return _error("the press day has already moved on", 409)
+    press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+def _contributor_action(change: Callable[[Contributor], JsonResponse | None]) -> Callable:
+    @require_http_methods(["POST"])
+    @_own_press_day
+    def view(_request: HttpRequest, press_day: PressDay, contributor_id: int) -> JsonResponse:
+        contributor = _active(press_day).filter(pk=contributor_id).first()
+        if contributor is None:
+            return _error("not found", 404)
+        refused = change(contributor)
+        if refused is not None:
+            return refused
+        return JsonResponse(_console_state(press_day))
+
+    return view
+
+
+def _remove(contributor: Contributor) -> None:
+    contributor.removed = True
+    contributor.save(update_fields=["removed"])
+
+
+def _acknowledge(contributor: Contributor) -> JsonResponse | None:
+    if not contributor.joined_late:
+        return _error("there is no late join to acknowledge", 400)
+    contributor.late_acknowledged = True
+    contributor.save(update_fields=["late_acknowledged"])
+    return None
+
+
+remove = _contributor_action(_remove)
+acknowledge = _contributor_action(_acknowledge)
+
+
+def _this_browsers_contributor(request: HttpRequest) -> Contributor | None:
+    contributor_id = request.session.get(CONTRIBUTOR_KEY)
+    if contributor_id is None:
+        return None
+    return Contributor.objects.select_related("press_day").filter(pk=contributor_id).first()
+
+
+@require_http_methods(["POST"])
+def join(request: HttpRequest) -> JsonResponse:
+    data = json_object(request)
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    code = data.get("code")
+    if not isinstance(code, str):
+        return _error("code must be text", 400)
+    name = _text(data.get("name"), MAX_CONTRIBUTOR_NAME)
+    if name is None:
+        return _error("name must be 1-40 characters", 400)
+
+    press_day = PressDay.objects.filter(join_code=code.strip().upper()).first()
+    if press_day is None:
+        return _error("No press day has that code.", 404)
+
+    current = _this_browsers_contributor(request)
+    removed_from = set(request.session.get(REMOVED_KEY, []))
+    if current is not None and current.removed:
+        removed_from.add(current.press_day_id)
+    if press_day.id in removed_from:
+        return _error("The facilitator removed you from this press day.", 403)
+    if current is not None and current.press_day_id == press_day.id:
+        return JsonResponse(_phone_state(current))
+    if press_day.phase == LAST_PHASE:
+        return _error("This press day has finished.", 409)
+    taken = {c.name.casefold() for c in _active(press_day)}
+    if name.casefold() in taken:
+        return _error(f"Someone has already joined as {name}.", 400)
+
+    contributor = Contributor.objects.create(
+        press_day=press_day, name=name, joined_phase=press_day.phase
+    )
+    # Remembered even after this browser joins another press day, so it can't come back here.
+    request.session[REMOVED_KEY] = sorted(removed_from)
+    request.session[CONTRIBUTOR_KEY] = contributor.id
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
+@require_http_methods(["GET"])
+def phone(request: HttpRequest) -> JsonResponse:
+    contributor = _this_browsers_contributor(request)
+    if contributor is None:
+        return _error("not joined", 404)
+    return JsonResponse(_phone_state(contributor))
+
+
+@require_http_methods(["GET"])
+def screen(_request: HttpRequest, token: str) -> JsonResponse:
+    press_day = PressDay.objects.filter(screen_token=token).first()
+    if press_day is None:
+        return _error("No press day here.", 404)
+    return JsonResponse(
+        {
+            "decision_name": press_day.decision_name,
+            "edition_date": press_day.edition_date.isoformat(),
+            "story": press_day.story,
+            "join_code": press_day.join_code,
+            "phase": _phase(press_day.phase),
+            "here": _active(press_day).count(),
+        }
+    )
+
+
+@require_http_methods(["GET"])
+def app_page(_request: HttpRequest, **_route) -> FileResponse:
+    """The single-page app's HTML, for pages a browser may load or reload directly."""
+    root = getattr(settings, "WHITENOISE_ROOT", None)
+    if not root:
+        raise Http404("the frontend is served by Vite in development")
+    return FileResponse(open(Path(root) / "index.html", "rb"), content_type="text/html")

@@ -94,7 +94,7 @@ start() {
     "$ref" >/dev/null
 }
 
-# Production is smoke-tested read-only so its data never gets test tasks.
+# Production is smoke-tested read-only, so it only ever gets GET requests.
 smoke() {
   local env="$1" url mode=()
   url="http://localhost:$(port_for "$env")"

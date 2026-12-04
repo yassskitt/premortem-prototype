@@ -1,5 +1,6 @@
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.http import HttpRequest, JsonResponse
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from config.http import json_object
@@ -17,6 +18,13 @@ def _is_text(value: object, max_length: int) -> bool:
 
 def _signed_in_as(request: HttpRequest) -> str | None:
     return request.user.get_username() if request.user.is_authenticated else None
+
+
+@ensure_csrf_cookie
+@require_http_methods(["GET"])
+def csrf(_request: HttpRequest) -> JsonResponse:
+    """Sets the CSRF cookie so the single-page app can echo it back in a header."""
+    return JsonResponse({"ok": True})
 
 
 @require_http_methods(["GET"])

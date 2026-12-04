@@ -2,7 +2,7 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import path
 
 from accounts import views as accounts
-from tasks import views
+from pressday import views as pressday
 
 
 def healthz(_request: HttpRequest) -> JsonResponse:
@@ -11,10 +11,23 @@ def healthz(_request: HttpRequest) -> JsonResponse:
 
 urlpatterns = [
     path("healthz", healthz),
-    path("api/csrf/", views.csrf),
+    path("api/csrf/", accounts.csrf),
     path("api/auth/me/", accounts.me),
     path("api/auth/sign-in/", accounts.sign_in),
     path("api/auth/sign-out/", accounts.sign_out),
-    path("api/tasks/", views.collection),
-    path("api/tasks/<int:pk>/", views.detail),
+    path("api/press-days/", pressday.collection),
+    path("api/press-days/<int:pk>/", pressday.detail),
+    path("api/press-days/<int:pk>/advance/", pressday.advance),
+    path("api/press-days/<int:pk>/contributors/<int:contributor_id>/remove/", pressday.remove),
+    path(
+        "api/press-days/<int:pk>/contributors/<int:contributor_id>/acknowledge/",
+        pressday.acknowledge,
+    ),
+    path("api/join/", pressday.join),
+    path("api/phone/", pressday.phone),
+    path("api/screen/<str:token>/", pressday.screen),
+    # Pages the browser can load directly; the app routes them itself.
+    path("join/", pressday.app_page),
+    path("screen/<str:token>/", pressday.app_page),
+    path("press-days/<int:pk>/", pressday.app_page),
 ]

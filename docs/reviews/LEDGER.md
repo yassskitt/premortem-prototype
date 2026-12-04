@@ -1,7 +1,7 @@
 # Review Ledger: agent-ready-starter
 
 Last reviewed: 2026-12-04 (blocking paths verified on live pull requests; deploy pipeline verified on the host)
-Stage: Demo. No real users; the only personal data is facilitator accounts (a username and a password hash). Deployed only to local Podman environments on 127.0.0.1.
+Stage: Demo. No real users; the only personal data is facilitator accounts (a username and a password hash) and the names contributors join a press day with. Deployed only to local Podman environments on 127.0.0.1.
 Next milestone: Public release as a reference repo.
 
 ## Open: Now
@@ -11,7 +11,6 @@ Next milestone: Public release as a reference repo.
 - [ ] **Verify what's left of the loop on a live PR**: the passing path and the two main blocking paths are verified (see Closed). Still unconfirmed: the current `make pr` leaves auto-merge off when a required check is missing (seen live only with the script before #7, and since then only in the stub tests described in PR #7); a review that returns no result fails the check (the gate's handling of empty, `{}`, invalid and non-numeric results was tested locally, but not live, because producing it means breaking the secret or the workflow); the `@claude` workflow (`claude.yml`) responds to a mention. *(raised at creation; narrowed 2026-12-04)*
 
 ## Deferred: trigger stated
-- [ ] **Per-user data**: facilitators sign in (2026-12-04), but nothing yet belongs to one; the Tasks API stays open until it is removed. trigger: before storing anything that belongs to a facilitator, such as a press-day session. *(raised at creation; narrowed 2026-12-04)*
 - [ ] **Move from SQLite to Postgres**: trigger: before any deployment with more than one process or real data. *(raised at creation)*
 
 - [ ] **Host commands run code the agent can edit**: `make pr`, `make deploy-staging`, `make promote`, `make facilitator` and `make claude` run scripts and a `Makefile` that the agent in the container can change, on the host, with your GitHub credentials and Podman. Read `git diff` of `scripts/` and `Makefile` before running them after an agent session. trigger: before running the agent against a repository you don't trust. *(raised 2026-12-03)*
@@ -26,9 +25,10 @@ Next milestone: Public release as a reference repo.
 
 ## Accepted risk
 - **Rollback doesn't reverse migrations**: accepted 2026-12-03 with the local deploy pipeline. Rolling back after a migration runs old code against the new schema. Rationale: local prototype, no real data. Revisit if: a deploy target holds data someone cares about.
-- **Unauthenticated task API**: accepted at creation. Rationale: demo data only, CSRF-protected, not deployed. Revisit if: it is deployed with public write access.
 
 ## Closed
+- **Per-user data**: closed 2026-12-04 with the press-day skeleton. Each press day belongs to the facilitator who created it: the list shows only your own, and every facilitator endpoint returns `401` signed out and `404` for another facilitator's press day, each tested. Contributors have no accounts; their browser session holds their place.
+- **Unauthenticated task API**: closed 2026-12-04. Tasks were removed with the press-day skeleton, endpoints and all.
 - **Build the container image and run the isolation check**: closed 2026-12-03. The image built with Podman, `make container-install` and `make claude` ran, and `make check` passes inside the container. Isolation check from inside the container: home is the container's own volume, `~/.ssh` is absent and only `/workspace` comes from the host. Masking of `.env` wasn't exercised because the project has no `.env`.
 - **Pin workflow actions by SHA**: closed 2026-12-03. `pin-actions.sh` ran against the live API (after a fix for macOS `sed`), and every `uses:` line in `.github/workflows/` on `main` names a full commit SHA.
 - **Verify `guardrails` on a live PR**: closed 2026-12-03, on two draft test PRs, one adding a file under `.claude/` and a control adding one under `docs/`. All six scenarios behaved as designed: the guarded PR failed and named the file; the control passed with no label; adding `guardrails-approved` passed; a new push removed the label and failed; re-adding passed; adding an unrelated label removed the approval and failed. This settled the two open questions: `pull-requests: write` is enough to remove a label, and the `pull_request_target` check attaches to the PR's latest commit and shows as required. It needed one setup step, an Actions policy allowing `pull_request_target` (see Deferred).

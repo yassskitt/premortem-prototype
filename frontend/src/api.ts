@@ -1,7 +1,11 @@
-export interface Task {
-  id: number;
-  title: string;
-  done: boolean;
+/** An error response from the API: the server's message, and the status it came with. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
 function csrfToken(): string {
@@ -21,26 +25,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `Request failed (${response.status})`);
+    throw new ApiError(body.error ?? `Request failed (${response.status})`, response.status);
   }
   return (await response.json()) as T;
+}
+
+function post<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
 /** Ask Django to set the CSRF cookie; call once before the first write. */
 export function primeCsrf(): Promise<unknown> {
   return request("/api/csrf/");
-}
-
-export async function listTasks(): Promise<Task[]> {
-  return (await request<{ tasks: Task[] }>("/api/tasks/")).tasks;
-}
-
-export function createTask(title: string): Promise<Task> {
-  return request<Task>("/api/tasks/", { method: "POST", body: JSON.stringify({ title }) });
-}
-
-export function setDone(id: number, done: boolean): Promise<Task> {
-  return request<Task>(`/api/tasks/${id}/`, { method: "PATCH", body: JSON.stringify({ done }) });
 }
 
 interface SignedIn {
@@ -53,10 +49,94 @@ export async function whoIsSignedIn(): Promise<string | null> {
 }
 
 export async function signIn(username: string, password: string): Promise<string | null> {
-  const body = JSON.stringify({ username, password });
-  return (await request<SignedIn>("/api/auth/sign-in/", { method: "POST", body })).username;
+  return (await post<SignedIn>("/api/auth/sign-in/", { username, password })).username;
 }
 
 export async function signOut(): Promise<void> {
-  await request<SignedIn>("/api/auth/sign-out/", { method: "POST" });
+  await post<SignedIn>("/api/auth/sign-out/");
+}
+
+export interface Phase {
+  code: string;
+  name: string;
+}
+
+export interface PressDaySummary {
+  id: number;
+  decision_name: string;
+  edition_date: string;
+  phase: Phase;
+}
+
+export interface ConsoleContributor {
+  id: number;
+  name: string;
+  joined_late: boolean;
+  late_acknowledged: boolean;
+}
+
+export interface ConsoleState extends PressDaySummary {
+  story: string;
+  join_code: string;
+  screen_url: string;
+  phases: Phase[];
+  here: number;
+  contributors: ConsoleContributor[];
+}
+
+export interface NewPressDay {
+  decision_name: string;
+  edition_date: string;
+  story: string;
+}
+
+export type PhoneState =
+  | { removed: true }
+  | { removed: false; join_code: string; name: string; decision_name: string; story: string; phase: Phase };
+
+export interface ScreenState {
+  decision_name: string;
+  edition_date: string;
+  story: string;
+  join_code: string;
+  phase: Phase;
+  here: number;
+}
+
+export async function listPressDays(): Promise<PressDaySummary[]> {
+  return (await request<{ press_days: PressDaySummary[] }>("/api/press-days/")).press_days;
+}
+
+export function createPressDay(details: NewPressDay): Promise<ConsoleState> {
+  return post<ConsoleState>("/api/press-days/", details);
+}
+
+export function consoleState(id: number): Promise<ConsoleState> {
+  return request<ConsoleState>(`/api/press-days/${id}/`);
+}
+
+/** Move on from the phase the console is showing; refused if the press day has moved on. */
+export function advance(id: number, showing: string): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/advance/`, { phase: showing });
+}
+
+export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/contributors/${contributorId}/remove/`);
+}
+
+export function acknowledgeLateJoin(id: number, contributorId: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/contributors/${contributorId}/acknowledge/`);
+}
+
+export function join(code: string, name: string): Promise<PhoneState> {
+  return post<PhoneState>("/api/join/", { code, name });
+}
+
+/** This browser's place in a press day; a 404 means it hasn't joined one. */
+export function phoneState(): Promise<PhoneState> {
+  return request<PhoneState>("/api/phone/");
+}
+
+export function screenState(token: string): Promise<ScreenState> {
+  return request<ScreenState>(`/api/screen/${encodeURIComponent(token)}/`);
 }

@@ -4,7 +4,8 @@
 Usage: scripts/smoke.py <base-url> [--read-only]
 
 Exits 0 when every step passes. Otherwise prints the step that failed and exits 1.
---read-only skips the steps that write, so production data never gets test tasks.
+--read-only skips the step that posts, so production only ever gets GET requests. That step
+signs in as an unknown user and expects a refusal, so it writes nothing either way.
 
 Standard library only: this runs on the host, outside the project's virtualenv.
 """
@@ -13,8 +14,8 @@ from __future__ import annotations  # macOS ships Python 3.9, which needs this f
 
 import argparse
 import json
+import secrets
 import sys
-import time
 import urllib.error
 import urllib.request
 from http.cookies import SimpleCookie
@@ -27,8 +28,16 @@ class SmokeFailure(Exception):
 
 
 def _request(
-    base: str, path: str, step: str, *, method: str = "GET", body=None, headers=None
+    base: str,
+    path: str,
+    step: str,
+    *,
+    method: str = "GET",
+    body=None,
+    headers=None,
+    expect: int | None = None,
 ) -> tuple[int, dict, bytes]:
+    """Make one request. An error status fails the step unless it is the `expect`ed one."""
     # The scheme is checked in run(), so only http(s) URLs reach urlopen.
     request = urllib.request.Request(  # noqa: S310
         base.rstrip("/") + path,
@@ -40,6 +49,8 @@ def _request(
         with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
             return response.status, dict(response.headers.items()), response.read()
     except urllib.error.HTTPError as error:
+        if error.code == expect:
+            return error.code, dict(error.headers.items()), error.read()
         raise SmokeFailure(step, f"{method} {path} returned {error.code}") from error
     except (urllib.error.URLError, OSError) as error:
         raise SmokeFailure(step, f"{method} {path} failed: {error}") from error
@@ -64,15 +75,15 @@ def check_index(base: str) -> None:
         raise SmokeFailure("index", "/ did not return the app's HTML")
 
 
-def list_titles(base: str) -> list[str]:
-    _, _, raw = _request(base, "/api/tasks/", "list")
-    data = _json(raw, "list")
-    if not isinstance(data, dict) or not isinstance(data.get("tasks"), list):
-        raise SmokeFailure("list", "expected {'tasks': [...]}")
-    return [task.get("title") for task in data["tasks"]]
+def check_me(base: str) -> None:
+    _, _, raw = _request(base, "/api/auth/me/", "me")
+    data = _json(raw, "me")
+    if not isinstance(data, dict) or "username" not in data:
+        raise SmokeFailure("me", "expected {'username': ...}")
 
 
-def create_and_read_back(base: str) -> None:
+def check_unknown_user_is_refused(base: str) -> None:
+    """A CSRF-protected write through the real cookie path, the database and the auth check."""
     # The CSRF cookie is Secure, and Python's cookie jar won't send a Secure cookie over plain
     # HTTP, so the token is read from Set-Cookie and echoed by hand, as the browser would.
     _, headers, _ = _request(base, "/api/csrf/", "csrf")
@@ -81,17 +92,18 @@ def create_and_read_back(base: str) -> None:
         raise SmokeFailure("csrf", "no csrftoken cookie was set")
     token = cookie["csrftoken"].value
 
-    title = f"smoke test {int(time.time())}"
-    _request(
+    stranger = {"username": f"smoke-{secrets.token_hex(8)}", "password": secrets.token_hex(16)}
+    status, _, _ = _request(
         base,
-        "/api/tasks/",
-        "create",
+        "/api/auth/sign-in/",
+        "sign-in",
         method="POST",
-        body={"title": title},
+        body=stranger,
         headers={"Cookie": f"csrftoken={token}", "X-CSRFToken": token},
+        expect=401,
     )
-    if title not in list_titles(base):
-        raise SmokeFailure("read back", f"created task {title!r} is not in the list")
+    if status != 401:
+        raise SmokeFailure("sign-in", f"an unknown user got {status}, not 401")
 
 
 def run(base: str, read_only: bool) -> None:
@@ -99,9 +111,9 @@ def run(base: str, read_only: bool) -> None:
         raise SmokeFailure("url", f"{base!r} is not an http(s) URL")
     check_health(base)
     check_index(base)
-    list_titles(base)
+    check_me(base)
     if not read_only:
-        create_and_read_back(base)
+        check_unknown_user_is_refused(base)
 
 
 def main(argv: list[str] | None = None) -> int:

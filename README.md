@@ -2,7 +2,7 @@
 
 A reference repo for working with an AI coding agent without giving up engineering judgment. It pairs a small Django + React app with the scaffolding that makes agent-written changes safe to merge: a single definition of "good", rules the agent can't break, a least-privilege GitHub workflow, and a review process that remembers what it already decided.
 
-The app is deliberately tiny (a task list). The point is the loop around it.
+The app is deliberately small: the skeleton of a facilitated pre-mortem, where a facilitator runs a "press day" that people join from their phones and follow on a shared screen. The point is the loop around it.
 
 ## The loop
 
@@ -53,12 +53,12 @@ make verify-deploy            # run every deploy scenario against throwaway envi
 
 Staging keeps its database between deploys, so a branch's migrations stay in it after you deploy something else. If `main` then fails its smoke test on staging, start staging's data afresh: `podman rm -f agent-ready-staging && podman volume rm agent-ready-staging-data`, then `make deploy-staging` and `make facilitator ENV=staging`, since the reset removes the accounts too.
 
-A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`: signing in and adding a task work in both. Adding a task fails in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP, and signing in will most likely fail there too. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
+A failed smoke test puts the environment back on its previous image. Open the app in Chrome or Firefox at `http://localhost:8080`. Writes fail in Safari, most likely because it won't send the app's `Secure` cookie over plain HTTP (seen with the earlier task list), so signing in and joining will most likely fail there too. Details are in [`docs/specs/deploy-pipeline.md`](docs/specs/deploy-pipeline.md).
 
 ## Layout
 
 ```
-backend/        Django JSON API (tasks), pytest, ruff
+backend/        Django JSON API (accounts, press days), pytest, ruff
 frontend/       React + TypeScript (Vite), Vitest
 .claude/        Agent config: permissions, hooks, skills
 .github/        CI, the @claude workflow, Dependabot, PR template

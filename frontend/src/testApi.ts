@@ -1,0 +1,75 @@
+import { act } from "@testing-library/react";
+
+import type { ConsoleState, Phase } from "./api";
+
+type Handler = (body: unknown) => Response | Promise<Response>;
+
+export interface Call {
+  method: string;
+  url: string;
+  body: unknown;
+  csrf: string | null;
+}
+
+/** Answer fetch from a table of "METHOD /path" handlers; anything else is a 500. */
+export function stubApi(routes: Record<string, Handler>): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ method, url, body, csrf: new Headers(init?.headers).get("X-CSRFToken") });
+      const handler = routes[`${method} ${url}`];
+      return handler ? handler(body) : Response.json({ error: `unexpected ${method} ${url}` }, { status: 500 });
+    }),
+  );
+  return calls;
+}
+
+export function visit(path: string): void {
+  window.history.replaceState(null, "", path);
+}
+
+/** Use fake timers for setTimeout only; fetch's own plumbing keeps running for real. */
+export function useFakePolling(): void {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+}
+
+/** Let fake time pass, and everything it sets off settle. */
+export async function wait(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+export const PHASES: Phase[] = [
+  { code: "02", name: "Before we start" },
+  { code: "03", name: "The headline" },
+  { code: "04", name: "Off the record" },
+  { code: "05", name: "On the record" },
+  { code: "06b", name: "Putting it together" },
+  { code: "07", name: "Choosing the lead" },
+  { code: "08", name: "The correction" },
+  { code: "10", name: "Corrected edition" },
+];
+
+export function phase(code: string): Phase {
+  const found = PHASES.find((p) => p.code === code);
+  if (!found) throw new Error(`no phase ${code}`);
+  return found;
+}
+
+export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
+  return {
+    id: 7,
+    decision_name: "Launch in April",
+    edition_date: "2027-04-01",
+    story: "We ship on the first.",
+    join_code: "ABC234",
+    screen_url: "/screen/tok/",
+    phase: phase("02"),
+    phases: PHASES,
+    here: 0,
+    contributors: [],
+    ...changes,
+  };
+}

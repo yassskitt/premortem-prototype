@@ -9,13 +9,15 @@ import sys
 from pathlib import Path
 
 import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
 from django.http import JsonResponse
 from django.test import Client
 from django.urls import path
 from pytest_django.live_server_helper import LiveServer
 
+from accounts import views as accounts_views
 from config.urls import urlpatterns as app_urlpatterns
-from tasks.models import Task
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 SMOKE_PATH = BACKEND_DIR.parent / "scripts" / "smoke.py"
@@ -82,7 +84,20 @@ def test_frontend_is_served_beside_the_api(frontend, db):
     assert b'<div id="root">' in b"".join(index.streaming_content)
     assert client.get("/assets/app.js").status_code == 200
     assert client.get("/healthz").json() == {"status": "ok"}
-    assert client.get("/api/tasks/").json() == {"tasks": []}
+    assert client.get("/api/auth/me/").json() == {"username": None}
+
+
+@pytest.mark.parametrize("page", ["/join/", "/screen/any-token/", "/press-days/7/"])
+def test_pages_the_app_routes_itself_serve_its_html(frontend, page):
+    response = Client().get(page)
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/html"
+    assert b'<div id="root">' in b"".join(response.streaming_content)
+
+
+def test_app_pages_are_not_found_when_vite_serves_the_frontend(settings):
+    settings.WHITENOISE_ROOT = None
+    assert Client().get("/join/").status_code == 404
 
 
 @pytest.fixture
@@ -95,14 +110,18 @@ def server(frontend, settings, transactional_db):
     live.stop()
 
 
-def test_smoke_passes_and_writes_one_task(server):
-    assert smoke.main([server]) == 0
-    assert Task.objects.count() == 1
+@pytest.mark.parametrize("mode", [[], ["--read-only"]], ids=["full", "read-only"])
+def test_smoke_passes_and_writes_nothing(server, mode):
+    assert smoke.main([server, *mode]) == 0
+    assert Session.objects.count() == 0
+    assert get_user_model().objects.count() == 0
 
 
-def test_read_only_smoke_writes_nothing(server):
-    assert smoke.main([server, "--read-only"]) == 0
-    assert Task.objects.count() == 0
+def test_smoke_fails_when_an_unknown_user_can_sign_in(server, monkeypatch, capsys):
+    anyone = get_user_model().objects.create_user("anyone", password="any password at all")
+    monkeypatch.setattr(accounts_views, "authenticate", lambda *args, **kwargs: anyone)
+    assert smoke.main([server]) == 1
+    assert "sign-in" in capsys.readouterr().err
 
 
 def test_smoke_fails_and_names_the_step_when_health_is_broken(server, settings, capsys):
