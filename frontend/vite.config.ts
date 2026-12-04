@@ -6,7 +6,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // Same-origin in development: the browser talks to Vite, Vite forwards /api to Django.
-    proxy: { "/api": "http://localhost:8000" },
+    // The browser's Host is kept (a plain string target would rewrite it to localhost:8000),
+    // so Django's CSRF check sees the Origin match the Host and needs no trusted-origins list.
+    proxy: { "/api": { target: "http://localhost:8000", changeOrigin: false } },
+    // A busy port is an error, so the address printed at startup is the one in use.
+    strictPort: true,
   },
   test: {
     environment: "jsdom",

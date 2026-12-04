@@ -3,7 +3,7 @@ VENV := backend/.venv
 BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
-.PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install \
+.PHONY: install lint typecheck test check dev dev-backend dev-frontend claude container-install \
 	pr ci-review image deploy-staging promote rollback facilitator verify-deploy tunnel tunnel-stop
 
 install:
@@ -26,6 +26,10 @@ test:
 	npm --prefix frontend test
 
 check: lint typecheck test
+
+# Both dev servers in one terminal, each reloading on save. Run on the host.
+dev:
+	python3 scripts/dev.py
 
 dev-backend:
 	cd backend && .venv/bin/python manage.py migrate && .venv/bin/python manage.py runserver
@@ -62,8 +66,14 @@ promote:
 rollback:
 	./scripts/deploy.sh rollback "$(ENV)"
 
+# ENV=dev adds the account to the development database that `make dev` uses.
 facilitator:
+ifeq ($(ENV),dev)
+	@[ -t 0 ] || { echo "facilitator: adding a facilitator asks for a password, so it needs a terminal" >&2; exit 1; }
+	cd backend && .venv/bin/python manage.py migrate --noinput && .venv/bin/python manage.py createsuperuser
+else
 	./scripts/deploy.sh facilitator "$(ENV)"
+endif
 
 verify-deploy:
 	./scripts/verify-deploy.sh
