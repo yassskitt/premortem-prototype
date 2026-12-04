@@ -39,4 +39,5 @@
 
 ## Deviations
 
-- (none yet)
+- **Test plan:** "the screen follows an advance within a second" moves to 08, not 07. Since slice 6, 07 has its own screen (the vote), so 08 is the phase that still shows the generic heading. The test still checks that the code moves into the corner block.
+- **Test plan:** the by-eye check on staging also covers 07 with results revealed, since 07's vote screen now sits beside the corner block.
