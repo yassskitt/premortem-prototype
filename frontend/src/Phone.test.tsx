@@ -21,6 +21,7 @@ const JOINED: JoinedPhoneState = {
   owner: false,
   round: null,
   question: null,
+  vote: null,
   notes: [],
 };
 
@@ -79,12 +80,12 @@ test("a refused join shows why and keeps the form", async () => {
 });
 
 test("a phone that has joined comes back to its place, with no join form", async () => {
-  phoneApi({ ...JOINED, phase: phase("07") });
+  phoneApi({ ...JOINED, phase: phase("08") });
   visit("/join/?code=abc234");
   render(<Phone />);
 
-  expect(await screen.findByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 07")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "The correction" })).toBeInTheDocument();
+  expect(screen.getByText("Phase 08")).toBeInTheDocument();
   expect(screen.getByText("Joined as Ana")).toBeInTheDocument();
   expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
 });
@@ -147,10 +148,10 @@ test("the phone follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
 
-  server.state = { ...JOINED, phase: phase("07") };
+  server.state = { ...JOINED, phase: phase("08") };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "The correction" })).toBeInTheDocument();
 });
 
 test("the phone learns it was removed within a second", async () => {
@@ -172,9 +173,9 @@ test("the phone shows its rejoin code in every phase", async () => {
   await wait(0);
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
 
-  server.state = { ...JOINED, phase: phase("07") };
+  server.state = { ...JOINED, phase: phase("08") };
   await wait(1000);
-  expect(screen.getByRole("heading", { name: "Choosing the lead" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "The correction" })).toBeInTheDocument();
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
 });
 

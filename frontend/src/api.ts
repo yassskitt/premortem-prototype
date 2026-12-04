@@ -173,6 +173,43 @@ export interface PhoneQuestion {
   text: string;
 }
 
+/** One item's total, once the votes are revealed. */
+export interface VoteResult {
+  id: number;
+  title: string;
+  votes: number;
+  /** Equal totals cross first or third place, and the facilitator hasn't decided yet. */
+  tied: boolean;
+}
+
+/** Choosing the lead (07 on), as every surface sees it; null before 07. */
+export interface Vote {
+  /** Votes each ballot holds: three, two on a one-item board, none on an empty one. */
+  due: number;
+  /** How many have voted, a removed contributor's ballot included. */
+  in: number;
+  /** How many owe a ballot or have cast one; nobody on an empty board. */
+  of: number;
+  revealed: boolean;
+  /** Each item's total, highest first and tied items in board order; null until the reveal. */
+  results: VoteResult[] | null;
+  /** The items the correction works on, the lead first; null until settled. */
+  top: number[] | null;
+}
+
+export interface ConsoleVote extends Vote {
+  /** The names of who has voted, never what. */
+  voted: string[];
+  /** While a tie is undecided: for each top place, the items that may fill it. */
+  places?: number[][];
+}
+
+export interface PhoneVote extends Vote {
+  items: { id: number; title: string }[];
+  /** This phone's own sealed votes; null until it votes. */
+  mine: { item: number; votes: number }[] | null;
+}
+
 /** L2: the facilitator recorded that the owner replied. */
 export interface OwnerReply {
   id: number;
@@ -200,6 +237,7 @@ export interface ConsoleState extends PressDaySummary {
   over_time: { phase: Phase; minutes: number } | null;
   round: Round<ConsolePiece> | null;
   board: Board<ConsoleBoardPiece> | null;
+  vote: ConsoleVote | null;
   owner_replies: OwnerReply[];
   contributors: ConsoleContributor[];
 }
@@ -239,6 +277,7 @@ export interface JoinedPhoneState {
   round: Round<PhonePiece> | null;
   /** The oldest question to this contributor still waiting for an answer. */
   question: PhoneQuestion | null;
+  vote: PhoneVote | null;
   /** This contributor's own notes, oldest first. */
   notes: Note[];
 }
@@ -264,6 +303,7 @@ export interface ScreenState {
   here: number;
   round: Round<ScreenPiece> | null;
   board: Board<ScreenPiece> | null;
+  vote: Vote | null;
 }
 
 export async function listPressDays(): Promise<PressDaySummary[]> {
@@ -316,6 +356,15 @@ export function retitleItem(id: number, version: number, item: number, title: st
 
 export function askAuthor(id: number, piece: number, question: string): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/board/questions/`, { piece, question });
+}
+
+export function revealVotes(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/reveal/`);
+}
+
+/** Settle a tie: the top items in order, the lead first. */
+export function breakTie(id: number, top: number[]): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/tie-break/`, { top });
 }
 
 export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {
@@ -378,4 +427,9 @@ export function undoAlreadySaid(note: number): Promise<PhoneState> {
 
 export function answerQuestion(question: number, text: string): Promise<PhoneState> {
   return post<PhoneState>(`/api/phone/questions/${question}/answer/`, { text });
+}
+
+/** Seal this phone's votes: item id to 1 or 2, adding up to the votes due. */
+export function castVotes(votes: Record<number, number>): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/votes/", { votes });
 }
