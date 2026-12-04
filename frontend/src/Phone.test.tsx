@@ -52,6 +52,7 @@ test("a new phone joins with the code from its link and sees the story", async (
   expect(await screen.findByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("Waiting for the facilitator.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Join a different press day" })).toBeInTheDocument();
   expect(calls.find((c) => c.url === "/api/join/")?.body).toEqual({ code: "ABC234", name: "Ana" });
 });
 
