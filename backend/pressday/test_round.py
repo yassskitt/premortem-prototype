@@ -1,0 +1,641 @@
+"""The owner, the sharing round (05), already said, and live checks L2 and L3."""
+
+import pytest
+from django.test import Client
+
+from .models import Contributor, Note, OwnerReply, PressDay
+from .test_api import (
+    PASSWORD,
+    add,
+    advance_to,
+    facilitator_client,
+    join,
+    post,
+)
+
+pytestmark = pytest.mark.django_db
+
+
+def base(press_day: dict) -> str:
+    return f"/api/press-days/{press_day['id']}"
+
+
+def mark_owner(console: Client, press_day: dict, contributor: object):
+    return post(console, f"{base(press_day)}/owner/", {"contributor": contributor})
+
+
+def console_state(console: Client, press_day: dict) -> dict:
+    return console.get(f"{base(press_day)}/").json()
+
+
+def current_turn(console: Client, press_day: dict) -> int:
+    return console_state(console, press_day)["round"]["turn"]
+
+
+def share(phone: Client, note: object, turn: object):
+    return post(phone, "/api/phone/turn/", {"turn": turn, "note": note})
+
+
+def pass_turn(phone: Client, turn: object):
+    return post(phone, "/api/phone/turn/", {"turn": turn, "pass": True})
+
+
+def next_speaker(console: Client, press_day: dict, turn: object):
+    return post(console, f"{base(press_day)}/turn/next/", {"turn": turn})
+
+
+def mark(phone: Client, note_id: int, piece: object):
+    return post(phone, f"/api/phone/notes/{note_id}/already-said/", {"piece": piece})
+
+
+def unmark(phone: Client, note_id: int):
+    return phone.delete(f"/api/phone/notes/{note_id}/already-said/")
+
+
+def note_id(text: str) -> int:
+    return Note.objects.get(text=text).id
+
+
+def person(name: str) -> Contributor:
+    return Contributor.objects.get(name=name)
+
+
+def speaker(console: Client, press_day: dict) -> str | None:
+    found = console_state(console, press_day)["round"]["speaker"]
+    return found and found["name"]
+
+
+class Room:
+    """Ana (the owner), Ben and Cy joined in 02, and the console. In 04 Ana wrote two notes, Ben
+    one, Cy none."""
+
+    def __init__(self, console: Client, press_day: dict) -> None:
+        self.console = console
+        self.press_day = press_day
+        self.ana, self.ben, self.cy = Client(), Client(), Client()
+        for phone, name in [(self.ana, "Ana"), (self.ben, "Ben"), (self.cy, "Cy")]:
+            join(phone, press_day["join_code"], name)
+        mark_owner(console, press_day, person("Ana").id)
+        advance_to(console, press_day, "04")
+        add(self.ana, "A1")
+        add(self.ana, "A2")
+        add(self.ben, "B1")
+
+    def turn(self) -> int:
+        return current_turn(self.console, self.press_day)
+
+    def next(self):
+        return next_speaker(self.console, self.press_day, self.turn())
+
+    def speaker(self) -> str | None:
+        return speaker(self.console, self.press_day)
+
+
+@pytest.fixture
+def room(console, press_day, clock) -> Room:
+    return Room(console, press_day)
+
+
+@pytest.fixture
+def sharing(room) -> Room:
+    advance_to(room.console, room.press_day, "05")
+    return room
+
+
+# The owner
+
+
+def test_the_owner_is_marked_and_can_be_replaced_before_05(console, press_day):
+    join(Client(), press_day["join_code"], "Ana")
+    join(Client(), press_day["join_code"], "Ben")
+    assert mark_owner(console, press_day, person("Ana").id).status_code == 200
+    advance_to(console, press_day, "03")
+    replaced = mark_owner(console, press_day, person("Ben").id)
+    assert replaced.status_code == 200
+    owners = {c["name"]: c["owner"] for c in replaced.json()["contributors"]}
+    assert owners == {"Ana": False, "Ben": True}
+    assert PressDay.objects.get().owner == person("Ben")
+
+
+@pytest.mark.parametrize("payload", [{}, {"contributor": "1"}, {"contributor": True}, []])
+def test_marking_the_owner_refuses_bad_input(console, press_day, payload):
+    join(Client(), press_day["join_code"], "Ana")
+    response = post(console, f"{base(press_day)}/owner/", payload)
+    assert response.status_code == 400
+    assert PressDay.objects.get().owner is None
+
+
+def test_an_unknown_removed_or_other_press_days_contributor_cannot_be_owner(console, press_day):
+    join(Client(), press_day["join_code"], "Ana")
+    post(console, f"{base(press_day)}/contributors/{person('Ana').id}/remove/")
+    elsewhere = post(console, "/api/press-days/", {**press_day, "story": "x"}).json()
+    join(Client(), elsewhere["join_code"], "Ben")
+    for contributor in [person("Ana").id, person("Ben").id, 9999]:
+        assert mark_owner(console, press_day, contributor).status_code == 404
+    assert PressDay.objects.get(pk=press_day["id"]).owner is None
+
+
+def test_the_owner_is_fixed_from_05(sharing):
+    response = mark_owner(sharing.console, sharing.press_day, person("Ben").id)
+    assert response.status_code == 409
+    assert PressDay.objects.get().owner == person("Ana")
+
+
+def test_advancing_from_04_needs_an_owner(console, press_day, clock):
+    join(Client(), press_day["join_code"], "Ana")
+    advance_to(console, press_day, "04")
+    clock.at(300)
+    refused = post(console, f"{base(press_day)}/advance/", {"phase": "04"})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Mark the owner first."}
+    assert PressDay.objects.get().phase == "04"
+
+    mark_owner(console, press_day, person("Ana").id)
+    assert post(console, f"{base(press_day)}/advance/", {"phase": "04"}).status_code == 200
+
+
+def test_removing_the_owner_unmarks_them(console, press_day, clock):
+    join(Client(), press_day["join_code"], "Ana")
+    join(Client(), press_day["join_code"], "Ben")
+    mark_owner(console, press_day, person("Ana").id)
+    removed = post(console, f"{base(press_day)}/contributors/{person('Ana').id}/remove/")
+    assert [c["owner"] for c in removed.json()["contributors"]] == [False]
+    assert PressDay.objects.get().owner is None
+
+
+# The turn order
+
+
+def test_entering_05_fixes_the_order_with_the_owner_last(sharing):
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert state["order"] == [
+        {"id": person("Ben").id, "name": "Ben", "owner": False},
+        {"id": person("Cy").id, "name": "Cy", "owner": False},
+        {"id": person("Ana").id, "name": "Ana", "owner": True},
+    ]
+    assert state["speaker"] == {"id": person("Ben").id, "name": "Ben"}
+    assert (state["pass"], state["turn"], state["chosen"], state["over"]) == (1, 0, False, False)
+
+
+def test_the_order_is_join_order_with_the_owner_moved_last(console, press_day, clock):
+    for name in ["Ana", "Ben", "Cy"]:
+        join(Client(), press_day["join_code"], name)
+    mark_owner(console, press_day, person("Ben").id)
+    advance_to(console, press_day, "05")
+    order = console_state(console, press_day)["round"]["order"]
+    assert [p["name"] for p in order] == ["Ana", "Cy", "Ben"]
+
+
+def test_someone_who_joins_during_05_is_not_in_the_order(sharing):
+    join(Client(), sharing.press_day["join_code"], "Dee")
+    order = console_state(sharing.console, sharing.press_day)["round"]["order"]
+    assert [p["name"] for p in order] == ["Ben", "Cy", "Ana"]
+    assert len(PressDay.objects.get().turn_order) == 3
+
+
+def test_a_contributor_with_no_notes_left_is_skipped_and_the_skip_counts_as_a_turn(sharing):
+    shared = share(sharing.ben, note_id("B1"), 0)
+    assert shared.status_code == 200
+    assert shared.json()["round"]["turn"] == 1
+    moved = sharing.next()
+    # Next (2), then a skip over Cy, who wrote nothing (3).
+    assert moved.json()["round"]["speaker"]["name"] == "Ana"
+    assert moved.json()["round"]["turn"] == 3
+
+
+def test_every_state_endpoint_carries_the_round(sharing):
+    for state in [
+        console_state(sharing.console, sharing.press_day),
+        sharing.ana.get("/api/phone/").json(),
+        Client().get(f"/api{sharing.press_day['screen_url']}").json(),
+    ]:
+        assert state["round"]["speaker"]["name"] == "Ben"
+        assert [p["name"] for p in state["round"]["order"]] == ["Ben", "Cy", "Ana"]
+        assert (state["round"]["pass"], state["round"]["turn"]) == (1, 0)
+
+
+def test_there_is_no_round_before_05(room):
+    assert console_state(room.console, room.press_day)["round"] is None
+
+
+# A turn
+
+
+def test_sharing_puts_the_note_on_the_record_and_waits_for_next(sharing):
+    response = share(sharing.ben, note_id("B1"), 0)
+    assert response.status_code == 200
+    assert Note.objects.get(text="B1").shared_at is not None
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert state["speaker"]["name"] == "Ben"
+    assert state["chosen"] is True
+    assert state["piece"] == note_id("B1")
+    assert state["pieces"] == [
+        {"id": note_id("B1"), "speaker": "Ben", "text": "B1", "also_said": []}
+    ]
+
+
+def test_passing_shares_nothing(sharing):
+    response = pass_turn(sharing.ben, 0)
+    assert response.status_code == 200
+    assert Note.objects.get(text="B1").shared_at is None
+    state = response.json()["round"]
+    assert (state["chosen"], state["piece"], state["turn"]) == (True, None, 1)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"turn": 0},
+        {"turn": 0, "note": 1, "pass": True},
+        {"turn": "0", "pass": True},
+        {"turn": True, "pass": True},
+        {"pass": True},
+        {"turn": 0, "pass": False},
+        {"turn": 0, "pass": "yes"},
+        {"turn": 0, "note": "1"},
+        {"turn": 0, "note": 1.0},
+        [],
+    ],
+)
+def test_a_turn_refuses_bad_input(sharing, payload):
+    response = post(sharing.ben, "/api/phone/turn/", payload)
+    assert response.status_code == 400
+    assert PressDay.objects.get().turn_number == 0
+
+
+def test_sharing_an_unknown_or_someone_elses_note_is_not_found(sharing):
+    assert share(sharing.ben, note_id("A1"), 0).status_code == 404
+    assert share(sharing.ben, 9999, 0).status_code == 404
+    assert Note.objects.filter(shared_at__isnull=False).count() == 0
+
+
+def test_a_stale_turn_or_someone_elses_turn_is_refused(sharing):
+    assert share(sharing.ana, note_id("A1"), 0).status_code == 409  # Ben's turn
+    assert pass_turn(sharing.ben, 5).status_code == 409  # stale
+    assert share(sharing.ben, note_id("B1"), 0).status_code == 200
+    # Chosen: the turn waits for Next, and Ben can't choose again.
+    assert pass_turn(sharing.ben, 1).status_code == 409
+    assert Note.objects.filter(shared_at__isnull=False).count() == 1
+
+
+def test_a_note_already_on_the_record_cannot_be_shared(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()  # skips Cy: Ana's turn
+    pass_turn(sharing.ana, sharing.turn())
+    sharing.next()  # pass 2: Ben has nothing left, Cy nothing: Ana
+    assert sharing.speaker() == "Ana"
+    share(sharing.ana, note_id("A1"), sharing.turn())
+    sharing.next()  # pass 3
+    refused = share(sharing.ana, note_id("A1"), sharing.turn())
+    assert refused.status_code == 409
+
+
+def test_of_two_tabs_choosing_at_once_the_second_is_refused(sharing):
+    other_tab = Client()
+    other_tab.cookies = sharing.ben.cookies
+    assert share(sharing.ben, note_id("B1"), 0).status_code == 200
+    assert pass_turn(other_tab, 0).status_code == 409
+    assert PressDay.objects.get().current_piece_id == note_id("B1")
+
+
+def test_next_before_the_speaker_chose_counts_as_a_pass(sharing):
+    response = sharing.next()
+    assert response.status_code == 200
+    assert response.json()["round"]["speaker"]["name"] == "Ana"
+    assert Note.objects.get(text="B1").shared_at is None
+    assert PressDay.objects.get().pass_shared is False
+
+
+def test_a_stale_next_is_refused(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    refused = next_speaker(sharing.console, sharing.press_day, 0)
+    assert refused.status_code == 409
+    assert sharing.speaker() == "Ben"
+
+
+@pytest.mark.parametrize("payload", [{}, {"turn": "1"}, {"turn": None}, []])
+def test_next_refuses_bad_input(sharing, payload):
+    assert (
+        post(sharing.console, f"{base(sharing.press_day)}/turn/next/", payload).status_code == 400
+    )
+    assert sharing.speaker() == "Ben"
+
+
+def test_next_outside_05_is_refused(room):
+    assert next_speaker(room.console, room.press_day, 0).status_code == 409
+
+
+# The end of the round
+
+
+def test_passes_repeat_until_one_shares_nothing(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()
+    share(sharing.ana, note_id("A1"), sharing.turn())
+    sharing.next()
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    # Pass 2: Ben and Cy have nothing left; only Ana goes.
+    assert (state["pass"], state["speaker"]["name"]) == (2, "Ana")
+    refused = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "The sharing round isn't over."}
+
+    pass_turn(sharing.ana, sharing.turn())
+    sharing.next()
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert (state["over"], state["speaker"]) == (True, None)
+    advanced = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
+    assert advanced.status_code == 200
+
+
+def test_with_no_notes_at_all_the_round_is_over_at_once(console, press_day, clock):
+    join(Client(), press_day["join_code"], "Ana")
+    advance_to(console, press_day, "04")
+    mark_owner(console, press_day, person("Ana").id)
+    clock.at(300)
+    post(console, f"{base(press_day)}/advance/", {"phase": "04"})
+    assert console_state(console, press_day)["round"]["over"] is True
+    assert post(console, f"{base(press_day)}/advance/", {"phase": "05"}).status_code == 200
+
+
+# Removed during 05
+
+
+def test_removing_the_speaker_moves_the_turn_on(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    removed = post(
+        sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/"
+    )
+    state = removed.json()["round"]
+    assert state["speaker"]["name"] == "Ana"
+    assert [p["name"] for p in state["order"]] == ["Cy", "Ana"]
+    # Their piece stays on the record, by name.
+    assert [p["speaker"] for p in state["pieces"]] == ["Ben"]
+
+
+def test_a_removed_contributors_unshared_notes_are_deleted_at_the_end(sharing):
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
+    advance_to(sharing.console, sharing.press_day, "06b")
+    assert not Note.objects.filter(contributor__name="Ben").exists()
+    assert person("Ben").deleted_notes == 1
+
+
+# Already said
+
+
+def test_a_note_is_marked_already_said_against_a_piece_and_undone(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    marked = mark(sharing.ana, note_id("A2"), note_id("B1"))
+    assert marked.status_code == 200
+    assert Note.objects.get(text="A2").already_said_id == note_id("B1")
+    notes = {n["text"]: n["already_said"] for n in marked.json()["notes"]}
+    assert notes == {"A1": None, "A2": note_id("B1")}
+
+    piece = console_state(sharing.console, sharing.press_day)["round"]["pieces"][0]
+    assert piece["also_said"] == [{"name": "Ana", "text": "A2"}]
+    screen = Client().get(f"/api{sharing.press_day['screen_url']}").json()
+    assert screen["round"]["pieces"] == [
+        {"id": note_id("B1"), "speaker": "Ben", "text": "B1", "also_said": 1}
+    ]
+
+    undone = unmark(sharing.ana, note_id("A2"))
+    assert undone.status_code == 200
+    assert Note.objects.get(text="A2").already_said is None
+
+
+@pytest.mark.parametrize("payload", [{}, {"piece": "1"}, {"piece": False}, []])
+def test_already_said_refuses_bad_input(sharing, payload):
+    share(sharing.ben, note_id("B1"), 0)
+    response = post(sharing.ana, f"/api/phone/notes/{note_id('A1')}/already-said/", payload)
+    assert response.status_code == 400
+
+
+def test_already_said_with_an_unknown_note_or_piece_is_not_found(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    assert mark(sharing.ana, note_id("B1"), note_id("B1")).status_code == 404  # Ben's note
+    assert mark(sharing.ana, 9999, note_id("B1")).status_code == 404
+    assert mark(sharing.ana, note_id("A1"), 9999).status_code == 404
+    assert mark(sharing.ana, note_id("A1"), note_id("A2")).status_code == 404  # not shared
+    assert unmark(sharing.ana, note_id("B1")).status_code == 404
+    assert not Note.objects.filter(already_said__isnull=False).exists()
+
+
+def test_already_said_is_refused_on_your_own_turn(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()
+    assert sharing.speaker() == "Ana"
+    assert mark(sharing.ana, note_id("A1"), note_id("B1")).status_code == 409
+    assert Note.objects.get(text="A1").already_said is None
+
+
+def test_undo_is_refused_on_your_own_turn(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    mark(sharing.ana, note_id("A2"), note_id("B1"))
+    sharing.next()
+    assert unmark(sharing.ana, note_id("A2")).status_code == 409
+    assert Note.objects.get(text="A2").already_said_id == note_id("B1")
+
+
+def test_already_said_outside_05_is_refused(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    mark(sharing.ana, note_id("A2"), note_id("B1"))
+    advance_to(sharing.console, sharing.press_day, "06b")
+    assert mark(sharing.ana, note_id("A2"), note_id("B1")).status_code == 409
+    assert unmark(sharing.ana, note_id("A2")).status_code == 409
+    assert Note.objects.get(text="A2").already_said_id == note_id("B1")
+
+
+def test_a_note_not_available_cannot_be_marked_and_one_not_marked_cannot_be_undone(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    mark(sharing.ana, note_id("A2"), note_id("B1"))
+    assert mark(sharing.ana, note_id("A2"), note_id("B1")).status_code == 409
+    assert unmark(sharing.ana, note_id("A1")).status_code == 409
+    sharing.next()
+    share(sharing.ana, note_id("A1"), sharing.turn())
+    sharing.next()  # pass 2: nobody has a note left, so the round is over
+    assert sharing.speaker() is None
+    # A shared note isn't available either.
+    assert mark(sharing.ben, note_id("B1"), note_id("A1")).status_code == 409
+    assert Note.objects.get(text="B1").already_said is None
+
+
+def test_your_own_piece_cannot_be_marked(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()  # Ana's turn
+    second = Note.objects.create(contributor=person("Ben"), text="B2")
+    assert mark(sharing.ben, second.id, note_id("B1")).status_code == 409
+    assert Note.objects.get(text="B2").already_said is None
+
+
+def test_a_marked_note_stays_when_the_pieces_speaker_is_removed(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    mark(sharing.ana, note_id("A2"), note_id("B1"))
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
+    piece = console_state(sharing.console, sharing.press_day)["round"]["pieces"][0]
+    assert piece["also_said"] == [{"name": "Ana", "text": "A2"}]
+
+
+# Unshared notes deleted
+
+
+def test_advancing_out_of_05_deletes_unshared_notes_and_keeps_the_count(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()
+    pass_turn(sharing.ana, sharing.turn())
+    mark(sharing.cy, Note.objects.create(contributor=person("Cy"), text="C1").id, note_id("B1"))
+    Note.objects.create(contributor=person("Cy"), text="C2")
+    advance_to(sharing.console, sharing.press_day, "06b")
+    assert sorted(Note.objects.values_list("text", flat=True)) == ["B1", "C1"]
+    counts = {c.name: c.deleted_notes for c in Contributor.objects.all()}
+    assert counts == {"Ana": 2, "Ben": 0, "Cy": 1}
+
+
+def test_deleting_is_in_the_same_transaction_as_the_advance(sharing, monkeypatch):
+    from . import views
+
+    def fail(_press_day):
+        raise RuntimeError("deleting failed")
+
+    advance_to_end_of_round(sharing)
+    monkeypatch.setattr(views, "_delete_unshared", fail)
+    sharing.console.raise_request_exception = False
+    response = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
+    assert response.status_code == 500
+    assert PressDay.objects.get().phase == "05"
+
+
+def advance_to_end_of_round(room: Room) -> None:
+    while room.speaker():
+        room.next()
+
+
+# Replies locked
+
+
+def test_the_phone_carries_only_whether_it_is_the_owner(sharing):
+    assert sharing.ana.get("/api/phone/").json()["owner"] is True
+    assert sharing.ben.get("/api/phone/").json()["owner"] is False
+
+
+# L2, owner replying
+
+
+def test_owner_replied_is_logged_with_the_speaker(sharing, clock):
+    response = post(sharing.console, f"{base(sharing.press_day)}/owner-replied/")
+    assert response.status_code == 200
+    reply = OwnerReply.objects.get()
+    assert response.json()["owner_replies"] == [
+        {"id": reply.id, "speaker": "Ben", "at": clock.now.isoformat(), "acknowledged": False}
+    ]
+
+
+def test_owner_replied_between_turns_has_no_speaker(sharing):
+    advance_to_end_of_round(sharing)
+    response = post(sharing.console, f"{base(sharing.press_day)}/owner-replied/")
+    assert response.json()["owner_replies"][0]["speaker"] is None
+
+
+def test_owner_replied_is_refused_outside_05(room):
+    assert post(room.console, f"{base(room.press_day)}/owner-replied/").status_code == 409
+    assert not OwnerReply.objects.exists()
+
+
+def test_an_owner_reply_is_acknowledged(sharing):
+    post(sharing.console, f"{base(sharing.press_day)}/owner-replied/")
+    reply = OwnerReply.objects.get()
+    url = f"{base(sharing.press_day)}/owner-replied/{reply.id}/acknowledge/"
+    response = post(sharing.console, url)
+    assert response.json()["owner_replies"][0]["acknowledged"] is True
+    assert (
+        post(
+            sharing.console, f"{base(sharing.press_day)}/owner-replied/9999/acknowledge/"
+        ).status_code
+        == 404
+    )
+
+
+def test_another_press_days_owner_reply_is_not_found(sharing):
+    post(sharing.console, f"{base(sharing.press_day)}/owner-replied/")
+    reply = OwnerReply.objects.get()
+    elsewhere = post(
+        sharing.console, "/api/press-days/", {**sharing.press_day, "story": "x"}
+    ).json()
+    url = f"{base(elsewhere)}/owner-replied/{reply.id}/acknowledge/"
+    assert post(sharing.console, url).status_code == 404
+    assert OwnerReply.objects.get().acknowledged is False
+
+
+# L3, over time
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "minutes"),
+    [(179, None), (239.9, None), (240, 1), (299.9, 1), (300, 2), (900, 12)],
+)
+def test_over_time_counts_whole_minutes_past_the_budget(
+    console, press_day, clock, elapsed, minutes
+):
+    clock.at(elapsed)  # 02's budget is 3 minutes
+    over = console_state(console, press_day)["over_time"]
+    expected = (
+        None
+        if minutes is None
+        else {"phase": {"code": "02", "name": "Before we start"}, "minutes": minutes}
+    )
+    assert over == expected
+
+
+def test_over_time_goes_at_the_advance(console, press_day, clock):
+    clock.at(600)
+    assert console_state(console, press_day)["over_time"]["minutes"] == 7
+    post(console, f"{base(press_day)}/advance/", {"phase": "02"})
+    assert console_state(console, press_day)["over_time"] is None
+    clock.at(600 + 120)  # 03's budget is 1 minute
+    assert console_state(console, press_day)["over_time"]["minutes"] == 1
+
+
+def test_every_phase_has_its_budget(sharing, clock):
+    started = PressDay.objects.get().phase_started_at
+    assert started == clock.now
+    clock.at(16 * 60 + 1)
+    # 05 started at the clock's start too; its budget is 15 minutes.
+    assert console_state(sharing.console, sharing.press_day)["over_time"]["minutes"] == 1
+
+
+# Signed out, another facilitator, CSRF
+
+
+def new_endpoints(press_day: dict) -> list[str]:
+    return [
+        f"{base(press_day)}/owner/",
+        f"{base(press_day)}/turn/next/",
+        f"{base(press_day)}/owner-replied/",
+        f"{base(press_day)}/owner-replied/1/acknowledge/",
+    ]
+
+
+def test_the_new_console_endpoints_need_the_facilitator(sharing):
+    other = facilitator_client("subeditor")
+    for url in new_endpoints(sharing.press_day):
+        assert post(Client(), url, {"turn": 0}).status_code == 401, url
+        assert post(other, url, {"turn": 0}).status_code == 404, url
+    assert not OwnerReply.objects.exists()
+    assert sharing.speaker() == "Ben"
+
+
+def test_the_new_writes_need_a_csrf_token(sharing):
+    strict = Client(enforce_csrf_checks=True)
+    strict.login(username="editor", password=PASSWORD)
+    for url in new_endpoints(sharing.press_day):
+        assert post(strict, url, {"turn": 0}).status_code == 403, url
+    phone = Client(enforce_csrf_checks=True)
+    phone.cookies = sharing.ben.cookies
+    assert pass_turn(phone, 0).status_code == 403
+    assert mark(phone, note_id("B1"), 1).status_code == 403
+    assert phone.delete(f"/api/phone/notes/{note_id('B1')}/already-said/").status_code == 403
+    assert PressDay.objects.get().turn_number == 0
+
+
+def test_a_browser_without_a_contributor_cannot_take_a_turn(sharing):
+    assert pass_turn(Client(), 0).status_code == 404
+    assert mark(Client(), note_id("A1"), 1).status_code == 404

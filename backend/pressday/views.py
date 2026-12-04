@@ -7,7 +7,8 @@ from functools import wraps
 from pathlib import Path
 
 from django.conf import settings
-from django.db.models import Count, F
+from django.db import transaction
+from django.db.models import Count, F, QuerySet
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -16,11 +17,13 @@ from config.http import json_object
 from config.tunnel import public_url
 
 from .models import (
+    BUDGET_MINUTES,
     FIRST_PHASE,
     LAST_PHASE,
     PHASES,
     Contributor,
     Note,
+    OwnerReply,
     PressDay,
     new_join_code,
     new_rejoin_code,
@@ -33,6 +36,9 @@ MAX_STORY = 5000
 MAX_CONTRIBUTOR_NAME = 40
 MAX_NOTE = 280
 WRITING_PHASE = "04"
+SHARING_PHASE = "05"
+# The owner can be marked, or changed, until sharing starts.
+OWNER_PHASES = ("02", "03", "04")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # This browser's place in a press day, kept in its Django session.
 CONTRIBUTOR_KEY = "contributor_id"
@@ -78,6 +84,140 @@ def _seconds_left(press_day: PressDay) -> int | None:
     return max(0, math.ceil((ends - timezone.now()).total_seconds()))
 
 
+def _whole_number(value: object) -> int | None:
+    # A JSON integer only: bool is an int in Python, and 3.0 or "3" aren't integers in JSON.
+    return value if type(value) is int else None
+
+
+def _over_time(press_day: PressDay) -> dict | None:
+    """L3: the current phase's overrun in whole minutes, once it is at least one."""
+    elapsed = (timezone.now() - press_day.phase_started_at).total_seconds()
+    minutes = int((elapsed - BUDGET_MINUTES[press_day.phase] * 60) // 60)
+    return {"phase": _phase(press_day.phase), "minutes": minutes} if minutes >= 1 else None
+
+
+# The sharing round (05)
+
+
+def _available(notes: QuerySet[Note]) -> QuerySet[Note]:
+    """Notes neither shared nor marked already said: the ones still off the record."""
+    return notes.filter(shared_at__isnull=True, already_said__isnull=True)
+
+
+def _pieces(press_day: PressDay) -> QuerySet[Note]:
+    return Note.objects.filter(contributor__press_day=press_day, shared_at__isnull=False)
+
+
+def _speaker_id(press_day: PressDay) -> int | None:
+    if press_day.speaker_index is None:
+        return None
+    return press_day.turn_order[press_day.speaker_index]
+
+
+def _locked(press_day: PressDay) -> PressDay:
+    """Inside a transaction: takes the press day's write lock, then reads it afresh, so what
+    follows sees every change committed before it and none made while it runs."""
+    PressDay.objects.filter(pk=press_day.pk).update(turn_number=F("turn_number"))
+    return PressDay.objects.get(pk=press_day.pk)
+
+
+ROUND_FIELDS = [
+    "turn_order",
+    "speaker_index",
+    "pass_number",
+    "turn_number",
+    "pass_shared",
+    "turn_chosen",
+    "current_piece",
+]
+
+
+def _move_on(press_day: PressDay, start: int) -> None:
+    """Gives the turn to the first contributor from `start` in the order with a note to share,
+    skipping the rest. A pass ends at the end of the order; after one in which nobody shared,
+    the round is over and there is no speaker."""
+    order = press_day.turn_order
+    ready = set(
+        _available(
+            Note.objects.filter(contributor__in=order, contributor__removed=False)
+        ).values_list("contributor_id", flat=True)
+    )
+    index = start
+    while True:
+        if index >= len(order):
+            if not press_day.pass_shared:
+                press_day.speaker_index = None
+                break
+            press_day.pass_number += 1
+            press_day.pass_shared = False
+            index = 0
+        if order[index] in ready:
+            press_day.speaker_index = index
+            break
+        press_day.turn_number += 1  # a skip
+        index += 1
+    press_day.turn_chosen = False
+    press_day.current_piece = None
+
+
+def _start_round(press_day: PressDay) -> None:
+    """Fixes the order: everyone here now, in join order, with the owner moved last."""
+    ids = [c.id for c in _active(press_day) if c.id != press_day.owner_id]
+    press_day.turn_order = [*ids, press_day.owner_id]
+    press_day.pass_number = 1
+    press_day.pass_shared = False
+    _move_on(press_day, 0)
+    press_day.save(update_fields=ROUND_FIELDS)
+
+
+def _delete_unshared(press_day: PressDay) -> None:
+    """Deletes every note still off the record, keeping each contributor's count."""
+    unshared = _available(Note.objects.filter(contributor__press_day=press_day))
+    counts = unshared.values("contributor").annotate(n=Count("id"))
+    for row in counts:
+        Contributor.objects.filter(pk=row["contributor"]).update(deleted_notes=row["n"])
+    unshared.delete()
+
+
+def _round(press_day: PressDay, surface: str) -> dict | None:
+    """The sharing round as `surface` ("console", "screen" or "phone") may see it; None before
+    05. Shared pieces and notes marked already said are on the record, by name."""
+    if press_day.pass_number == 0:
+        return None
+    everyone = {c.id: c for c in press_day.contributors.all()}
+    speaker_id = _speaker_id(press_day)
+    pieces = _pieces(press_day).select_related("contributor").order_by("shared_at", "id")
+    pieces = pieces.prefetch_related("also_said__contributor")
+
+    def piece(p: Note) -> dict:
+        shown = {"id": p.id, "speaker": p.contributor.name, "text": p.text}
+        also = list(p.also_said.all())
+        if surface == "console":
+            shown["also_said"] = [{"name": n.contributor.name, "text": n.text} for n in also]
+        elif surface == "screen":
+            shown["also_said"] = len(also)
+        else:
+            shown["speaker_id"] = p.contributor_id
+        return shown
+
+    return {
+        "order": [
+            {"id": i, "name": everyone[i].name, "owner": i == press_day.owner_id}
+            for i in press_day.turn_order
+            if not everyone[i].removed
+        ],
+        "speaker": None
+        if speaker_id is None
+        else {"id": speaker_id, "name": everyone[speaker_id].name},
+        "pass": press_day.pass_number,
+        "turn": press_day.turn_number,
+        "chosen": press_day.turn_chosen,
+        "piece": press_day.current_piece_id,
+        "over": speaker_id is None,
+        "pieces": [piece(p) for p in pieces],
+    }
+
+
 def _prompt_at_seconds_left() -> int:
     """When Off the record's prompt about "we" appears: halfway through the writing time."""
     return settings.WRITING_SECONDS // 2
@@ -101,6 +241,17 @@ def _console_state(press_day: PressDay) -> dict:
         "here": len(active),
         "confidence_sealed": sum(c.confidence is not None for c in on_time),
         "confidence_expected": len(on_time),
+        "over_time": _over_time(press_day),
+        "round": _round(press_day, "console"),
+        "owner_replies": [
+            {
+                "id": r.id,
+                "speaker": r.speaker_name or None,
+                "at": r.at.isoformat(),
+                "acknowledged": r.acknowledged,
+            }
+            for r in press_day.owner_replies.all()
+        ],
         "contributors": [
             {
                 "id": c.id,
@@ -108,6 +259,7 @@ def _console_state(press_day: PressDay) -> dict:
                 "joined_late": c.joined_late,
                 "late_acknowledged": c.late_acknowledged,
                 "locked": c.locked,
+                "owner": c.id == press_day.owner_id,
                 "notes": c.note_count,
             }
             for c in active
@@ -130,6 +282,7 @@ def _phone_state(contributor: Contributor) -> dict:
     press_day = contributor.press_day
     return {
         "removed": False,
+        "id": contributor.id,
         "join_code": press_day.join_code,
         "name": contributor.name,
         "rejoin_code": contributor.rejoin_code,
@@ -140,7 +293,17 @@ def _phone_state(contributor: Contributor) -> dict:
         "seconds_left": _seconds_left(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "confidence_sealed": contributor.confidence is not None,
-        "notes": [{"id": n.id, "text": n.text} for n in contributor.notes.all()],
+        "owner": contributor.id == press_day.owner_id,
+        "round": _round(press_day, "phone"),
+        "notes": [
+            {
+                "id": n.id,
+                "text": n.text,
+                "shared": n.shared_at is not None,
+                "already_said": n.already_said_id,
+            }
+            for n in contributor.notes.all()
+        ],
     }
 
 
@@ -217,14 +380,98 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         return _error("this is the last phase", 409)
     if showing == WRITING_PHASE and _seconds_left(press_day):
         return _error("Writing time isn't over.", 409)
-    changes = {"phase": following}
-    if following == WRITING_PHASE:
-        changes["writing_started_at"] = timezone.now()
-    # Conditional, so two requests from the same phase move the press day on only once.
-    moved = PressDay.objects.filter(pk=press_day.pk, phase=showing).update(**changes)
-    if not moved:
-        return _error("the press day has already moved on", 409)
+    with transaction.atomic():
+        press_day = _locked(press_day)
+        if press_day.phase == showing == WRITING_PHASE and press_day.owner_id is None:
+            return _error("Mark the owner first.", 409)
+        if press_day.phase == showing == SHARING_PHASE and _speaker_id(press_day) is not None:
+            return _error("The sharing round isn't over.", 409)
+        now = timezone.now()
+        changes = {"phase": following, "phase_started_at": now}
+        if following == WRITING_PHASE:
+            changes["writing_started_at"] = now
+        # Conditional, so two requests from the same phase move the press day on only once.
+        moved = PressDay.objects.filter(pk=press_day.pk, phase=showing).update(**changes)
+        if not moved:
+            return _error("the press day has already moved on", 409)
+        press_day.refresh_from_db()
+        if following == SHARING_PHASE:
+            _start_round(press_day)
+        if showing == SHARING_PHASE:
+            _delete_unshared(press_day)
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def owner(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    contributor_id = _whole_number(data.get("contributor") if data else None)
+    if contributor_id is None:
+        return _error("contributor must be a contributor's id", 400)
+    contributor = _active(press_day).filter(pk=contributor_id).first()
+    if contributor is None:
+        return _error("not found", 404)
+    # Conditional, so the owner can't change once an advance has started the sharing round.
+    marked = PressDay.objects.filter(pk=press_day.pk, phase__in=OWNER_PHASES).update(
+        owner=contributor
+    )
+    if not marked:
+        return _error("The owner is fixed once sharing starts.", 409)
     press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+def _turn_number(request: HttpRequest) -> tuple[dict, int] | None:
+    data = json_object(request)
+    if data is None:
+        return None
+    turn = _whole_number(data.get("turn"))
+    return None if turn is None else (data, turn)
+
+
+TURN_ERROR = "turn must be the turn number"
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def turn_next(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    parsed = _turn_number(request)
+    if parsed is None:
+        return _error(TURN_ERROR, 400)
+    _, turn = parsed
+    with transaction.atomic():
+        press_day = _locked(press_day)
+        if press_day.phase != SHARING_PHASE or _speaker_id(press_day) is None:
+            return _error("Nobody has the turn.", 409)
+        if press_day.turn_number != turn:
+            return _error("The turn has moved on.", 409)
+        # Before the speaker chose, this counts as their pass.
+        press_day.turn_number += 1
+        _move_on(press_day, press_day.speaker_index + 1)
+        press_day.save(update_fields=ROUND_FIELDS)
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def owner_replied(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    if press_day.phase != SHARING_PHASE:
+        return _error("Owner replies are logged only in the sharing round.", 409)
+    speaker_id = _speaker_id(press_day)
+    speaker = "" if speaker_id is None else Contributor.objects.get(pk=speaker_id).name
+    OwnerReply.objects.create(press_day=press_day, speaker_name=speaker, at=timezone.now())
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def acknowledge_reply(_request: HttpRequest, press_day: PressDay, reply_id: int) -> JsonResponse:
+    reply = press_day.owner_replies.filter(pk=reply_id).first()
+    if reply is None:
+        return _error("not found", 404)
+    reply.acknowledged = True
+    reply.save(update_fields=["acknowledged"])
     return JsonResponse(_console_state(press_day))
 
 
@@ -241,14 +488,24 @@ def _contributor_action(change: Callable[[Contributor], JsonResponse | dict | No
         outcome = change(contributor)
         if isinstance(outcome, JsonResponse):
             return outcome
+        press_day.refresh_from_db()
         return JsonResponse({**_console_state(press_day), **(outcome or {})})
 
     return view
 
 
 def _remove(contributor: Contributor) -> None:
-    contributor.removed = True
-    contributor.save(update_fields=["removed"])
+    with transaction.atomic():
+        press_day = _locked(contributor.press_day)
+        contributor.removed = True
+        contributor.save(update_fields=["removed"])
+        if press_day.owner_id == contributor.id:
+            press_day.owner = None
+            press_day.save(update_fields=["owner"])
+        if _speaker_id(press_day) == contributor.id:
+            press_day.turn_number += 1  # their turn is skipped
+            _move_on(press_day, press_day.speaker_index + 1)
+            press_day.save(update_fields=ROUND_FIELDS)
 
 
 def _acknowledge(contributor: Contributor) -> JsonResponse | None:
@@ -338,8 +595,8 @@ def _phone_write(view: Callable) -> Callable:
 
 
 def _confidence(value: object) -> int | None:
-    # A JSON integer only: bool is an int in Python, and 3.0 or "3" aren't integers in JSON.
-    return value if type(value) is int and 1 <= value <= 5 else None
+    value = _whole_number(value)
+    return value if value is not None and 1 <= value <= 5 else None
 
 
 @require_http_methods(["POST"])
@@ -409,6 +666,83 @@ def note(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonRe
         return refused
     found.text = text
     found.save(update_fields=["text"])
+    return JsonResponse(_phone_state(contributor))
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def turn(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    parsed = _turn_number(request)
+    if parsed is None:
+        return _error(TURN_ERROR, 400)
+    data, turn_number = parsed
+    note_id, passing = data.get("note"), data.get("pass")
+    if (note_id is None) == (passing is None):
+        return _error("send either a note to share or pass", 400)
+    if note_id is not None and _whole_number(note_id) is None:
+        return _error("note must be a note's id", 400)
+    if passing is not None and passing is not True:
+        return _error("pass must be true", 400)
+    shared = None
+    if note_id is not None:
+        shared = contributor.notes.filter(pk=note_id).first()
+        if shared is None:
+            return _error("not found", 404)
+    with transaction.atomic():
+        press_day = _locked(contributor.press_day)
+        if press_day.turn_number != turn_number:
+            return _error("The turn has moved on.", 409)
+        if _speaker_id(press_day) != contributor.id or press_day.turn_chosen:
+            return _error("It isn't your turn.", 409)
+        if shared is not None:
+            if not _available(contributor.notes.filter(pk=shared.pk)).exists():
+                return _error("That note is already on the record.", 409)
+            shared.shared_at = timezone.now()
+            shared.save(update_fields=["shared_at"])
+            press_day.current_piece = shared
+            press_day.pass_shared = True
+        press_day.turn_chosen = True
+        press_day.turn_number += 1
+        press_day.save(update_fields=ROUND_FIELDS)
+    contributor.press_day = press_day
+    return JsonResponse(_phone_state(contributor))
+
+
+@require_http_methods(["POST", "DELETE"])
+@_phone_write
+def already_said(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonResponse:
+    marking = request.method == "POST"
+    piece_id = None
+    if marking:
+        data = json_object(request)
+        piece_id = _whole_number(data.get("piece") if data else None)
+        if piece_id is None:
+            return _error("piece must be a shared piece's id", 400)
+    found = contributor.notes.filter(pk=note_id).first()
+    if found is None:
+        return _error("not found", 404)
+    piece = None
+    if marking:
+        piece = _pieces(contributor.press_day).filter(pk=piece_id).first()
+        if piece is None:
+            return _error("not found", 404)
+    with transaction.atomic():
+        press_day = _locked(contributor.press_day)
+        if press_day.phase != SHARING_PHASE:
+            return _error("Already said is only for the sharing round.", 409)
+        if _speaker_id(press_day) == contributor.id:
+            return _error("It's your turn: share a note or pass.", 409)
+        found.refresh_from_db()
+        if piece is not None:
+            if piece.contributor_id == contributor.id:
+                return _error("That piece is your own.", 409)
+            if found.shared_at is not None or found.already_said_id is not None:
+                return _error("That note is already on the record.", 409)
+        elif found.already_said_id is None:
+            return _error("That note isn't marked already said.", 409)
+        found.already_said = piece
+        found.save(update_fields=["already_said"])
+    contributor.press_day = press_day
     return JsonResponse(_phone_state(contributor))
 
 
@@ -494,6 +828,7 @@ def screen(_request: HttpRequest, token: str) -> JsonResponse:
             "phase": _phase(press_day.phase),
             "seconds_left": _seconds_left(press_day),
             "here": _active(press_day).count(),
+            "round": _round(press_day, "screen"),
         }
     )
 

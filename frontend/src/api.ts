@@ -85,8 +85,68 @@ export interface ConsoleContributor {
   late_acknowledged: boolean;
   /** Too many wrong rejoin codes: nobody can take the place until the facilitator issues a new one. */
   locked: boolean;
+  /** Marked by the facilitator as the decision's owner, who goes last in the sharing round. */
+  owner: boolean;
   /** How many notes they have written off the record; never the text. */
   notes: number;
+}
+
+export interface Speaker {
+  id: number;
+  name: string;
+}
+
+export interface InOrder extends Speaker {
+  owner: boolean;
+}
+
+/** A piece shared on the record, with the notes others marked as already saying it. */
+export interface ConsolePiece {
+  id: number;
+  speaker: string;
+  text: string;
+  also_said: { name: string; text: string }[];
+}
+
+export interface ScreenPiece {
+  id: number;
+  speaker: string;
+  text: string;
+  /** How many others marked a note as already saying it. */
+  also_said: number;
+}
+
+export interface PhonePiece {
+  id: number;
+  speaker: string;
+  speaker_id: number;
+  text: string;
+}
+
+/** The sharing round (05), as one surface sees it; null before 05. */
+export interface Round<Piece> {
+  /** Fixed on entering 05, the owner last; anyone removed since is left out. */
+  order: InOrder[];
+  /** Null once a whole pass has shared nothing: the round is over. */
+  speaker: Speaker | null;
+  pass: number;
+  /** Goes up on every share, pass, Next or skip; a choice sent with an old one is refused. */
+  turn: number;
+  /** The speaker has shared or passed, and the turn waits for the facilitator's Next. */
+  chosen: boolean;
+  /** The id of the piece shared on this turn, if any. */
+  piece: number | null;
+  over: boolean;
+  pieces: Piece[];
+}
+
+/** L2: the facilitator recorded that the owner replied. */
+export interface OwnerReply {
+  id: number;
+  /** Whose turn it was; null between turns. */
+  speaker: string | null;
+  at: string;
+  acknowledged: boolean;
 }
 
 export interface ConsoleState extends PressDaySummary {
@@ -103,6 +163,10 @@ export interface ConsoleState extends PressDaySummary {
   here: number;
   confidence_sealed: number;
   confidence_expected: number;
+  /** L3: the current phase is this many whole minutes past its budget; null within it. */
+  over_time: { phase: Phase; minutes: number } | null;
+  round: Round<ConsolePiece> | null;
+  owner_replies: OwnerReply[];
   contributors: ConsoleContributor[];
 }
 
@@ -115,11 +179,17 @@ export interface NewPressDay {
 export interface Note {
   id: number;
   text: string;
+  /** Shared on this contributor's turn: on the record. */
+  shared: boolean;
+  /** The piece this note was marked as already saying, if any: on the record too. */
+  already_said: number | null;
 }
 
 export interface JoinedPhoneState {
   removed: false;
   moved?: undefined;
+  /** This contributor's id, as the round's order and speaker give it. */
+  id: number;
   join_code: string;
   name: string;
   rejoin_code: string;
@@ -131,6 +201,8 @@ export interface JoinedPhoneState {
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
   confidence_sealed: boolean;
+  owner: boolean;
+  round: Round<PhonePiece> | null;
   /** This contributor's own notes, oldest first. */
   notes: Note[];
 }
@@ -154,6 +226,7 @@ export interface ScreenState {
   phase: Phase;
   seconds_left: number | null;
   here: number;
+  round: Round<ScreenPiece> | null;
 }
 
 export async function listPressDays(): Promise<PressDaySummary[]> {
@@ -171,6 +244,23 @@ export function consoleState(id: number): Promise<ConsoleState> {
 /** Move on from the phase the console is showing; refused if the press day has moved on. */
 export function advance(id: number, showing: string): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/advance/`, { phase: showing });
+}
+
+export function markOwner(id: number, contributorId: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/owner/`, { contributor: contributorId });
+}
+
+/** Move to the next speaker; before the speaker chose, it counts as their pass. */
+export function nextSpeaker(id: number, turn: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/turn/next/`, { turn });
+}
+
+export function ownerReplied(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/owner-replied/`);
+}
+
+export function acknowledgeOwnerReply(id: number, replyId: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/owner-replied/${replyId}/acknowledge/`);
 }
 
 export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {
@@ -213,4 +303,20 @@ export function editNote(id: number, text: string): Promise<PhoneState> {
 
 export function deleteNote(id: number): Promise<PhoneState> {
   return send<PhoneState>("DELETE", `/api/phone/notes/${id}/`);
+}
+
+export function shareNote(turn: number, note: number): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/turn/", { turn, note });
+}
+
+export function passTurn(turn: number): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/turn/", { turn, pass: true });
+}
+
+export function markAlreadySaid(note: number, piece: number): Promise<PhoneState> {
+  return post<PhoneState>(`/api/phone/notes/${note}/already-said/`, { piece });
+}
+
+export function undoAlreadySaid(note: number): Promise<PhoneState> {
+  return send<PhoneState>("DELETE", `/api/phone/notes/${note}/already-said/`);
 }

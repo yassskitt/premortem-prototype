@@ -4,14 +4,19 @@ import {
   ApiError,
   type JoinedPhoneState,
   type Note,
+  type PhonePiece,
   type PhoneState,
   addNote,
   deleteNote,
   editNote,
   join,
+  markAlreadySaid,
+  passTurn,
   phoneState,
   primeCsrf,
   sealConfidence,
+  shareNote,
+  undoAlreadySaid,
 } from "./api";
 import { WRITING_PROMPT, failureHeadline, formatCountdown } from "./headline";
 import { Masthead } from "./Masthead";
@@ -213,7 +218,148 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
           Add note
         </button>
       </form>
-      <p className="paper off-the-record">Unshared notes are deleted after the sharing round. Only the count is kept.</p>
+      <DeletedAfterSharing />
+    </>
+  );
+}
+
+function DeletedAfterSharing() {
+  return (
+    <p className="paper off-the-record">Unshared notes are deleted after the sharing round. Only the count is kept.</p>
+  );
+}
+
+function AlreadySaidPicker({ note, number, pieces, act }: { note: Note; number: number; pieces: PhonePiece[]; act: Act }) {
+  const [piece, setPiece] = useState("");
+  return (
+    <li>
+      <form
+        className="note-edit"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (piece) void act(() => markAlreadySaid(note.id, Number(piece)));
+        }}
+      >
+        <label htmlFor={`already-said-${note.id}`}>
+          <span className="note-number">{number}.</span> {note.text}
+        </label>
+        <select id={`already-said-${note.id}`} value={piece} onChange={(e) => setPiece(e.target.value)}>
+          <option value="">Said in which piece?</option>
+          {pieces.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.speaker}: {p.text}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="pill pill-secondary"
+          aria-label={`Mark note ${number} already said`}
+          disabled={!piece}
+        >
+          Already said
+        </button>
+      </form>
+    </li>
+  );
+}
+
+function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
+  const round = state.round;
+  if (!round) return null;
+  // Numbered as in 04, so a note keeps the number it was written with.
+  const numbered = state.notes.map((note, i) => ({ note, number: i + 1 }));
+  const available = numbered.filter(({ note }) => !note.shared && note.already_said === null);
+  const marked = numbered.filter(({ note }) => note.already_said !== null);
+  const pieceOf = (id: number | null) => round.pieces.find((p) => p.id === id);
+  const othersPieces = round.pieces.filter((p) => p.speaker_id !== state.id);
+  const myTurn = round.speaker?.id === state.id;
+
+  if (myTurn && !round.chosen) {
+    return (
+      <>
+        <h1 className="screen-title">Your turn: pick one note to share</h1>
+        <ol className="rows notes" aria-label="Your notes">
+          {available.map(({ note, number }) => (
+            <li key={note.id}>
+              <span>
+                <span className="note-number">{number}.</span> {note.text}
+              </span>
+              <button
+                type="button"
+                className="pill pill-primary"
+                aria-label={`Share note ${number}`}
+                onClick={() => void act(() => shareNote(round.turn, note.id))}
+              >
+                Share
+              </button>
+            </li>
+          ))}
+        </ol>
+        <button type="button" className="pill pill-secondary" onClick={() => void act(() => passTurn(round.turn))}>
+          Pass
+        </button>
+        <DeletedAfterSharing />
+      </>
+    );
+  }
+
+  const shared = pieceOf(round.piece);
+  return (
+    <>
+      {myTurn ? (
+        <h1 className="screen-title">{shared ? "You shared" : "You passed"}</h1>
+      ) : round.speaker ? (
+        <h1 className="screen-title">Now: {round.speaker.name}</h1>
+      ) : (
+        <h1 className="screen-title">Everyone has passed</h1>
+      )}
+      {shared && <p className="piece">{shared.text}</p>}
+      <ol className="order" aria-label="Turn order">
+        {round.order.map((p) => (
+          <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
+            {p.id === state.id ? "You" : p.name}
+            {p.owner && " · Owner"}
+          </li>
+        ))}
+      </ol>
+      {state.owner && <p className="hint">You go last</p>}
+      {!myTurn && available.length > 0 && othersPieces.length > 0 && (
+        <>
+          <p className="kicker">Already said by someone else?</p>
+          <ol className="rows notes" aria-label="Mark already said">
+            {available.map(({ note, number }) => (
+              <AlreadySaidPicker key={note.id} note={note} number={number} pieces={othersPieces} act={act} />
+            ))}
+          </ol>
+        </>
+      )}
+      {marked.length > 0 && (
+        <>
+          <p className="kicker">Already said</p>
+          <ol className="rows notes" aria-label="Already said">
+            {marked.map(({ note, number }) => (
+              <li key={note.id}>
+                <span>
+                  <span className="note-number">{number}.</span> {note.text}
+                  <span className="hint"> · in {pieceOf(note.already_said)?.speaker}'s piece</span>
+                </span>
+                {!myTurn && (
+                  <button
+                    type="button"
+                    className="pill pill-secondary"
+                    aria-label={`Undo already said, note ${number}`}
+                    onClick={() => void act(() => undoAlreadySaid(note.id))}
+                  >
+                    Undo
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      <DeletedAfterSharing />
     </>
   );
 }
@@ -312,6 +458,20 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         {lostConnection}
         {alert}
         <OffTheRecord state={state} act={act} />
+        <p className="signed-in">Joined as {state.name}</p>
+        {footer}
+      </>
+    );
+  }
+  if (state.phase.code === "05") {
+    return (
+      <>
+        {lostConnection}
+        <p className="kicker">
+          Phase {state.phase.code} · {state.phase.name}
+        </p>
+        {alert}
+        <OnTheRecord state={state} act={act} />
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
       </>

@@ -1,14 +1,20 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
+  type ConsolePiece,
   type ConsoleState,
   type PressDaySummary,
+  type Round,
   acknowledgeLateJoin,
+  acknowledgeOwnerReply,
   advance,
   consoleState,
   createPressDay,
   issueRejoinCode,
   listPressDays,
+  markOwner,
+  nextSpeaker,
+  ownerReplied,
   removeContributor,
 } from "./api";
 import {
@@ -138,6 +144,79 @@ function PublicAddress({ state }: { state: ConsoleState }) {
   );
 }
 
+/** The owner can be marked until sharing starts. */
+const OWNER_PHASES = ["02", "03", "04"];
+
+function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
+  return (
+    <ol className="rows pieces" aria-label="On the record">
+      {pieces.map((p) => (
+        <li key={p.id}>
+          <div>
+            <p className="piece">
+              <strong>{p.speaker}</strong>: {p.text}
+            </p>
+            {p.also_said.length > 0 && (
+              <ul className="also-said" aria-label={`Already said by others: ${p.text}`}>
+                {p.also_said.map((a, i) => (
+                  <li key={i}>
+                    {a.name}: {a.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+interface SharingProps {
+  round: Round<ConsolePiece>;
+  onNext: () => void;
+  onOwnerReplied: () => void;
+}
+
+function Sharing({ round, onNext, onOwnerReplied }: SharingProps) {
+  const piece = round.pieces.find((p) => p.id === round.piece);
+  return (
+    <>
+      <p className="kicker">Turn order · pass {round.pass}</p>
+      <ol className="order" aria-label="Turn order">
+        {round.order.map((p) => (
+          <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
+            {p.name}
+            {p.owner && " · Owner"}
+          </li>
+        ))}
+      </ol>
+      {round.speaker ? (
+        <div className="paper">
+          <p className="label">Speaking: {round.speaker.name}</p>
+          {piece && <p className="piece">{piece.text}</p>}
+          {round.chosen && !piece && <p className="hint">{round.speaker.name} passed</p>}
+          {!round.chosen && <p className="hint">Choosing a note…</p>}
+          <button type="button" className="pill pill-primary" onClick={onNext}>
+            Next speaker
+          </button>
+        </div>
+      ) : (
+        <p role="status">Everyone has passed</p>
+      )}
+      <button type="button" className="pill pill-secondary" onClick={onOwnerReplied}>
+        Owner replied
+      </button>
+      <p className="kicker">On the record</p>
+      {round.pieces.length === 0 ? <p className="hint">Nothing shared yet.</p> : <Pieces pieces={round.pieces} />}
+    </>
+  );
+}
+
 export function PressDayConsole({ id }: { id: number }) {
   const load = useCallback(() => consoleState(id), [id]);
   const { data: state, error: loadError, replace } = usePoll(load);
@@ -179,6 +258,16 @@ export function PressDayConsole({ id }: { id: number }) {
   const writing = state.phase.code === "04";
   const secondsLeft = state.seconds_left ?? 0;
   const writingOpen = writing && secondsLeft > 0;
+  const ownerPhase = OWNER_PHASES.includes(state.phase.code);
+  const ownerNeeded = ownerPhase && !state.contributors.some((c) => c.owner);
+  const round = state.phase.code === "05" ? state.round : null;
+  const roundOn = round !== null && !round.over;
+  const noChecks =
+    late.length === 0 &&
+    locked.length === 0 &&
+    !ownerNeeded &&
+    state.owner_replies.length === 0 &&
+    !state.over_time;
 
   return (
     <>
@@ -226,17 +315,26 @@ export function PressDayConsole({ id }: { id: number }) {
               </ul>
             </>
           )}
+          {round && (
+            <Sharing
+              round={round}
+              onNext={() => act(() => nextSpeaker(id, round.turn))}
+              onOwnerReplied={() => act(() => ownerReplied(id))}
+            />
+          )}
           {following && (
             <button
               type="button"
-              className="pill pill-primary"
-              disabled={writingOpen}
+              className={roundOn ? "pill pill-secondary" : "pill pill-primary"}
+              disabled={writingOpen || (writing && ownerNeeded) || roundOn}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
               Advance to {following.code} {following.name}
             </button>
           )}
           {writingOpen && <p className="hint">Writing time isn't over</p>}
+          {writing && ownerNeeded && <p className="hint">Mark the owner first</p>}
+          {roundOn && <p className="hint">The sharing round isn't over</p>}
         </section>
         <aside>
           <p className="count">{state.here} here</p>
@@ -252,8 +350,44 @@ export function PressDayConsole({ id }: { id: number }) {
             </p>
           )}
           <p className="kicker">Live checks</p>
-          {late.length === 0 && locked.length === 0 && <p className="hint">None.</p>}
+          {noChecks && <p className="hint">None.</p>}
           <ul className="rows">
+            {ownerNeeded && (
+              <li>
+                <span>
+                  <span className="chip chip-needed">Needed</span> Mark the owner
+                </span>
+              </li>
+            )}
+            {state.over_time && (
+              <li>
+                <span>
+                  <span className="chip chip-note">Note</span> L3 · Over time: {state.over_time.phase.name} +
+                  {state.over_time.minutes} min
+                </span>
+              </li>
+            )}
+            {state.owner_replies.map((r) => (
+              <li key={`reply-${r.id}`}>
+                <span>
+                  <span className={r.acknowledged ? "chip chip-ackd" : "chip chip-note"}>
+                    {r.acknowledged ? "Ack'd" : "Note"}
+                  </span>{" "}
+                  L2 · {r.speaker ? `Owner replied during ${r.speaker}'s turn` : "Owner replied between turns"} ·{" "}
+                  {clockTime(r.at)}
+                </span>
+                {!r.acknowledged && (
+                  <button
+                    type="button"
+                    className="pill pill-secondary"
+                    aria-label={`Acknowledge owner reply at ${clockTime(r.at)}`}
+                    onClick={() => act(() => acknowledgeOwnerReply(id, r.id))}
+                  >
+                    Acknowledge
+                  </button>
+                )}
+              </li>
+            ))}
             {locked.map((c) => (
               <li key={`locked-${c.id}`}>
                 <span>
@@ -285,8 +419,21 @@ export function PressDayConsole({ id }: { id: number }) {
           <ul className="rows">
             {state.contributors.map((c) => (
               <li key={c.id}>
-                <span>{c.name}</span>
+                <span>
+                  {c.name}
+                  {c.owner && <span className="hint"> · Owner</span>}
+                </span>
                 <span className="actions">
+                  {ownerPhase && !c.owner && (
+                    <button
+                      type="button"
+                      className="pill pill-secondary"
+                      aria-label={`Mark ${c.name} as the owner`}
+                      onClick={() => act(() => markOwner(id, c.id))}
+                    >
+                      Mark owner
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="pill pill-secondary"

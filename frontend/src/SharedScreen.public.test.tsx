@@ -13,6 +13,7 @@ const ROOM: ScreenState = {
   phase: phase("02"),
   seconds_left: null,
   here: 3,
+  round: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());

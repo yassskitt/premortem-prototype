@@ -7,6 +7,7 @@ import { phase, stubApi, useFakePolling, visit, wait } from "./testApi";
 
 const JOINED: JoinedPhoneState = {
   removed: false,
+  id: 1,
   join_code: "ABC234",
   name: "Ana",
   rejoin_code: "K7M4QZ",
@@ -17,6 +18,8 @@ const JOINED: JoinedPhoneState = {
   seconds_left: null,
   prompt_at_seconds_left: 150,
   confidence_sealed: false,
+  owner: false,
+  round: null,
   notes: [],
 };
 
@@ -75,12 +78,12 @@ test("a refused join shows why and keeps the form", async () => {
 });
 
 test("a phone that has joined comes back to its place, with no join form", async () => {
-  phoneApi({ ...JOINED, phase: phase("05") });
+  phoneApi({ ...JOINED, phase: phase("06b") });
   visit("/join/?code=abc234");
   render(<Phone />);
 
-  expect(await screen.findByRole("heading", { name: "On the record" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 05")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
+  expect(screen.getByText("Phase 06b")).toBeInTheDocument();
   expect(screen.getByText("Joined as Ana")).toBeInTheDocument();
   expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
 });
@@ -143,10 +146,10 @@ test("the phone follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
 
-  server.state = { ...JOINED, phase: phase("05") };
+  server.state = { ...JOINED, phase: phase("06b") };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "On the record" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
 });
 
 test("the phone learns it was removed within a second", async () => {
@@ -168,9 +171,9 @@ test("the phone shows its rejoin code in every phase", async () => {
   await wait(0);
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
 
-  server.state = { ...JOINED, phase: phase("05") };
+  server.state = { ...JOINED, phase: phase("06b") };
   await wait(1000);
-  expect(screen.getByRole("heading", { name: "On the record" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Putting it together" })).toBeInTheDocument();
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
 });
 
@@ -307,8 +310,8 @@ const WRITING: JoinedPhoneState = {
   phase: phase("04"),
   seconds_left: 300,
   notes: [
-    { id: 1, text: "No budget" },
-    { id: 2, text: "We hired late" },
+    { id: 1, text: "No budget", shared: false, already_said: null },
+    { id: 2, text: "We hired late", shared: false, already_said: null },
   ],
 };
 
@@ -321,7 +324,7 @@ function writingApi(state: JoinedPhoneState = WRITING) {
     "GET /api/phone/": () => Response.json(server.state),
     "POST /api/phone/notes/": (body) => {
       if (server.closed) return refused();
-      const note = { id: 99, text: (body as { text: string }).text };
+      const note = { id: 99, text: (body as { text: string }).text, shared: false, already_said: null };
       server.state = { ...server.state, notes: [...server.state.notes, note] };
       return Response.json(server.state, { status: 201 });
     },
