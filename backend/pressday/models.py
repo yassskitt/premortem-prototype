@@ -21,6 +21,10 @@ LAST_PHASE = "10"
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 JOIN_CODE_LENGTH = 6
 
+# Off the record: how long the room writes, and when the prompt about "we" appears.
+WRITING_SECONDS = 300
+PROMPT_AT_SECONDS_LEFT = 150
+
 
 def next_phase(phase: str) -> str | None:
     order = list(PHASES)
@@ -49,6 +53,7 @@ class PressDay(models.Model):
     join_code = models.CharField(max_length=JOIN_CODE_LENGTH, unique=True)
     screen_token = models.CharField(max_length=64, unique=True)
     phase = models.CharField(max_length=3, default=FIRST_PHASE)
+    writing_started_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -64,6 +69,8 @@ class Contributor(models.Model):
     joined_phase = models.CharField(max_length=3)
     removed = models.BooleanField(default=False)
     late_acknowledged = models.BooleanField(default=False)
+    # Private: only this contributor's own phone learns even whether it is set.
+    confidence = models.PositiveSmallIntegerField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -75,3 +82,17 @@ class Contributor(models.Model):
     @property
     def joined_late(self) -> bool:
         return self.joined_phase != FIRST_PHASE
+
+
+class Note(models.Model):
+    """A reason written off the record; only its author sees the text."""
+
+    contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="notes")
+    text = models.CharField(max_length=280)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return f"note {self.pk}"

@@ -1,19 +1,25 @@
+import math
 import re
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 from pathlib import Path
 
 from django.conf import settings
+from django.db.models import Count
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from config.http import json_object
 
 from .models import (
+    FIRST_PHASE,
     LAST_PHASE,
     PHASES,
+    WRITING_SECONDS,
     Contributor,
+    Note,
     PressDay,
     new_join_code,
     new_screen_token,
@@ -23,6 +29,8 @@ from .models import (
 MAX_DECISION_NAME = 120
 MAX_STORY = 5000
 MAX_CONTRIBUTOR_NAME = 40
+MAX_NOTE = 280
+WRITING_PHASE = "04"
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # This browser's place in a press day, kept in its Django session.
 CONTRIBUTOR_KEY = "contributor_id"
@@ -58,7 +66,17 @@ def _active(press_day: PressDay):
     return press_day.contributors.filter(removed=False)
 
 
+def _seconds_left(press_day: PressDay) -> int | None:
+    """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
+    if press_day.phase != WRITING_PHASE:
+        return None
+    ends = press_day.writing_started_at + timedelta(seconds=WRITING_SECONDS)
+    return max(0, math.ceil((ends - timezone.now()).total_seconds()))
+
+
 def _console_state(press_day: PressDay) -> dict:
+    active = _active(press_day).annotate(note_count=Count("notes"))
+    on_time = [c for c in active if c.joined_phase == FIRST_PHASE]
     return {
         "id": press_day.id,
         "decision_name": press_day.decision_name,
@@ -68,15 +86,19 @@ def _console_state(press_day: PressDay) -> dict:
         "screen_url": f"/screen/{press_day.screen_token}/",
         "phase": _phase(press_day.phase),
         "phases": [_phase(code) for code in PHASES],
-        "here": _active(press_day).count(),
+        "seconds_left": _seconds_left(press_day),
+        "here": len(active),
+        "confidence_sealed": sum(c.confidence is not None for c in on_time),
+        "confidence_expected": len(on_time),
         "contributors": [
             {
                 "id": c.id,
                 "name": c.name,
                 "joined_late": c.joined_late,
                 "late_acknowledged": c.late_acknowledged,
+                "notes": c.note_count,
             }
-            for c in _active(press_day)
+            for c in active
         ],
     }
 
@@ -99,8 +121,12 @@ def _phone_state(contributor: Contributor) -> dict:
         "join_code": press_day.join_code,
         "name": contributor.name,
         "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
         "story": press_day.story,
         "phase": _phase(press_day.phase),
+        "seconds_left": _seconds_left(press_day),
+        "confidence_sealed": contributor.confidence is not None,
+        "notes": [{"id": n.id, "text": n.text} for n in contributor.notes.all()],
     }
 
 
@@ -175,8 +201,13 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     following = next_phase(showing)
     if following is None:
         return _error("this is the last phase", 409)
+    if showing == WRITING_PHASE and _seconds_left(press_day):
+        return _error("Writing time isn't over.", 409)
+    changes = {"phase": following}
+    if following == WRITING_PHASE:
+        changes["writing_started_at"] = timezone.now()
     # Conditional, so two requests from the same phase move the press day on only once.
-    moved = PressDay.objects.filter(pk=press_day.pk, phase=showing).update(phase=following)
+    moved = PressDay.objects.filter(pk=press_day.pk, phase=showing).update(**changes)
     if not moved:
         return _error("the press day has already moved on", 409)
     press_day.refresh_from_db()
@@ -220,6 +251,94 @@ def _this_browsers_contributor(request: HttpRequest) -> Contributor | None:
     if contributor_id is None:
         return None
     return Contributor.objects.select_related("press_day").filter(pk=contributor_id).first()
+
+
+def _phone_write(view: Callable) -> Callable:
+    """Passes this browser's contributor; a browser without an active one is not found."""
+
+    @wraps(view)
+    def wrapper(request: HttpRequest, *args, **kwargs) -> JsonResponse:
+        contributor = _this_browsers_contributor(request)
+        if contributor is None or contributor.removed:
+            return _error("not joined", 404)
+        return view(request, contributor, *args, **kwargs)
+
+    return wrapper
+
+
+def _confidence(value: object) -> int | None:
+    # A JSON integer only: bool is an int in Python, and 3.0 or "3" aren't integers in JSON.
+    return value if type(value) is int and 1 <= value <= 5 else None
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def confidence(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    data = json_object(request)
+    value = _confidence(data.get("confidence") if data else None)
+    if value is None:
+        return _error("confidence must be a whole number from 1 to 5", 400)
+    if contributor.press_day.phase != FIRST_PHASE:
+        return _error("Confidence is asked only before the press day starts.", 409)
+    # Conditional, so of two answers at once only the first is kept.
+    sealed = Contributor.objects.filter(
+        pk=contributor.pk, confidence__isnull=True, press_day__phase=FIRST_PHASE
+    ).update(confidence=value)
+    if not sealed:
+        return _error("Your confidence is already sealed.", 409)
+    contributor.refresh_from_db()
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
+def _note_text(request: HttpRequest) -> str | None:
+    data = json_object(request)
+    return _text(data.get("text"), MAX_NOTE) if data else None
+
+
+def _writing_closed(contributor: Contributor) -> JsonResponse | None:
+    if not _seconds_left(contributor.press_day):
+        return _error("Writing time is over", 409)
+    return None
+
+
+NOTE_LENGTH_ERROR = "a note must be 1-280 characters"
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def notes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    text = _note_text(request)
+    if text is None:
+        return _error(NOTE_LENGTH_ERROR, 400)
+    refused = _writing_closed(contributor)
+    if refused is not None:
+        return refused
+    Note.objects.create(contributor=contributor, text=text)
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
+@require_http_methods(["PATCH", "DELETE"])
+@_phone_write
+def note(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonResponse:
+    found = contributor.notes.filter(pk=note_id).first()
+    if found is None:
+        return _error("not found", 404)
+    if request.method == "DELETE":
+        refused = _writing_closed(contributor)
+        if refused is not None:
+            return refused
+        found.delete()
+        return JsonResponse(_phone_state(contributor))
+
+    text = _note_text(request)
+    if text is None:
+        return _error(NOTE_LENGTH_ERROR, 400)
+    refused = _writing_closed(contributor)
+    if refused is not None:
+        return refused
+    found.text = text
+    found.save(update_fields=["text"])
+    return JsonResponse(_phone_state(contributor))
 
 
 @require_http_methods(["POST"])
@@ -281,6 +400,7 @@ def screen(_request: HttpRequest, token: str) -> JsonResponse:
             "story": press_day.story,
             "join_code": press_day.join_code,
             "phase": _phase(press_day.phase),
+            "seconds_left": _seconds_left(press_day),
             "here": _active(press_day).count(),
         }
     )

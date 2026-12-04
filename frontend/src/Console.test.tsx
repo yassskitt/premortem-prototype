@@ -5,8 +5,8 @@ import type { ConsoleState } from "./api";
 import { PressDayConsole } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false };
-const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false };
+const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, notes: 0 };
+const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, notes: 0 };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -36,6 +36,7 @@ function consoleApi(initial: Partial<ConsoleState> = {}) {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 test("phase 02 shows the track, the code, the screen link, the room and one accent action", async () => {
@@ -149,4 +150,73 @@ test("the console shows a new joiner within a second", async () => {
 
   expect(screen.getByText("1 here")).toBeInTheDocument();
   expect(screen.getByText("Ana")).toBeInTheDocument();
+});
+
+// Confidence, the headline and off the record
+
+test("in 02 the console counts sealed confidence answers, never the numbers", async () => {
+  consoleApi({ here: 2, contributors: [ANA, BEN], confidence_sealed: 1, confidence_expected: 2 });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByText("Confidence sealed: 1 of 2")).toBeInTheDocument();
+});
+
+test("in 03 the console has the read-aloud script: the fixed line, then the headline", async () => {
+  consoleApi({ phase: phase("03") });
+  render(<PressDayConsole id={7} />);
+
+  const script = await screen.findByLabelText("Read aloud");
+  expect(script).toHaveClass("paper");
+  const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
+  expect(lines).toEqual(["It's April. It failed. Each of you may hold a piece of why.", "Launch in April fails"]);
+});
+
+test("the script's month is the edition date's, even on the 1st west of UTC", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  consoleApi({ phase: phase("03"), edition_date: "2027-05-01" });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByText("It's May. It failed. Each of you may hold a piece of why.")).toBeInTheDocument();
+});
+
+test("in 04 the console shows the time, notes per person and, from half-way, the prompt cue", async () => {
+  useFakePolling();
+  const { server } = consoleApi({
+    phase: phase("04"),
+    seconds_left: 151,
+    here: 2,
+    contributors: [
+      { ...ANA, notes: 3 },
+      { ...BEN, notes: 0 },
+    ],
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(screen.getByLabelText("Time left")).toHaveTextContent("2:31");
+  const counts = within(screen.getByRole("list", { name: "Notes written" })).getAllByRole("listitem");
+  expect(counts.map((li) => li.textContent)).toEqual(["Ana3", "Ben0"]);
+  expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
+
+  server.state = { ...server.state, seconds_left: 150 };
+  await wait(1000);
+
+  expect(screen.getByText("Read the prompt aloud")).toBeInTheDocument();
+  expect(screen.getByText("Now: what did we do, or not do, that let it fail?")).toBeInTheDocument();
+});
+
+test("advance stays disabled in 04 until writing time is over", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ phase: phase("04"), seconds_left: 1 });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(screen.getByRole("button", { name: "Advance to 05 On the record" })).toBeDisabled();
+  expect(screen.getByText("Writing time isn't over")).toBeInTheDocument();
+
+  server.state = { ...server.state, seconds_left: 0 };
+  await wait(1000);
+
+  expect(screen.getByRole("button", { name: "Advance to 05 On the record" })).toBeEnabled();
+  expect(screen.queryByText("Writing time isn't over")).not.toBeInTheDocument();
 });

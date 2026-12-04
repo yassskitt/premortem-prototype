@@ -68,7 +68,10 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     screen_url: "/screen/tok/",
     phase: phase("02"),
     phases: PHASES,
+    seconds_left: null,
     here: 0,
+    confidence_sealed: 0,
+    confidence_expected: 0,
     contributors: [],
     ...changes,
   };
