@@ -505,6 +505,11 @@ def test_the_right_code_moves_the_place_to_this_browser(console, press_day, ana)
     assert rejoin(old_phone, press_day, "Ana", code).status_code == 400
     assert new_phone.get("/api/phone/").json()["rejoin_code"] == body["rejoin_code"]
 
+    # Like any other browser, it can take the place back with the current code.
+    back = rejoin(old_phone, press_day, "Ana", body["rejoin_code"])
+    assert back.status_code == 200
+    assert new_phone.get("/api/phone/").json() == {"moved": True}
+
 
 def test_a_rejoin_code_works_once(press_day, ana):
     _, code = ana
@@ -633,3 +638,11 @@ def test_a_rejoin_code_with_other_characters_is_just_wrong(press_day, ana):
     response = rejoin(Client(), press_day, "Ana", "ÄBC234")
     assert response.status_code == 400
     assert Contributor.objects.get().wrong_rejoin_codes == 1
+
+
+def test_a_new_rejoin_code_cuts_off_a_session_from_before_rejoin_codes(console, press_day, ana):
+    phone, _ = ana
+    Contributor.objects.update(code_from_migration=True)
+    forget_the_rejoin_code(phone)
+    issue_rejoin_code(console, press_day, Contributor.objects.get().id)
+    assert phone.get("/api/phone/").json() == {"moved": True}

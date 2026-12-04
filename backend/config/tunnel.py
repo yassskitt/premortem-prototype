@@ -1,8 +1,9 @@
 """The Cloudflare quick tunnel: what it may reach, and the public address it gives the app.
 
-Through the tunnel only the contributors' and the shared screen's surfaces answer. The console,
-sign-in and every facilitator endpoint stay on the laptop, so nobody on the internet can try the
-facilitator's password.
+Through the tunnel, the console, sign-in, sign-out and every /api/press-days/ endpoint answer 404,
+so nobody on the internet can try the facilitator's password. Every other path answers, so a new
+facilitator endpoint outside /api/press-days/ must be added to LAPTOP_ONLY_PATHS or
+LAPTOP_ONLY_PREFIXES.
 """
 
 import json

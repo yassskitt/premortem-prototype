@@ -15,7 +15,7 @@
 # Staging listens on 127.0.0.1:8081 and production on 127.0.0.1:8080. A smoke test that fails
 # puts the environment back on the image it ran before. Spec: docs/specs/deploy-pipeline.md.
 # The tunnel runs cloudflared in a container sharing the app container's network, so nothing is
-# installed on the host and the app stays published only on 127.0.0.1. Spec: docs/specs/slice-2-tunnel.md.
+# installed on the host and the app stays published only on 127.0.0.1.
 #
 # Environment (used by scripts/verify-deploy.sh to run beside the real environments):
 #   DEPLOY_PREFIX    name prefix for images, containers, volumes and secrets (agent-ready)

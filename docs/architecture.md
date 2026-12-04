@@ -25,7 +25,7 @@ All deployment values come from environment variables (`.env.example` lists them
 
 `make tunnel ENV=…` runs `cloudflared` in a container sharing the app container's network and gives the app a random `https://…trycloudflare.com` address. Cloudflare ends HTTPS and sets `X-Forwarded-Proto`, which Django trusts (`SECURE_PROXY_SSL_HEADER`) because the app is published only on the laptop's `127.0.0.1`; that is what lets the phone's `https://` origin pass the CSRF check. The app reads the current address from cloudflared's metrics endpoint (`DJANGO_TUNNEL_METRICS_URL`) for the console.
 
-**The laptop-only rule:** on a `trycloudflare.com` host, `config.tunnel.LaptopOnlyMiddleware` answers `404` for the console (`/`, `/press-days/…`), sign-in, sign-out and every `/api/press-days/…` endpoint, before WhiteNoise and the CSRF check. Only the phone, the shared screen, `/api/csrf/`, `/api/auth/me/` and `/healthz` answer through the tunnel, so the facilitator works on `http://localhost`.
+**The laptop-only rule:** on a `trycloudflare.com` host, `config.tunnel.LaptopOnlyMiddleware` answers `404` for the console (`/`, `/press-days/…`), sign-in, sign-out and every `/api/press-days/…` endpoint, before WhiteNoise and the CSRF check. Every other path answers through the tunnel, including the phone, the shared screen, `/api/csrf/`, `/api/auth/me/`, `/healthz` and the frontend's assets, so the facilitator works on `http://localhost`. The list names what is blocked, not what is allowed: a new facilitator endpoint outside `/api/press-days/` must be added to `LAPTOP_ONLY_PATHS` or `LAPTOP_ONLY_PREFIXES`.
 
 ## Deployment
 
