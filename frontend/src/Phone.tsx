@@ -106,7 +106,8 @@ interface NoteRowProps {
 function NoteRow({ note, number, open, act }: NoteRowProps) {
   const [draft, setDraft] = useState<string>();
 
-  if (draft !== undefined && open) {
+  // An edit under way stays on screen when writing closes, so a refused edit keeps its text.
+  if (draft !== undefined) {
     return (
       <li>
         <form
@@ -119,7 +120,7 @@ function NoteRow({ note, number, open, act }: NoteRowProps) {
           <label htmlFor={`note-${note.id}`}>Note {number}</label>
           <textarea id={`note-${note.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} />
           <div className="actions">
-            <button type="submit" className="pill pill-secondary">
+            <button type="submit" className="pill pill-secondary" disabled={!open}>
               Save
             </button>
             <button type="button" className="pill pill-secondary" onClick={() => setDraft(undefined)}>

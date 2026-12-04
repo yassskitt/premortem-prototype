@@ -782,6 +782,16 @@ def keys(value: object) -> set[str]:
     return set()
 
 
+# Every field a state endpoint may carry in 02-04. A new one has to be added here on purpose,
+# so a confidence number can't leak under another name.
+STATE_FIELDS = {
+    "press_days", "id", "decision_name", "edition_date", "story", "join_code", "screen_url",
+    "phase", "phases", "code", "name", "seconds_left", "here", "confidence_sealed",
+    "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
+    "removed", "text",
+}  # fmt: skip
+
+
 def test_no_state_endpoint_shows_another_persons_confidence_or_notes(console, press_day, clock):
     ana, ben = Client(), Client()
     join(ana, press_day["join_code"], "Ana")
@@ -805,11 +815,15 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_notes(console, pr
             add(ben, "BEN-PRIVATE-REASON")
         for where, state in state_endpoints().items():
             # Nobody's number is carried, not even to its own phone, which shows only "Sealed".
-            assert "confidence" not in keys(state), (phase, where)
+            assert keys(state) <= STATE_FIELDS, (phase, where, keys(state) - STATE_FIELDS)
             text = json.dumps(state)
             if where != "ana's phone":
                 assert "ANA-PRIVATE-REASON" not in text, (phase, where)
             if where != "ben's phone":
                 assert "BEN-PRIVATE-REASON" not in text, (phase, where)
-        assert state_endpoints()["ana's phone"]["confidence_sealed"] is True
+        endpoints = state_endpoints()
+        assert endpoints["ana's phone"]["confidence_sealed"] is True
+        if phase == "04":
+            counts = [c["notes"] for c in endpoints["console"]["contributors"]]
+            assert counts == [1, 1]  # counts only, never the notes themselves
     assert "ANA-PRIVATE-REASON" in json.dumps(state_endpoints()["ana's phone"])

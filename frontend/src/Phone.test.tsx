@@ -347,3 +347,21 @@ test("a phone that reloads in 04 shows its notes and the time left", async () =>
   expect(screen.getByText("We hired late")).toBeInTheDocument();
   expect(screen.getByLabelText("Time left")).toHaveTextContent("2:05");
 });
+
+test("an edit refused because time ran out stays in its field", async () => {
+  useFakePolling();
+  const { server } = writingApi({ ...WRITING, seconds_left: 1 });
+  render(<Phone />);
+  await wait(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "Edit note 1" }));
+  fireEvent.change(screen.getByLabelText("Note 1"), { target: { value: "Rewritten too late" } });
+  server.closed = true;
+  server.state = { ...server.state, seconds_left: 0 };
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await wait(1000);
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Writing time is over");
+  expect(screen.getByLabelText("Note 1")).toHaveValue("Rewritten too late");
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
