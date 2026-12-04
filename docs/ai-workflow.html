@@ -613,12 +613,12 @@
     <div class="layers">
       <div class="layer">
         <div><h3>Container</h3><div class="where">make claude · Containerfile</div></div>
-        <p>Podman, non-root, <code>--read-only</code>, <code>--cap-drop=all</code>, <code>no-new-privileges</code>, <code>--rm</code>. Only this folder is mounted; <code>.env</code> files are masked with empty files. It refuses to mount <code>/</code> or your home folder.</p>
+        <p>Podman, non-root, <code>--read-only</code>, <code>--cap-drop=all</code>, <code>no-new-privileges</code>, <code>--rm</code>. Only this folder is mounted; <code>.env</code>, <code>.env.local</code>, <code>.env.production</code> and <code>.dev.vars</code> are masked with empty files; other <code>.env.*</code> names are not. It refuses to mount <code>/</code> or your home folder.</p>
         <div class="limit"><b>Limit</b>Files, not network. The project folder is writable.</div>
       </div>
       <div class="layer">
         <div><h3>Permissions</h3><div class="where">.claude/settings.json</div></div>
-        <p><b>Allow:</b> <code>make check|lint|typecheck|test</code>, read-only git, <code>git commit</code>. <b>Ask:</b> <code>git push</code>. <b>Deny:</b> reading <code>.env*</code> and <code>~/.ssh</code>, <code>curl</code>, <code>wget</code>, force push, <code>rm -rf</code>.</p>
+        <p><b>Allow:</b> <code>make check|lint|typecheck|test</code>, <code>git status|diff|log</code>, <code>git commit</code>, <code>git pull</code>, <code>gh pr create</code>. <b>Ask:</b> <code>git push</code>. <b>Deny:</b> reading <code>.env</code>, <code>.env.local</code>, <code>.env.production</code>, <code>.dev.vars</code> and <code>~/.ssh</code>, <code>curl</code>, <code>wget</code>, force push, <code>rm -rf</code>.</p>
         <div class="limit"><b>Limit</b>Pattern-matched commands; the deny list isn't a full sandbox.</div>
       </div>
       <div class="layer">
@@ -844,12 +844,12 @@ make check passes          → exit 0</code></pre>
 <footer>
   <span>Pre-mortem Panel · agent-ready reference repo · onboarding edition</span>
   <nav>
-    <a href="CLAUDE.md">CLAUDE.md</a>
-    <a href="docs/ai-workflow.md">ai-workflow.md</a>
-    <a href="docs/security.md">security.md</a>
-    <a href="docs/rubric.md">rubric.md</a>
-    <a href="docs/reviews/LEDGER.md">LEDGER.md</a>
-    <a href="docs/container.md">container.md</a>
+    <a href="../CLAUDE.md">CLAUDE.md</a>
+    <a href="ai-workflow.md">ai-workflow.md</a>
+    <a href="security.md">security.md</a>
+    <a href="rubric.md">rubric.md</a>
+    <a href="reviews/LEDGER.md">LEDGER.md</a>
+    <a href="container.md">container.md</a>
   </nav>
 </footer>
 

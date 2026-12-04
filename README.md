@@ -117,4 +117,4 @@ deploy/     Production image
 
 Not yet verified on a live PR: `make pr` leaving auto-merge off when a required check is missing, a review that returns no result failing the check, the `@claude` workflow responding, and the CI review leaving settled findings closed. See [`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md).
 
-For the reasoning behind each rule (advisory vs enforced, safeguard layers, review outcomes, the rubric, the paper trail), open [`ai-workflow.html`](ai-workflow.html) in a browser.
+For the reasoning behind each rule (advisory vs enforced, safeguard layers, review outcomes, the rubric, the paper trail), open [`docs/ai-workflow.html`](docs/ai-workflow.html) in a browser.
