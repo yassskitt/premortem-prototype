@@ -2,9 +2,9 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
-import { Masthead } from "./Masthead";
 import { Phone } from "./Phone";
 import { SharedScreen } from "./SharedScreen";
+import { Button, Field, Kicker, Masthead, Title } from "./ui";
 
 function SignIn({ onSignedIn }: { onSignedIn: (username: string | null) => void }) {
   const [username, setUsername] = useState("");
@@ -24,35 +24,31 @@ function SignIn({ onSignedIn }: { onSignedIn: (username: string | null) => void 
 
   return (
     <form onSubmit={onSubmit}>
-      <p className="kicker">Facilitator console</p>
-      <h1 className="screen-title">Sign in</h1>
+      <Kicker>Facilitator console</Kicker>
+      <Title>Sign in</Title>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      <div className="field">
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          autoComplete="username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </div>
-      <button type="submit" className="pill pill-primary">
+      <Field
+        label="Username"
+        id="username"
+        autoComplete="username"
+        value={username}
+        onChange={(e) => setUsername(e.target.value)}
+      />
+      <Field
+        label="Password"
+        id="password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <Button variant="primary" type="submit">
         Sign in
-      </button>
+      </Button>
     </form>
   );
 }
@@ -109,18 +105,18 @@ function Facilitator() {
         <>
           <div className="status">
             <div>
-              <p className="kicker">Facilitator console</p>
+              <Kicker tone="dim">Facilitator console</Kicker>
               <p className="signed-in">Signed in as {username}</p>
             </div>
             <div className="actions">
               {pressDay !== null && (
-                <button type="button" className="pill pill-secondary" onClick={() => open(null)}>
+                <Button variant="secondary" onClick={() => open(null)}>
                   All press days
-                </button>
+                </Button>
               )}
-              <button type="button" className="pill pill-secondary" onClick={onSignOut}>
+              <Button variant="secondary" onClick={onSignOut}>
                 Sign out
-              </button>
+              </Button>
             </div>
           </div>
           {pressDay === null ? <PressDayList onOpen={open} /> : <PressDayConsole id={pressDay} />}

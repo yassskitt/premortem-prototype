@@ -1,5 +1,8 @@
-/* The Advance Edition colour tokens. One set of names, two themes; the theme follows the device. */
-:root {
+/* The Advance Edition tokens. One set of names, two themes. The theme follows the device unless
+   <html data-theme="light|dark"> forces one; the attribute selectors outrank the media query. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
   --bg: #F4F1EA;
   --paper: #FBF9F4;
   --ink: #16140F;
@@ -13,6 +16,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --bg: #15130F;
     --paper: #1E1B16;
     --ink: #EDE8DD;
@@ -22,5 +26,51 @@
     --rule2: #2C2822;
     --accent: #E0705F;
     --onAccent: #15130F;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15130F;
+  --paper: #1E1B16;
+  --ink: #EDE8DD;
+  --ink2: #CFC8B8;
+  --dim: #A39D90;
+  --rule: #3A352C;
+  --rule2: #2C2822;
+  --accent: #E0705F;
+  --onAccent: #15130F;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+
+  --radius-none: 0px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  --border-heavy: 3px;
+  --border-field: 2px;
+  --border-hair: 1px;
+
+  --touch-min: 44px;
+  --touch-primary: 56px;
+
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Public Sans Variable", "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --motion: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
   }
 }

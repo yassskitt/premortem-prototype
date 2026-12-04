@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import type { ConsoleVote, PhoneVote as PhoneVoteState, Vote, VoteResult } from "./api";
+import { Button, Chip, Kicker, Title } from "./ui";
 
 const MAX_ON_ONE = 2;
 
@@ -34,8 +35,8 @@ export function Results({ vote }: { vote: Vote }) {
             <div key={r.id} className="result" aria-label={`${r.title}: ${votes(r.votes)}`}>
               <p className="result-title">
                 {r.title}
-                {r.id === lead && <span className="chip chip-needed">Lead story</span>}
-                {r.tied && <span className="chip chip-hold">Tie: the facilitator decides</span>}
+                {r.id === lead && <Chip level="needed">Lead story</Chip>}
+                {r.tied && <Chip level="hold">Tie: the facilitator decides</Chip>}
               </p>
               <div className="result-bar">
                 <span style={{ width: `${(100 * r.votes) / most}%` }} />
@@ -82,7 +83,7 @@ function TieBreak({ vote, places, onBreakTie }: TieBreakProps) {
 
   return (
     <form onSubmit={onSubmit} aria-label="Break the tie">
-      <p className="kicker">The facilitator decides</p>
+      <Kicker tone="dim">The facilitator decides</Kicker>
       {places.map((choices, place) => {
         const label = place === 0 ? "Lead story" : `Top item ${place + 1}`;
         if (choices.length === 1) {
@@ -114,9 +115,9 @@ function TieBreak({ vote, places, onBreakTie }: TieBreakProps) {
           </div>
         );
       })}
-      <button type="submit" className="pill pill-primary" disabled={!complete}>
+      <Button variant="primary" type="submit" disabled={!complete}>
         Set the top items
-      </button>
+      </Button>
     </form>
   );
 }
@@ -155,9 +156,9 @@ export function ConsoleVotePanel({ vote, onReveal, onBreakTie }: ConsoleVoteProp
         </ul>
       )}
       <p className="actions">
-        <button type="button" className="pill pill-primary" disabled={!everyone} onClick={() => void onReveal()}>
+        <Button variant="primary" disabled={!everyone} onClick={() => void onReveal()}>
           Reveal the votes
-        </button>
+        </Button>
       </p>
       {!everyone && <p className="hint">Not everyone has voted</p>}
     </>
@@ -179,7 +180,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
   if (vote.mine) {
     return (
       <>
-        <h1 className="screen-title">Your votes are in</h1>
+        <Title>Your votes are in</Title>
         <ul className="rows" aria-label="Your votes">
           {vote.mine.map((v) => (
             <li key={v.item}>
@@ -204,7 +205,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
 
   return (
     <form onSubmit={onSubmit}>
-      <h1 className="screen-title">Choose the lead</h1>
+      <Title>Choose the lead</Title>
       <p className="hint">At most {MAX_ON_ONE} on one item. Nobody sees your votes.</p>
       <ol className="rows" aria-label="Items">
         {vote.items.map((item) => {
@@ -213,34 +214,32 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
             <li key={item.id}>
               <span>{item.title}</span>
               <span className="actions counter">
-                <button
-                  type="button"
-                  className="pill pill-secondary"
+                <Button
+                  variant="secondary"
                   aria-label={`Take a vote from ${item.title}`}
                   disabled={n === 0}
                   onClick={() => change(item.id, -1)}
                 >
                   −
-                </button>
+                </Button>
                 <span aria-label={`Votes on ${item.title}`}>{n}</span>
-                <button
-                  type="button"
-                  className="pill pill-secondary"
+                <Button
+                  variant="secondary"
                   aria-label={`Add a vote to ${item.title}`}
                   disabled={n === MAX_ON_ONE || left === 0}
                   onClick={() => change(item.id, 1)}
                 >
                   +
-                </button>
+                </Button>
               </span>
             </li>
           );
         })}
       </ol>
       <p role="status">{votes(left)} left</p>
-      <button type="submit" className="pill pill-primary" disabled={left !== 0}>
+      <Button variant="primary" type="submit" disabled={left !== 0}>
         Send votes
-      </button>
+      </Button>
     </form>
   );
 }

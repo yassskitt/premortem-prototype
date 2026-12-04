@@ -1,18 +1,5 @@
-/* Rules, not cards. Accent is only for the next action (and, in later screens, Needed, Hold and
-   the failure headline); never decoration. */
-:root {
-  color-scheme: light dark;
-  --serif: "Fraunces Variable", Georgia, serif;
-  --sans: "Public Sans Variable", system-ui, sans-serif;
-  --motion: 150ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion: 0ms;
-  }
-}
-
+/* Page layout and the app's own pieces. The Advance Edition components carry their own styles in
+   ui/ui.css; the rules here place them on a page. */
 * {
   box-sizing: border-box;
 }
@@ -21,7 +8,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 16px/1.5 var(--sans);
+  font: 400 16px/1.5 var(--font-sans);
 }
 
 .page {
@@ -30,31 +17,38 @@ body {
   padding: 24px;
 }
 
-.masthead {
-  border-top: 3px solid var(--ink);
-  border-bottom: 1px solid var(--rule);
-  padding: 12px 0;
-  margin-bottom: 32px;
+.ae-masthead {
+  margin-bottom: var(--space-6);
 }
 
-.masthead-name {
+.ae-kicker {
+  margin-bottom: var(--space-1);
+}
+
+.ae-title,
+.ae-titleblock,
+.ae-headline {
+  margin-bottom: var(--space-5);
+}
+
+.ae-field {
+  max-width: 360px;
+  margin-bottom: var(--space-5);
+}
+
+.field-wide {
+  max-width: none;
+}
+
+.read-aloud .ae-headline {
   margin: 0;
-  font: 800 32px/1.1 var(--serif);
 }
 
-.kicker {
-  margin: 0 0 4px;
-  color: var(--ink2);
-  font: 600 12px/1.4 var(--sans);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.read-aloud .ae-headline-text {
+  font-size: 40px;
 }
 
-.screen-title {
-  margin: 0 0 24px;
-  font: 800 40px/1.1 var(--serif);
-}
-
+/* The tie-break's choices: a select, which the underline field doesn't cover. */
 .field {
   display: flex;
   flex-direction: column;
@@ -64,49 +58,7 @@ body {
 }
 
 .field label {
-  color: var(--dim);
-  font-size: 13px;
-}
-
-.field input {
-  border: 0;
-  border-bottom: 1px solid var(--ink);
-  border-radius: 0;
-  padding: 8px 0;
-  background: transparent;
-  color: var(--ink);
-  font: 400 16px/1.5 var(--sans);
-}
-
-.field input:focus-visible,
-.pill:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.pill {
-  min-height: 44px;
-  padding: 0 24px;
-  border-radius: 999px;
-  font: 600 15px/1 var(--sans);
-  cursor: pointer;
-  transition:
-    background-color var(--motion),
-    color var(--motion),
-    border-color var(--motion);
-}
-
-.pill-primary {
-  min-height: 56px;
-  border: 0;
-  background: var(--accent);
-  color: var(--onAccent);
-}
-
-.pill-secondary {
-  border: 1px solid var(--ink);
-  background: transparent;
-  color: var(--ink);
+  font-weight: 700;
 }
 
 .status {
@@ -135,16 +87,6 @@ body {
 
 .page-screen {
   max-width: 1280px;
-}
-
-.masthead-date {
-  margin: 4px 0 0;
-  color: var(--ink2);
-  font-size: 15px;
-}
-
-.screen-title-large {
-  font-size: 72px;
 }
 
 .label {
@@ -211,7 +153,7 @@ body {
 
 .join-code {
   margin: 0 0 16px;
-  font: 800 48px/1 var(--serif);
+  font: 800 48px/1 var(--font-display);
   letter-spacing: 0.08em;
 }
 
@@ -279,34 +221,13 @@ body {
 
 .story {
   margin: 0 0 24px;
-  font: 400 18px/1.6 var(--serif);
+  font: 400 18px/1.6 var(--font-display);
   white-space: pre-wrap;
 }
 
 .count {
   margin: 0 0 24px;
-  font: 800 32px/1 var(--serif);
-}
-
-.field-wide {
-  max-width: none;
-}
-
-.field textarea {
-  min-height: 160px;
-  border: 0;
-  border-bottom: 1px solid var(--ink);
-  border-radius: 0;
-  padding: 8px 0;
-  background: transparent;
-  color: var(--ink);
-  font: 400 16px/1.5 var(--sans);
-  resize: vertical;
-}
-
-.field textarea:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  font: 800 32px/1 var(--font-display);
 }
 
 .rows {
@@ -324,46 +245,6 @@ body {
   border-bottom: 1px solid var(--rule2);
 }
 
-.chip {
-  display: inline-block;
-  padding: 0 10px;
-  border-radius: 999px;
-  font: 600 12px/1.8 var(--sans);
-}
-
-.chip-hold {
-  border: 1px solid var(--accent);
-  color: var(--ink);
-}
-
-.chip-needed {
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--onAccent);
-}
-
-.chip-note {
-  border: 1px solid var(--ink2);
-  color: var(--ink2);
-}
-
-.chip-ackd {
-  border: 1px dashed var(--dim);
-  color: var(--dim);
-}
-
-.failure-headline {
-  margin: 0 0 24px;
-  color: var(--accent);
-  font: 900 56px/1 var(--serif);
-  letter-spacing: -0.03em;
-  overflow-wrap: anywhere;
-}
-
-.page-screen .failure-headline {
-  font-size: 112px;
-}
-
 .paper {
   margin: 0 0 24px;
   padding: 16px 20px;
@@ -373,17 +254,12 @@ body {
 
 .read-aloud p {
   margin: 0 0 12px;
-  font: 400 20px/1.5 var(--serif);
-}
-
-.read-aloud .failure-headline {
-  margin: 0;
-  font-size: 40px;
+  font: 400 20px/1.5 var(--font-display);
 }
 
 .timer {
   margin: 0 0 16px;
-  font: 800 48px/1 var(--serif);
+  font: 800 48px/1 var(--font-display);
 }
 
 .timer-large {
@@ -392,7 +268,7 @@ body {
 
 .prompt {
   margin: 0 0 16px;
-  font: 400 italic 20px/1.4 var(--serif);
+  font: 400 italic 20px/1.4 var(--font-display);
 }
 
 .scale {
@@ -406,7 +282,7 @@ body {
 
 .scale legend {
   margin-bottom: 12px;
-  font: 600 16px/1.4 var(--sans);
+  font: 600 16px/1.4 var(--font-sans);
 }
 
 .scale label {
@@ -435,17 +311,10 @@ body {
   width: 100%;
 }
 
-.pill:disabled {
-  background: var(--rule2);
-  border-color: var(--rule2);
-  color: var(--dim);
-  cursor: default;
-}
-
 .order {
   margin: 0 0 16px;
   padding-left: 24px;
-  font: 400 16px/1.6 var(--sans);
+  font: 400 16px/1.6 var(--font-sans);
 }
 
 .order li[aria-current="step"] {
@@ -454,7 +323,7 @@ body {
 
 .piece {
   margin: 0 0 8px;
-  font: 400 20px/1.4 var(--serif);
+  font: 400 20px/1.4 var(--font-display);
   overflow-wrap: anywhere;
 }
 
@@ -468,6 +337,11 @@ body {
   color: var(--ink2);
 }
 
+.note-edit .ae-field {
+  max-width: none;
+  margin-bottom: 0;
+}
+
 .note-edit select {
   min-height: 44px;
   border: 1px solid var(--ink);
@@ -475,7 +349,7 @@ body {
   padding: 0 8px;
   background: var(--paper);
   color: var(--ink);
-  font: 400 16px/1.5 var(--sans);
+  font: 400 16px/1.5 var(--font-sans);
   max-width: 100%;
 }
 
@@ -504,13 +378,13 @@ body {
 
 .item-title {
   margin: 0 0 8px;
-  font: 600 20px/1.3 var(--serif);
+  font: 600 20px/1.3 var(--font-display);
   overflow-wrap: anywhere;
 }
 
 .board-piece {
   margin: 0 0 4px;
-  font: 400 16px/1.4 var(--sans);
+  font: 400 16px/1.4 var(--font-sans);
   overflow-wrap: anywhere;
 }
 
@@ -565,7 +439,7 @@ body {
   align-items: center;
   gap: 8px;
   margin: 0 0 4px;
-  font: 600 20px/1.3 var(--serif);
+  font: 600 20px/1.3 var(--font-display);
   overflow-wrap: anywhere;
 }
 
@@ -582,7 +456,7 @@ body {
 
 .result-votes {
   margin: 4px 0 0;
-  font: 600 16px/1.4 var(--sans);
+  font: 600 16px/1.4 var(--font-sans);
 }
 
 .page-screen .result-title {
@@ -620,29 +494,9 @@ body {
   font-size: 28px;
 }
 
-.revised-headline {
-  margin: 0 0 8px;
-  color: var(--ink);
-  font: 900 56px/1 var(--serif);
-  letter-spacing: -0.03em;
-  overflow-wrap: anywhere;
-}
-
-.page-screen .revised-headline {
-  font-size: 112px;
-}
-
-.failure-headline.struck {
-  font-size: 32px;
-}
-
-.page-screen .failure-headline.struck {
-  font-size: 56px;
-}
-
 .call {
   margin: 0 0 24px;
-  font: 600 24px/1.3 var(--serif);
+  font: 600 24px/1.3 var(--font-display);
 }
 
 .edition-item {

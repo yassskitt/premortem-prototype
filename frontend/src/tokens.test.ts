@@ -1,46 +1,99 @@
+import designTokensJson from "../../docs/design/advance-edition/tokens.json?raw";
 import tokensCss from "./tokens.css?raw";
 
-// The Advance Edition palette, as the brief defines it.
-const BRIEF = {
-  light: {
-    bg: "#F4F1EA",
-    paper: "#FBF9F4",
-    ink: "#16140F",
-    ink2: "#3A362D",
-    dim: "#5E5A50",
-    rule: "#CFC8B8",
-    rule2: "#DED8CB",
-    accent: "#8C1C13",
-    onAccent: "#F4F1EA",
-  },
-  dark: {
-    bg: "#15130F",
-    paper: "#1E1B16",
-    ink: "#EDE8DD",
-    ink2: "#CFC8B8",
-    dim: "#A39D90",
-    rule: "#3A352C",
-    rule2: "#2C2822",
-    accent: "#E0705F",
-    onAccent: "#15130F",
-  },
-};
+interface DesignTokens {
+  color: { tokens: { name: string; value: { light: string; dark: string } }[] };
+  spacing: { tokens: { name: string; value: string }[] };
+  radius: { tokens: { name: string; value: string }[] };
+  border: { tokens: { name: string; value: string }[] };
+  size: { tokens: { name: string; value: string }[] };
+}
 
-type Theme = Record<string, string>;
+const design = JSON.parse(designTokensJson) as DesignTokens;
 
-function declarations(css: string): Theme {
-  const found: Theme = {};
-  for (const [, name, value] of css.matchAll(/--([A-Za-z0-9]+):\s*(#[0-9A-Fa-f]{6})\s*;/g)) {
-    found[name as string] = (value as string).toUpperCase();
+type Declarations = Record<string, string>;
+interface Block {
+  selector: string;
+  media: string | null;
+  declarations: Declarations;
+}
+
+/** Every rule in the file, with the @media it sits in, if any. */
+function blocks(css: string): Block[] {
+  const found: Block[] = [];
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = /([^{}]+)\{([^{}]*)\}/g;
+  const media = /@media([^{]+)\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g;
+  const outside = text.replace(media, (_whole, query: string, body: string) => {
+    for (const [, selector, decls] of body.matchAll(rule)) {
+      found.push({ selector: (selector as string).trim(), media: query.trim(), declarations: parse(decls as string) });
+    }
+    return "";
+  });
+  for (const [, selector, decls] of outside.matchAll(rule)) {
+    found.push({ selector: (selector as string).trim(), media: null, declarations: parse(decls as string) });
   }
   return found;
 }
 
-function themes(css: string): { light: Theme; dark: Theme } {
-  const darkStart = css.indexOf("@media (prefers-color-scheme: dark)");
-  expect(darkStart).toBeGreaterThan(0);
-  return { light: declarations(css.slice(0, darkStart)), dark: declarations(css.slice(darkStart)) };
+function parse(body: string): Declarations {
+  const out: Declarations = {};
+  for (const [, name, value] of body.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) {
+    out[name as string] = (value as string).trim();
+  }
+  return out;
 }
+
+const RULES = blocks(tokensCss);
+
+function rule(match: (b: Block) => boolean, what: string): Declarations {
+  const hits = RULES.filter(match);
+  expect(hits, what).toHaveLength(1);
+  return (hits[0] as Block).declarations;
+}
+
+const THEMES = {
+  light: () => rule((b) => b.media === null && b.selector.includes(':root[data-theme="light"]'), "light rule"),
+  device: () => rule((b) => b.media === "(prefers-color-scheme: dark)" && b.selector === ":root", "device dark rule"),
+  dark: () => rule((b) => b.media === null && b.selector === ':root[data-theme="dark"]', "forced dark rule"),
+};
+
+function colours(declarations: Declarations): Declarations {
+  const out: Declarations = {};
+  for (const { name } of design.color.tokens) {
+    const value = declarations[name];
+    if (value !== undefined) out[name] = value.toLowerCase();
+  }
+  return out;
+}
+
+function expected(theme: "light" | "dark"): Declarations {
+  return Object.fromEntries(design.color.tokens.map((t) => [t.name, t.value[theme].toLowerCase()]));
+}
+
+test("the light theme is the default and can be forced", () => {
+  expect(RULES.find((b) => b.media === null && b.selector.includes(':root[data-theme="light"]'))?.selector).toMatch(
+    /^:root,/,
+  );
+  expect(colours(THEMES.light())).toEqual(expected("light"));
+});
+
+test("a dark device gets the dark theme", () => {
+  expect(colours(THEMES.device())).toEqual(expected("dark"));
+});
+
+test('data-theme="dark" forces the dark theme', () => {
+  expect(colours(THEMES.dark())).toEqual(expected("dark"));
+});
+
+test("space, radius, border and size tokens match the design system", () => {
+  const shared = Object.assign({}, ...RULES.filter((b) => b.media === null && b.selector === ":root").map((b) => b.declarations));
+  const tokens = [...design.spacing.tokens, ...design.radius.tokens, ...design.border.tokens, ...design.size.tokens];
+  expect(tokens.length).toBeGreaterThan(0);
+  for (const { name, value } of tokens) {
+    expect(shared[name], name).toBe(value);
+  }
+});
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -63,12 +116,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["onAccent", "accent"],
 ];
 
-test.each(["light", "dark"] as const)("%s theme matches the brief", (theme) => {
-  expect(themes(tokensCss)[theme]).toEqual(BRIEF[theme]);
-});
-
-test.each(["light", "dark"] as const)("%s theme keeps text at 4.5:1 or more", (theme) => {
-  const palette = themes(tokensCss)[theme];
+test.each(["light", "device", "dark"] as const)("the %s theme keeps text at 4.5:1 or more", (theme) => {
+  const palette = THEMES[theme]();
   for (const [text, background] of TEXT_PAIRS) {
     const ratio = contrast(palette[text] as string, palette[background] as string);
     expect(ratio, `${text} on ${background}`).toBeGreaterThanOrEqual(4.5);

@@ -56,8 +56,8 @@ test("phase 02 shows the track, the code, the screen link, the room and one acce
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("2 here")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Remove Ana" })).toBeInTheDocument();
-  expect(container.querySelectorAll(".pill-primary")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Advance to 03 The headline" })).toHaveClass("pill-primary");
+  expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Advance to 03 The headline" })).toHaveClass("ae-btn-primary");
 });
 
 test("advancing sends the phase on screen and shows the next one", async () => {
@@ -105,13 +105,13 @@ test("a late join is a Hold until acknowledged, then Ack'd", async () => {
   consoleApi({ here: 2, contributors: [ANA, BEN] });
   render(<PressDayConsole id={7} />);
 
-  expect(await screen.findByText("Hold")).toHaveClass("chip-hold");
+  expect(await screen.findByText("Hold")).toHaveClass("ae-chip-hold");
   expect(screen.getByText(/L1 · Ben · Joined late/)).toBeInTheDocument();
   expect(screen.queryByText(/Ana · Joined late/)).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
 
-  expect(await screen.findByText("Ack'd")).toHaveClass("chip-ackd");
+  expect(await screen.findByText("Ack'd")).toHaveClass("ae-chip-acked");
   expect(screen.queryByRole("button", { name: "Acknowledge" })).not.toBeInTheDocument();
 });
 
@@ -199,7 +199,7 @@ test("wrong rejoin codes are a Hold, and a new rejoin code is shown once and cle
   await wait(0);
 
   expect(screen.getByText("Wrong rejoin codes for Ana")).toBeInTheDocument();
-  expect(screen.getByText("Hold")).toHaveClass("chip-hold");
+  expect(screen.getByText("Hold")).toHaveClass("ae-chip-hold");
 
   fireEvent.click(screen.getByRole("button", { name: "New rejoin code for Ana" }));
   await wait(0);

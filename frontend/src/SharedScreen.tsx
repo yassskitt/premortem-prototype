@@ -2,12 +2,12 @@ import { useCallback } from "react";
 
 import { ApiError, type Round, type ScreenPiece, screenState } from "./api";
 import { ScreenBoard } from "./Board";
-import { failureHeadline, formatCountdown } from "./headline";
-import { Masthead } from "./Masthead";
+import { formatCountdown, formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, WorkingItem } from "./Correction";
 import { ScreenVote } from "./Vote";
+import { Headline, Kicker, Masthead, Title } from "./ui";
 
 const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -45,14 +45,14 @@ function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
       <section>
         {round.speaker ? (
           <>
-            <p className="kicker">Speaking</p>
-            <h1 className="screen-title screen-title-large">{round.speaker.name}</h1>
+            <Kicker>Speaking</Kicker>
+            <Title size="lg">{round.speaker.name}</Title>
             {piece && <p className="piece">{piece.text}</p>}
           </>
         ) : (
-          <h1 className="screen-title screen-title-large">Everyone has passed</h1>
+          <Title size="lg">Everyone has passed</Title>
         )}
-        <p className="kicker">On the record</p>
+        <Kicker tone="dim">On the record</Kicker>
         <ol className="rows pieces" aria-label="On the record">
           {round.pieces.map((p) => (
             <li key={p.id}>
@@ -65,7 +65,7 @@ function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
         </ol>
       </section>
       <aside>
-        <p className="kicker">Turn order</p>
+        <Kicker tone="dim">Turn order</Kicker>
         <ol className="order" aria-label="Turn order">
           {round.order.map((p) => (
             <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
@@ -95,7 +95,7 @@ export function SharedScreen({ token }: { token: string }) {
         <Masthead />
         {lostConnection}
         {error instanceof ApiError && error.status === 404 && (
-          <h1 className="screen-title">There's no press day here.</h1>
+          <Title>There's no press day here.</Title>
         )}
       </main>
     );
@@ -104,11 +104,11 @@ export function SharedScreen({ token }: { token: string }) {
   const code = state.phase.code;
   const content = (
     <>
-      {state.phase.code === "03" && <h1 className="failure-headline">{failureHeadline(state.decision_name)}</h1>}
+      {state.phase.code === "03" && <Headline name={state.decision_name} size="lg" />}
       {state.phase.code === "04" && (
         <>
-          <p className="kicker">Off the record</p>
-          <h1 className="screen-title screen-title-large">Alone, in silence</h1>
+          <Kicker>Off the record</Kicker>
+          <Title size="lg">Alone, in silence</Title>
           <p className="timer timer-large" aria-label="Time left">
             {formatCountdown(state.seconds_left ?? 0)}
           </p>
@@ -117,7 +117,7 @@ export function SharedScreen({ token }: { token: string }) {
       {state.phase.code === "02" && (
         <div className="columns">
           <section>
-            <p className="kicker">{state.decision_name}</p>
+            <Kicker>{state.decision_name}</Kicker>
             <p className="story">{state.story}</p>
           </section>
           <aside aria-label="Join">
@@ -134,35 +134,40 @@ export function SharedScreen({ token }: { token: string }) {
       )}
       {state.phase.code === "05" && state.round && (
         <>
-          <p className="kicker">On the record · pass {state.round.pass}</p>
+          <Kicker>On the record · pass {state.round.pass}</Kicker>
           <OnTheRecord round={state.round} />
         </>
       )}
       {state.phase.code === "06b" && state.board && (
         <>
-          <p className="kicker">Putting it together</p>
+          <Kicker>Putting it together</Kicker>
           <ScreenBoard board={state.board} />
         </>
       )}
       {state.phase.code === "07" && state.vote && (
         <>
-          <p className="kicker">Choosing the lead</p>
+          <Kicker>Choosing the lead</Kicker>
           <ScreenVote vote={state.vote} />
         </>
       )}
       {state.phase.code === "08" && state.correction && (
         <>
-          <p className="kicker">The correction</p>
+          <Kicker>The correction</Kicker>
           <WorkingItem correction={state.correction} />
         </>
       )}
       {state.closing?.printed && (
-        <Edition decisionName={state.decision_name} closing={state.closing} items={state.correction?.items ?? []} />
+        <Edition
+          decisionName={state.decision_name}
+          closing={state.closing}
+          items={state.correction?.items ?? []}
+          size="lg"
+        />
       )}
       {!["02", "03", "04", "05", "06b", "07", "08"].includes(state.phase.code) && !state.closing?.printed && (
         <>
-          <p className="kicker">Phase {state.phase.code}</p>
-          <h1 className="screen-title screen-title-large">{state.phase.name}</h1>
+          <Kicker>Phase {state.phase.code}</Kicker>
+          <Title size="lg">{state.phase.name}</Title>
         </>
       )}
     </>
@@ -170,7 +175,7 @@ export function SharedScreen({ token }: { token: string }) {
 
   return (
     <main className="page page-screen">
-      <Masthead date={state.edition_date} />
+      <Masthead date={formatEditionDate(state.edition_date)} />
       {lostConnection}
       {code === "02" || code === "10" ? (
         content

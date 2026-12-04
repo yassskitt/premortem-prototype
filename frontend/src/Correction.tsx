@@ -12,7 +12,7 @@ import type {
   OwnersCall,
   Totals,
 } from "./api";
-import { failureHeadline } from "./headline";
+import { Button, Chip, Field, Headline, Kicker, Title } from "./ui";
 
 /** A correction field saves this long after typing stops. */
 export const SAVE_AFTER_MS = 300;
@@ -84,7 +84,7 @@ export function WorkingItem({ correction }: { correction: Correction }) {
   if (!item) return <p className="hint">Nothing to correct</p>;
   return (
     <>
-      <h2 className="screen-title">{item.title}</h2>
+      <Title as="h2">{item.title}</Title>
       <Pieces item={item} />
       <Fixes item={item} />
     </>
@@ -124,23 +124,22 @@ function SavedField({ id, label, value, maxLength, list, onSave }: SavedFieldPro
   }
 
   return (
-    <div className="field field-wide">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        list={list}
-        maxLength={maxLength}
-        value={draft ?? value}
-        onFocus={() => {
-          editing.current = true;
-        }}
-        onBlur={() => {
-          editing.current = false;
-          settle();
-        }}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
+    <Field
+      className="field-wide"
+      label={label}
+      id={id}
+      list={list}
+      maxLength={maxLength}
+      value={draft ?? value}
+      onFocus={() => {
+        editing.current = true;
+      }}
+      onBlur={() => {
+        editing.current = false;
+        settle();
+      }}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }
 
@@ -170,7 +169,7 @@ export function ConsoleCorrection({ correction, contributors, onSave, onWorkOn }
         <section key={item.id} className="paper correction-item" aria-label={item.title}>
           <p className="result-title">
             {item.title}
-            {place === 0 && <span className="chip chip-needed">Lead story</span>}
+            {place === 0 && <Chip level="needed">Lead story</Chip>}
           </p>
           <Pieces item={item} />
           <SavedField
@@ -198,9 +197,9 @@ export function ConsoleCorrection({ correction, contributors, onSave, onWorkOn }
           {item.id === correction.working ? (
             <p className="hint">On the screen and phones</p>
           ) : (
-            <button type="button" className="pill pill-secondary" onClick={() => void onWorkOn(item.id)}>
+            <Button variant="secondary" onClick={() => void onWorkOn(item.id)}>
               Show {item.title} on the screen
-            </button>
+            </Button>
           )}
         </section>
       ))}
@@ -213,7 +212,7 @@ export function RoomTotals({ totals }: { totals: Totals }) {
   const { confidence, said_everything: said } = totals;
   return (
     <section aria-label="Room totals">
-      <p className="kicker">The room</p>
+      <Kicker tone="dim">The room</Kicker>
       <ul className="rows">
         <li>
           <span>Confidence</span>
@@ -233,22 +232,21 @@ interface EditionProps {
   decisionName: string;
   closing: Closing;
   items: CorrectionItem[];
+  /** lg on the shared screen. */
+  size?: "md" | "lg";
 }
 
 /** The corrected edition, once printed: the failure headline struck, the revised one above it,
  * the owner's call, the top items with their fixes, and the room totals. */
-export function Edition({ decisionName, closing, items }: EditionProps) {
+export function Edition({ decisionName, closing, items, size }: EditionProps) {
   return (
     <article className="edition" aria-label="Corrected edition">
-      <h1 className="revised-headline">{REVISED_HEADLINE}</h1>
-      <p className="failure-headline struck">
-        <del>{failureHeadline(decisionName)}</del>
-      </p>
-      <p className="kicker">The owner's call</p>
+      <Headline name={decisionName} revised={REVISED_HEADLINE} size={size} />
+      <Kicker tone="dim">The owner's call</Kicker>
       <p className="call">{closing.call ? CALLS[closing.call] : "The owner hasn't made the call"}</p>
       {items.length > 0 && (
         <section aria-label="The correction">
-          <p className="kicker">The correction</p>
+          <Kicker tone="dim">The correction</Kicker>
           {items.map((item) => (
             <div key={item.id} className="edition-item">
               <p className="result-title">{item.title}</p>
@@ -292,9 +290,9 @@ export function ConsoleClosingPanel({ decisionName, closing, items, onPrint }: C
           <span>{closing.call_made ? "Made" : "Not yet"}</span>
         </li>
       </ul>
-      <button type="button" className="pill pill-primary" onClick={() => void onPrint()}>
+      <Button variant="primary" onClick={() => void onPrint()}>
         Print the corrected edition
-      </button>
+      </Button>
     </>
   );
 }

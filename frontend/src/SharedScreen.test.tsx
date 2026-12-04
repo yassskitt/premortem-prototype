@@ -180,7 +180,7 @@ test("in 03 the screen shows the masthead, the date and the failure headline", a
   render(<SharedScreen token="tok" />);
 
   const headline = await screen.findByRole("heading", { name: "Launch in April fails" });
-  expect(headline).toHaveClass("failure-headline");
+  expect(headline).toHaveClass("ae-headline-text");
   expect(screen.getByText("The Advance Edition")).toBeInTheDocument();
   expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
 });

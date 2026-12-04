@@ -416,7 +416,7 @@ test("the console shows the speaker's piece with Next speaker as the accent acti
   const next = await shown(() =>
     screen.getByRole("button", { name: "Next speaker" }),
   );
-  expect(next).toHaveClass("pill-primary");
+  expect(next).toHaveClass("ae-btn-primary");
   expect(
     await shown(() =>
       screen.getByRole("button", {
@@ -427,7 +427,7 @@ test("the console shows the speaker's piece with Next speaker as the accent acti
   expect(
     screen
       .getAllByRole("button")
-      .filter((b) => b.classList.contains("pill-primary")),
+      .filter((b) => b.classList.contains("ae-btn-primary")),
   ).toEqual([next]);
   const record = await shown(() =>
     screen.getByRole("list", { name: "On the record" }),
@@ -504,7 +504,7 @@ test("Owner replied logs an L2 Note with the speaker, which the facilitator ackn
   expect(
     await shown(() => screen.getByText(/L2 · Owner replied during Ben's turn/)),
   ).toBeInTheDocument();
-  expect(await shown(() => screen.getByText("Note"))).toHaveClass("chip-note");
+  expect(await shown(() => screen.getByText("Note"))).toHaveClass("ae-chip-note");
 
   fireEvent.click(
     await shown(() =>
@@ -512,7 +512,7 @@ test("Owner replied logs an L2 Note with the speaker, which the facilitator ackn
     ),
   );
   await wait(0);
-  expect(await shown(() => screen.getByText("Ack'd"))).toHaveClass("chip-ackd");
+  expect(await shown(() => screen.getByText("Ack'd"))).toHaveClass("ae-chip-acked");
 });
 
 test("an owner reply between turns says so", async () => {
@@ -554,7 +554,7 @@ test("until an owner is marked the console shows a Needed and can't leave 04", a
   await wait(0);
 
   expect(await shown(() => screen.getByText("Needed"))).toHaveClass(
-    "chip-needed",
+    "ae-chip-needed",
   );
   expect(
     await shown(() => screen.getByText(/Mark the owner$/)),
