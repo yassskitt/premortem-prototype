@@ -4,7 +4,7 @@ BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
 .PHONY: install lint typecheck test check dev-backend dev-frontend claude container-install \
-	pr image deploy-staging promote rollback facilitator verify-deploy
+	pr ci-review image deploy-staging promote rollback facilitator verify-deploy
 
 install:
 	@python3 -c 'import sys; sys.exit(sys.version_info[:2] < (3, 13))' \
@@ -44,6 +44,10 @@ container-install:
 # Push the branch and open the pull request Claude prepared with /pr. Run on the host.
 pr:
 	./scripts/open-pr.sh
+
+# Save the CI review of this branch's pull request for Claude to fix. Run on the host.
+ci-review:
+	./scripts/fetch-ci-review.sh
 
 # Local deploy pipeline, run on the host (Podman). See docs/specs/deploy-pipeline.md.
 image:
