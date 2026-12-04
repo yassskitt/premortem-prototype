@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
-import type { ScreenState } from "./api";
+import type { Correction, Round, ScreenPiece, ScreenState } from "./api";
 import { SharedScreen } from "./SharedScreen";
 import { phase, stubApi, useFakePolling, wait } from "./testApi";
 
@@ -73,6 +73,11 @@ test("an unknown screen link says there's no press day there, and stops asking",
   expect(calls).toHaveLength(1);
 });
 
+const CORRECTING: Correction = {
+  working: 1,
+  items: [{ id: 1, title: "We hired late", pieces: [], fix: "", owner: "", sign: "", missing: ["fix", "owner", "sign"] }],
+};
+
 test("the screen follows an advance within a second", async () => {
   useFakePolling();
   const { server } = screenApi(ROOM);
@@ -80,12 +85,63 @@ test("the screen follows an advance within a second", async () => {
   await wait(0);
   expect(screen.getByText("ABC234")).toBeInTheDocument();
 
-  server.state = { ...ROOM, phase: phase("10") };
+  server.state = { ...ROOM, phase: phase("08"), correction: CORRECTING };
   await wait(1000);
 
-  expect(screen.getByRole("heading", { name: "Corrected edition" })).toBeInTheDocument();
-  expect(screen.getByText("Phase 10")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "We hired late" })).toBeInTheDocument();
+  expect(screen.queryByText("We ship on the first.")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("complementary", { name: "Join" })).getByText("ABC234")).toBeInTheDocument();
+});
+
+const SHARING: Round<ScreenPiece> = {
+  order: [{ id: 2, name: "Ben", owner: false }],
+  speaker: { id: 2, name: "Ben" },
+  pass: 1,
+  turn: 4,
+  chosen: false,
+  piece: null,
+  over: false,
+  pieces: [],
+};
+
+test.each(["02", "03", "04", "05", "07", "08"])(
+  "in %s the screen shows the join code in one block, without a QR or address on the laptop",
+  async (code) => {
+    screenApi({ ...ROOM, phase: phase(code), seconds_left: 120, round: SHARING });
+    render(<SharedScreen token="tok" />);
+
+    const join = await screen.findByRole("complementary", { name: "Join" });
+    expect(within(join).getByText("ABC234")).toBeInTheDocument();
+    expect(screen.getAllByRole("complementary", { name: "Join" })).toHaveLength(1);
+    expect(screen.queryByRole("img", { name: "QR code to join on your phone" })).not.toBeInTheDocument();
+    expect(screen.queryByText(`${window.location.host}/join`)).not.toBeInTheDocument();
+  },
+);
+
+test("after 02 the join block leaves out 02's hint and count", async () => {
+  screenApi({ ...ROOM, phase: phase("03") });
+  render(<SharedScreen token="tok" />);
+
+  await screen.findByRole("complementary", { name: "Join" });
+  expect(screen.queryByText("Open this screen from the console's public link")).not.toBeInTheDocument();
+  expect(screen.queryByText("3 here")).not.toBeInTheDocument();
+});
+
+test("in 05 the join block sits beside the turn order", async () => {
+  screenApi({ ...ROOM, phase: phase("05"), round: SHARING });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByRole("list", { name: "Turn order" })).toBeInTheDocument();
+  expect(within(screen.getByRole("complementary", { name: "Join" })).getByText("ABC234")).toBeInTheDocument();
+});
+
+test("in 10, where a new name can't join, the screen shows no join code", async () => {
+  screenApi({ ...ROOM, phase: phase("10") });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByRole("heading", { name: "Corrected edition" })).toBeInTheDocument();
   expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
+  expect(screen.queryByRole("complementary", { name: "Join" })).not.toBeInTheDocument();
 });
 
 test("on the laptop the screen shows the code but no QR, and says where to open it", async () => {
