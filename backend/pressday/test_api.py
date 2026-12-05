@@ -1085,6 +1085,7 @@ STATE_FIELDS = {
     "press_days", "id", "decision_name", "edition_date", "story", "join_code", "screen_url",
     "phase", "phases", "code", "name", "seconds_left", "here", "confidence_sealed",
     "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
+    "notes_written",
     "removed", "text", "public_url", "locked", "rejoin_code", "owner", "round", "over_time",
     "owner_replies", "shared", "already_said", "prompt_at_seconds_left", "board", "question",
     "vote", "correction", "closing",
