@@ -126,10 +126,19 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   );
 }
 
-function PhaseTrack({ state }: { state: ConsoleState }) {
+interface PhaseTrackProps {
+  state: ConsoleState;
+  /** The finished phase being looked back at, or null on the live one. */
+  viewing: string | null;
+  onLookBack: (code: string) => void;
+}
+
+function PhaseTrack({ state, viewing, onLookBack }: PhaseTrackProps) {
   const now = state.phases.findIndex((p) => p.code === state.phase.code);
   return (
     <PhaseStrip
+      onSelect={onLookBack}
+      viewing={viewing ?? undefined}
       phases={[
         { num: "01", label: "Prep · skipped", state: "skipped" },
         ...state.phases.map((p, i) => ({
@@ -200,9 +209,11 @@ interface SharingProps {
   round: Round<ConsolePiece>;
   onNext: () => void;
   onOwnerReplied: () => void;
+  /** Looking back at a finished 05: the order and the record, and no controls. */
+  readOnly?: boolean;
 }
 
-function Sharing({ round, onNext, onOwnerReplied }: SharingProps) {
+function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingProps) {
   const piece = round.pieces.find((p) => p.id === round.piece);
   return (
     <>
@@ -228,9 +239,11 @@ function Sharing({ round, onNext, onOwnerReplied }: SharingProps) {
       ) : (
         <p role="status">Everyone has passed</p>
       )}
-      <Button variant="secondary" onClick={onOwnerReplied}>
-        Owner replied
-      </Button>
+      {!readOnly && (
+        <Button variant="secondary" onClick={onOwnerReplied}>
+          Owner replied
+        </Button>
+      )}
       <Kicker tone="dim">On the record</Kicker>
       {round.pieces.length === 0 ? <p className="hint">Nothing shared yet.</p> : <Pieces pieces={round.pieces} />}
     </>
@@ -243,6 +256,9 @@ export function PressDayConsole({ id }: { id: number }) {
   const [error, setError] = useState<string | null>(null);
   // A new rejoin code is in one reply only, so it shows until the next action and never again.
   const [issued, setIssued] = useState<{ name: string; code: string } | null>(null);
+  // A finished phase's code while looking back at it; null on the live phase. Only this console
+  // moves: the screen and phones stay on the live phase.
+  const [viewing, setViewing] = useState<string | null>(null);
 
   async function act(action: () => Promise<ConsoleState>) {
     setError(null);
@@ -287,24 +303,36 @@ export function PressDayConsole({ id }: { id: number }) {
   if (!state) return alert || null;
 
   const order = state.phases.map((p) => p.code);
-  const following = state.phases[order.indexOf(state.phase.code) + 1];
+  const live = state.phase.code;
+  const following = state.phases[order.indexOf(live) + 1];
+  // The main column shows `phaseShown`; the sidebar, Advance and its hints always follow `live`.
+  const lookingBack = viewing !== null;
+  const phaseShown = state.phases.find((p) => p.code === viewing) ?? state.phase;
+  const previous = state.phases[order.indexOf(phaseShown.code) - 1];
+  const next = state.phases[order.indexOf(phaseShown.code) + 1];
   const late = state.contributors.filter((c) => c.joined_late);
   const locked = state.contributors.filter((c) => c.locked);
-  const writing = state.phase.code === "04";
+  const writing = live === "04";
   const secondsLeft = state.seconds_left ?? 0;
   const writingOpen = writing && secondsLeft > 0;
-  const ownerPhase = OWNER_PHASES.includes(state.phase.code);
+  const ownerPhase = OWNER_PHASES.includes(live);
   const ownerNeeded = ownerPhase && !state.contributors.some((c) => c.owner);
-  const round = state.phase.code === "05" ? state.round : null;
-  const roundOn = round !== null && !round.over;
-  const board = state.phase.code === "06b" ? state.board : null;
+  const roundOn = live === "05" && state.round !== null && !state.round.over;
+  const notRevealed = live === "07" && state.vote !== null && !state.vote.revealed;
+  const tieOpen = live === "07" && state.vote !== null && state.vote.revealed && state.vote.top === null;
+  const notReady = live === "08" && state.correction !== null ? notReadyToPrint(state.correction) : null;
+  const round = phaseShown.code === "05" ? state.round : null;
+  const board = phaseShown.code === "06b" ? state.board : null;
   const version = board?.version ?? 0;
-  const vote = state.phase.code === "07" ? state.vote : null;
-  const notRevealed = vote !== null && !vote.revealed;
-  const tieOpen = vote !== null && vote.revealed && vote.top === null;
-  const correction = state.phase.code === "08" ? state.correction : null;
-  const notReady = correction && notReadyToPrint(correction);
-  const closing = state.phase.code === "10" ? state.closing : null;
+  const vote = phaseShown.code === "07" ? state.vote : null;
+  const correction = phaseShown.code === "08" ? state.correction : null;
+  const closing = phaseShown.code === "10" ? state.closing : null;
+
+  /** Steps the look back to `code`; reaching the live phase ends it. */
+  function lookAt(code: string) {
+    setViewing(code === live ? null : code);
+  }
+
   const boardActions: BoardActions = {
     merge: (items) => boardAct(() => mergeItems(id, version, items)),
     keepSeparate: (piece) => boardAct(() => keepSeparate(id, version, piece)),
@@ -321,13 +349,14 @@ export function PressDayConsole({ id }: { id: number }) {
 
   return (
     <>
-      <PhaseTrack state={state} />
+      <PhaseTrack state={state} viewing={viewing} onLookBack={lookAt} />
       {alert}
       <div className="columns">
         <section>
-          <Kicker>Phase {state.phase.code}</Kicker>
-          <Title>{state.phase.name}</Title>
-          {state.phase.code === "02" && (
+          <Kicker>Phase {phaseShown.code}</Kicker>
+          <Title>{phaseShown.name}</Title>
+          {lookingBack && <p className="hint">Looking back · read-only · as the press day is now</p>}
+          {phaseShown.code === "02" && (
             <>
               <p className="label">Join code</p>
               <p className="join-code">{state.join_code}</p>
@@ -335,13 +364,26 @@ export function PressDayConsole({ id }: { id: number }) {
               <p className="story">{state.story}</p>
             </>
           )}
-          {state.phase.code === "03" && (
+          {phaseShown.code === "03" && (
             <div className="paper read-aloud" aria-label="Read aloud">
               <p>{headlineLine(state.edition_date)}</p>
               <Headline name={state.decision_name} as="p" />
             </div>
           )}
-          {writing && (
+          {lookingBack && phaseShown.code === "04" && (
+            <>
+              <Kicker tone="dim">Notes written</Kicker>
+              <ul className="rows" aria-label="Notes written">
+                {state.contributors.map((c) => (
+                  <li key={c.id}>
+                    <span>{c.name}</span>
+                    <span>{c.notes_written ?? "Joined later"}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {!lookingBack && writing && (
             <>
               <PhaseTimer secondsLeft={secondsLeft} />
               {secondsLeft <= state.prompt_at_seconds_left && (
@@ -368,9 +410,10 @@ export function PressDayConsole({ id }: { id: number }) {
               round={round}
               onNext={() => act(() => nextSpeaker(id, round.turn))}
               onOwnerReplied={() => act(() => ownerReplied(id))}
+              readOnly={lookingBack}
             />
           )}
-          {board && <ConsoleBoard board={board} actions={boardActions} />}
+          {board && <ConsoleBoard board={board} actions={boardActions} readOnly={lookingBack} />}
           {vote && (
             <ConsoleVotePanel
               vote={vote}
@@ -384,6 +427,7 @@ export function PressDayConsole({ id }: { id: number }) {
               contributors={state.contributors}
               onSave={(item, change) => act(() => saveCorrection(id, item, change))}
               onWorkOn={(item) => act(() => workOn(id, item))}
+              readOnly={lookingBack}
             />
           )}
           {closing && (
@@ -394,7 +438,7 @@ export function PressDayConsole({ id }: { id: number }) {
               onPrint={() => act(() => printEdition(id))}
             />
           )}
-          {following && (
+          {!lookingBack && following && (
             <Button
               variant={roundOn ? "secondary" : "primary"}
               disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen || !!notReady}
@@ -403,12 +447,35 @@ export function PressDayConsole({ id }: { id: number }) {
               Advance to {following.code} {following.name}
             </Button>
           )}
-          {writingOpen && <p className="hint">Writing time isn't over</p>}
-          {writing && ownerNeeded && <p className="hint">Mark the owner first</p>}
-          {roundOn && <p className="hint">The sharing round isn't over</p>}
-          {notRevealed && <p className="hint">Reveal the votes first</p>}
-          {tieOpen && <p className="hint">Break the tie first</p>}
-          {notReady && <p className="hint">Not ready to print</p>}
+          {!lookingBack && (
+            <>
+              {writingOpen && <p className="hint">Writing time isn't over</p>}
+              {writing && ownerNeeded && <p className="hint">Mark the owner first</p>}
+              {roundOn && <p className="hint">The sharing round isn't over</p>}
+              {notRevealed && <p className="hint">Reveal the votes first</p>}
+              {tieOpen && <p className="hint">Break the tie first</p>}
+              {notReady && <p className="hint">Not ready to print</p>}
+            </>
+          )}
+          <p className="actions">
+            {previous && (
+              <Button variant="secondary" onClick={() => lookAt(previous.code)}>
+                Previous phase
+              </Button>
+            )}
+            {lookingBack && (
+              <>
+                {next && (
+                  <Button variant="secondary" onClick={() => lookAt(next.code)}>
+                    Next phase
+                  </Button>
+                )}
+                <Button variant="primary" onClick={() => setViewing(null)}>
+                  Back to live: {live} {state.phase.name}
+                </Button>
+              </>
+            )}
+          </p>
         </section>
         <aside>
           <p className="count">{state.here} here</p>

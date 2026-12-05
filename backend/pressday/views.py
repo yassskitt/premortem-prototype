@@ -537,6 +537,15 @@ def _prompt_at_seconds_left() -> int:
     return settings.WRITING_SECONDS // 2
 
 
+def _notes_written(contributor: Contributor, kept: int) -> int | None:
+    """Notes written in Off the record: the `kept` ones and those deleted unshared at the end of
+    the sharing round. None for someone who joined after it, who had no chance to write."""
+    phases = list(PHASES)
+    if phases.index(contributor.joined_phase) > phases.index(WRITING_PHASE):
+        return None
+    return kept + contributor.deleted_notes
+
+
 def _console_state(press_day: PressDay) -> dict:
     active = _active(press_day).annotate(note_count=Count("notes"))
     on_time = [c for c in active if c.joined_phase == FIRST_PHASE]
@@ -579,6 +588,7 @@ def _console_state(press_day: PressDay) -> dict:
                 "locked": c.locked,
                 "owner": c.id == press_day.owner_id,
                 "notes": c.note_count,
+                "notes_written": _notes_written(c, c.note_count),
             }
             for c in active
         ],

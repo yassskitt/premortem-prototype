@@ -1,7 +1,7 @@
 /* The Advance Edition components. Every colour, space, radius and border is a token from
    tokens.css; transitions follow --motion, which reduced motion turns off. */
 
-:where(.ae-btn, .ae-field input, .ae-field textarea):focus-visible {
+:where(.ae-btn, .ae-field input, .ae-field textarea, .ae-phase-select):focus-visible {
   outline: var(--border-field) solid currentColor;
   outline-offset: 3px;
 }
@@ -416,6 +416,27 @@
 .ae-phase-now .ae-phase-num,
 .ae-phase-now .ae-phase-label {
   color: var(--accent);
+}
+
+/* A done phase the console can look back at: the li's content, as a button. */
+.ae-phase-select {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ae-phase-select:hover .ae-phase-label {
+  text-decoration: underline;
+}
+
+.ae-phases li[aria-current="page"] {
+  border-bottom-color: var(--ink2);
 }
 
 /* PhaseTimer */

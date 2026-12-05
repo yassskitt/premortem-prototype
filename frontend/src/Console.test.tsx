@@ -5,8 +5,8 @@ import type { ConsoleState } from "./api";
 import { PressDayConsole } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 0 };
-const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, locked: false, owner: false, notes: 0 };
+const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
+const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -298,4 +298,248 @@ test("advance stays disabled in 04 until writing time is over", async () => {
 
   expect(screen.getByRole("button", { name: "Advance to 05 On the record" })).toBeEnabled();
   expect(screen.queryByText("Writing time isn't over")).not.toBeInTheDocument();
+});
+
+// Looking back at finished phases
+
+/** A press day in 08 with every earlier phase's record filled in. Ben joined in 05. */
+function inEight(): Partial<ConsoleState> {
+  return {
+    phase: phase("08"),
+    here: 2,
+    confidence_sealed: 1,
+    confidence_expected: 1,
+    contributors: [
+      { ...ANA, owner: true, notes: 0, notes_written: 2 },
+      { ...BEN, notes: 0, notes_written: null },
+    ],
+    round: {
+      order: [{ id: 1, name: "Ana", owner: true }],
+      speaker: null,
+      pass: 2,
+      turn: 3,
+      chosen: false,
+      piece: null,
+      over: true,
+      pieces: [{ id: 20, speaker: "Ana", text: "We hired late", also_said: [] }],
+    },
+    board: {
+      version: 2,
+      items: [
+        {
+          id: 1,
+          title: "Hiring",
+          pieces: [
+            {
+              id: 20,
+              speaker: "Ana",
+              text: "We hired late",
+              also_said: [],
+              questions: [{ id: 5, text: "How late?", answer: "Two months", closed: false }],
+            },
+          ],
+        },
+      ],
+    },
+    vote: {
+      due: 2,
+      in: 1,
+      of: 1,
+      revealed: true,
+      results: [{ id: 1, title: "Hiring", votes: 2, tied: false }],
+      top: [1],
+      voted: ["Ana"],
+    },
+    correction: {
+      working: 1,
+      items: [
+        {
+          id: 1,
+          title: "Hiring",
+          pieces: [{ id: 20, speaker: "Ana", text: "We hired late" }],
+          fix: "Hire in January",
+          owner: "Ana",
+          owner_id: 1,
+          sign: "No offers out by February",
+          missing: [],
+        },
+      ],
+    },
+  };
+}
+
+/** The main column, which shows the phase looked at; the sidebar is outside it. */
+function mainColumn(): HTMLElement {
+  return screen.getByRole("heading", { level: 1 }).closest("section")!;
+}
+
+function lookBack(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Look back at ${name}` }));
+}
+
+/** Every control in the main column but the look-back navigation itself. */
+function writingControls(): HTMLElement[] {
+  const column = within(mainColumn());
+  const navigation = /^(Previous phase|Next phase|Back to live: .*)$/;
+  return [
+    ...column.queryAllByRole("button").filter((b) => !navigation.test(b.textContent ?? "")),
+    ...column.queryAllByRole("textbox"),
+    ...column.queryAllByRole("checkbox"),
+    ...column.queryAllByRole("combobox"),
+  ];
+}
+
+test("each finished phase is a look-back button; the live phase and later ones aren't", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+
+  const track = await screen.findByRole("list", { name: "Phases" });
+  const buttons = within(track).getAllByRole("button");
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Look back at 02 Before we start",
+    "Look back at 03 The headline",
+    "Look back at 04 Off the record",
+    "Look back at 05 On the record",
+    "Look back at 06b Putting it together",
+    "Look back at 07 Choosing the lead",
+  ]);
+});
+
+test("looking back shows each finished phase read-only, with no Advance", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+
+  const expected: [string, string][] = [
+    ["02 Before we start", "ABC234"],
+    ["03 The headline", "Launch in April"],
+    ["04 Off the record", "Ana2BenJoined later"],
+    ["05 On the record", "Everyone has passed"],
+    ["06b Putting it together", "How late?"],
+    ["07 Choosing the lead", "Hiring"],
+  ];
+  for (const [name, content] of expected) {
+    lookBack(name);
+    expect(mainColumn()).toHaveTextContent(content);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(name.split(" ").slice(1).join(" "));
+    expect(within(mainColumn()).getByText("Looking back · read-only · as the press day is now")).toBeInTheDocument();
+    expect(writingControls()).toEqual([]);
+    expect(screen.queryByRole("button", { name: /^Advance/ })).not.toBeInTheDocument();
+  }
+  // In 04, no timer or prompt; in 06b, the answer as well as the question.
+  lookBack("04 Off the record");
+  expect(screen.queryByLabelText("Time left")).not.toBeInTheDocument();
+  expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
+  lookBack("06b Putting it together");
+  expect(mainColumn()).toHaveTextContent("Two months");
+});
+
+test("from 10, looking back at 08 shows each fix as text and nothing that writes", async () => {
+  consoleApi({ ...inEight(), phase: phase("10") });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Look back at 08 The correction" });
+
+  lookBack("08 The correction");
+
+  expect(within(mainColumn()).getByLabelText("Correction for Hiring")).toHaveTextContent("FixHire in JanuaryOwnerAnaSign to watchNo offers out by February");
+  expect(writingControls()).toEqual([]);
+  // The screen has moved on to 10, so the working item isn't marked as on it.
+  expect(screen.queryByText("On the screen and phones")).not.toBeInTheDocument();
+});
+
+test("back to live returns to the live phase with its controls", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+
+  lookBack("06b Putting it together");
+  const track = screen.getByRole("list", { name: "Phases" });
+  const viewed = within(track).getByRole("button", { name: "Look back at 06b Putting it together" }).closest("li");
+  expect(viewed).toHaveAttribute("aria-current", "page");
+  expect(within(track).getAllByRole("listitem").at(-2)).toHaveAttribute("aria-current", "step");
+
+  fireEvent.click(screen.getByRole("button", { name: "Back to live: 08 The correction" }));
+
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The correction");
+  expect(screen.getByLabelText("Fix for Hiring")).toHaveValue("Hire in January");
+  expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeInTheDocument();
+  expect(screen.queryByText("Looking back · read-only · as the press day is now")).not.toBeInTheDocument();
+  expect(viewed).not.toHaveAttribute("aria-current");
+});
+
+test("previous and next step through the phases and stop at the live one", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+  const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+
+  fireEvent.click(screen.getByRole("button", { name: "Previous phase" }));
+  expect(heading()).toBe("Choosing the lead");
+  fireEvent.click(screen.getByRole("button", { name: "Previous phase" }));
+  expect(heading()).toBe("Putting it together");
+  fireEvent.click(screen.getByRole("button", { name: "Next phase" }));
+  expect(heading()).toBe("Choosing the lead");
+  fireEvent.click(screen.getByRole("button", { name: "Next phase" }));
+  expect(heading()).toBe("The correction");
+  expect(screen.queryByRole("button", { name: "Next phase" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeInTheDocument();
+
+  lookBack("02 Before we start");
+  expect(screen.queryByRole("button", { name: "Previous phase" })).not.toBeInTheDocument();
+});
+
+test("in 02 there is nothing to look back at", async () => {
+  consoleApi();
+  render(<PressDayConsole id={7} />);
+
+  const track = await screen.findByRole("list", { name: "Phases" });
+  expect(within(track).queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByRole("button", { name: "Previous phase" })).not.toBeInTheDocument();
+});
+
+test("the sidebar stays live while looking back", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+
+  lookBack("02 Before we start");
+
+  expect(screen.getByRole("button", { name: "Remove Ana" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "New rejoin code for Ana" })).toBeInTheDocument();
+  // Both follow the live phase, 08: the owner can't be marked and confidence isn't shown.
+  expect(screen.queryByRole("button", { name: "Mark Ben as the owner" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Confidence sealed/)).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove Ana" }));
+  expect(await screen.findByText("1 here")).toBeInTheDocument();
+  expect(mainColumn()).toHaveTextContent("ABC234");
+});
+
+test("a live phase moved on elsewhere keeps the look back and renames Back to live", async () => {
+  useFakePolling();
+  const { server } = consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  lookBack("05 On the record");
+  server.state = { ...server.state, phase: phase("10") };
+  await wait(1000);
+
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("On the record");
+  expect(screen.getByRole("button", { name: "Back to live: 10 Corrected edition" })).toBeInTheDocument();
+});
+
+test("Advance's hints stay with Advance, on the live phase only", async () => {
+  const state = inEight();
+  const unready = { ...state.correction!.items[0]!, sign: "", missing: ["sign" as const] };
+  consoleApi({ ...state, correction: { working: 1, items: [unready] } });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+  expect(within(mainColumn()).getByText("Not ready to print")).toBeInTheDocument();
+
+  lookBack("07 Choosing the lead");
+
+  expect(within(mainColumn()).queryByText("Not ready to print")).not.toBeInTheDocument();
+  // The live check in the sidebar still says what 08 needs.
+  expect(screen.getByText(/L4 · Not ready to print: Hiring needs a sign to watch/)).toBeInTheDocument();
 });

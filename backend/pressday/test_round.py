@@ -639,3 +639,22 @@ def test_the_new_writes_need_a_csrf_token(sharing):
 def test_a_browser_without_a_contributor_cannot_take_a_turn(sharing):
     assert pass_turn(Client(), 0).status_code == 404
     assert mark(Client(), note_id("A1"), 1).status_code == 404
+
+
+# Notes written, for looking back at 04
+
+
+def test_notes_written_survive_the_end_of_05_and_are_null_for_later_joiners(room):
+    # Eve joins during 04, so she could write; Dee joins in 05, too late to.
+    eve = Client()
+    join(eve, room.press_day["join_code"], "Eve")
+    add(eve, "E1")
+    advance_to(room.console, room.press_day, "05")
+    share(room.ben, note_id("B1"), 0)
+    join(Client(), room.press_day["join_code"], "Dee")
+    advance_to(room.console, room.press_day, "06b")
+    contributors = console_state(room.console, room.press_day)["contributors"]
+    written = {c["name"]: c["notes_written"] for c in contributors}
+    assert written == {"Ana": 2, "Ben": 1, "Cy": 0, "Eve": 1, "Dee": None}
+    # The live count still drops: Ana's unshared notes are gone.
+    assert {c["name"]: c["notes"] for c in contributors}["Ana"] == 0

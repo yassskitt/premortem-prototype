@@ -148,10 +148,18 @@ interface ConsoleCorrectionProps {
   contributors: ConsoleContributor[];
   onSave: (item: number, change: CorrectionChange) => Promise<unknown>;
   onWorkOn: (item: number) => Promise<unknown>;
+  /** Looking back at a finished 08: each item's fix, owner and sign as text, and no controls. */
+  readOnly?: boolean;
 }
 
 /** Each top item with its three fields, and which one the screen and phones show. */
-export function ConsoleCorrection({ correction, contributors, onSave, onWorkOn }: ConsoleCorrectionProps) {
+export function ConsoleCorrection({
+  correction,
+  contributors,
+  onSave,
+  onWorkOn,
+  readOnly = false,
+}: ConsoleCorrectionProps) {
   if (correction.items.length === 0) return <p className="hint">Nothing to correct</p>;
   /** A name in the room is saved as that contributor; any other as someone not in the room. */
   const owner = (text: string): CorrectionChange => {
@@ -172,34 +180,40 @@ export function ConsoleCorrection({ correction, contributors, onSave, onWorkOn }
             {place === 0 && <Chip level="needed">Lead story</Chip>}
           </p>
           <Pieces item={item} />
-          <SavedField
-            id={`fix-${item.id}`}
-            label={`Fix for ${item.title}`}
-            value={item.fix}
-            maxLength={MAX_FIX}
-            onSave={(fix) => onSave(item.id, { fix })}
-          />
-          <SavedField
-            id={`owner-${item.id}`}
-            label={`Owner for ${item.title}`}
-            value={item.owner}
-            maxLength={MAX_OWNER}
-            list="in-the-room"
-            onSave={(text) => onSave(item.id, owner(text))}
-          />
-          <SavedField
-            id={`sign-${item.id}`}
-            label={`Sign to watch for ${item.title}`}
-            value={item.sign}
-            maxLength={MAX_SIGN}
-            onSave={(sign) => onSave(item.id, { sign })}
-          />
-          {item.id === correction.working ? (
-            <p className="hint">On the screen and phones</p>
+          {readOnly ? (
+            <Fixes item={item} />
           ) : (
-            <Button variant="secondary" onClick={() => void onWorkOn(item.id)}>
-              Show {item.title} on the screen
-            </Button>
+            <>
+              <SavedField
+                id={`fix-${item.id}`}
+                label={`Fix for ${item.title}`}
+                value={item.fix}
+                maxLength={MAX_FIX}
+                onSave={(fix) => onSave(item.id, { fix })}
+              />
+              <SavedField
+                id={`owner-${item.id}`}
+                label={`Owner for ${item.title}`}
+                value={item.owner}
+                maxLength={MAX_OWNER}
+                list="in-the-room"
+                onSave={(text) => onSave(item.id, owner(text))}
+              />
+              <SavedField
+                id={`sign-${item.id}`}
+                label={`Sign to watch for ${item.title}`}
+                value={item.sign}
+                maxLength={MAX_SIGN}
+                onSave={(sign) => onSave(item.id, { sign })}
+              />
+              {item.id === correction.working ? (
+                <p className="hint">On the screen and phones</p>
+              ) : (
+                <Button variant="secondary" onClick={() => void onWorkOn(item.id)}>
+                  Show {item.title} on the screen
+                </Button>
+              )}
+            </>
           )}
         </section>
       ))}

@@ -68,11 +68,13 @@ function ConsolePieceRow({
   piece,
   grouped,
   actions,
+  readOnly,
 }: {
   piece: ConsoleBoardPiece;
   /** The item holds other pieces too, so this one can be kept separate. */
   grouped: boolean;
   actions: BoardActions;
+  readOnly: boolean;
 }) {
   const [asking, setAsking] = useState(false);
   return (
@@ -94,7 +96,7 @@ function ConsolePieceRow({
             ))}
           </ul>
         )}
-        {asking ? (
+        {readOnly ? null : asking ? (
           <AskForm piece={piece} actions={actions} onDone={() => setAsking(false)} />
         ) : (
           <span className="actions">
@@ -161,8 +163,15 @@ function ItemTitle({ item, actions }: { item: BoardItem<ConsoleBoardPiece>; acti
   );
 }
 
+interface ConsoleBoardProps {
+  board: Board<ConsoleBoardPiece>;
+  actions: BoardActions;
+  /** Looking back at a finished 06b: the board, its questions and answers, and no controls. */
+  readOnly?: boolean;
+}
+
 /** The facilitator's board: select items and merge them, keep a piece separate, retitle, ask. */
-export function ConsoleBoard({ board, actions }: { board: Board<ConsoleBoardPiece>; actions: BoardActions }) {
+export function ConsoleBoard({ board, actions, readOnly = false }: ConsoleBoardProps) {
   const [selected, setSelected] = useState<number[]>([]);
   // In board order, so the merged item is the one furthest left; items gone since are dropped.
   const chosen = board.items.map((i) => i.id).filter((id) => selected.includes(id));
@@ -177,37 +186,47 @@ export function ConsoleBoard({ board, actions }: { board: Board<ConsoleBoardPiec
 
   return (
     <>
-      <p className="actions">
-        <Button
-          variant="secondary"
-          disabled={chosen.length < 2}
-          onClick={async () => {
-            if (await actions.merge(chosen)) setSelected([]);
-          }}
-        >
-          Merge selected
-        </Button>
-      </p>
+      {!readOnly && (
+        <p className="actions">
+          <Button
+            variant="secondary"
+            disabled={chosen.length < 2}
+            onClick={async () => {
+              if (await actions.merge(chosen)) setSelected([]);
+            }}
+          >
+            Merge selected
+          </Button>
+        </p>
+      )}
       <GroupBoard>
         {board.items.map((item) => (
           <Group
             key={item.id}
             name={item.title}
             before={
-              <label className="select">
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(item.id)}
-                  onChange={() => toggle(item.id)}
-                  aria-label={`Select ${item.title}`}
-                />
-                Select
-              </label>
+              !readOnly && (
+                <label className="select">
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(item.id)}
+                    onChange={() => toggle(item.id)}
+                    aria-label={`Select ${item.title}`}
+                  />
+                  Select
+                </label>
+              )
             }
-            head={<ItemTitle item={item} actions={actions} />}
+            head={readOnly ? undefined : <ItemTitle item={item} actions={actions} />}
           >
             {item.pieces.map((p) => (
-              <ConsolePieceRow key={p.id} piece={p} grouped={item.pieces.length > 1} actions={actions} />
+              <ConsolePieceRow
+                key={p.id}
+                piece={p}
+                grouped={item.pieces.length > 1}
+                actions={actions}
+                readOnly={readOnly}
+              />
             ))}
           </Group>
         ))}

@@ -89,6 +89,9 @@ export interface ConsoleContributor {
   owner: boolean;
   /** How many notes they have written off the record; never the text. */
   notes: number;
+  /** How many they wrote in 04, counting those deleted unshared at the end of 05; null for
+   * someone who joined after 04. */
+  notes_written: number | null;
 }
 
 export interface Speaker {

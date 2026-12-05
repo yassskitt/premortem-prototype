@@ -12,6 +12,7 @@ import type {
   ScreenState,
 } from "./api";
 import { PressDayConsole } from "./Console";
+import { ConsoleCorrection } from "./Correction";
 import { Phone } from "./Phone";
 import { SharedScreen } from "./SharedScreen";
 import { consoleApi, phase, phoneApi, shown, stubApi, useFakePolling, visit, wait } from "./testApi";
@@ -22,8 +23,8 @@ afterEach(() => {
 });
 
 const ROOM = [
-  { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: true, notes: 2 },
-  { id: 2, name: "Ben", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 1 },
+  { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2 },
+  { id: 2, name: "Ben", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1 },
 ];
 
 function item(id: number, title: string, changes: Partial<ConsoleCorrectionItem> = {}): ConsoleCorrectionItem {
@@ -418,4 +419,26 @@ test("once printed a phone that hadn't answered stops asking and shows the editi
   expect(within(edition).getByText("No test plan by March 1")).toBeInTheDocument();
   expect(screen.queryByText("Said everything?", { selector: ".label" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Not quite" })).not.toBeInTheDocument();
+});
+
+test("a read-only correction shows each item's fix, owner and sign as text, and no controls", () => {
+  render(
+    <ConsoleCorrection
+      correction={{ working: 1, items: [HIRED, TESTED] }}
+      contributors={ROOM}
+      onSave={vi.fn()}
+      onWorkOn={vi.fn()}
+      readOnly
+    />,
+  );
+
+  expect(screen.getByLabelText("Correction for Nobody tested")).toHaveTextContent(
+    "FixTest in MarchOwnerBenSign to watchNo test plan by March 1",
+  );
+  expect(screen.getByLabelText("Correction for We hired late")).toHaveTextContent("Not yet");
+  expect(screen.getByRole("list", { name: "Pieces in We hired late" })).toBeInTheDocument();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryAllByRole("textbox")).toEqual([]);
+  expect(screen.queryAllByRole("combobox")).toEqual([]);
+  expect(screen.queryByText("On the screen and phones")).not.toBeInTheDocument();
 });
