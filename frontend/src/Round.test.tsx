@@ -394,6 +394,7 @@ const PERSON = {
   late_acknowledged: false,
   locked: false,
   notes: 0,
+  notes_written: 0,
 };
 
 test("the console shows the speaker's piece with Next speaker as the accent action", async () => {

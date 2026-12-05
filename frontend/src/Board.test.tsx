@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { Board, BoardItem, BoardQuestion, ConsoleBoardPiece, JoinedPhoneState, ScreenPiece, ScreenState } from "./api";
+import { ConsoleBoard } from "./Board";
 import { PressDayConsole } from "./Console";
 import { POLL_MS } from "./poll";
 import { Phone } from "./Phone";
@@ -317,4 +318,20 @@ test("the screen shows the items as columns under their titles, with speakers an
   const hiring = within(screen.getByRole("list", { name: "Pieces: Hiring" })).getAllByRole("listitem");
   expect(hiring.map((li) => li.textContent)).toEqual(["Ben: We hired lateAlso said by 2", "Ana: No budget"]);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("a read-only board shows items, pieces, questions and answers, and no controls", () => {
+  const answered = { ...B1, questions: [{ id: 5, text: "How late?", answer: "Two months", closed: false }] };
+  const grouped = { ...HIRED, pieces: [answered, A1] };
+  const actions = { merge: vi.fn(), keepSeparate: vi.fn(), retitle: vi.fn(), ask: vi.fn() };
+  render(<ConsoleBoard board={{ version: 4, items: [grouped, BUDGET] }} actions={actions} readOnly />);
+
+  const columns = within(screen.getByRole("list", { name: "Board" })).getAllByRole("heading");
+  expect(columns.map((h) => h.textContent)).toEqual(["We hired late", "No budget"]);
+  expect(screen.getByRole("list", { name: "Questions: We hired late" })).toHaveTextContent("How late?");
+  expect(screen.getByRole("list", { name: "Questions: We hired late" })).toHaveTextContent("Two months");
+  expect(screen.getByRole("list", { name: "Already said by others: We hired late" })).toBeInTheDocument();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryAllByRole("checkbox")).toEqual([]);
+  expect(screen.queryAllByRole("textbox")).toEqual([]);
 });
