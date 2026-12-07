@@ -59,6 +59,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | On the host | Does |
 | --- | --- |
 | `make dev` | API and frontend for development on `:5173`, reloading on save |
+| `make demo [TO=<phase>]` | `make dev` on a fresh demo database, with six scripted contributors; `TO` plays the facilitator up to that phase |
 | `make claude` | Start Claude in the Podman sandbox |
 | `make container-install` | Install deps into the container's volumes |
 | `make pr` | Push, open or update the PR, enable auto-merge |

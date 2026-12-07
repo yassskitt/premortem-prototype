@@ -1,0 +1,677 @@
+"""A demo of a whole press day from one machine: six scripted contributors (the cast), each its
+own phone session over HTTP, and in fast-forward a scripted facilitator too.
+
+Everything goes through the API the browsers use, so every rule the app enforces holds in a
+demo. One loop runs the room: each step the facilitator acts (fast-forward only), then each cast
+member reads its state and makes at most one write.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import secrets
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from http.cookiejar import CookieJar
+from typing import TextIO
+
+from django.contrib.auth import get_user_model
+
+from .models import PHASES
+
+WEB_URL = "http://localhost:5173"
+API_URL = "http://127.0.0.1:8000"
+FACILITATOR = "demo"
+API_WAIT_SECONDS = 30
+# An answer for a question the scenario doesn't expect.
+FALLBACK_ANSWER = "I'd put it the same way: it's what I saw happen."
+MAX_ON_ONE = 2
+
+
+# The scenario
+
+
+@dataclass(frozen=True)
+class Person:
+    name: str
+    confidence: int
+    # Each note by its key; the key is how the rest of the scenario names it.
+    notes: dict[str, str]
+    # The notes shared on the round, one per turn, in order.
+    shares: tuple[str, ...] = ()
+    # A note of this person's, marked already said against another person's note.
+    already_said: dict[str, str] = field(default_factory=dict)
+    # Votes by note key: they go on whichever board item holds that piece.
+    votes: dict[str, int] = field(default_factory=dict)
+    answer: str = FALLBACK_ANSWER
+    closing_confidence: int = 3
+    said_everything: bool = True
+    owner: bool = False
+
+
+@dataclass(frozen=True)
+class Correction:
+    fix: str
+    owner: str
+    sign: str
+
+
+@dataclass(frozen=True)
+class Scenario:
+    decision_name: str
+    edition_date: str
+    story: str
+    cast: tuple[Person, ...]
+    owners_call: str
+    # Fast-forward's board: groups of pieces to merge, then titles by any piece in the item.
+    merges: tuple[tuple[str, ...], ...]
+    titles: dict[str, str]
+    # Fast-forward's one question: the piece it's asked about, and the question.
+    question: tuple[str, str]
+    # The correction for each top item, the lead first.
+    corrections: tuple[Correction, ...]
+
+    def text(self, key: str) -> str:
+        return next(p.notes[key] for p in self.cast if key in p.notes)
+
+    @property
+    def owner(self) -> Person:
+        return next(p for p in self.cast if p.owner)
+
+
+SCENARIO = Scenario(
+    decision_name="Move checkout to the new payments provider",
+    edition_date="2027-03-01",
+    story=(
+        "In March we move every checkout from our old payments provider to a new one. It is "
+        "cheaper per transaction, supports the wallets customers keep asking for, and the old "
+        "contract ends in April. Six weeks after the switch, the move has failed."
+    ),
+    cast=(
+        Person(
+            "Ana",
+            confidence=3,
+            notes={
+                "a1": "We switched during the spring sales peak, so every glitch hit at the "
+                "worst time.",
+                "a2": "Nobody owned the refund flow, so refunds failed silently for two weeks.",
+            },
+            shares=("a1", "a2"),
+            votes={"a1": 2, "b1": 1},
+            closing_confidence=4,
+        ),
+        Person(
+            "Ben",
+            confidence=2,
+            notes={
+                "b1": "The provider's sandbox didn't match production, so our tests passed and "
+                "launch broke.",
+                "b2": "We never rehearsed a rollback, so when payments failed we had no way back.",
+                "b3": "Support wasn't trained on the new error codes.",
+            },
+            shares=("b1", "b2"),
+            votes={"b1": 2, "a2": 1},
+            closing_confidence=3,
+        ),
+        Person(
+            "Chloe",
+            confidence=3,
+            notes={
+                "c1": "Refunds broke because no one owned them end to end.",
+                "c2": "Fraud rules from the old provider weren't carried over, so chargebacks "
+                "spiked.",
+            },
+            shares=("c2",),
+            already_said={"c1": "a2"},
+            votes={"a2": 2, "a1": 1},
+            closing_confidence=4,
+        ),
+        Person(
+            "Dev",
+            confidence=2,
+            notes={
+                "d1": "We had no rollback plan.",
+                "d2": "We cut the parallel run to hit the date, so we never compared the two "
+                "providers on real orders.",
+            },
+            shares=("d2",),
+            already_said={"d1": "b2"},
+            votes={"a1": 2, "b1": 1},
+            closing_confidence=3,
+            said_everything=False,
+        ),
+        Person(
+            "Ezra",
+            confidence=4,
+            notes={
+                "e1": "Finance found out about the fee change after launch, and margins dropped.",
+                "e2": "We only tested in the sandbox; production behaved differently.",
+            },
+            shares=("e1",),
+            already_said={"e2": "b1"},
+            votes={"e1": 2, "a1": 1},
+            answer="The per-transaction fee went up for international cards.",
+            closing_confidence=4,
+        ),
+        Person(
+            "Morgan",
+            confidence=4,
+            notes={
+                "m1": "I held the date because of the contract renewal, and nobody felt they "
+                "could push back.",
+                "m2": "We measured success on launch day, not by failed payments in the first "
+                "month.",
+            },
+            shares=("m1", "m2"),
+            votes={"b1": 1, "a2": 1, "c2": 1},
+            closing_confidence=3,
+            owner=True,
+        ),
+    ),
+    owners_call="hold",
+    merges=(("a1", "m1", "d2"), ("b1", "b2")),
+    titles={"a1": "We rushed to hit the date", "b1": "No real-world test and no way back"},
+    question=("e1", "Which fee change do you mean?"),
+    corrections=(
+        Correction(
+            fix="Move the switch past the sales peak, and agree the date with the team in writing.",
+            owner="Morgan",
+            sign="The date is set without a written go or no-go from the team.",
+        ),
+        Correction(
+            fix="Run both providers side by side on live orders for two weeks, with a "
+            "rehearsed rollback.",
+            owner="Ben",
+            sign="The side-by-side run is cut short or the rollback isn't rehearsed.",
+        ),
+        Correction(
+            fix="Name one owner for refunds, from request to bank.",
+            owner="Chloe",
+            sign="A refund older than three days with no status.",
+        ),
+    ),
+)
+
+
+# HTTP, the way a browser does it: a session cookie and a CSRF token
+
+
+class Http:
+    def __init__(self, base: str) -> None:
+        self.base = base.rstrip("/")
+        self.jar = CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+
+    def _csrf(self) -> str | None:
+        # Read afresh each time: signing in rotates the token.
+        return next((c.value for c in self.jar if c.name == "csrftoken"), None)
+
+    def request(self, method: str, path: str, body: object = None) -> tuple[int, dict]:
+        headers = {"Content-Type": "application/json"}
+        token = self._csrf()
+        if token:
+            headers["X-CSRFToken"] = token
+        request = urllib.request.Request(  # noqa: S310 (the base URL is http(s), set by the demo)
+            self.base + path,
+            method=method,
+            data=None if body is None else json.dumps(body).encode(),
+            headers=headers,
+        )
+        try:
+            with self.opener.open(request, timeout=10) as response:
+                return response.status, json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            try:
+                return error.code, json.loads(error.read() or b"{}")
+            except ValueError:
+                return error.code, {"error": f"{method} {path} returned {error.code}"}
+
+    def get(self, path: str) -> tuple[int, dict]:
+        return self.request("GET", path)
+
+    def post(self, path: str, body: object = None) -> tuple[int, dict]:
+        return self.request("POST", path, body)
+
+
+def wait_for_api(base: str, seconds: float = API_WAIT_SECONDS) -> None:
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            Http(base).get("/api/csrf/")
+            return
+        except OSError as error:
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f"the API didn't answer at {base}") from error
+            time.sleep(0.5)
+
+
+def ensure_facilitator(password: str | None) -> str:
+    """The demo facilitator in this database, with `password`, or a random one; returns it."""
+    password = password or secrets.token_urlsafe(9)
+    user, _ = get_user_model().objects.get_or_create(username=FACILITATOR)
+    user.set_password(password)
+    user.save()
+    return password
+
+
+# The ballot: valid for whatever board the cast sees
+
+
+def ballot(wanted: dict[int, int], board: list[int], due: int) -> dict[str, int]:
+    """Votes by item id: `wanted` first, at most MAX_ON_ONE on an item, then what's left on the
+    first other items on the board, adding up to `due`."""
+    votes: dict[int, int] = {}
+    left = due
+    for item, count in wanted.items():
+        put = min(count, MAX_ON_ONE - votes.get(item, 0), left)
+        if put > 0:
+            votes[item] = votes.get(item, 0) + put
+            left -= put
+    for item in board:
+        if left == 0:
+            break
+        put = min(MAX_ON_ONE - votes.get(item, 0), left)
+        if put > 0:
+            votes[item] = votes.get(item, 0) + put
+            left -= put
+    return {str(item): count for item, count in votes.items()}
+
+
+def item_holding(board: list[dict], text: str) -> dict | None:
+    return next((i for i in board if any(p["text"] == text for p in i["pieces"])), None)
+
+
+# The room
+
+
+class Member:
+    """One cast member: one phone."""
+
+    def __init__(self, demo: Demo, person: Person) -> None:
+        self.demo = demo
+        self.person = person
+        self.http = Http(demo.api)
+        self.gone = False
+        self.rejoin_code = ""
+        self.ready_at = 0.0
+
+    @property
+    def name(self) -> str:
+        return self.person.name
+
+    def join(self, code: str) -> None:
+        self.http.get("/api/csrf/")
+        status, state = self.http.post("/api/join/", {"code": code, "name": self.name})
+        if status != 201:
+            raise RuntimeError(f"{self.name} couldn't join: {state.get('error')}")
+        self.rejoin_code = state["rejoin_code"]
+        self.ready_at = self.demo.now() + self.demo.pause()
+
+    def _write(self, method: str, path: str, body: object, done: str) -> None:
+        status, reply = self.http.request(method, path, body)
+        if status >= 400:
+            self.demo.say(f"{self.name}: {reply.get('error', status)}")
+        else:
+            self.demo.say(f"{self.name} {done}")
+        self.ready_at = self.demo.now() + self.demo.pause()
+
+    def step(self) -> None:
+        if self.gone or self.demo.now() < self.ready_at:
+            return
+        _, state = self.http.get("/api/phone/")
+        if state.get("moved"):
+            self.gone = True
+            self.demo.say(f"{self.name}'s seat was taken from a browser")
+            return
+        if state.get("removed"):
+            self.gone = True
+            self.demo.say(f"{self.name} was removed")
+            return
+        act = {
+            "02": self._before_we_start,
+            "04": self._off_the_record,
+            "05": self._on_the_record,
+            "06b": self._putting_it_together,
+            "07": self._choosing_the_lead,
+            "10": self._corrected_edition,
+        }.get(state["phase"]["code"])
+        if act:
+            act(state)
+
+    def _before_we_start(self, state: dict) -> None:
+        if not state["confidence_sealed"]:
+            body = {"confidence": self.person.confidence}
+            self._write("POST", "/api/phone/confidence/", body, "sealed a confidence")
+
+    def _off_the_record(self, state: dict) -> None:
+        if not state["seconds_left"]:
+            return
+        written = {n["text"] for n in state["notes"]}
+        todo = [t for t in self.person.notes.values() if t not in written]
+        if not todo:
+            return
+        if self.demo.pace:
+            # Spread over the first half of writing time.
+            total = state["prompt_at_seconds_left"] * 2
+            elapsed = total - state["seconds_left"]
+            if elapsed < len(written) * (total / 2) / len(self.person.notes):
+                return
+        self._write("POST", "/api/phone/notes/", {"text": todo[0]}, "wrote a note")
+
+    def _note_id(self, state: dict, key: str) -> dict | None:
+        text = self.person.notes[key]
+        return next((n for n in state["notes"] if n["text"] == text), None)
+
+    def _on_the_record(self, state: dict) -> None:
+        round_ = state["round"]
+        speaker = round_["speaker"]
+        if speaker and speaker["id"] == state["id"]:
+            if round_["chosen"]:
+                return
+            for key in self.person.shares:
+                note = self._note_id(state, key)
+                if note and not note["shared"] and not note["already_said"]:
+                    body = {"turn": round_["turn"], "note": note["id"]}
+                    self._write("POST", "/api/phone/turn/", body, "shared a note")
+                    return
+            self._write(
+                "POST", "/api/phone/turn/", {"turn": round_["turn"], "pass": True}, "passed"
+            )
+            return
+        for mine, theirs in self.person.already_said.items():
+            note = self._note_id(state, mine)
+            if not note or note["shared"] or note["already_said"]:
+                continue
+            text = self.demo.scenario.text(theirs)
+            piece = next((p for p in round_["pieces"] if p["text"] == text), None)
+            if piece:
+                path = f"/api/phone/notes/{note['id']}/already-said/"
+                self._write("POST", path, {"piece": piece["id"]}, "marked a note already said")
+                return
+
+    def _putting_it_together(self, state: dict) -> None:
+        question = state["question"]
+        if not question:
+            return
+        mine = question["piece"] in self.person.notes.values()
+        answer = self.person.answer if mine else FALLBACK_ANSWER
+        path = f"/api/phone/questions/{question['id']}/answer/"
+        self._write("POST", path, {"text": answer}, "answered a question")
+
+    def _choosing_the_lead(self, state: dict) -> None:
+        vote = state["vote"]
+        if vote["mine"] is not None or vote["revealed"]:
+            return
+        board = self.demo.screen()["board"]["items"]
+        wanted: dict[int, int] = {}
+        for key, count in self.person.votes.items():
+            item = item_holding(board, self.demo.scenario.text(key))
+            if item:
+                wanted[item["id"]] = wanted.get(item["id"], 0) + count
+        votes = ballot(wanted, [i["id"] for i in board], vote["due"])
+        self._write("POST", "/api/phone/votes/", {"votes": votes}, "voted")
+
+    def _corrected_edition(self, state: dict) -> None:
+        closing = state["closing"]
+        if closing["printed"]:
+            return
+        if closing["ask_confidence"] and not closing["confidence_sealed"]:
+            body = {"confidence": self.person.closing_confidence}
+            self._write("POST", "/api/phone/closing/", body, "sealed a closing confidence")
+        elif not closing["said_sealed"]:
+            body = {"said_everything": self.person.said_everything}
+            self._write("POST", "/api/phone/closing/", body, "answered said everything")
+        elif closing["call_made"] is False:
+            body = {"call": self.demo.scenario.owners_call}
+            self._write("POST", "/api/phone/owners-call/", body, "made the owner's call")
+
+
+class Facilitator:
+    """Fast-forward's facilitator: plays the console up to the start of `to`."""
+
+    def __init__(self, demo: Demo, http: Http, to: str) -> None:
+        self.demo = demo
+        self.http = http
+        self.to = to
+        self.done = False
+
+    def _write(self, method: str, path: str, body: object = None) -> None:
+        status, reply = self.http.request(method, self.demo.base_path + path, body)
+        if status >= 400:
+            self.demo.say(f"Facilitator: {reply.get('error', status)}")
+
+    def _advance(self, state: dict) -> None:
+        self._write("POST", "/advance/", {"phase": state["phase"]["code"]})
+
+    def step(self) -> None:
+        if self.done:
+            return
+        _, state = self.http.get(self.demo.base_path + "/")
+        phase = state["phase"]["code"]
+        if phase == self.to:
+            self.done = True
+            self.demo.say(f"Over to you at {phase}, {state['phase']['name']}")
+            return
+        act = {
+            "02": self._before_we_start,
+            "03": self._advance,
+            "04": self._off_the_record,
+            "05": self._on_the_record,
+            "06b": self._putting_it_together,
+            "07": self._choosing_the_lead,
+            "08": self._correction,
+        }[phase]
+        act(state)
+
+    def _contributor_id(self, state: dict, name: str) -> int:
+        return next(c["id"] for c in state["contributors"] if c["name"] == name)
+
+    def _before_we_start(self, state: dict) -> None:
+        everyone = len(self.demo.scenario.cast)
+        if state["here"] < everyone or state["confidence_sealed"] < everyone:
+            return
+        if not any(c["owner"] for c in state["contributors"]):
+            owner = self._contributor_id(state, self.demo.scenario.owner.name)
+            self._write("POST", "/owner/", {"contributor": owner})
+            return
+        self._advance(state)
+
+    def _off_the_record(self, state: dict) -> None:
+        written = {c["name"]: c["notes"] for c in state["contributors"]}
+        if any(written.get(p.name, 0) < len(p.notes) for p in self.demo.scenario.cast):
+            return
+        if state["seconds_left"]:
+            self.demo.wait(state["seconds_left"])
+            return
+        self._advance(state)
+
+    def _marks_waiting(self, round_: dict) -> bool:
+        """A cast member still has a note to mark already said against a piece on the record."""
+        speaker = (round_["speaker"] or {}).get("name")
+        scenario = self.demo.scenario
+        for person in scenario.cast:
+            for mine, theirs in person.already_said.items():
+                piece = next(
+                    (p for p in round_["pieces"] if p["text"] == scenario.text(theirs)), None
+                )
+                if piece is None or person.name == speaker:
+                    continue
+                said = {"name": person.name, "text": person.notes[mine]}
+                if said not in piece["also_said"]:
+                    return True
+        return False
+
+    def _on_the_record(self, state: dict) -> None:
+        round_ = state["round"]
+        if self._marks_waiting(round_):
+            return
+        if round_["over"]:
+            self._advance(state)
+        elif round_["chosen"]:
+            self._write("POST", "/turn/next/", {"turn": round_["turn"]})
+
+    def _putting_it_together(self, state: dict) -> None:
+        scenario = self.demo.scenario
+        board = state["board"]
+        version = board["version"]
+        for group in scenario.merges:
+            ids = []
+            for key in group:
+                item = item_holding(board["items"], scenario.text(key))
+                if item and item["id"] not in ids:
+                    ids.append(item["id"])
+            if len(ids) > 1:
+                self._write("POST", "/board/merge/", {"version": version, "items": ids})
+                return
+        for key, title in scenario.titles.items():
+            item = item_holding(board["items"], scenario.text(key))
+            if item and item["title"] != title:
+                body = {"version": version, "title": title}
+                self._write("PATCH", f"/board/items/{item['id']}/", body)
+                return
+        key, question = scenario.question
+        item = item_holding(board["items"], scenario.text(key))
+        piece = next(p for p in item["pieces"] if p["text"] == scenario.text(key))
+        if not piece["questions"]:
+            self._write("POST", "/board/questions/", {"piece": piece["id"], "question": question})
+            return
+        if piece["questions"][0]["answer"] is None:
+            return
+        self._advance(state)
+
+    def _choosing_the_lead(self, state: dict) -> None:
+        vote = state["vote"]
+        if not vote["revealed"]:
+            if vote["in"] == vote["of"]:
+                self._write("POST", "/reveal/")
+            return
+        if vote["top"] is None:
+            raise RuntimeError("the scenario's votes tied; fast-forward can't break a tie")
+        self._advance(state)
+
+    def _correction(self, state: dict) -> None:
+        items = state["correction"]["items"]
+        for item, correction in zip(items, self.demo.scenario.corrections, strict=False):
+            path = f"/correction/{item['id']}/"
+            if "fix" in item["missing"]:
+                self._write("PATCH", path, {"fix": correction.fix})
+                return
+            if "owner" in item["missing"]:
+                owner = self._contributor_id(state, correction.owner)
+                self._write("PATCH", path, {"owner_id": owner})
+                return
+            if "sign" in item["missing"]:
+                self._write("PATCH", path, {"sign": correction.sign})
+                return
+        self._advance(state)
+
+
+class Demo:
+    def __init__(
+        self,
+        *,
+        api: str = API_URL,
+        web: str = WEB_URL,
+        password: str,
+        to: str | None = None,
+        pace: float = 1.0,
+        wait: Callable[[float], None] = time.sleep,
+        now: Callable[[], float] = time.monotonic,
+        out: TextIO,
+        scenario: Scenario = SCENARIO,
+    ) -> None:
+        if to is not None and to not in PHASES:
+            raise ValueError("--to must be one of " + ", ".join(PHASES))
+        self.api = api
+        self.web = web
+        self.password = password
+        self.to = to
+        self.pace = pace
+        self.wait = wait
+        self.now = now
+        self.out = out
+        self.scenario = scenario
+        self.console = Http(api)
+        self.cast = [Member(self, person) for person in scenario.cast]
+        self.facilitator: Facilitator | None = None
+        self.press_day: dict = {}
+
+    @property
+    def base_path(self) -> str:
+        return f"/api/press-days/{self.press_day['id']}"
+
+    def say(self, line: str) -> None:
+        self.out.write(line + "\n")
+        self.out.flush()
+
+    def pause(self) -> float:
+        return random.uniform(1, 3) * self.pace  # noqa: S311 (pacing, not security)
+
+    def screen(self) -> dict:
+        token = self.press_day["screen_url"].removeprefix("/screen/").strip("/")
+        return Http(self.api).get(f"/api/screen/{token}/")[1]
+
+    def start(self) -> None:
+        """Sign in, create the press day, seat the cast and print where everything is."""
+        self.console.get("/api/csrf/")
+        status, reply = self.console.post(
+            "/api/auth/sign-in/", {"username": FACILITATOR, "password": self.password}
+        )
+        if status != 200:
+            raise RuntimeError(f"couldn't sign in as {FACILITATOR}: {reply.get('error')}")
+        scenario = self.scenario
+        status, self.press_day = self.console.post(
+            "/api/press-days/",
+            {
+                "decision_name": scenario.decision_name,
+                "edition_date": scenario.edition_date,
+                "story": scenario.story,
+            },
+        )
+        if status != 201:
+            raise RuntimeError(f"couldn't create the press day: {self.press_day.get('error')}")
+        code = self.press_day["join_code"]
+        for member in self.cast:
+            member.join(code)
+        if self.to is not None:
+            self.facilitator = Facilitator(self, self.console, self.to)
+        self._print_ready(code)
+
+    def _print_ready(self, code: str) -> None:
+        width = max(len(m.name) for m in self.cast)
+        lines = [
+            "",
+            "Demo ready",
+            f"  Sign in:  {FACILITATOR} / {self.password}",
+            f"  Console:  {self.web}/press-days/{self.press_day['id']}/",
+            f"  Screen:   {self.web}{self.press_day['screen_url']}",
+            f"  Join:     {self.web}/join/?code={code}  (code {code})",
+            "",
+            "  The cast (take a seat: join with the name and rejoin code, one private window each)",
+        ]
+        for member in self.cast:
+            role = "owner" if member.person.owner else ""
+            lines.append(f"    {member.name:<{width}}  {member.rejoin_code}  {role}".rstrip())
+        if self.to is None:
+            lines.append(f"  Mark {self.scenario.owner.name} as the owner, then run the room.")
+        else:
+            lines.append(f"  Fast-forwarding to {self.to}…")
+        lines.append("")
+        for line in lines:
+            self.say(line)
+
+    def step(self) -> None:
+        if self.facilitator:
+            self.facilitator.step()
+        for member in self.cast:
+            member.step()
+
+    def run(self, stop: Callable[[], bool] = lambda: False, poll: float = 1.0) -> None:
+        while not stop():
+            self.step()
+            if poll:
+                time.sleep(poll)

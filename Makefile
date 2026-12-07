@@ -3,7 +3,7 @@ VENV := backend/.venv
 BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
-.PHONY: install lint typecheck test check dev dev-backend dev-frontend claude container-install \
+.PHONY: install lint typecheck test check dev demo dev-backend dev-frontend claude container-install \
 	pr ci-review image deploy-staging promote rollback facilitator verify-deploy tunnel tunnel-stop
 
 install:
@@ -30,6 +30,10 @@ check: lint typecheck test
 # Both dev servers in one terminal, each reloading on save. Run on the host.
 dev:
 	python3 scripts/dev.py
+
+# make dev plus six scripted contributors on a fresh demo database. TO=<phase> fast-forwards to it.
+demo:
+	python3 scripts/dev.py --demo $(TO)
 
 dev-backend:
 	cd backend && .venv/bin/python manage.py migrate && .venv/bin/python manage.py runserver

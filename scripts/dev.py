@@ -2,6 +2,7 @@
 """Run the app for development: Django's runserver and Vite's dev server, in one terminal.
 
 Usage: make dev   (the Makefile sets DJANGO_DEBUG=1)
+       make demo [TO=<phase>]   (adds the demo cast; see backend/pressday/demo.py)
 
 Applies pending migrations, then starts both servers. Each reloads on its own when a file
 changes. Every output line is prefixed with the server it came from. Ctrl-C stops both, and
@@ -10,12 +11,16 @@ when either one exits, the other is stopped too.
 Each server runs in its own process group, so stopping it also stops what it started:
 runserver's reloader runs the server in a child process, and npm runs Vite through a shell.
 
+`--demo [phase]` runs on a fresh demo database, backend/demo.sqlite3, with a short writing time,
+and adds a third process: `manage.py demo`, the scripted cast, which waits for the API.
+
 Standard library only: this runs on the host with the system python3, so it can say
 `make install` is needed when the virtualenv is missing.
 """
 
 from __future__ import annotations  # macOS ships Python 3.9, which needs this for `X | None`.
 
+import argparse
 import os
 import signal
 import socket
@@ -30,6 +35,8 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 VENV_PYTHON = BACKEND / ".venv" / "bin" / "python"
 VITE = ROOT / "frontend" / "node_modules" / ".bin" / "vite"
+DEMO_DB = BACKEND / "demo.sqlite3"
+DEMO_WRITING_SECONDS = "30"
 API_PORT = 8000
 WEB_PORT = 5173
 GRACE_SECONDS = 5.0
@@ -45,7 +52,20 @@ class Command(NamedTuple):
 
 def default_commands() -> tuple[Command, list[Command]]:
     """The migrate step, then the two servers."""
-    python_env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+    return _commands({})
+
+
+def demo_commands(to: str | None) -> tuple[Command, list[Command]]:
+    """As default_commands, on the demo database with a short writing time, plus the cast."""
+    setup, servers = _commands(
+        {"DJANGO_DB_PATH": str(DEMO_DB), "DJANGO_WRITING_SECONDS": DEMO_WRITING_SECONDS}
+    )
+    cast = [str(VENV_PYTHON), "manage.py", "demo", *(["--to", to] if to else [])]
+    return setup, [*servers, Command("demo", cast, BACKEND, setup.env)]
+
+
+def _commands(extra_env: dict[str, str]) -> tuple[Command, list[Command]]:
+    python_env = {**os.environ, "PYTHONUNBUFFERED": "1", **extra_env}
     manage = [str(VENV_PYTHON), "manage.py"]
     migrate = Command("api", [*manage, "migrate"], BACKEND, python_env)
     servers = [
@@ -53,6 +73,12 @@ def default_commands() -> tuple[Command, list[Command]]:
         Command("web", ["npm", "--prefix", "frontend", "run", "dev"], ROOT),
     ]
     return migrate, servers
+
+
+def remove_demo_database() -> None:
+    for path in (DEMO_DB, DEMO_DB.with_name(DEMO_DB.name + "-journal")):
+        if path.exists():
+            path.unlink()
 
 
 def port_in_use(port: int) -> bool:
@@ -192,9 +218,25 @@ def run(
     return 1
 
 
-def main() -> int:
-    setup, servers = default_commands()
-    return run(servers, setup=setup, required=(VENV_PYTHON, VITE), ports=(API_PORT, WEB_PORT))
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run the app for development.")
+    parser.add_argument(
+        "--demo",
+        nargs="?",
+        const="",
+        metavar="PHASE",
+        help="add the demo cast on a fresh demo database; with a phase, fast-forward to it",
+    )
+    options = parser.parse_args(argv)
+    if options.demo is None:
+        setup, servers = default_commands()
+    else:
+        setup, servers = demo_commands(options.demo or None)
+    ports = (API_PORT, WEB_PORT)
+    # Left alone while a port is taken: a demo already running may be using it.
+    if options.demo is not None and not any(port_in_use(port) for port in ports):
+        remove_demo_database()
+    return run(servers, setup=setup, required=(VENV_PYTHON, VITE), ports=ports)
 
 
 if __name__ == "__main__":
