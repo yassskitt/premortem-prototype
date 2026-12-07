@@ -1,5 +1,6 @@
 import io
 import socket
+import urllib.error
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -130,6 +131,7 @@ def test_fast_forward_hands_over_at_the_phase_and_the_cast_carries_on(room):
         demo.demo.step()
     vote = demo.console()["vote"]
     assert not vote["revealed"]
+    assert "already in" not in demo.printed
     assert demo.phase() == "07"
     assert "Over to you at 07" in demo.printed
 
@@ -171,21 +173,80 @@ def _id(name: str) -> int:
 def test_a_refused_write_is_reported_and_the_cast_carries_on(room):
     demo = room()
     ana = demo.demo.cast[0]
-    real = ana.http.request
-    refusals = []
+    real_get = ana.http.get
+    # Ana reads her state, then her place is sealed before her write lands: the API refuses it.
+    stale = real_get("/api/phone/")
 
-    def refuse_once(method, path, body=None):
-        if method == "POST" and not refusals:
-            refusals.append(path)
-            return 409, {"error": "The turn has moved on."}
-        return real(method, path, body)
+    def sealed_meanwhile(path):
+        ana.http.post("/api/phone/confidence/", {"confidence": 5})
+        return stale
 
-    ana.http.request = refuse_once
+    ana.http.get = sealed_meanwhile
     demo.demo.step()
-    assert "Ana: The turn has moved on." in demo.printed
+    assert "Ana: Your confidence is already sealed." in demo.printed
+    ana.http.get = real_get
+    demo.run_until(lambda: Contributor.objects.filter(confidence__isnull=False).count() == 6)
+
+
+def _unreachable(http: Http, times: int) -> None:
+    """The next `times` requests through `http` find the API down."""
+    real_open = http.opener.open
+    left = [times]
+
+    def open_(request, timeout):
+        if left[0]:
+            left[0] -= 1
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+        return real_open(request, timeout=timeout)
+
+    http.opener.open = open_
+
+
+def test_a_failed_read_is_reported_and_tried_again(room):
+    demo = room()
+    ana = demo.demo.cast[0]
+    _unreachable(ana.http, 1)
+    demo.demo.step()
+    assert "Ana: the API didn't answer" in demo.printed
+    assert Contributor.objects.get(name="Ana").confidence is None
+    real_get = ana.http.get
+    ana.http.get = lambda path: (500, {"error": "Server Error"})
+    demo.demo.step()
+    assert "Ana: Server Error; trying again" in demo.printed
+    ana.http.get = real_get
+    demo.demo.step()
+    assert Contributor.objects.get(name="Ana").confidence == 3
+
+
+def test_a_failed_write_is_reported_and_tried_again(room):
+    demo = room()
+    ana = demo.demo.cast[0]
+    real_get = ana.http.get
+
+    def read_then_drop(path):
+        reply = real_get(path)
+        _unreachable(ana.http, 1)  # the write after this read
+        ana.http.get = real_get
+        return reply
+
+    ana.http.get = read_then_drop
+    demo.demo.step()
+    assert "Ana: the API didn't answer" in demo.printed
     assert Contributor.objects.get(name="Ana").confidence is None
     demo.demo.step()
     assert Contributor.objects.get(name="Ana").confidence == 3
+
+
+def test_a_failed_screen_read_skips_the_vote_until_the_next_step(room):
+    demo = room(to="07")
+    screen = demo.demo.screen
+    demo.demo.screen = lambda who: demo.demo.read(Http("http://127.0.0.1:1"), "/", who)
+    demo.run_until(lambda: demo.phase() == "07")
+    demo.demo.step()
+    assert demo.console()["vote"]["in"] == 0
+    assert "Ana: the API didn't answer" in demo.printed
+    demo.demo.screen = screen
+    demo.run_until(lambda: demo.console()["vote"]["in"] == 6)
 
 
 def test_paced_the_cast_waits_between_actions_and_spreads_its_notes(room):

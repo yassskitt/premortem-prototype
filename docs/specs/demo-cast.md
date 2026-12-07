@@ -55,4 +55,5 @@
 - **Shares are an ordered list, one per turn,** rather than notes named per pass. Each turn the member shares the next planned note it hasn't shared, otherwise it passes. This gives the same pass-by-pass result and still holds if the person skips someone with Next.
 - **Fast-forward holds Next and the advance out of 05 while a cast member still has a note to mark already said** against a piece on the record. Paced, the cast takes 1–3 seconds over each action, and without this hold a mark could miss the end of the round and its note would be deleted. A unit test and a paced fast-forward test cover it.
 - **`--pace` scales the waits** (1 by default, 0 for none) instead of only switching them on or off. That's one flag, with no extra option.
+- **A failed request is said and tried again.** If the API doesn't answer a request (read or write), or answers a read with an error, the cast prints one line and tries again on the next step, so a reload of `runserver` on save doesn't end the demo.
 - **README:** one row for `make demo` in the commands table, so the target can be found.

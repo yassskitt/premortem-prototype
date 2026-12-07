@@ -23,17 +23,16 @@ class Command(BaseCommand):
             default=1.0,
             help="how long the cast takes over each action; 0 for no waits",
         )
-        parser.add_argument("--url", default=API_URL, help="the API's address")
 
-    def handle(self, *args, to: str | None, pace: float, url: str, **options) -> None:
+    def handle(self, *args, to: str | None, pace: float, **options) -> None:
         if not settings.DEBUG:
             raise CommandError("demo runs only in development, with DJANGO_DEBUG=1")
         if pace < 0:
             raise CommandError("--pace must be 0 or more")
         password = ensure_facilitator(os.environ.get("DEMO_PASSWORD"))
         try:
-            wait_for_api(url)
-            demo = Demo(api=url, password=password, to=to, pace=pace, out=sys.stdout)
+            wait_for_api(API_URL)
+            demo = Demo(password=password, to=to, pace=pace, out=sys.stdout)
             demo.start()
             demo.run(poll=1.0 if pace else 0.2)
         except RuntimeError as error:

@@ -21,8 +21,6 @@ from typing import TextIO
 
 from django.contrib.auth import get_user_model
 
-from .models import PHASES
-
 WEB_URL = "http://localhost:5173"
 API_URL = "http://127.0.0.1:8000"
 FACILITATOR = "demo"
@@ -211,6 +209,8 @@ class Http:
         return next((c.value for c in self.jar if c.name == "csrftoken"), None)
 
     def request(self, method: str, path: str, body: object = None) -> tuple[int, dict]:
+        """The status and the reply; status 0 when the API didn't answer (it restarts when a
+        backend file is saved)."""
         headers = {"Content-Type": "application/json"}
         token = self._csrf()
         if token:
@@ -229,6 +229,8 @@ class Http:
                 return error.code, json.loads(error.read() or b"{}")
             except ValueError:
                 return error.code, {"error": f"{method} {path} returned {error.code}"}
+        except OSError as error:
+            return 0, {"error": f"the API didn't answer ({error})"}
 
     def get(self, path: str) -> tuple[int, dict]:
         return self.request("GET", path)
@@ -239,14 +241,10 @@ class Http:
 
 def wait_for_api(base: str, seconds: float = API_WAIT_SECONDS) -> None:
     deadline = time.monotonic() + seconds
-    while True:
-        try:
-            Http(base).get("/api/csrf/")
-            return
-        except OSError as error:
-            if time.monotonic() >= deadline:
-                raise RuntimeError(f"the API didn't answer at {base}") from error
-            time.sleep(0.5)
+    while Http(base).get("/api/csrf/")[0] == 0:
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"the API didn't answer at {base}")
+        time.sleep(0.5)
 
 
 def ensure_facilitator(password: str | None) -> str:
@@ -313,7 +311,7 @@ class Member:
 
     def _write(self, method: str, path: str, body: object, done: str) -> None:
         status, reply = self.http.request(method, path, body)
-        if status >= 400:
+        if status == 0 or status >= 400:
             self.demo.say(f"{self.name}: {reply.get('error', status)}")
         else:
             self.demo.say(f"{self.name} {done}")
@@ -322,7 +320,9 @@ class Member:
     def step(self) -> None:
         if self.gone or self.demo.now() < self.ready_at:
             return
-        _, state = self.http.get("/api/phone/")
+        state = self.demo.read(self.http, "/api/phone/", self.name)
+        if state is None:
+            return
         if state.get("moved"):
             self.gone = True
             self.demo.say(f"{self.name}'s seat was taken from a browser")
@@ -406,7 +406,10 @@ class Member:
         vote = state["vote"]
         if vote["mine"] is not None or vote["revealed"]:
             return
-        board = self.demo.screen()["board"]["items"]
+        screen = self.demo.screen(self.name)
+        if screen is None:
+            return
+        board = screen["board"]["items"]
         wanted: dict[int, int] = {}
         for key, count in self.person.votes.items():
             item = item_holding(board, self.demo.scenario.text(key))
@@ -441,7 +444,7 @@ class Facilitator:
 
     def _write(self, method: str, path: str, body: object = None) -> None:
         status, reply = self.http.request(method, self.demo.base_path + path, body)
-        if status >= 400:
+        if status == 0 or status >= 400:
             self.demo.say(f"Facilitator: {reply.get('error', status)}")
 
     def _advance(self, state: dict) -> None:
@@ -450,7 +453,9 @@ class Facilitator:
     def step(self) -> None:
         if self.done:
             return
-        _, state = self.http.get(self.demo.base_path + "/")
+        state = self.demo.read(self.http, self.demo.base_path + "/", "Facilitator")
+        if state is None:
+            return
         phase = state["phase"]["code"]
         if phase == self.to:
             self.done = True
@@ -584,8 +589,6 @@ class Demo:
         out: TextIO,
         scenario: Scenario = SCENARIO,
     ) -> None:
-        if to is not None and to not in PHASES:
-            raise ValueError("--to must be one of " + ", ".join(PHASES))
         self.api = api
         self.web = web
         self.password = password
@@ -608,12 +611,21 @@ class Demo:
         self.out.write(line + "\n")
         self.out.flush()
 
+    def read(self, http: Http, path: str, who: str) -> dict | None:
+        """A state, or None, with a line saying why, when the API is down or refuses; the next
+        step reads again."""
+        status, state = http.get(path)
+        if status == 0 or status >= 400:
+            self.say(f"{who}: {state.get('error', status)}; trying again")
+            return None
+        return state
+
     def pause(self) -> float:
         return random.uniform(1, 3) * self.pace  # noqa: S311 (pacing, not security)
 
-    def screen(self) -> dict:
+    def screen(self, who: str) -> dict | None:
         token = self.press_day["screen_url"].removeprefix("/screen/").strip("/")
-        return Http(self.api).get(f"/api/screen/{token}/")[1]
+        return self.read(Http(self.api), f"/api/screen/{token}/", who)
 
     def start(self) -> None:
         """Sign in, create the press day, seat the cast and print where everything is."""
