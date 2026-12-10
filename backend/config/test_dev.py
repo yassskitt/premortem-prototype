@@ -270,11 +270,57 @@ def test_the_real_commands_migrate_then_run_both_servers_unbuffered():
 def test_make_dev_checks_the_install_and_both_ports_before_starting(monkeypatch):
     calls = []
     monkeypatch.setattr(dev, "run", lambda servers, **options: calls.append(options) or 0)
-    assert dev.main() == 0
+    assert dev.main([]) == 0
     [options] = calls
     assert options["ports"] == (8000, 5173)
     assert options["required"] == (dev.VENV_PYTHON, dev.VITE)
     assert options["setup"].argv[1:] == ["manage.py", "migrate"]
+
+
+def test_make_demo_adds_the_cast_on_the_demo_database_with_a_short_writing_time():
+    setup, servers = dev.demo_commands("07")
+    api, web, cast = servers
+    assert cast.argv[1:] == ["manage.py", "demo", "--to", "07"]
+    assert cast.cwd == dev.BACKEND
+    for command in (setup, api, cast):
+        assert command.env["DJANGO_DB_PATH"] == str(dev.BACKEND / "demo.sqlite3")
+        assert Path(command.env["DJANGO_DB_PATH"]).is_absolute()
+        assert command.env["DJANGO_WRITING_SECONDS"] == "30"
+    assert web.argv == ["npm", "--prefix", "frontend", "run", "dev"]
+    assert dev.demo_commands(None)[1][2].argv[1:] == ["manage.py", "demo"]
+
+
+def test_make_dev_keeps_the_development_database():
+    setup, servers = dev.default_commands()
+    assert setup.env.get("DJANGO_DB_PATH") == os.environ.get("DJANGO_DB_PATH")
+    assert setup.env.get("DJANGO_WRITING_SECONDS") == os.environ.get("DJANGO_WRITING_SECONDS")
+    assert len(servers) == 2
+
+
+@pytest.mark.parametrize(("argv", "phase"), [(["--demo"], None), (["--demo", "06b"], "06b")])
+def test_make_demo_starts_from_a_fresh_demo_database(monkeypatch, tmp_path, argv, phase):
+    demo_db = tmp_path / "demo.sqlite3"
+    demo_db.write_text("last run")
+    (tmp_path / "demo.sqlite3-journal").write_text("last run")
+    monkeypatch.setattr(dev, "DEMO_DB", demo_db)
+    monkeypatch.setattr(dev, "port_in_use", lambda port: False)
+    calls = []
+    monkeypatch.setattr(dev, "run", lambda servers, **options: calls.append(servers) or 0)
+    assert dev.main(argv) == 0
+    assert not demo_db.exists()
+    assert not (tmp_path / "demo.sqlite3-journal").exists()
+    [servers] = calls
+    assert servers[2].argv[3:] == (["--to", phase] if phase else [])
+
+
+def test_make_demo_leaves_the_demo_database_while_a_port_is_taken(monkeypatch, tmp_path):
+    demo_db = tmp_path / "demo.sqlite3"
+    demo_db.write_text("in use")
+    monkeypatch.setattr(dev, "DEMO_DB", demo_db)
+    monkeypatch.setattr(dev, "port_in_use", lambda port: port == 8000)
+    monkeypatch.setattr(dev, "run", lambda servers, **options: 1)
+    assert dev.main(["--demo"]) == 1
+    assert demo_db.exists()
 
 
 def _make_facilitator(db_path: Path, **options) -> subprocess.Popen:
