@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared screen — if it had gone well</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<a href="ShareClose.dc.html" aria-label="Advance shared screen to the corrected edition" style="display: block; color: inherit; text-decoration: none; cursor: pointer">
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; padding: 36px 72px 32px; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 4px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 12px 0 10px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 44px; line-height: 1; letter-spacing: -0.02em">The Advance Edition</span>
+    <span style="display: flex; gap: 18px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}"><span>Optional</span><span>·</span><span>If it had gone well</span></span>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px">
+    <span style="font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Same date · Thursday, April 1, 2027</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 84px; line-height: 0.98; letter-spacing: -0.025em; max-width: 18ch">Usage-based pricing launch <span style="font-style: italic; font-weight: 400">works.</span></h1>
+    <p style="margin: 0; font-family: 'Fraunces', serif; font-style: italic; font-size: 30px; line-height: 1.3; color: {{c.ink2}}; max-width: 40ch">Same story, the other ending. What would have made it go well?</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 3px solid {{c.ink}}">
+    <section style="padding: 16px 28px 0 0; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Off the record · 3:00</span>
+      <span style="font-size: 19px; line-height: 1.4; color: {{c.ink2}}">Alone, on your phone. Write what made it work, so we can protect it.</span>
+    </section>
+    <section style="padding: 16px 28px 0; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Then · on the record</span>
+      <span style="font-size: 19px; line-height: 1.4; color: {{c.ink2}}">A quick round. One piece each, if you have one.</span>
+    </section>
+    <section style="padding: 16px 0 0 28px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">The correction stays</span>
+      <span style="font-size: 19px; line-height: 1.4; color: {{c.ink2}}">Nothing here changes what you just agreed.</span>
+    </section>
+  </div>
+</div>
+</a>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    return { c: P[this.props.theme === 'dark' ? 'dark' : 'light'] };
+  }
+}
+</script>
+</body>
+</html>

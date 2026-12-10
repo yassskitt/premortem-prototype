@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assign roles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· The contributors · Step 5 of 11</span></span>
+    <span style="display: flex; align-items: center; gap: 16px"><a href="03-O-home.dc.html" style="color: {{c.ink}}">Home</a><span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span>Dana Ortiz</span></span>
+  </header>
+
+  <nav aria-label="Your journey" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 980px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Assign roles</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.025em">Three people <span style="font-style: italic; font-weight: 400">make the room work.</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 48ch">Someone neutral to run it, someone likely to disagree, and someone who sees it from outside your team.</p>
+      </div>
+
+      <section aria-labelledby="ro-fac" style="display: flex; flex-direction: column; gap: 14px; border-top: 3px solid {{c.ink}}; padding-top: 14px">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <h2 id="ro-fac" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Facilitator</h2>
+          <span style="color: {{c.ink2}}; font-size: 14px">Keeps time and holds the rules. Not you, not a contributor.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <label for="ro-fname" style="font-size: 14px; font-weight: 700">Name</label>
+            <input id="ro-fname" type="text" value="{{fac}}" onChange="{{onFac}}" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{facBorder}}; color: {{c.ink}}; font: inherit; font-size: 18px">
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <label for="ro-femail" style="font-size: 14px; font-weight: 700">Their work email</label>
+            <input id="ro-femail" type="email" value="kitt@example.com" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 18px">
+          </span>
+        </div>
+        <span style="font-size: 13px; color: {{c.dim}}">Their sign-in. Nothing is sent; you copy the invite yourself.</span>
+        <sc-if value="{{facOk}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+            <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Invite to copy</span>
+            <span style="font-family: 'Fraunces', serif; font-size: 18px; line-height: 1.45">Hi {{facFirst}}, would you facilitate a pre-mortem on our usage-based pricing launch? About an hour, before mid-December. Accept here: <b>premortem.app/i/7KQ2-M4</b></span>
+            <span style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+              <button type="button" onClick="{{copy}}" style="{{copyStyle}}">{{copyLabel}}</button>
+              <span style="font-size: 12px; color: {{c.dim}}">Works once, for {{facFirst}} only. Expires in 14 days.</span>
+            </span>
+          </div>
+        </sc-if>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); border-top: 1px solid {{c.ink}}">
+        <sc-for list="{{picks}}" as="k" hint-placeholder-count="2">
+          <section style="{{k.style}}">
+            <span style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">{{k.title}}</span>
+              <span style="color: {{c.ink2}}; font-size: 14px">{{k.ask}}</span>
+            </span>
+            <span style="display: flex; flex-wrap: wrap; gap: 8px">
+              <sc-for list="{{k.options}}" as="o" hint-placeholder-count="5">
+                <button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.name}}</button>
+              </sc-for>
+            </span>
+            <span style="font-size: 12px; color: {{c.dim}}">{{k.note}}</span>
+          </section>
+        </sc-for>
+      </div>
+    </div>
+
+    <aside aria-label="Before we go to print" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Before we go to print</h2>
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.dim}}">Criteria 4 + 5</span>
+      </div>
+      <sc-for list="{{checks}}" as="k" hint-placeholder-count="4">
+        <div style="{{k.row}}">
+          <span style="{{k.chip}}">{{k.label}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.35">
+            <span style="{{k.titleStyle}}">{{k.title}}</span>
+            <span style="{{k.hintStyle}}">{{k.hint}}</span>
+            <sc-if value="{{k.canAck}}" hint-placeholder-val="{{ false }}">
+              <span style="display: flex; gap: 8px; align-items: flex-end">
+                <input type="text" aria-label="{{k.ackLabel}}" value="{{k.reason}}" onChange="{{k.onReason}}" placeholder="Why go without?" style="flex: 1; min-width: 0; min-height: 40px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 14px">
+                <button type="button" onClick="{{k.ack}}" style="min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-size: 13px; font-weight: 700">Acknowledge</button>
+              </span>
+            </sc-if>
+          </span>
+          <span style="font-size: 12px; color: {{c.dim}}; flex: none">{{k.id}}</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px">
+        <sc-if value="{{gateClosed}}" hint-placeholder-val="{{ true }}">
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Save roles</button>
+        </sc-if>
+        <sc-if value="{{gateOpen}}" hint-placeholder-val="{{ false }}">
+          <a href="05-O-waiting.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Save roles <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{gateColor}}">{{gateText}}</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Skeptic and outsider tags are private to you and the facilitator.</span>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  state = { fac: 'Kitt', skeptic: '', outsider: '', ack: {}, reasons: {}, copied: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const crew = ['Sam Lee', 'Priya Raman', 'Marcus Bell', 'Jo Tanaka', 'Ade Okafor'];
+    const fac = s.fac.trim(), fl = fac.toLowerCase();
+    const isOwner = fl === 'dana' || fl === 'dana ortiz';
+    const inCrew = crew.some(x => x.toLowerCase() === fl || x.split(' ')[0].toLowerCase() === fl);
+    const facOk = !!fac && !isOwner && !inCrew;
+    const B = 'B', H = 'H', C = 'C', K = 'K';
+    const holdState = key => s[key] ? C : (s.ack[key] ? K : H);
+    const list = [
+      ['R1', !fac ? B : (isOwner ? B : C), !fac ? 'No facilitator' : (isOwner ? 'You can’t facilitate your own plan' : 'Facilitator isn’t the owner'), !fac ? 'Name someone neutral.' : (isOwner ? 'The room needs someone neutral holding the rules.' : ''), null],
+      ['R2', inCrew ? B : C, inCrew ? fac + ' is a contributor' : 'Facilitator isn’t a contributor', inCrew ? 'Facilitators don’t write, vote or rate. Pick someone else, or remove them as a contributor.' : '', null],
+      ['R3', holdState('skeptic'), s.skeptic ? 'Skeptic: ' + s.skeptic : (s.ack.skeptic ? 'No skeptic · acknowledged' : 'No skeptic named'), s.skeptic ? '' : (s.ack.skeptic ? 'Your reason: ' + (s.reasons.skeptic || '') : 'A room of supporters finds fewer pieces.'), 'skeptic'],
+      ['R4', holdState('outsider'), s.outsider ? 'Outsider: ' + s.outsider : (s.ack.outsider ? 'No outsider · acknowledged' : 'No outsider named'), s.outsider ? '' : (s.ack.outsider ? 'Your reason: ' + (s.reasons.outsider || '') : 'Someone outside the team spots what you all assume.'), 'outsider']
+    ];
+    const pill = 'flex: none; min-width: 60px; text-align: center; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; box-sizing: border-box; ';
+    const chipFor = l => pill + (l === B ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent :
+      l === H ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent :
+      l === K ? 'border: 1px dashed ' + c.dim + '; color: ' + c.ink2 : 'border: 1px solid transparent; color: ' + c.dim);
+    const checks = list.map(([id, l, title, hint, key]) => {
+      const open = l === B || l === H;
+      return {
+        id, title, hint, label: ({ B: 'Needed', H: 'Hold', C: '✓', K: 'Ack’d' })[l], chip: chipFor(l),
+        titleStyle: 'font-size: 14px; font-weight: ' + (l === C ? '400' : '700') + '; color: ' + (l === C ? c.ink2 : c.ink),
+        hintStyle: hint ? 'font-size: 12px; color: ' + c.dim : 'display: none',
+        canAck: l === H && !!key,
+        ackLabel: 'Reason to go without a ' + key,
+        reason: key ? (s.reasons[key] || '') : '',
+        onReason: e => this.setState({ reasons: Object.assign({}, s.reasons, { [key]: e.target.value }) }),
+        ack: () => { if ((s.reasons[key] || '').trim().length > 2) this.setState({ ack: Object.assign({}, s.ack, { [key]: true }) }); },
+        row: 'display: flex; align-items: flex-start; gap: 12px; ' + (open ? 'margin: 4px 0; padding: 10px 12px; background: ' + c.paper + '; border: 1px solid ' + c.rule : 'padding: 10px 0; border-bottom: 1px solid ' + c.rule2)
+      };
+    });
+    const blocks = list.filter(x => x[1] === B).length, holds = list.filter(x => x[1] === H).length;
+    const open = blocks === 0 && holds === 0;
+    const pickRow = (key, title, ask, other, i) => ({
+      title, ask,
+      style: 'display: flex; flex-direction: column; gap: 12px; padding: 16px 24px 4px ' + (i ? '24px; border-left: 1px solid ' + c.rule : '0'),
+      note: s[key] ? s[key] + ' is tagged ' + key + ' for the facilitator.' : 'Pick one, or acknowledge going without.',
+      options: crew.map(name => {
+        const on = s[key] === name, taken = s[other] === name;
+        return {
+          name, on: on ? 'true' : 'false',
+          pick: () => this.setState({ [key]: on ? '' : name }),
+          style: 'min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; ' + (on ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink + '; font-weight: 700' : 'background: transparent; color: ' + (taken ? c.dim : c.ink) + '; border: 1px solid ' + c.rule)
+        };
+      })
+    });
+    const picks = [
+      pickRow('skeptic', 'Skeptic', 'Who is most likely to disagree with this plan?', 'outsider', 0),
+      pickRow('outsider', 'Outsider', 'Who knows the area but isn’t on the team doing it?', 'skeptic', 1)
+    ];
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 4;
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur;
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim)
+      };
+    });
+    const parts = [];
+    if (blocks) parts.push('Add what’s needed');
+    if (holds) parts.push((blocks ? 'acknowledge ' : 'Acknowledge ') + holds + (holds === 1 ? ' hold' : ' holds'));
+    return {
+      c, track, checks, picks,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      fac: s.fac, facOk, facFirst: fac.split(' ')[0] || 'there',
+      facBorder: facOk ? c.ink : c.accent,
+      onFac: e => this.setState({ fac: e.target.value }),
+      copy: () => this.setState({ copied: true }),
+      copyLabel: s.copied ? '✓ Copied' : 'Copy invite',
+      copyStyle: 'min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (s.copied ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: none'),
+      gateOpen: open, gateClosed: !open,
+      gateText: open ? (s.copied ? 'Invite copied. Send it however you usually reach ' + fac.split(' ')[0] + '.' : 'Don’t forget to copy the invite.') : parts.join(' and ') + ' to continue.',
+      gateColor: open ? c.ink2 : c.accent
+    };
+  }
+}
+</script>
+</body>
+</html>

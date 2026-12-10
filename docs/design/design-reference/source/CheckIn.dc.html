@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edition day · each sign to watch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input,textarea{font:inherit;box-sizing:border-box}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Next editions · 3 of 3 · edition day</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span>Dana Ortiz</span><span style="font-size: 12px; color: {{c.dim}}; font-weight: 400">Owner</span></span></span>
+  </header>
+
+  <main style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 56px) 48px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <ol aria-label="Edition day steps" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px">
+          <li style="padding: 6px 12px 0 0; border-top: 3px solid {{c.ink}}; font-size: 13px; font-weight: 700">✓ 1 · Front page</li>
+          <li aria-current="step" style="padding: 6px 12px 0; border-top: 3px solid {{c.accent}}; border-left: 1px solid {{c.rule2}}; font-size: 13px; font-weight: 700; color: {{c.accent}}">2 · Each sign to watch</li>
+          <li style="padding: 6px 12px 0; border-top: 1px solid {{c.rule}}; border-left: 1px solid {{c.rule2}}; font-size: 13px; color: {{c.dim}}">3 · Follow up with people</li>
+        </ol>
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Edition day · Thursday, April 1, 2027</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.02em">How does the story <span style="font-style: italic; font-weight: 400">compare with what happened?</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 19px; color: {{c.ink2}}; max-width: 52ch">Eleven weeks after launch. Mark each sign. When one showed up, you'll see who raised the piece behind it.</p>
+      </div>
+
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+        <section style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px"><span style="color: {{c.accent}}">{{g.rank}}</span> {{g.title}}</h2>
+            <span style="font-size: 13px; font-weight: 700; color: {{c.dim}}">{{g.meta}}</span>
+          </div>
+          <span style="font-size: 14px; color: {{c.ink2}}">{{g.plan}}</span>
+          <sc-for list="{{g.signs}}" as="s" hint-placeholder-count="2">
+            <div style="{{s.cardStyle}}">
+              <span style="font-weight: 700">{{s.text}}</span>
+              <div role="radiogroup" aria-label="{{s.aria}}" style="display: flex; gap: 6px; flex-wrap: wrap">
+                <sc-for list="{{s.options}}" as="o" hint-placeholder-count="4">
+                  <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+                </sc-for>
+              </div>
+              <sc-if value="{{s.showDetail}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-direction: column; gap: 10px">
+                  <label style="display: flex; flex-direction: column; gap: 4px">
+                    <span style="font-size: 13px; font-weight: 700">What did you see?</span>
+                    <input type="text" value="{{s.note}}" onChange="{{s.onNote}}" placeholder="One line is enough" style="min-height: 44px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; padding: 0 2px; font-size: 16px">
+                  </label>
+                  <div style="display: flex; flex-direction: column; gap: 6px">
+                    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">On the record from</span>
+                    <span style="display: flex; gap: 6px; flex-wrap: wrap">
+                      <sc-for list="{{s.primary}}" as="p" hint-placeholder-count="2">
+                        <span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 3px; border-radius: 999px; border: 1px solid {{c.ink}}; font-size: 13px"><span style="{{avatarSm}}">{{p.initials}}</span>{{p.label}}</span>
+                      </sc-for>
+                    </span>
+                    <span style="font-size: 12px; color: {{c.dim}}">Authors and those who accepted a suggested edit. Who added a +1 stays private.</span>
+                  </div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </section>
+      </sc-for>
+
+      <section style="display: flex; flex-direction: column; gap: 8px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Anything go wrong that nobody wrote down?</h2>
+        <span style="font-size: 14px; color: {{c.dim}}">Pieces the room couldn't see. Saved to this pre-mortem's record.</span>
+        <label style="display: flex; flex-direction: column; gap: 4px">
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Unpredicted problems</span>
+          <textarea rows="2" placeholder="e.g. A partner integration double-counted usage" style="background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; padding: 8px 2px; resize: vertical; font-family: 'Fraunces', serif; font-size: 18px"></textarea>
+        </label>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 28px" aria-label="Edition day summary">
+      <section style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">So far</h2>
+        <div aria-hidden="true" style="display: flex; gap: 3px; height: 10px">
+          <sc-for list="{{bar}}" as="b" hint-placeholder-count="7"><span style="{{b.style}}"></span></sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{tally}}" as="t" hint-placeholder-count="5">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-bottom: 1px solid {{c.rule2}}"><span style="display: flex; align-items: center; gap: 8px"><span style="{{t.dotStyle}}"></span>{{t.label}}</span><span style="font-weight: 700; font-variant-numeric: tabular-nums">{{t.n}}</span></div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">People to follow up with</h2>
+        <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1">{{peopleCount}}</span><span style="color: {{c.ink2}}">raised a piece that showed up</span></div>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap">
+          <sc-for list="{{people}}" as="p" hint-placeholder-count="4">
+            <span style="{{avatarMd}}" aria-label="{{p.name}}">{{p.initials}}</span>
+          </sc-for>
+        </span>
+        <sc-if value="{{hasOpen}}" hint-placeholder-val="{{ true }}">
+          <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 15px; color: {{c.accent}}">{{openCount}} signs still unanswered. You can come back to them.</span>
+        </sc-if>
+        <a href="FollowUp.dc.html" style="min-height: 52px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Follow up with people <span aria-hidden="true">→</span></a>
+        <span style="font-size: 12px; color: {{c.dim}}">Only you see this list. Names come from what was said on the record; private ratings stay private.</span>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1700}}'>
+class Component extends DCLogic {
+  state = {
+    status: { S1: 'no', S2: 'yes', S3: 'partly', S5: 'yes' },
+    notes: {
+      S2: 'Sales previewed the date to 3 accounts in early December.',
+      S3: '4 of 20 accounts above 120%. The invoice preview caught 3 before send.',
+      S5: '2 flat-plan quotes went out Jan 18–20.'
+    }
+  };
+  renderVals() {
+    const PAL = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = PAL[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const P = { DO: ['DO', 'You'], AO: ['AO', 'Ade'], PR: ['PR', 'Priya'], MB: ['MB', 'Marcus'], JT: ['JT', 'Jo'], SL: ['SL', 'Sam'] };
+    const groups0 = [
+      { rank: '1', title: 'Date held over pilot evidence', meta: 'Owner: you', plan: 'Fix: go/no-go check on Dec 15 tied to pilot churn and invoice accuracy.', primary: ['DO', 'AO'], primaryNote: { AO: 'accepted a suggested edit' }, signs: [['S1', 'Pilot churn above 3% by week 6'], ['S2', 'Launch date announced externally before the check']] },
+      { rank: '2', title: 'Customers hit with bill shock', meta: 'Owner: Marcus', plan: 'Fix: projected first invoice 30 days ahead; first bill capped at 120%.', primary: ['PR', 'MB', 'JT'], primaryNote: { JT: 'accepted a suggested edit' }, signs: [['S3', 'Any top-20 account’s first invoice above 120% of today'], ['S4', 'Billing tickets above 2× normal in launch week']] },
+      { rank: '3', title: 'Sales and pricing out of sync', meta: 'Owner: Sam', plan: 'Fix: sales comp and quoting tools switch with pricing.', primary: ['SL', 'MB'], primaryNote: {}, signs: [['S5', 'Any flat-plan quote sent after Jan 15']] },
+      { rank: '·', title: 'Metering we couldn’t trust', meta: 'Watching', plan: 'No owner. Signs to watch only.', primary: ['PR', 'JT'], primaryNote: {}, signs: [['S6', 'Credit requests above 2% of invoices']] },
+      { rank: '·', title: 'No way to roll prices back', meta: 'Watching', plan: 'No owner. Signs to watch only.', primary: ['PR'], primaryNote: {}, signs: [['S7', 'Any invoice needing a manual reversal']] }
+    ];
+    const opts = [['yes', 'It happened'], ['partly', 'Partly'], ['no', 'Not seen'], ['early', 'Too early']];
+    const counts = { yes: 0, partly: 0, no: 0, early: 0, open: 0 };
+    const peopleSet = {};
+    const av = size => 'width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: ' + (size > 26 ? 12 : 10) + 'px';
+    const groups = groups0.map(g => ({
+      rank: g.rank, title: g.title, meta: g.meta, plan: g.plan,
+      signs: g.signs.map(([id, text]) => {
+        const st = s.status[id] || null;
+        if (st) counts[st]++; else counts.open++;
+        const hit = st === 'yes' || st === 'partly';
+        if (hit) g.primary.forEach(k => { if (k !== 'DO') peopleSet[k] = true; });
+        return {
+          text, aria: 'Status for: ' + text,
+          showDetail: hit,
+          note: s.notes[id] || '',
+          onNote: e => this.setState({ notes: Object.assign({}, s.notes, { [id]: e.target.value }) }),
+          primary: g.primary.map(k => ({ initials: P[k][0], label: P[k][1] + (g.primaryNote[k] ? ' · ' + g.primaryNote[k] : '') })),
+          options: opts.map(([v, l]) => {
+            const on = st === v, warn = v === 'yes' || v === 'partly';
+            return {
+              label: l, on: on ? 'true' : 'false',
+              pick: () => this.setState({ status: Object.assign({}, s.status, { [id]: on ? null : v }) }),
+              style: 'min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; ' + (on ? (warn ? 'background: transparent; color: ' + c.accent + '; border: 2px solid ' + c.accent : 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink) + '; font-weight: 700' : 'background: transparent; color: ' + c.ink2 + '; border: 1px solid ' + c.rule)
+            };
+          }),
+          cardStyle: 'display: flex; flex-direction: column; gap: 10px; ' + (hit ? 'margin: 2px 0; padding: 12px 14px; background: ' + c.paper + '; border: 1px solid ' + c.accent : 'padding: 10px 0; border-bottom: 1px solid ' + c.rule2)
+        };
+      })
+    }));
+    const order = ['yes', 'partly', 'no', 'early', 'open'];
+    const colors = { yes: c.accent, partly: c.ink2, no: c.dim, early: c.rule, open: c.rule2 };
+    const labels = { yes: 'It happened', partly: 'Partly', no: 'Not seen', early: 'Too early to tell', open: 'Unanswered' };
+    const bar = [];
+    order.forEach(k => { for (let i = 0; i < counts[k]; i++) bar.push({ style: 'flex: 1; background: ' + colors[k] }); });
+    const people = Object.keys(peopleSet).map(k => ({ initials: P[k][0], name: P[k][1] }));
+    return {
+      c, groups, bar, people,
+      avatar: av(32), avatarSm: av(22), avatarMd: av(36),
+      tally: order.map(k => ({ label: labels[k], n: counts[k], dotStyle: 'width: 10px; height: 10px; background: ' + colors[k] })),
+      peopleCount: people.length,
+      hasOpen: counts.open > 0, openCount: counts.open
+    };
+  }
+}
+</script>
+</body>
+</html>
