@@ -59,9 +59,9 @@ container-install:
 pr:
 	./scripts/open-pr.sh
 
-# Save the CI review of this branch's pull request for Claude to fix. Run on the host.
+# Save the CI review of this branch's pull request for Claude to fix: on the host, or in a cloud session.
 ci-review:
-	./scripts/fetch-ci-review.sh
+	python3 scripts/ci_review.py
 
 # Local deploy pipeline, run on the host (Podman). See docs/specs/deploy-pipeline.md.
 image:
