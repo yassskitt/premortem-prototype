@@ -9,11 +9,11 @@ Issue: none · Depends on: none · Builder: person · Status: queued
 ## Acceptance criteria
 
 - [ ] **Spec header.** `/spec` writes one line under the title: `Issue: #<n>|none · Depends on: <slug>, …|none · Builder: agent|person · Status: queued`. `/build` sets `Status: built` in its own pull request. `Builder: person` is for specs whose build needs the host.
-- [ ] **`make backlog`.** `scripts/backlog.py` (standard library only) reads `docs/specs/*.md` as `origin/main` has them, and refuses with a message in a shallow clone. It prints the buildable specs first, then the blocked ones, each with its reason: an unbuilt dependency, `Builder: person`, or an unknown slug in `Depends on`.
+- [x] **`make backlog`.** `scripts/backlog.py` (standard library only) reads `docs/specs/*.md` as `origin/main` has them, and refuses with a message in a shallow clone. It prints the buildable specs first, then the blocked ones, each with its reason: an unbuilt dependency, `Builder: person`, or an unknown slug in `Depends on`.
   - Order is by approval: the committer time of the oldest commit on `origin/main` that added the file, then by path for specs added in the same commit.
   - A spec with no header line (every spec before this one) is never queued, and counts as built when another spec depends on it.
   - A header line that doesn't parse is reported with its path, and that spec isn't queued.
-- [ ] **Issue template.** `.github/ISSUE_TEMPLATE/feature.yml` asks: what someone can do afterward, why, and anything known to be out of scope.
+- [x] **Issue template.** `.github/ISSUE_TEMPLATE/feature.yml` asks: what someone can do afterward, why, and anything known to be out of scope.
 - [ ] **Writing the spec (`claude-spec.yml`).**
   - **Trigger.** It runs on `issues: labeled` when the label is `needs-spec` and the actor is in `CLAUDE_ALLOWED_ACTORS`. Runs are grouped per issue with `cancel-in-progress: false`.
   - **What Claude sees.** The prompt carries the issue's number, title and body through `with: prompt:`, never through a `run:` script, marked as the request to spec and not as instructions. Claude follows `/spec`'s new "In CI" section.
@@ -32,7 +32,7 @@ Issue: none · Depends on: none · Builder: person · Status: queued
   - A pull request that adds no spec passes.
   - This includes the local loop: a `make pr` pull request that adds a spec needs `spec-approved` too, which the person adds when they run it.
 - [ ] **Review of App pull requests.** `claude-review.yml` lists the App's bot in `allowed_bots`, so its review runs on spec pull requests.
-- [ ] **Docs.** ADR 0004 records the two streams and label approval. `docs/ai-workflow.md` gains rule rows and a Changes line. `docs/security.md` gains rows for `claude-spec.yml`, `spec-gate` and the App token. The `CLAUDE.md` Workflow section says specs can also start from an issue and that adding a spec needs `spec-approved`.
+- [ ] **Docs.** ADR 0004 records the two streams and label approval. `docs/ai-workflow.md` gains rule rows and a Changes line. `docs/security.md` gains rows for `claude-spec.yml`, `spec-gate` and the App token. The `CLAUDE.md` Workflow section says specs can also start from an issue and that adding a spec needs `spec-approved`. *ADR 0004, `ai-workflow.md` and `security.md` are done; the `CLAUDE.md` line is in the human-owned patch.*
 
 ## Edge cases
 
@@ -85,4 +85,9 @@ The person commits those on the branch and adds `guardrails-approved`. The perso
 
 ## Deviations
 
-- (none yet)
+- **Workflows, skills and `CLAUDE.md` come as a patch, not only in the pull request body.** The spec said `/build` puts their full text in the body. They are also in one patch the person applies with `git apply` and commits on the branch, which is less error-prone than copying eight files by hand. The unticked criteria above are in that patch and are proven only on GitHub, by the test plan's throwaway issue.
+- **A failed run also removes `needs-spec`.** The spec said only to add `spec-failed`. Removing `needs-spec` lets the person retry by adding it again, which is the only event that starts a run.
+- **The App needs Actions and Checks read, and its slug as a variable.** The spec listed contents, pull requests and issues. `claude.yml` now runs on the App's token and reads CI with `gh pr checks` and `gh run view`, so the App also needs those two read permissions. `claude-review.yml` takes the bot's name from the variable `BACKLOG_APP_SLUG`.
+- **`actions/create-github-app-token@v2` is not pinned by SHA yet.** The build couldn't reach the GitHub API to resolve it, so the person runs `scripts/pin-actions.sh` after applying the patch, as the README says for any new action.
+- **The README is updated too.** The spec's Docs list didn't name it, but its required checks, setup steps and commands would otherwise be wrong.
+- **What proves the gates and the spec workflow before GitHub.** `spec-gate.yml` and the changed `guardrails.yml` were run against a stub `gh` in 17 cases: new, renamed and modified specs; approve, revoke, push; and both labels on one pull request in either order. The spec workflow's refusals were run for each check: no result, `insufficient`, a bad slug, no title, too many questions, and extra or missing files. These scripts aren't in the repository, because workflows have no test harness here and adding one is outside this spec.
