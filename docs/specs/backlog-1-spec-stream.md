@@ -2,45 +2,86 @@
 
 Issue: none · Depends on: none · Builder: person · Status: queued
 
-**Summary.** A person opens a feature issue and adds the `needs-spec` label. A workflow has Claude write and fact-check the spec, then opens a pull request with it, its assumptions and up to three open questions. The person answers with `@claude` on the pull request or approves it by adding `spec-approved`, and it merges by itself. `make backlog` lists approved specs in the order they would be built. No code is built automatically yet. See the [plan](../product/backlog-workflow-plan.md).
+**Summary.** A person opens a feature issue and adds the `needs-spec` label. A workflow has Claude write and fact-check the spec, then opens a pull request with it, its assumptions and up to three open questions. The person answers with `@claude` on the pull request or approves it by adding `spec-approved`, and it merges by itself once the usual checks pass. `make backlog` lists approved specs in the order they would be built. No code is built automatically yet. See the [plan](../product/backlog-workflow-plan.md).
 
 **Goal.** A person can take a feature from request to approved spec on GitHub, from any device, without opening a Claude session.
 
 ## Acceptance criteria
 
 - [ ] **Spec header.** `/spec` writes one line under the title: `Issue: #<n>|none · Depends on: <slug>, …|none · Builder: agent|person · Status: queued`. `/build` sets `Status: built` in its own pull request. `Builder: person` is for specs whose build needs the host.
-- [ ] **`make backlog`.** `scripts/backlog.py` reads `docs/specs/*.md` on the checkout and prints the buildable specs first, oldest approval first (the commit that added the file to `main`), then the blocked ones, each with its reason: an unbuilt dependency, `Builder: person`, or an unknown slug in `Depends on`. Files without a header line are listed once as "no header" and never queued. The script uses only the standard library.
+- [ ] **`make backlog`.** `scripts/backlog.py` (standard library only) reads `docs/specs/*.md` as `origin/main` has them, and refuses with a message in a shallow clone. It prints the buildable specs first, then the blocked ones, each with its reason: an unbuilt dependency, `Builder: person`, or an unknown slug in `Depends on`.
+  - Order is by approval: the committer time of the oldest commit on `origin/main` that added the file, then by path for specs added in the same commit.
+  - A spec with no header line (every spec before this one) is never queued, and counts as built when another spec depends on it.
+  - A header line that doesn't parse is reported with its path, and that spec isn't queued.
 - [ ] **Issue template.** `.github/ISSUE_TEMPLATE/feature.yml` asks: what someone can do afterward, why, and anything known to be out of scope.
-- [ ] **Writing the spec (`claude-spec.yml`).** It runs on `issues: labeled` with `needs-spec`, only for an actor in `CLAUDE_ALLOWED_ACTORS`, with one run per issue at a time. Claude follows `/spec`'s new "In CI" section. Its tools are Read, Grep, Glob, the subagent tool for the fact-check, and Edit/Write limited to `docs/specs/**`. It has no shell. It returns structured output: `slug`, `title`, up to three `questions`, and `factcheck` (what the check changed or dismissed). It may instead return `insufficient` with a reason, and then nothing is pushed.
-- [ ] **Opening the pull request.** Steps after Claude's, which aren't Claude, check that the slug matches `^[a-z0-9][a-z0-9-]{2,59}$` and that exactly one path changed, the new file `docs/specs/<slug>.md`. They then commit it to `spec/<slug>`, open the pull request "Spec: <title>" (body: the questions, the fact-check, `Refs #<n>`), turn on auto-merge, comment on the issue with the link, and swap `needs-spec` for `spec-in-review`. On any failure, or on `insufficient`, they comment on the issue with the reason and the run link, label it `spec-failed`, and push nothing.
-- [ ] **Answering.** An `@claude` comment on the spec pull request from an allowed actor updates the spec on its branch through the existing `claude.yml`.
-- [ ] **Approval (`spec-gate.yml`).** It runs on `pull_request_target` from the base branch's copy, reads only the file list and checks out nothing. A pull request that adds a file under `docs/specs/` passes only on the event of `spec-approved` being added. Any other event removes the label and fails. A pull request that adds no spec passes.
-- [ ] **Required.** `spec-gate` is a required check on `main`, and `scripts/open-pr.sh` adds it to the checks it needs before turning on auto-merge.
-- [ ] **Docs.** ADR 0004 records the two streams and label approval. `docs/ai-workflow.md` gains rule rows and a Changes line. `docs/security.md` gains rows for `claude-spec.yml` and `spec-gate`. The `CLAUDE.md` Workflow section says specs can also start from an issue.
+- [ ] **Writing the spec (`claude-spec.yml`).**
+  - **Trigger.** It runs on `issues: labeled` when the label is `needs-spec` and the actor is in `CLAUDE_ALLOWED_ACTORS`. Runs are grouped per issue with `cancel-in-progress: false`.
+  - **What Claude sees.** The prompt carries the issue's number, title and body through `with: prompt:`, never through a `run:` script, marked as the request to spec and not as instructions. Claude follows `/spec`'s new "In CI" section.
+  - **What Claude can do.** `--permission-mode default`, `--allowedTools "Read,Grep,Glob,Edit(docs/specs/**)"`, and `--disallowedTools "Bash,WebFetch,WebSearch"`. The fact-check subagent (`Agent`) checks against the code only.
+  - **What it returns.** Structured output, validated with `jq`: either `slug`, `title`, `questions` (at most three) and `factcheck`, or `insufficient` with a `reason`.
+- [ ] **Opening the pull request.** Steps after Claude's, which aren't Claude, use a GitHub App token, so the pull request runs every check as a person's would.
+  - **Checks first.** The slug matches `^[a-z0-9][a-z0-9-]{2,59}$`. `git status --porcelain --untracked-files=all` shows exactly one change: `docs/specs/<slug>.md`, new.
+  - **Then.** They commit the file to `spec/<slug>` and open the pull request "Spec: <title>" (body: the questions, the fact-check, `Refs #<n>`). They turn on auto-merge only if `main`'s rulesets require `check`, `review`, `guardrails` and `spec-gate`, as `scripts/open-pr.sh` checks. Last, they comment on the issue with the link and swap `needs-spec` for `spec-in-review`.
+  - **On failure.** If Claude returned `insufficient`, returned no valid result, or any step failed, they comment on the issue with the reason and the run link, label it `spec-failed`, and push nothing. These steps run with `if: always()`.
+  - **The issue.** It stays open, as the backlog item, until a build closes it.
+- [ ] **Answering.** An `@claude` comment on the spec pull request from an allowed actor updates the spec on its branch through `claude.yml`. `claude.yml` pushes with the same App token, so the push runs the checks again and `spec-gate` removes the approval.
+- [ ] **Approval (`spec-gate.yml`).** It runs on `pull_request_target`, using the base branch's copy, reads only the file list and checks out nothing.
+  - A pull request that adds a file under `docs/specs/` (files API status `added`, or `renamed` into that folder) passes only on the event of `spec-approved` being added.
+  - A push, a reopen or removing `spec-approved` removes the label and fails.
+  - Adding or removing any other label leaves this check's result as it was. `guardrails.yml` gets the same rule for its own label, so a pull request needing both approvals can get both.
+  - A pull request that adds no spec passes.
+  - This includes the local loop: a `make pr` pull request that adds a spec needs `spec-approved` too, which the person adds when they run it.
+- [ ] **Review of App pull requests.** `claude-review.yml` lists the App's bot in `allowed_bots`, so its review runs on spec pull requests.
+- [ ] **Docs.** ADR 0004 records the two streams and label approval. `docs/ai-workflow.md` gains rule rows and a Changes line. `docs/security.md` gains rows for `claude-spec.yml`, `spec-gate` and the App token. The `CLAUDE.md` Workflow section says specs can also start from an issue and that adding a spec needs `spec-approved`.
 
 ## Edge cases
 
-- The label is added by someone not on the allow-list: the job is skipped and nothing is posted.
+- The label is added by someone not on the allow-list, or another label is added: the job is skipped and nothing is posted.
 - A `spec/<slug>` branch or a `docs/specs/<slug>.md` file already exists: fail with that reason and push nothing.
 - Claude edits a file outside `docs/specs/`, or adds two files: the check step fails and nothing is pushed.
-- A push to an approved spec pull request (from `@claude` or a person) removes `spec-approved`, so the person approves what changed.
+- Claude runs out of turns: no valid result, so the failure steps report it.
 - The CI review finds a Fix now in the spec: the pull request stays open until the spec is fixed, as with any pull request.
 
 ## Out of scope
 
 - **Any automatic building**: phases 2 and 3 of the plan, after this trial.
-- **Locking the acceptance criteria of a merged spec**: only an unattended builder needs it (phase 3).
-- **Priority labels or a project board**: approval order plus `Depends on` covers the queue for now.
+- **Approval for changes to a merged spec**: `spec-gate` covers only new specs. Locking the acceptance criteria matters once an unattended builder edits specs (phase 3).
+- **Priority labels, a project board, relabelling the issue after merge**: approval order plus `Depends on` covers the queue for now.
 
 ## How it gets built
 
-`.github/workflows/` and `.claude/` are human-owned, and the edit hook blocks the workflow files. So `/build` writes everything else, puts the full text of the two workflow files and the skill change in the pull request body, and a person commits those on the branch and adds `guardrails-approved`.
+The person owns `.github/workflows/`, `.claude/` and `CLAUDE.md`. `/build` writes the rest (`scripts/backlog.py` and its tests, the `Makefile` target, `scripts/open-pr.sh`, the issue template and the docs). It puts the full text of every human-owned change in the pull request body:
+
+- `claude-spec.yml` and `spec-gate.yml`
+- `guardrails.yml`, `claude.yml` and `claude-review.yml`
+- the `/spec` and `/build` skills
+- `CLAUDE.md`
+
+The person commits those on the branch and adds `guardrails-approved`. The person also, outside the repository:
+
+- **Before:** creates the GitHub App (contents, pull requests and issues: write), installs it on the repository, and stores its id and key as Actions secrets.
+- **After merge:** makes `spec-gate` a required check on `main`.
 
 ## Test plan
 
-- **Backend (pytest, `backend/config/test_backlog.py`, as for `scripts/dev.py`):** ordering by approval, `Depends on` blocking and releasing, `Builder: person`, an unknown slug, files with no header, and a malformed header line. Each runs in a temporary git repository.
+- **Backend (pytest, `backend/config/test_backlog.py`, as `test_dev.py` tests `scripts/dev.py`).** Each test builds a temporary git repository with fixed author and committer names and dates, and an `origin/main`. The cases:
+  - order by approval and the path tie-break
+  - `Depends on` blocking and releasing
+  - `Builder: person`
+  - an unknown slug
+  - a headerless dependency counted as built
+  - a malformed header
+  - refusing a shallow clone
 - **Frontend:** none.
-- **On GitHub, with a throwaway issue:** label from an allowed and an unallowed account; the pull request, its body and the label swap; an `@claude` answer; approve and see it merge; push after approval and see the label go; an `insufficient` request; a slug that already exists.
+- **On GitHub, with a throwaway issue:**
+  - label it from an allowed and from an unallowed account
+  - check the pull request, its body, its checks running and the label swap
+  - answer with `@claude`, and see the checks run again
+  - approve and see it merge
+  - push after approval and see the label go
+  - add both approval labels to a pull request that needs both
+  - an `insufficient` request
+  - a slug that already exists
 
 ## Deviations
 
