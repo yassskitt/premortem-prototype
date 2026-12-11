@@ -50,7 +50,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 
 ## Your three decisions
 
-1. **Approve the spec.** Check scope both ways: nothing extra, nothing silently dropped. A PR that adds a spec fails `spec-gate` until you add the `spec-approved` label; a new push removes it. To have Claude write a spec on GitHub, open a feature issue and add `needs-spec`.
+1. **Approve the spec.** Check scope both ways: nothing extra, nothing silently dropped. A PR that adds a spec fails `spec-gate` until you add the `spec-approved` label; a new push removes it. Then merge it yourself: **Squash and merge** once every check is green, or **Enable auto-merge** while some are still running. To have Claude write a spec on GitHub, open a feature issue and add `needs-spec`.
 2. **Approve guardrail changes.** A PR touching `.claude/`, `.github/workflows/` or `CLAUDE.md` fails `guardrails` until you read the diff and add the `guardrails-approved` label. A new push removes it.
 3. **Confirm production.** `make promote` lists the commits and waits for a typed `y`. The agent can't run it.
 
