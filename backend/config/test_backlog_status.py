@@ -110,7 +110,8 @@ def test_writes_each_section_in_order(github, repo):
     repo.commit({"first": header(depends="done")})
     repo.commit({"second": header(), "waits": header(depends="first")})
     repo.commit({"broken": "Issue: whatever"})
-    github.answers[BUILDS] = [build_pr(7, needs_person=True), build_pr(8)]
+    plain_issue = {k: v for k, v in build_pr(9).items() if k != "pull_request"}
+    github.answers[BUILDS] = [build_pr(7, needs_person=True), plain_issue, build_pr(8)]
     github.answers[files_page(7)] = [{"filename": "scripts/x.py"}]
     github.answers[files_page(8)] = [{"filename": "README.md"}]
 

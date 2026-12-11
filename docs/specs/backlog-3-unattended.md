@@ -139,4 +139,6 @@ The script, its test and the docs are ordinary changes. The person also:
 - **Plan wording.** "Turn and time limits" was in the plan's FAQ row "When does the builder stop and hand over?", not in the phase 3 row. The FAQ row is the one changed.
 - **README troubleshooting.** The `spec-gate red` row now names changed criteria as well as added specs. Without that change, it would have misstated what the check does.
 - **`spec-gate` counts a copied spec as added.** GitHub's `copied` status creates a new file under `docs/specs/`, as `added` does.
-- **`backlog_status.py` reuses `ci_review.py`'s `owner_and_repo`** to read the remote, as well as `backlog.py`'s spec reading.
+- **`backlog_status.py` reuses `ci_review.py`'s `owner_and_repo`** to read the remote, as well as `backlog.py`'s spec reading. Its own `gh_api` and `all_pages` are near-copies of `ci_review.py`'s, and that is in the ledger.
+- **The Backlog issue update fetches first.** `/next` runs `git fetch origin main` before each update, so after a merge the merged spec shows as built, not buildable.
+- **A hand-over before the draft exists still opens one.** If the claim fails before its draft is open, Hand-over opens the draft itself, so the reason reaches GitHub.
