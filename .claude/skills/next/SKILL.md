@@ -5,27 +5,43 @@ description: Build the next approved spec from the backlog in a Claude Code clou
 
 # Build the next spec
 
-A person starts a cloud session and types `/next`, or `/next <slug>`. This skill takes one spec from the backlog to a merged pull request, or to a draft pull request labelled `needs-person` that says why it stopped. It runs `/build`, `/review` and `/pr` as written, except where a step below says otherwise. One spec per session: after a squash merge the session's branch is behind `main`, and resetting it would need a force push.
+A person, or their scheduled task, starts a cloud session and types `/next`, or `/next <slug>`. This skill takes one spec from the backlog to a merged pull request, or to a draft pull request labelled `needs-person` that says why it stopped. It runs `/build`, `/review` and `/pr` as written, except where a step below says otherwise. One spec per session: after a squash merge the session's branch is behind `main`, and resetting it would need a force push.
 
-The session reaches GitHub through `gh api` REST only; `gh pr`, `gh issue` and GraphQL are refused. `{owner}/{repo}` in a `gh api` path is filled in from the remote. Each `git push` asks the person watching, in a permission mode that keeps `ask` rules.
+The session reaches GitHub through `gh api` REST only; `gh pr`, `gh issue` and GraphQL are refused. `{owner}/{repo}` in a `gh api` path is filled in from the remote. A `git push` asks the person watching only in a permission mode that keeps `ask` rules; scheduled runs use Auto mode, and no one is watching them.
+
+Never ask. Every place `/build` or `/review` would ask the person, **hand over** instead.
+
+**The Backlog issue.** Run `git fetch origin main`, then `python3 scripts/backlog_status.py`, once the spec is claimed (step 3), and again just before you stop for any reason: a refusal, nothing buildable, a merge or a hand-over. It rewrites the pinned issue labelled `backlog-status`. If it fails, say so in your final message, with its error; the build's outcome doesn't change.
+
+## 0. Fetch
+
+Before anything else: if `git rev-parse --is-shallow-repository` says `true`, run `git fetch --unshallow origin`. Then `git fetch origin main`.
 
 ## 1. Refuse
 
 Stop and say why if either holds:
 
 - An open pull request is labelled `agent-build`: `gh api "repos/{owner}/{repo}/issues?labels=agent-build&state=open"`, keeping entries that have `pull_request`. Name it. One build at a time.
-- After `git fetch origin main`, `git log origin/main..HEAD` is not empty: this session's branch already holds other work.
+  - **Time limit.** If that pull request isn't labelled `needs-person` and its `created_at` is more than four hours ago, its session has died or overrun. Hand it over first, with the reason "time limit": make it a draft (`gh api -X POST "repos/{owner}/{repo}/pulls/<pr>/ccr/convert_to_draft"`, which also turns auto-merge off), then **Hand-over**'s steps 3 to 5 on it. Its branch belongs to another session, so commit and push nothing. Then refuse as above.
+- `git log origin/main..HEAD` is not empty: this session's branch already holds other work.
 
 ## 2. Pick
 
-If `git rev-parse --is-shallow-repository` says `true`, run `git fetch --unshallow origin`. Then `git fetch origin main` and `python3 scripts/backlog.py --json`.
+Run `python3 scripts/backlog.py --json`.
 
 - With no slug, take the first entry of `buildable`. If there is none, print `make backlog`'s blocked reasons and stop.
 - With a slug, take it if it is in `buildable`. Otherwise stop: it is blocked (give its reasons), built, or unknown.
 
-## 3. Mark
+## 3. Claim
 
-If the spec's `issue` is a number, label the issue `building` and remove `queued` or `spec-in-review`, whichever it has. Read its labels first, `GET issues/<n>/labels`, and delete only one that is there: `DELETE issues/<n>/labels/<name>` answers 404 for a label that isn't.
+Claim the spec at once, so that a later run refuses while this build is open:
+
+1. If the spec's `issue` is a number, label the issue `building` and remove `queued` or `spec-in-review`, whichever it has. Read its labels first, `GET issues/<n>/labels`, and delete only one that is there: `DELETE issues/<n>/labels/<name>` answers 404 for a label that isn't.
+2. Set the spec's header to `Status: built` and commit that alone.
+3. `git push -u origin HEAD`.
+4. Open the pull request as a draft: `gh api -X POST "repos/{owner}/{repo}/pulls" -f base=main -f head=<branch> -f title="Build <slug>" -f body="Building [<slug>](docs/specs/<slug>.md)." -F draft=true`.
+5. Label it: `gh api -X POST "repos/{owner}/{repo}/issues/<pr>/labels" -f "labels[]=agent-build"`.
+6. Update the Backlog issue.
 
 ## 4. Check the spec still holds
 
@@ -45,11 +61,11 @@ Run `/build` on the spec, then `/review`, with these differences:
 
 ## 6. Open
 
-Run `/pr` steps 1 and 2. In the body's **What and why**, add `Closes #<n>` when the spec names an issue and every acceptance criterion is ticked, or `Refs #<n>` when one is left unticked. Then, in place of `make pr`:
+Run `/pr` steps 1 and 2. In the body's **What and why**, add `Closes #<n>` when the spec names an issue and every acceptance criterion is ticked, or `Refs #<n>` when one is left unticked. Then, in place of `make pr`, make the draft from step 3 the real pull request:
 
-1. `git push -u origin HEAD`.
-2. Open it: `gh api -X POST "repos/{owner}/{repo}/pulls" -f base=main -f head=<branch> -f title=<line 1> -F body=@<file>`, where `<file>` holds the body from line 3 of `.git/pr/<branch>.md` on.
-3. Label it: `gh api -X POST "repos/{owner}/{repo}/issues/<pr>/labels" -f "labels[]=agent-build"`.
+1. `git push`.
+2. Update it: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<pr>" -f title=<line 1> -F body=@<file>`, where `<file>` holds the body from line 3 of `.git/pr/<branch>.md` on.
+3. Mark it ready: `gh api -X POST "repos/{owner}/{repo}/pulls/<pr>/ccr/ready_for_review"`.
 4. If an acceptance criterion is unticked, label the issue `needs-hand-check` and comment on it with the unticked criteria and what proves each instead.
 5. Auto-merge, only if `main` requires all of `check`, `review`, `guardrails` and `spec-gate`, read from classic protection and rulesets as `scripts/open-pr.sh` does: `gh api -X PUT "repos/{owner}/{repo}/pulls/<pr>/ccr/auto_merge" -f merge_method=squash`. If any is not required, leave it off and say so.
 6. Subscribe this session to the pull request's activity (`subscribe_pr_activity`), and end the turn: its events wake you.
@@ -66,16 +82,16 @@ When `review` fails with a verdict, and at most twice:
 
 ## 8. Finish
 
-When the pull request merges, say so. Nothing else is left: `backlog-labels.yml` takes the issue's labels off at merge, so they don't depend on this session still running.
+When the pull request merges, say so and update the Backlog issue. Nothing else is left: `backlog-labels.yml` takes the issue's labels off at merge, so they don't depend on this session still running.
 
 ## Hand-over
 
 Stop and leave the work where a person can pick it up:
 
-1. If the branch has no commits beyond `origin/main`, add the reason under the spec's **Deviations** and commit that.
-2. Push. If no pull request is open for the branch, open one as in step 6 with `-F draft=true`. If one is open, make it a draft, which also turns auto-merge off: `gh api -X POST "repos/{owner}/{repo}/pulls/<pr>/ccr/convert_to_draft"`.
+1. Add the reason under the spec's **Deviations** and commit that.
+2. Push. If no pull request is open for the branch (the claim failed before opening it), open one as in step 3 with `-F draft=true` and label it `agent-build`. If it is still ready for review, make it a draft, which also turns auto-merge off: `gh api -X POST "repos/{owner}/{repo}/pulls/<pr>/ccr/convert_to_draft"`.
 3. Label the pull request `agent-build` and `needs-person`, and the issue (if any) `needs-person`.
 4. Comment the reason on the pull request, and on the issue with a link to the pull request.
-5. Tell the person the same.
+5. Update the Backlog issue, and tell the person the same reason.
 
 The open `agent-build` pull request makes the next `/next` refuse until a person closes or finishes it.
