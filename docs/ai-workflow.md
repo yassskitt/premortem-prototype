@@ -11,8 +11,8 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 
 | Rule | Kind | Mechanism |
 | --- | --- | --- |
-| Run the checks before saying done | Enforced | Stop hook runs `make check` and blocks on failure |
-| The same checks gate merging | Enforced | `ci.yml` runs `make check` |
+| Run the checks before saying done | Enforced | Stop hook runs `make check` and blocks on failure. It skips the suite when the exact files (untracked included) already passed, recorded in a stamp in the git directory; `make check-once` does the same for `/build` and `/pr` |
+| The same checks gate merging | Enforced | `ci.yml` runs `make check`. It passes without running when a pull request touches only docs that no test reads (`docs/design/` is read by one), and on a push to `main` whose tree is exactly the merged pull request's head that passed |
 | Don't edit guardrails, workflows or `.env` | Enforced for Edit/Write tools; a shell command gets past the hook | `PreToolUse` hook (`guard_paths.py`), deny rules |
 | Guardrail changes need a person | Enforced | `guardrails.yml` (required check, runs `main`'s copy) fails until a person adds `guardrails-approved`; a new push removes it, and other labels leave it as it was |
 | Don't edit applied migrations | Enforced | Same hook; new migration files are allowed |
@@ -20,7 +20,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials. A cloud session running `/next` has the person's GitHub access; there the `ask` rule prompts the watching person on each push only in a permission mode that keeps `ask` rules, so the person picks the mode |
 | Commits go ahead without asking; the person checks after review | Advisory | `git commit` is on the allow list. `make pr` pushes and turns on auto-merge without a prompt, so read `git log -p main..HEAD` before running it |
 | Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review`, `guardrails` and `spec-gate`; `make pr` turns on auto-merge only when `main` requires all four; a person merges spec PRs after approving them |
-| A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing |
+| A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing. Each verdict is recorded as a `review-verdict` status; the next run skips a commit that already passed and otherwise reviews only the change since the last trusted verdict (`scripts/review_scope.py`). The first review of a pull request is always whole |
 | Review in a context that didn't write the code | Enforced in CI, advisory locally | CI starts fresh; locally `/review` runs as a subagent |
 | Write a spec for non-trivial features, fact-checked before approval | Advisory | `/spec` skill |
 | A new spec merges only once a person approves it | Enforced | `spec-gate.yml` (required check, runs `main`'s copy) fails a PR that adds a spec until a person adds `spec-approved`; a new push removes it ([ADR 0004](adr/0004-spec-and-build-streams.md)) |
@@ -53,6 +53,7 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 One line per change to a skill, the rubric or a guardrail, with the failure that caused it. Prompts get better one observed failure at a time.
 
+- 2026-12-11: checks run only on what changed since they last passed: the CI review re-read the whole pull request on every push and again when a cleared draft was marked ready, a docs-only pull request installed and tested the whole app, `make check` ran several times locally on the same files, and CI ran again on `main` after a merge that changed nothing. The CI review trusts an earlier verdict only when its run was `claude-review.yml` on that commit, with `main`'s copy of the workflow, for that same pull request into `main`; a status a pull request writes itself, or a verdict from another pull request on the same commit, doesn't count ([spec](specs/fewer-repeat-checks.md)).
 - 2026-12-11: `/next` builds the next approved spec in a cloud session a person starts, and `backlog-labels.yml` keeps each feature issue's labels in step: approved specs collected on `main` faster than builds that needed a person at the host to push, open the pull request and fetch each CI review. `make ci-review` now reads GitHub through `gh api` REST (`scripts/ci_review.py`), which the cloud session allows and `gh pr` is not; and after phase 1's trial, merged spec issues stayed `spec-in-review` with nothing to move them.
 - 2026-12-11: `claude-spec.yml` no longer turns on auto-merge, and the person merges a spec PR after approving it: on the first trial (#58), auto-merge turned on with the GitHub App's token never fired after every check passed, while the same flow merged once the person turned auto-merge on themselves (#60). Whether the App's token or the label-triggered `spec-gate` run finishing last was the cause is unconfirmed; merging by hand works with either.
 - 2026-12-11: specs can be written and approved on GitHub (`claude-spec.yml`, `spec-gate.yml`, `make backlog`), apart from building: approving a spec waited on a building session, so the backlog of approved specs never grew ahead of the builds. `guardrails.yml` now ignores labels other than its own, which would otherwise deadlock a PR that needs both approvals.

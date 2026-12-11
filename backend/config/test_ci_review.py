@@ -200,3 +200,31 @@ def test_main_reads_the_branch_and_remote_from_git(github, tmp_path, monkeypatch
     assert "nothing to fix: the review passed" in out
     saved = tmp_path / ".git" / "pr" / "claude-build-thing-ci-review.md"
     assert saved.read_text().startswith(f"ci-review {head}\n")
+
+
+def test_a_passing_review_with_no_comment_has_nothing_to_fix(github, tmp_path):
+    github.answers[RUNS] = {"check_runs": [check_run(conclusion="success")]}
+    github.answers[comments_page(1)] = []
+    out, number, verdict = fetch(tmp_path)
+    assert (out, number, verdict) == (None, "7", "SUCCESS")
+    assert not (tmp_path / "pr").exists()
+
+
+def test_main_says_a_skipped_review_passed(github, tmp_path, monkeypatch, capsys):
+    repo = Repo(tmp_path)
+    repo.commit({"one": None})
+    repo.git("checkout", "-q", "-b", BRANCH)
+    repo.git("remote", "add", "origin", URL)
+    head = repo.git("rev-parse", "HEAD").strip()
+    github.answers[f"{BASE}/pulls?head=acme:{BRANCH}&state=open"] = [
+        {"number": 7, "head": {"sha": head}}
+    ]
+    github.answers[f"{BASE}/commits/{head}/check-runs?check_name=review"] = {
+        "check_runs": [check_run(conclusion="success")]
+    }
+    github.answers[comments_page(1)] = []
+    monkeypatch.setattr(ci_review.shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.chdir(tmp_path)
+    assert ci_review.main() == 0
+    assert capsys.readouterr().out == f"the review of {head[:7]} passed with nothing to fix\n"
+    assert not (tmp_path / ".git" / "pr").exists()

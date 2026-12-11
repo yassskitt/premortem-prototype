@@ -55,8 +55,9 @@ def all_pages(path: str) -> list[Any]:
         page += 1
 
 
-def fetch(git_dir: Path, branch: str, head: str, remote_url: str) -> tuple[Path, str, str]:
-    """Write the review file. Returns its path, the pull request number and the verdict."""
+def fetch(git_dir: Path, branch: str, head: str, remote_url: str) -> tuple[Path | None, str, str]:
+    """Write the review file. Returns its path (None when there is nothing to save), the pull
+    request number and the verdict."""
     if branch == "main":
         raise CiReviewError("on main; check out the pull request's branch")
     owner, repo = owner_and_repo(remote_url)
@@ -95,6 +96,9 @@ def fetch(git_dir: Path, branch: str, head: str, remote_url: str) -> tuple[Path,
         for c in all_pages(f"{base}/issues/{number}/comments")
         if c["user"]["login"] == REVIEW_AUTHOR and started <= c["created_at"] <= completed
     ]
+    if not comments and verdict == "SUCCESS":
+        # A run that found the commit already cleared passes without reviewing or commenting.
+        return None, str(number), verdict
     if not comments:
         raise CiReviewError(
             f"the review of {head[:7]} ended {verdict} but posted no comment during its run"
@@ -122,6 +126,9 @@ def main() -> int:
     except CiReviewError as error:
         print(f"ci-review: {error}", file=sys.stderr)
         return 1
+    if out is None:
+        print(f"the review of {head[:7]} passed with nothing to fix")
+        return 0
     print(f"saved the review of #{number} ({head[:7]}, {verdict}) to {out}")
     if verdict == "SUCCESS":
         print("nothing to fix: the review passed")

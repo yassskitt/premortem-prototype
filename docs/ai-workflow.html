@@ -480,7 +480,7 @@
       <li>
         <span class="tag t-agent">Agent</span>
         <h3>/pr</h3>
-        <p>Refuses unless the tree is clean, <code>make check</code> passes and the review covers <code>HEAD</code> with zero Fix now. Writes the PR title and body.</p>
+        <p>Refuses unless the tree is clean, <code>make check-once</code> passes and the review covers <code>HEAD</code> with zero Fix now. Writes the PR title and body.</p>
         <div class="out">→ .git/pr/&lt;branch&gt;.md</div>
       </li>
       <li class="host">
@@ -492,7 +492,7 @@
       <li class="ci">
         <span class="tag t-ci">CI</span>
         <h3>check · review · guardrails</h3>
-        <p>The same <code>make check</code>, a fresh-context review that fails on any Fix now, and a block on changes to the rules themselves.</p>
+        <p>The same <code>make check</code>, a fresh-context review that fails on any Fix now, and a block on changes to the rules themselves. Each runs only on what changed since it last passed: a docs-only PR skips the app's tests, and after the first review a push is reviewed from the last verdict.</p>
         <div class="out">→ auto-merge on all green</div>
       </li>
       <li class="host">
@@ -585,14 +585,14 @@
       <table>
         <thead><tr><th>Rule</th><th>Kind</th><th>Mechanism</th></tr></thead>
         <tbody>
-          <tr><td>Checks pass before "done"</td><td><span class="tag t-enf">Enforced</span></td><td class="mech">Stop hook runs <code>make check</code>; the turn can't end while it fails</td></tr>
-          <tr><td>Same checks gate merging</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ci.yml</code> runs <code>make check</code> (plus a production build) as required check <code>check</code></td></tr>
+          <tr><td>Checks pass before "done"</td><td><span class="tag t-enf">Enforced</span></td><td class="mech">Stop hook runs <code>make check</code>, skipping files that already passed; the turn can't end while it fails</td></tr>
+          <tr><td>Same checks gate merging</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ci.yml</code> runs <code>make check</code> (plus a production build) as required check <code>check</code>; skipped for docs-only PRs and unchanged merges</td></tr>
           <tr><td>Don't edit guardrails, workflows, <code>.env</code>, applied migrations</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>guard_paths.py</code> PreToolUse hook on Edit/Write. Shell commands get past it, so the hard control is <code>guardrails.yml</code> on GitHub</td></tr>
           <tr><td>Guardrail changes need a person</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>guardrails.yml</code> runs <code>main</code>'s copy via <code>pull_request_target</code>; a PR can't edit it away</td></tr>
           <tr><td>No network tools, force pushes, <code>rm -rf</code>, secret reads</td><td><span class="tag t-enf">Enforced</span></td><td class="mech">Deny rules in <code>.claude/settings.json</code></td></tr>
           <tr><td>Ask before <code>git push</code></td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ask</code> rule (and the container has no credentials to push with). In a cloud session running <code>/next</code>, which has your GitHub access, it prompts you on each push only in a permission mode that keeps <code>ask</code> rules</td></tr>
           <tr><td>Commits go ahead without asking; you check after review</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>git commit</code> is on the allow list. <code>make pr</code> pushes and turns on auto-merge without a prompt, so read <code>git log -p main..HEAD</code> before running it</td></tr>
-          <tr><td>A Fix now blocks the merge</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech"><code>claude-review.yml</code> fails on <code>fix_now &gt; 0</code> <em>or no result</em></td></tr>
+          <tr><td>A Fix now blocks the merge</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech"><code>claude-review.yml</code> fails on <code>fix_now &gt; 0</code> <em>or no result</em>; later runs review only what changed since the last trusted verdict</td></tr>
           <tr><td>Review in a context that didn't write the code</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech">CI starts fresh; locally <code>/review</code> launches a subagent</td></tr>
           <tr><td>Spec first, fact-checked</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>/spec</code> skill</td></tr>
           <tr><td>One agent build at a time; what it can't settle comes to you</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>/next</code> refuses while an <code>agent-build</code> PR is open, and ends anything it can't settle in a draft PR labelled <code>needs-person</code></td></tr>
@@ -621,12 +621,12 @@
       </div>
       <div class="layer">
         <div><h3>Permissions</h3><div class="where">.claude/settings.json</div></div>
-        <p><b>Allow:</b> <code>make check|lint|typecheck|test</code>, <code>git status|diff|log</code>, <code>git commit</code>, <code>git pull</code>, <code>gh pr create</code>. <b>Ask:</b> <code>git push</code>. <b>Deny:</b> reading <code>.env</code>, <code>.env.local</code>, <code>.env.production</code>, <code>.dev.vars</code> and <code>~/.ssh</code>, <code>curl</code>, <code>wget</code>, force push, <code>rm -rf</code>.</p>
+        <p><b>Allow:</b> <code>make check|check-once|lint|typecheck|test</code>, <code>git status|diff|log</code>, <code>git commit</code>, <code>git pull</code>, <code>gh pr create</code>. <b>Ask:</b> <code>git push</code>. <b>Deny:</b> reading <code>.env</code>, <code>.env.local</code>, <code>.env.production</code>, <code>.dev.vars</code> and <code>~/.ssh</code>, <code>curl</code>, <code>wget</code>, force push, <code>rm -rf</code>.</p>
         <div class="limit"><b>Limit</b>Pattern-matched commands; the deny list isn't a full sandbox.</div>
       </div>
       <div class="layer">
         <div><h3>Hooks</h3><div class="where">.claude/hooks/</div></div>
-        <p><b>PreToolUse</b> <code>guard_paths.py</code> blocks Edit/Write to guardrails, workflows, <code>.env</code> and existing migrations. <b>Stop</b> <code>stop_check.sh</code> runs <code>make check</code> whenever the tree is dirty and sends the failures back to the agent.</p>
+        <p><b>PreToolUse</b> <code>guard_paths.py</code> blocks Edit/Write to guardrails, workflows, <code>.env</code> and existing migrations. <b>Stop</b> <code>stop_check.sh</code> runs <code>make check</code> whenever the tree is dirty and those exact files haven't passed yet, and sends the failures back to the agent.</p>
         <div class="limit"><b>Limit</b>Shell writes (<code>sed</code>, redirects) bypass the path guard.</div>
       </div>
       <div class="layer">
