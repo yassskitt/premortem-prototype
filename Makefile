@@ -3,7 +3,7 @@ VENV := backend/.venv
 BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
-.PHONY: install lint typecheck test check dev demo dev-backend dev-frontend claude container-install \
+.PHONY: install lint typecheck test check backlog dev demo dev-backend dev-frontend claude container-install \
 	pr ci-review image deploy-staging promote rollback facilitator verify-deploy tunnel tunnel-stop
 
 install:
@@ -26,6 +26,12 @@ test:
 	npm --prefix frontend test
 
 check: lint typecheck test
+
+# Approved specs on main, in the order they'd be built, and what blocks the rest. Fetches main
+# first; without network or credentials it reads the origin/main you already have.
+backlog:
+	-@git fetch --quiet origin main
+	@python3 scripts/backlog.py
 
 # Both dev servers in one terminal, each reloading on save. Run on the host.
 dev:

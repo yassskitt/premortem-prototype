@@ -1,0 +1,96 @@
+name: Spec gate
+
+# A spec is approved when a person adds the spec-approved label to the pull request that adds
+# it. This check fails any pull request that adds a file under docs/specs/ until then, and a
+# new push removes the label, so the approval always covers the spec as it will merge. Make the
+# "spec-gate" job a required status check. See docs/adr/0004-spec-and-build-streams.md.
+#
+# As in guardrails.yml: pull_request_target runs this file as it is on the base branch, and it
+# checks out no code from the pull request and runs nothing from it. It reads the file list.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions: {}
+
+# No concurrency group: cancelling a run could skip the step that removes a stale label.
+
+jobs:
+  spec-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # read the file list; remove a stale approval label
+    steps:
+      - name: New specs need a person's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'spec-approved') }}
+        run: |
+          # A spec is added when a file appears under docs/specs/: status "added", or a rename
+          # from outside the folder. A failed API call fails the step (bash -e, pipefail).
+          added="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '
+            .[] | select(.filename | startswith("docs/specs/"))
+                | select(.status == "added"
+                         or (.status == "renamed"
+                             and ((.previous_filename // "") | startswith("docs/specs/") | not)))
+                | .filename')"
+          if [ -z "$added" ]; then
+            echo "No new spec in this pull request."
+            exit 0
+          fi
+
+          deny() {
+            echo "This pull request adds a spec, which needs a person's approval:" >&2
+            echo "$added" >&2
+            echo "Read it, then add the spec-approved label." >&2
+            exit 1
+          }
+
+          case "$ACTION" in
+            labeled|unlabeled)
+              if [ "$EVENT_LABEL" = spec-approved ]; then
+                # Only the act of approving passes. Removing the label withdraws it.
+                [ "$ACTION" = labeled ] || deny
+                # A person's act. The GitHub App's token can add labels and its events start
+                # runs, unlike the job's own token, so a label a bot adds approves nothing, and
+                # it is removed so that no later run can count it.
+                if [ "$SENDER_TYPE" != User ]; then
+                  gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label spec-approved
+                  deny
+                fi
+                echo "Spec approved by label:"
+                echo "$added"
+                exit 0
+              fi
+              # Another label: keep the result as it was. The approval still holds only if the
+              # label is on the pull request now and the head is the one this event saw; after
+              # a push, that push's own run removes the label and fails.
+              now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+                --jq '"\(.head.sha) \([.labels[].name] | index("spec-approved") != null)"')"
+              # And the label on it now was added by a person: the newest event that added
+              # it (events are listed oldest first) must have a user as its actor.
+              added_by="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+                --jq '.[] | select(.event == "labeled" and .label.name == "spec-approved") | .actor.type' \
+                | tail -n 1)"
+              if [ "$now" = "$EVENT_HEAD true" ] && [ "$added_by" = User ]; then
+                echo "Spec approval unchanged by another label:"
+                echo "$added"
+                exit 0
+              fi
+              deny
+              ;;
+            *)
+              # A push, a reopen or any other change: the payload can't prove the label covers
+              # the current code, so the person approves again after reading.
+              if [ "$LABELED" = true ]; then
+                gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label spec-approved
+              fi
+              deny
+              ;;
+          esac
