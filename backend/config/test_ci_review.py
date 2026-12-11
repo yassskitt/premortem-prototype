@@ -131,18 +131,17 @@ def test_a_review_without_a_verdict_is_refused(github, tmp_path, conclusion):
     assert f"ended {conclusion.upper()} without a verdict" in refusal(tmp_path)
 
 
-def test_the_newest_run_is_the_one_read(github, tmp_path):
-    github.answers[RUNS] = {
-        "check_runs": [
-            check_run(
-                conclusion="success",
-                started="2026-12-11T21:00:00Z",
-                completed="2026-12-11T21:01:00Z",
-                n=2,
-            ),
-            check_run(conclusion="failure", n=1),
-        ]
-    }
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_the_newest_run_is_the_one_read(github, tmp_path, newest_first):
+    newer = check_run(
+        conclusion="success",
+        started="2026-12-11T21:00:00Z",
+        completed="2026-12-11T21:01:00Z",
+        n=2,
+    )
+    older = check_run(conclusion="failure", n=1)
+    runs = [newer, older] if newest_first else [older, newer]
+    github.answers[RUNS] = {"check_runs": runs}
     github.answers[comments_page(1)] = [comment(created_at="2026-12-11T21:00:00Z")]
     _, _, verdict = fetch(tmp_path)
     assert verdict == "SUCCESS"

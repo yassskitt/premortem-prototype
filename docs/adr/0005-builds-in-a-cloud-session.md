@@ -18,7 +18,7 @@
 ## Consequences
 
 - No new credential: the session uses the person's own GitHub access, and the four required checks still gate the merge.
-- A build has no machine of its own to set up or keep. Each `git push` still asks the person who is watching.
+- A build has no machine of its own to set up or keep. Each `git push` asks the person watching, in a permission mode that keeps `ask` rules.
 - Builds are attributed to the person on GitHub, not to a bot. The trailers and the `agent-build` label are what say Claude built it.
 - The cloud session reaches GitHub through REST only, so anything that used `gh pr` and runs there had to move to `gh api`.
 - A person still starts every build. Running `/next` on a schedule is phase 3.

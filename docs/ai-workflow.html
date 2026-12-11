@@ -431,7 +431,7 @@
         <ul>
           <li><span class="tag t-agent">Container</span> Claude, <code>make check</code>, editing, local commits. No GitHub credentials, no Podman, no <code>~/.ssh</code>.</li>
           <li><span class="tag t-host">Host</span> <code>make pr</code>, <code>make ci-review</code>, deploys, tunnels. Your credentials, so you run these yourself.</li>
-          <li><span class="tag t-agent">Cloud session</span> <code>/next</code> builds the next approved spec, opens its PR and fixes up to two CI reviews. You start it and answer its push prompts; it acts as you on GitHub.</li>
+          <li><span class="tag t-agent">Cloud session</span> <code>/next</code> builds the next approved spec, opens its PR and fixes up to two CI reviews. You start it and watch it; it acts as you on GitHub.</li>
           <li><span class="tag t-ci">GitHub</span> <code>ci.yml</code>, <code>claude-review.yml</code>, <code>guardrails.yml</code>, <code>spec-gate.yml</code>: four required checks.</li>
         </ul>
       </div>
@@ -590,7 +590,7 @@
           <tr><td>Don't edit guardrails, workflows, <code>.env</code>, applied migrations</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>guard_paths.py</code> PreToolUse hook on Edit/Write. Shell commands get past it, so the hard control is <code>guardrails.yml</code> on GitHub</td></tr>
           <tr><td>Guardrail changes need a person</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>guardrails.yml</code> runs <code>main</code>'s copy via <code>pull_request_target</code>; a PR can't edit it away</td></tr>
           <tr><td>No network tools, force pushes, <code>rm -rf</code>, secret reads</td><td><span class="tag t-enf">Enforced</span></td><td class="mech">Deny rules in <code>.claude/settings.json</code></td></tr>
-          <tr><td>Ask before <code>git push</code></td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ask</code> rule (and the container has no credentials to push with). In a cloud session running <code>/next</code>, which has your GitHub access, the rule still prompts you on every push</td></tr>
+          <tr><td>Ask before <code>git push</code></td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ask</code> rule (and the container has no credentials to push with). In a cloud session running <code>/next</code>, which has your GitHub access, it prompts you on each push only in a permission mode that keeps <code>ask</code> rules</td></tr>
           <tr><td>Commits go ahead without asking; you check after review</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>git commit</code> is on the allow list. <code>make pr</code> pushes and turns on auto-merge without a prompt, so read <code>git log -p main..HEAD</code> before running it</td></tr>
           <tr><td>A Fix now blocks the merge</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech"><code>claude-review.yml</code> fails on <code>fix_now &gt; 0</code> <em>or no result</em></td></tr>
           <tr><td>Review in a context that didn't write the code</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech">CI starts fresh; locally <code>/review</code> launches a subagent</td></tr>

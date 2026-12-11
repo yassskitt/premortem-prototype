@@ -46,7 +46,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | --- | --- | --- |
 | Container | Claude, `make check`, edits, local commits | No GitHub credentials, no Podman, no `~/.ssh` |
 | Host | `make pr`, `make ci-review`, deploys, tunnels | Your credentials, so you run these |
-| Cloud session | `/next`: build the next approved spec, open its PR, fix up to two CI reviews | You start it and answer its push prompts; it acts as you on GitHub |
+| Cloud session | `/next`: build the next approved spec, open its PR, fix up to two CI reviews | You start and watch it; it acts as you on GitHub |
 | GitHub | `check`, `review`, `guardrails`, `spec-gate`; specs written from issues | All four required to merge |
 
 ## Your three decisions

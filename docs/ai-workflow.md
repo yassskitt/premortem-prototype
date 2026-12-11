@@ -17,7 +17,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | Guardrail changes need a person | Enforced | `guardrails.yml` (required check, runs `main`'s copy) fails until a person adds `guardrails-approved`; a new push removes it, and other labels leave it as it was |
 | Don't edit applied migrations | Enforced | Same hook; new migration files are allowed |
 | No network tools or force pushes | Enforced | Deny rules in `.claude/settings.json` |
-| Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials. A cloud session running `/next` has the person's GitHub access, and the `ask` rule still prompts the watching person on every push |
+| Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials. A cloud session running `/next` has the person's GitHub access; there the `ask` rule prompts the watching person on each push only in a permission mode that keeps `ask` rules, so the person picks the mode |
 | Commits go ahead without asking; the person checks after review | Advisory | `git commit` is on the allow list. `make pr` pushes and turns on auto-merge without a prompt, so read `git log -p main..HEAD` before running it |
 | Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review`, `guardrails` and `spec-gate`; `make pr` turns on auto-merge only when `main` requires all four; a person merges spec PRs after approving them |
 | A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing |
