@@ -6,6 +6,7 @@ config.
 """
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -217,3 +218,50 @@ def test_a_missing_ref_is_refused(tmp_path, capsys):
     code = backlog.main(["--repo", str(tmp_path)])
     assert code == 1
     assert "git fetch origin main" in capsys.readouterr().err
+
+
+def run_json(repo, capsys):
+    code = backlog.main(["--repo", str(repo.path), "--json"])
+    assert code == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def test_json_lists_buildable_specs_in_order_with_their_issue(repo, capsys):
+    repo.commit({"second": header(issue="#12")})
+    repo.commit({"a-later": header()})
+    queue = run_json(repo, capsys)
+    assert queue["buildable"] == [
+        {
+            "slug": "second",
+            "path": "docs/specs/second.md",
+            "issue": 12,
+            "approved_at": 1_700_086_400,
+        },
+        {
+            "slug": "a-later",
+            "path": "docs/specs/a-later.md",
+            "issue": None,
+            "approved_at": 1_700_172_800,
+        },
+    ]
+
+
+def test_json_lists_blocked_and_malformed_specs_and_leaves_out_headerless(repo, capsys):
+    repo.commit(
+        {
+            "old-slice": None,
+            "broken": "Issue: none · Depends on: none · Builder: robot · Status: queued",
+            "deploy": header(builder="person", depends="base"),
+            "base": header(),
+        }
+    )
+    queue = run_json(repo, capsys)
+    assert [s["slug"] for s in queue["buildable"]] == ["base"]
+    assert queue["blocked"] == [
+        {
+            "slug": "deploy",
+            "reasons": ["built by a person (Builder: person)", "waits on base, not built yet"],
+        }
+    ]
+    assert queue["malformed"] == [{"path": "docs/specs/broken.md"}]
+    assert set(queue) == {"buildable", "blocked", "malformed"}
