@@ -431,7 +431,8 @@
         <ul>
           <li><span class="tag t-agent">Container</span> Claude, <code>make check</code>, editing, local commits. No GitHub credentials, no Podman, no <code>~/.ssh</code>.</li>
           <li><span class="tag t-host">Host</span> <code>make pr</code>, <code>make ci-review</code>, deploys, tunnels. Your credentials, so you run these yourself.</li>
-          <li><span class="tag t-ci">GitHub</span> <code>ci.yml</code>, <code>claude-review.yml</code>, <code>guardrails.yml</code>: three required checks.</li>
+          <li><span class="tag t-agent">Cloud session</span> <code>/next</code> builds the next approved spec, opens its PR and fixes up to two CI reviews. You start it and answer its push prompts; it acts as you on GitHub.</li>
+          <li><span class="tag t-ci">GitHub</span> <code>ci.yml</code>, <code>claude-review.yml</code>, <code>guardrails.yml</code>, <code>spec-gate.yml</code>: four required checks.</li>
         </ul>
       </div>
     </div>
@@ -524,7 +525,7 @@
           <li>Fixes or declines each one, then sends the CI findings to the local reviewer in the same round as its own. Anything still open after that round comes to you.</li>
           <li>Records how each finding ended and <em>who</em> ended it. <code>/pr</code> copies that into the PR's <b>Review</b> section, which the next CI run reads, so settled findings aren't raised again.</li>
         </ol>
-        <p>Then <code>/pr</code> → <code>make pr</code> again; it updates the open PR.</p>
+        <p>Then <code>/pr</code> → <code>make pr</code> again; it updates the open PR. In a cloud session, <code>/next</code> does all of this itself: <code>make ci-review</code> reads GitHub through <code>gh api</code> REST, which the session allows, and <code>/next</code> pushes and updates the PR. After two failed CI reviews it hands the PR to you.</p>
       </div>
     </details>
   </section>
@@ -551,7 +552,7 @@
       <div class="card decision">
         <div class="big">3</div>
         <h3>Confirm production</h3>
-        <p><code>make promote</code> lists the commits and waits for a typed <code>y</code>. The agent can't run it, because the container has no Podman and no GitHub credentials. Release tags are yours too.</p>
+        <p><code>make promote</code> lists the commits and waits for a typed <code>y</code>. The agent can't run it, because the container has no Podman and no GitHub credentials; a cloud session has your GitHub access but no Podman. Release tags are yours too.</p>
       </div>
     </div>
     <div class="callout info">
@@ -589,11 +590,13 @@
           <tr><td>Don't edit guardrails, workflows, <code>.env</code>, applied migrations</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>guard_paths.py</code> PreToolUse hook on Edit/Write. Shell commands get past it, so the hard control is <code>guardrails.yml</code> on GitHub</td></tr>
           <tr><td>Guardrail changes need a person</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>guardrails.yml</code> runs <code>main</code>'s copy via <code>pull_request_target</code>; a PR can't edit it away</td></tr>
           <tr><td>No network tools, force pushes, <code>rm -rf</code>, secret reads</td><td><span class="tag t-enf">Enforced</span></td><td class="mech">Deny rules in <code>.claude/settings.json</code></td></tr>
-          <tr><td>Ask before <code>git push</code></td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ask</code> rule (and the container has no credentials to push with)</td></tr>
+          <tr><td>Ask before <code>git push</code></td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>ask</code> rule (and the container has no credentials to push with). In a cloud session running <code>/next</code>, which has your GitHub access, the rule still prompts you on every push</td></tr>
           <tr><td>Commits go ahead without asking; you check after review</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>git commit</code> is on the allow list. <code>make pr</code> pushes and turns on auto-merge without a prompt, so read <code>git log -p main..HEAD</code> before running it</td></tr>
           <tr><td>A Fix now blocks the merge</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech"><code>claude-review.yml</code> fails on <code>fix_now &gt; 0</code> <em>or no result</em></td></tr>
           <tr><td>Review in a context that didn't write the code</td><td><span class="tag t-enf">CI</span> <span class="tag t-adv">local</span></td><td class="mech">CI starts fresh; locally <code>/review</code> launches a subagent</td></tr>
           <tr><td>Spec first, fact-checked</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>/spec</code> skill</td></tr>
+          <tr><td>One agent build at a time; what it can't settle comes to you</td><td><span class="tag t-adv">Advisory</span></td><td class="mech"><code>/next</code> refuses while an <code>agent-build</code> PR is open, and ends anything it can't settle in a draft PR labelled <code>needs-person</code></td></tr>
+          <tr><td>A feature issue's labels follow its spec</td><td><span class="tag t-enf">Enforced</span></td><td class="mech"><code>backlog-labels.yml</code> reads each merged spec's header line</td></tr>
           <tr><td>Validate in views; never <code>csrf_exempt</code></td><td><span class="tag t-adv">Advisory</span> + test</td><td class="mech"><code>CLAUDE.md</code>; CSRF tests on POST and PATCH fail if protection is disabled</td></tr>
           <tr><td>Promote to production, tag releases</td><td><span class="tag t-human">Human only</span></td><td class="mech">Typed confirmation; the agent has no means to run it</td></tr>
         </tbody>
@@ -836,6 +839,7 @@ make check passes          → exit 0</code></pre>
       <div class="ev"><div class="when">2026-12-04</div><b><code>bar-matches-stage</code></b><p>A docs-only PR failed CI review over and over, with a new blocker each run. Fix now now follows the ledger's Stage line.</p></div>
       <div class="ev"><div class="when">2026-12-04</div><b><code>make ci-review</code> hand-back</b><p>People were relaying each CI round by hand. Now the failed review is saved where the agent can read it, and settled findings stay settled.</p></div>
       <div class="ev"><div class="when">2026-12-04</div><b><code>make check</code>: 30s → 5s</b><p>A fast password hasher in tests and scoped re-reviews took most of the waiting out of each slice.</p></div>
+      <div class="ev"><div class="when">2026-12-11</div><b><code>/next</code> in a cloud session</b><p>Approved specs collected faster than builds that needed you at the host. A cloud session you start now builds the next one, opens its PR and fixes up to two CI reviews; issue labels follow the spec.</p></div>
     </div>
   </section>
 

@@ -1,6 +1,6 @@
 # Spec: backlog phase 2, the builder you start
 
-Issue: none · Depends on: backlog-1-spec-stream · Builder: person · Status: queued
+Issue: none · Depends on: backlog-1-spec-stream · Builder: person · Status: built
 
 **Summary.** A person starts a Claude Code cloud session and types `/next`. Claude takes the first buildable spec from `make backlog`, or one the person names. It checks the spec still holds, builds and reviews it as `/build` and `/review` do today, and opens the pull request with auto-merge on. It then stays with the pull request through up to two rounds of CI review fixes. Where it can't finish, it leaves a draft pull request labelled `needs-person` and says why. Each feature issue's label follows its request from spec to merge, and a workflow keeps the labels right even if the session has ended. See the [plan](../product/backlog-workflow-plan.md), phase 2.
 
@@ -8,13 +8,13 @@ Issue: none · Depends on: backlog-1-spec-stream · Builder: person · Status: q
 
 ## Acceptance criteria
 
-- [ ] **The queue, for a program.** `scripts/backlog.py --json` prints one JSON object with three lists:
+- [x] **The queue, for a program.** `scripts/backlog.py --json` prints one JSON object with three lists:
   - `buildable`: `slug`, `path`, `issue` (a number or null) and `approved_at` (epoch seconds);
   - `blocked`: `slug` and `reasons`;
   - `malformed`: `path`.
 
   Headerless specs are left out, as in the text output. The order and rules are those of the text output, which stays the default.
-- [ ] **Reading the CI review with REST only (`scripts/ci_review.py`).** It replaces `scripts/fetch-ci-review.sh`: `make ci-review` runs it on the host, and `/next` runs it in a cloud session. It uses the standard library only and runs on Python 3.9, as `backlog.py` does. It calls only `gh api` REST endpoints:
+- [x] **Reading the CI review with REST only (`scripts/ci_review.py`).** It replaces `scripts/fetch-ci-review.sh`: `make ci-review` runs it on the host, and `/next` runs it in a cloud session. It uses the standard library only and runs on Python 3.9, as `backlog.py` does. It calls only `gh api` REST endpoints:
   - the open pull request: `pulls?head=<owner>:<branch>&state=open`, taking the owner from the `origin` URL;
   - its head commit, compared with `HEAD`;
   - the newest `review` check run on that commit: `commits/<sha>/check-runs?check_name=review` (the default `filter=latest`);
@@ -31,7 +31,7 @@ Issue: none · Depends on: backlog-1-spec-stream · Builder: person · Status: q
   - the review is still running;
   - the review ended without a verdict;
   - no comment was made during the run.
-- [ ] **`/next` (`.claude/skills/next/SKILL.md`).** It handles one spec per session. Where this list says to, it overrides `/build`, `/review` and `/pr` as written; it does not change those skills.
+- [ ] **`/next` (`.claude/skills/next/SKILL.md`).** *Unticked: a skill's steps run only in a cloud session, so the trial proves this.* It handles one spec per session. Where this list says to, it overrides `/build`, `/review` and `/pr` as written; it does not change those skills.
   1. **Refuse.** It stops, naming the reason, in two cases:
      - an open pull request labelled `agent-build` exists (one build at a time);
      - the session's branch has commits that aren't on `origin/main`.
@@ -53,19 +53,19 @@ Issue: none · Depends on: backlog-1-spec-stream · Builder: person · Status: q
 
      It does this for at most two rounds.
   8. **Finish.** When the pull request merges while the session is still running, it says so. The labels don't depend on this step.
-- [ ] **Hand-over.** In each of these cases `/next` stops and leaves an open draft pull request labelled `agent-build` and `needs-person`. With no build commits yet, it commits only the reason under the spec's Deviations. It labels the issue (if any) `needs-person` and comments with the reason on both the pull request and the issue. So an unfinished build is always visible, and it blocks the next `/next` until a person closes or finishes it. The cases:
+- [ ] **Hand-over.** *Unticked: proven only when the trial or a later build hands over.* In each of these cases `/next` stops and leaves an open draft pull request labelled `agent-build` and `needs-person`. With no build commits yet, it commits only the reason under the spec's Deviations. It labels the issue (if any) `needs-person` and comments with the reason on both the pull request and the issue. So an unfinished build is always visible, and it blocks the next `/next` until a person closes or finishes it. The cases:
   - a stale spec;
   - a cut or a change to an acceptance criterion;
   - a change to a human-owned path;
   - Fix now findings still open after `/review`'s one round;
   - a third failed CI review;
   - a required check failing with no CI review verdict to act on, including a red `check` or `guardrails`.
-- [ ] **Issue labels at merge (`backlog-labels.yml`).** On `pull_request_target` `closed` with `merged` true, it lists the pull request's files with `pulls/<n>/files`. For each file under `docs/specs/` that was added (the same rule as `spec-gate.yml`) or modified, it reads the header line at `merge_commit_sha` through the contents API, with the header pattern repeated in the workflow. Where the header names an issue:
+- [ ] **Issue labels at merge (`backlog-labels.yml`).** *Unticked: a workflow runs only on GitHub. Its script passed 13 cases against a stub `gh` (added, built, a label already gone, `Issue: none`, headerless, malformed, several specs, a rename, a removed file); the first spec to merge after it lands proves it live.* On `pull_request_target` `closed` with `merged` true, it lists the pull request's files with `pulls/<n>/files`. For each file under `docs/specs/` that was added (the same rule as `spec-gate.yml`) or modified, it reads the header line at `merge_commit_sha` through the contents API, with the header pattern repeated in the workflow. Where the header names an issue:
   - an added spec moves the issue from `spec-in-review` to `queued`;
   - a header with `Status: built` removes `building` and `needs-person`.
 
   Removing a label that isn't there is not an error. It checks out nothing and uses the job's own token with `issues: write`, `pull-requests: read` and `contents: read`.
-- [ ] **Docs.**
+- [x] **Docs.**
   - ADR 0005: builds run in a person-started cloud session that acts as the person on GitHub, credited by commit trailers, not in Actions.
   - `CLAUDE.md`: the "happen on the host" line notes the cloud-session exception for `/next`.
   - README: `/next`, and the labels `queued`, `building` and `agent-build`.
@@ -109,4 +109,7 @@ Issue: none · Depends on: backlog-1-spec-stream · Builder: person · Status: q
 
 ## Deviations
 
-- (none yet)
+- **Branch.** Built on the session's branch, `claude/amazing-volta-i7uxbq`, not one named after the slug: a cloud session can push only to its own branch. This is the same rule `/next` follows.
+- **An added spec that is already built.** The spec says an added spec moves its issue to `queued`. A spec built in the same pull request that adds it (the local loop's `/spec` then `/build`) is not queued, so `backlog-labels.yml` moves an added spec to `queued` only when its header says `Status: queued`, and treats `Status: built` as built whether added or modified.
+- **`docs/ai-workflow.html`'s "three required checks"** became four, with `spec-gate`, while its "Where things run" list was being changed: phase 1 left it wrong.
+- **README setup** lists `needs-person` and `needs-hand-check` with the new labels: they existed on GitHub but not in the setup list, and `/next` uses both.

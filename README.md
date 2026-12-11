@@ -46,11 +46,12 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | --- | --- | --- |
 | Container | Claude, `make check`, edits, local commits | No GitHub credentials, no Podman, no `~/.ssh` |
 | Host | `make pr`, `make ci-review`, deploys, tunnels | Your credentials, so you run these |
+| Cloud session | `/next`: build the next approved spec, open its PR, fix up to two CI reviews | You start it and answer its push prompts; it acts as you on GitHub |
 | GitHub | `check`, `review`, `guardrails`, `spec-gate`; specs written from issues | All four required to merge |
 
 ## Your three decisions
 
-1. **Approve the spec.** Check scope both ways: nothing extra, nothing silently dropped. A PR that adds a spec fails `spec-gate` until you add the `spec-approved` label; a new push removes it. Then merge it yourself: **Squash and merge** once every check is green, or **Enable auto-merge** while some are still running. To have Claude write a spec on GitHub, open a feature issue and add `needs-spec`.
+1. **Approve the spec.** Check scope both ways: nothing extra, nothing silently dropped. A PR that adds a spec fails `spec-gate` until you add the `spec-approved` label; a new push removes it. Then merge it yourself: **Squash and merge** once every check is green, or **Enable auto-merge** while some are still running. To have Claude write a spec on GitHub, open a feature issue and add `needs-spec`. To have Claude build the next approved spec, start a Claude Code cloud session on this repository and type `/next`.
 2. **Approve guardrail changes.** A PR touching `.claude/`, `.github/workflows/` or `CLAUDE.md` fails `guardrails` until you read the diff and add the `guardrails-approved` label. A new push removes it.
 3. **Confirm production.** `make promote` lists the commits and waits for a typed `y`. The agent can't run it.
 
@@ -64,7 +65,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | `make container-install` | Install deps into the container's volumes |
 | `make pr` | Push, open or update the PR, enable auto-merge |
 | `make backlog` | Approved specs on `main` in build order, and what blocks the rest |
-| `make ci-review` | Save a failed CI review for Claude, then run `/build` again |
+| `make ci-review` | Save a failed CI review for Claude, then run `/build` again (`/next` reads it itself) |
 | `make deploy-staging` | Build committed work, run on `:8081`, smoke-test (rolls back on failure) |
 | `make promote VERSION=x.y.z` | Same image to `:8080`, tag (you confirm) |
 | `make rollback ENV=staging\|production` | Back to the previous image |
@@ -102,9 +103,9 @@ npm --prefix frontend test -- src/App.test.tsx
 
 1. Create the GitHub repo, add it as `origin`, and `gh auth login` on the host.
 2. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret. For `@claude`, set the variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
-3. Turn on **Allow auto-merge** and **Allow squash merging**; create the labels `guardrails-approved`, `spec-approved`, `needs-spec`, `spec-in-review` and `spec-failed`.
+3. Turn on **Allow auto-merge** and **Allow squash merging**; create the labels `guardrails-approved`, `spec-approved`, `needs-spec`, `spec-in-review` and `spec-failed`, and for `/next` `queued`, `building`, `agent-build`, `needs-person` and `needs-hand-check`. An issue moves `spec-in-review` → `queued` when its spec merges, `building` while `/next` builds it, and loses `building` when the build merges; `agent-build` marks `/next`'s pull request, and `needs-person` marks one it handed over.
    For specs from issues, create a GitHub App with Contents, Pull requests and Issues set to write and Actions and Checks set to read, and install it on this repository only. Add its client ID and private key as the secrets `BACKLOG_APP_CLIENT_ID` and `BACKLOG_APP_PRIVATE_KEY`, and its slug as the variable `BACKLOG_APP_SLUG`. With the variable set, `@claude` also pushes with the App's token, so its pushes run the checks; without it, `@claude` uses the job's own token as before.
-4. **Settings → Actions → Policies**: allow `pull_request_target` for `guardrails.yml` and `spec-gate.yml` and set it **Active**. A repo-wide policy must also list `push`, `pull_request`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`.
+4. **Settings → Actions → Policies**: allow `pull_request_target` for `guardrails.yml`, `spec-gate.yml` and `backlog-labels.yml` and set it **Active**. A repo-wide policy must also list `push`, `pull_request`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`.
 5. Protect `main`: require `check`, `review`, `guardrails` and `spec-gate`, but only once their workflow files are on `main`. `make pr` won't enable auto-merge until all four are required.
 6. Actions are pinned by SHA. After adding or upgrading one, run `./scripts/pin-actions.sh` and commit.
 
@@ -114,7 +115,7 @@ npm --prefix frontend test -- src/App.test.tsx
 backend/    Django JSON API, pytest, ruff
 frontend/   React + TypeScript (Vite), Vitest
 .claude/    Agent permissions, hooks, skills (human-owned)
-.github/    CI, review, guardrails, spec writing and approval, @claude workflow, issue template
+.github/    CI, review, guardrails, spec writing and approval, backlog labels, @claude workflow, issue template
 docs/       Rubric, specs, review ledger, ADRs, security, container
 scripts/    Container launcher, deploy, smoke test, PR helper
 deploy/     Production image
