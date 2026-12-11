@@ -19,7 +19,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | No network tools or force pushes | Enforced | Deny rules in `.claude/settings.json` |
 | Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials |
 | Commits go ahead without asking; the person checks after review | Advisory | `git commit` is on the allow list. `make pr` pushes and turns on auto-merge without a prompt, so read `git log -p main..HEAD` before running it |
-| Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review`, `guardrails` and `spec-gate`; `make pr` and `claude-spec.yml` turn on auto-merge only when `main` requires all four |
+| Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review`, `guardrails` and `spec-gate`; `make pr` turns on auto-merge only when `main` requires all four; a person merges spec PRs after approving them |
 | A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing |
 | Review in a context that didn't write the code | Enforced in CI, advisory locally | CI starts fresh; locally `/review` runs as a subagent |
 | Write a spec for non-trivial features, fact-checked before approval | Advisory | `/spec` skill |
@@ -51,6 +51,7 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 One line per change to a skill, the rubric or a guardrail, with the failure that caused it. Prompts get better one observed failure at a time.
 
+- 2026-12-11: `claude-spec.yml` no longer turns on auto-merge, and the person merges a spec PR after approving it: on the first trial (#58), auto-merge turned on with the GitHub App's token never fired after every check passed, while the same flow merged once the person turned auto-merge on themselves (#60). Whether the App's token or the label-triggered `spec-gate` run finishing last was the cause is unconfirmed; merging by hand works with either.
 - 2026-12-11: specs can be written and approved on GitHub (`claude-spec.yml`, `spec-gate.yml`, `make backlog`), apart from building: approving a spec waited on a building session, so the backlog of approved specs never grew ahead of the builds. `guardrails.yml` now ignores labels other than its own, which would otherwise deadlock a PR that needs both approvals.
 - 2026-12-04: `/build` and `/review` no longer ask before each commit: the person was asked to OK commits before review had run, and wants their check to come after commit and review. Commits now go ahead without asking, and the person reads the reviewed branch before running `make pr`, which itself has no prompt.
 - 2026-12-04: the person spent much of each slice waiting on re-reviews and repeated `make check` runs. Tests now use a fast password hasher (`make check` went from 30s to 5s, almost all of it in user setup). A local review after the first on a branch reviews only the change since the last reviewed commit, and findings already ended stay ended; a Fix now answer is judged once, not twice, before it goes to the person. `/build` runs single tests while iterating.

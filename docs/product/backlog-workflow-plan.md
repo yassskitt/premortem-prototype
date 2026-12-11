@@ -17,7 +17,7 @@ Agreed Dec 11, 2026.
 | --- | --- |
 | What gets built first? | Both streams are designed here; the spec stream is built first (phase 1). Builds stay manual until the queue holds approved specs. |
 | Where does a request start? | A GitHub issue from a feature template. Breaking a large brief into slices stays a person-plus-`/spec` job, as with Feature 1; each slice then gets its own issue. |
-| What is approval? | A person adds the `spec-approved` label to the spec's pull request, which then merges by itself. A required check, `spec-gate`, fails any pull request that adds a spec until that label is added, and a later push removes it, the same pattern as `guardrails-approved`. A spec on `main` is an approved spec. |
+| What is approval? | A person adds the `spec-approved` label to the spec's pull request, then merges it. (It was meant to merge by itself, but auto-merge enabled with the App's token never fired; see the Changes in `docs/ai-workflow.md`.) A required check, `spec-gate`, fails any pull request that adds a spec until that label is added, and a later push removes it, the same pattern as `guardrails-approved`. A spec on `main` is an approved spec. |
 | Who approves? | Anyone who can label pull requests. Today that is the repository's collaborators. The local loop is included: a `make pr` pull request that adds a spec needs the label too. |
 | Whose token opens spec pull requests? | A GitHub App's. A pull request opened with a workflow's own `GITHUB_TOKEN` starts no checks, so it would never merge. The App's bot goes in `claude-review.yml`'s `allowed_bots`, and `claude.yml` pushes with the same token. |
 | Two approval labels on one pull request? | Each gate ignores labels other than its own. Today `guardrails.yml` revokes its approval when any label is added, which would deadlock a pull request that needs both. |
@@ -42,6 +42,14 @@ Each phase ends with a short trial; the next phase starts once that trial has pa
 | 2 | Builder, started by a person | A `/next` skill: pick the next buildable spec (or a named one), fact-check it again, `/build`, `/review`, open the pull request with auto-merge, read the CI review with `gh api` and answer it (replacing `make ci-review` for this path), close or label the issue. A person starts it by typing `/next` in a cloud session and watches. `CLAUDE.md`'s "the container has no GitHub credentials" line gains the cloud session as an exception. | Three specs built and merged by `/next`, with no fix by the person beyond what a Fix now hand-over asks for. |
 | 3 | Builder, unattended | A scheduled task fires a fresh cloud session that runs `/next` a few times a day, up to a daily limit. `spec-gate` also fails a pull request that changes an approved spec's acceptance criteria (phase 2's revision pull requests included), so an unattended builder can tick boxes and add Deviations but can't rewrite what was agreed. A pinned "Backlog" issue is updated each run: built, in progress, blocked and why. `docs/ai-workflow.md` drops "No orchestration, scheduled agents" from "Deliberately not here". | Two weeks with the schedule on; every hand-over was for a real reason. |
 | 4 | Later, not planned | Deploying to staging after merge; more than one build at once; a project board. Each needs its own decision. | |
+
+### Settled for phase 2
+
+Agreed Dec 11, 2026, before phase 2's spec.
+
+- **Order.** Phase 2 waits for phase 1's trial: three real requests become approved specs through issues first.
+- **How far a run goes.** A `/next` run doesn't end when its pull request opens. It subscribes to the pull request and answers CI review findings for up to two rounds. If a Fix now is still open after that, it labels the issue `needs-person` and hands over.
+- **The first queue.** Phase 2 adds header lines to the specs on `main` that aren't built yet, so the trial has real work. The spec lists which ones, for the person to approve.
 
 ## Risks this plan accepts
 
