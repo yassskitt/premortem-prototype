@@ -60,6 +60,8 @@ class FakeGitHub:
             "path": WORKFLOW,
             "head_sha": sha,
             "conclusion": state,
+            "event": "pull_request",
+            "pull_requests": [{"number": 7, "base": {"ref": "main"}}],
             **run,
         }
 
@@ -72,7 +74,7 @@ def github(monkeypatch):
 
 
 def scope():
-    return review_scope.scope(REPO, 7, C3, BASE_SHA)
+    return review_scope.scope(REPO, 7, C3, BASE_SHA, "main")
 
 
 def test_no_verdicts_means_a_full_review(github):
@@ -123,8 +125,27 @@ def test_a_failed_call_means_a_full_review(github):
         {"path": ".github/workflows/forge.yml"},
         {"head_sha": C2},
         {"conclusion": "failure"},
+        {"event": "push"},
+        {"pull_requests": []},
+        {"pull_requests": [{"number": 8, "base": {"ref": "main"}}]},
+        {"pull_requests": [{"number": 7, "base": {"ref": "feature"}}]},
+        {
+            "pull_requests": [
+                {"number": 7, "base": {"ref": "main"}},
+                {"number": 8, "base": {"ref": "feature"}},
+            ]
+        },
     ],
-    ids=["another workflow", "another commit", "another conclusion"],
+    ids=[
+        "another workflow",
+        "another commit",
+        "another conclusion",
+        "another event",
+        "no pull request",
+        "another pull request",
+        "another base",
+        "also for a pull request into another base",
+    ],
 )
 def test_a_status_whose_run_disagrees_is_ignored(github, forgery):
     github.verdict(C3, "success", 501, **forgery)
@@ -185,14 +206,16 @@ def test_3000_files_are_not_docs_only(github, monkeypatch):
 def test_main_prints_github_outputs(github, capsys):
     github.verdict(C1, "success", 401)
     github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/a.md"}]
-    code = review_scope.main(["--repo", REPO, "--pr", "7", "--head", C3, "--base", BASE_SHA])
+    code = review_scope.main(
+        ["--repo", REPO, "--pr", "7", "--head", C3, "--base", BASE_SHA, "--base-ref", "main"]
+    )
     assert code == 0
     assert capsys.readouterr().out == f"mode=incremental\nbase={C1}\ndocs_only=true\n"
 
 
 def test_a_head_that_moved_since_the_event_is_reviewed_in_full(github):
     github.verdict(C2, "success", 402)
-    assert review_scope.scope(REPO, 7, C2, BASE_SHA).mode == "full"
+    assert review_scope.scope(REPO, 7, C2, BASE_SHA, "main").mode == "full"
 
 
 def test_a_failed_files_call_is_not_docs_only(github):
