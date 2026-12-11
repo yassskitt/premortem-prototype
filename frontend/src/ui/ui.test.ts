@@ -10,3 +10,9 @@ test("component transitions follow the reduced-motion switch", () => {
   expect(uiCss).toContain("var(--motion)");
   expect(uiCss).not.toMatch(/\b\d+ms\b/);
 });
+
+test("an icon button is a circle the size of the touch minimum", () => {
+  const rule = uiCss.match(/\.ae-btn-icon \{([^}]*)\}/)?.[1] ?? "";
+  expect(rule).toContain("width: var(--touch-min);");
+  expect(rule).toContain("padding: 0;");
+});

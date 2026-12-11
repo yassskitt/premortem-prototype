@@ -29,6 +29,12 @@ function consoleApi(initial: Partial<ConsoleState> = {}) {
       server.state = { ...server.state, contributors };
       return Response.json({ ...server.state, issued_rejoin_code: { name: "Ana", code: "N3W2CD" } });
     },
+    "POST /api/press-days/7/owner/": (body) => {
+      const owner = (body as { contributor: number }).contributor;
+      const contributors = server.state.contributors.map((c) => ({ ...c, owner: c.id === owner }));
+      server.state = { ...server.state, contributors };
+      return Response.json(server.state);
+    },
     "POST /api/press-days/7/contributors/2/acknowledge/": () => {
       const contributors = server.state.contributors.map((c) => (c.id === 2 ? { ...c, late_acknowledged: true } : c));
       server.state = { ...server.state, contributors };
@@ -101,6 +107,65 @@ test("removing someone takes them out of the room", async () => {
 
   expect(await screen.findByText("1 here")).toBeInTheDocument();
   expect(screen.queryByText("Ana")).not.toBeInTheDocument();
+});
+
+function roomRow(name: string): HTMLElement {
+  const room = screen.getByRole("button", { name: `Remove ${name}` }).closest("li");
+  if (!room) throw new Error(`no room row for ${name}`);
+  return room;
+}
+
+function expectIconButton(name: string): HTMLElement {
+  const button = screen.getByRole("button", { name });
+  expect(button).toHaveAttribute("title", name);
+  expect(button).toHaveClass("ae-btn-icon");
+  expect(button).toHaveTextContent(/^$/);
+  const icon = button.querySelector("svg");
+  expect(icon).not.toBeNull();
+  expect(icon).toHaveAttribute("aria-hidden", "true");
+  expect(icon).toHaveAttribute("focusable", "false");
+  return button;
+}
+
+test("in the room, each person's actions are icon buttons named and titled for that person", async () => {
+  consoleApi({ phase: phase("03"), here: 2, contributors: [{ ...ANA, owner: true }, BEN] });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Remove Ben" });
+
+  expectIconButton("Mark Ben as the owner");
+  expectIconButton("New rejoin code for Ben");
+  expectIconButton("Remove Ben");
+  expectIconButton("New rejoin code for Ana");
+  expectIconButton("Remove Ana");
+  // The owner keeps the hint and has no Mark owner.
+  expect(roomRow("Ana")).toHaveTextContent(/^Ana · Owner$/);
+  expect(within(roomRow("Ana")).getAllByRole("button")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Mark Ana as the owner" })).not.toBeInTheDocument();
+  // Other buttons keep their text.
+  expect(screen.getByRole("button", { name: "Acknowledge" })).toHaveTextContent("Acknowledge");
+  expect(screen.getByRole("button", { name: "Acknowledge" })).not.toHaveClass("ae-btn-icon");
+});
+
+test("the Mark owner icon marks that person as the owner", async () => {
+  const { calls } = consoleApi({ phase: phase("03"), here: 2, contributors: [ANA, BEN] });
+  render(<PressDayConsole id={7} />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Mark Ben as the owner" }));
+
+  expect(await within(roomRow("Ben")).findByText("· Owner")).toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/api/press-days/7/owner/")?.body).toEqual({ contributor: 2 });
+});
+
+test("outside the owner phases a row has only the rejoin code and Remove icons", async () => {
+  consoleApi({ phase: phase("05"), here: 2, contributors: [ANA, BEN] });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Remove Ben" });
+
+  expect(screen.queryByRole("button", { name: /as the owner/ })).not.toBeInTheDocument();
+  expect(within(roomRow("Ben")).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    "New rejoin code for Ben",
+    "Remove Ben",
+  ]);
 });
 
 test("a late join is a Hold until acknowledged, then Ack'd", async () => {
