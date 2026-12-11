@@ -43,6 +43,14 @@ Each phase ends with a short trial; the next phase starts once that trial has pa
 | 3 | Builder, unattended | A scheduled task fires a fresh cloud session that runs `/next` a few times a day, up to a daily limit. `spec-gate` also fails a pull request that changes an approved spec's acceptance criteria (phase 2's revision pull requests included), so an unattended builder can tick boxes and add Deviations but can't rewrite what was agreed. A pinned "Backlog" issue is updated each run: built, in progress, blocked and why. `docs/ai-workflow.md` drops "No orchestration, scheduled agents" from "Deliberately not here". | Two weeks with the schedule on; every hand-over was for a real reason. |
 | 4 | Later, not planned | Deploying to staging after merge; more than one build at once; a project board. Each needs its own decision. | |
 
+### Settled for phase 2
+
+Agreed Dec 11, 2026, before phase 2's spec.
+
+- **Order.** Phase 2 waits for phase 1's trial: three real requests become approved specs through issues first.
+- **How far a run goes.** A `/next` run doesn't end when its pull request opens. It subscribes to the pull request and answers CI review findings for up to two rounds. If a Fix now is still open after that, it labels the issue `needs-person` and hands over.
+- **The first queue.** Phase 2 adds header lines to the specs on `main` that aren't built yet, so the trial has real work. The spec lists which ones, for the person to approve.
+
 ## Risks this plan accepts
 
 - **An unattended builder writes code nobody reads before it merges.** That is already true for `make pr`, where auto-merge follows the checks; what changes is that nobody starts the run. The controls are the same: an approved spec, `make check`, a CI review in a fresh context, guardrail paths gated by label, and `make promote` before production.
