@@ -1,0 +1,92 @@
+name: Backlog labels
+
+# Keep a feature issue's labels in step with its spec when a pull request merges. A spec that
+# merges queued moves its issue from spec-in-review to queued; a spec that merges built takes
+# building and needs-person off. It reads each spec's header line, the one `make backlog`
+# reads. See docs/adr/0005-builds-in-a-cloud-session.md.
+#
+# As in spec-gate.yml: pull_request_target runs this file as it is on the base branch, and it
+# checks out no code from the pull request and runs nothing from it. It reads merged files
+# through the API.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  labels:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read a spec at the merge commit
+      issues: write # move the issue's labels
+      pull-requests: read # list the merged files
+    steps:
+      - name: Move issue labels for merged specs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          # The same header line as scripts/backlog.py's HEADER.
+          slug='[a-z0-9][a-z0-9-]{2,59}'
+          header="^Issue: (#[0-9]+|none) · Depends on: (none|$slug(, $slug)*) · Builder: (agent|person) · Status: (queued|built)\$"
+
+          # Each spec the pull request added (as spec-gate.yml counts it) or modified, as
+          # "<added|modified> <path>". A failed API call fails the step (bash -e, pipefail).
+          specs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '
+            .[] | select(.filename | startswith("docs/specs/") and endswith(".md"))
+                | if .status == "added"
+                     or (.status == "renamed"
+                         and ((.previous_filename // "") | startswith("docs/specs/") | not))
+                  then "added \(.filename)"
+                  elif .status == "modified" or .status == "renamed"
+                  then "modified \(.filename)"
+                  else empty end')"
+          if [ -z "$specs" ]; then
+            echo "No spec added or changed."
+            exit 0
+          fi
+
+          has_label() {
+            # Read whole before grep -q exits, so pipefail can't turn a found label into a miss.
+            labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$1/labels" --jq '.[].name')"
+            printf '%s\n' "$labels" | grep -qx "$2"
+          }
+          # Removing a label the issue doesn't have is not an error, so check first.
+          remove_label() {
+            if has_label "$1" "$2"; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$1/labels/$2" >/dev/null
+              echo "#$1: removed $2"
+            fi
+          }
+
+          while read -r change path; do
+            # The first non-blank line after the title, trimmed, as backlog.py reads it.
+            line="$(gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=$SHA" --jq .content \
+              | base64 -d \
+              | awk 'seen && NF { gsub(/^[ \t\r]+|[ \t\r]+$/, ""); print; exit } /^# / { seen = 1 }')"
+            if ! printf '%s\n' "$line" | grep -Eq "$header"; then
+              echo "$path: no header line, or one that doesn't parse; skipped"
+              continue
+            fi
+            issue="$(printf '%s\n' "$line" | sed -E 's/^Issue: #?([0-9]+|none) .*/\1/')"
+            status="${line##*Status: }"
+            if [ "$issue" = none ]; then
+              echo "$path: names no issue"
+              continue
+            fi
+            if [ "$status" = built ]; then
+              remove_label "$issue" building
+              remove_label "$issue" needs-person
+            elif [ "$change" = added ]; then
+              remove_label "$issue" spec-in-review
+              gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$issue/labels" \
+                -f "labels[]=queued" >/dev/null
+              echo "#$issue: queued"
+            else
+              echo "$path: still queued; no change"
+            fi
+          done <<<"$specs"

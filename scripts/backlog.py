@@ -14,6 +14,7 @@ so a branch's unmerged specs never count as approved.
 from __future__ import annotations  # macOS ships Python 3.9, which needs this for `X | None`.
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -124,52 +125,94 @@ def blocked_reasons(spec: Spec, by_slug: dict[str, Spec]) -> list[str]:
     return reasons
 
 
-def report(specs: list[Spec]) -> str:
-    by_slug = {s.slug: s for s in specs}
-    buildable, blocked = [], []
-    for spec in specs:
-        if spec.header is None or spec.header["status"] != "queued":
-            continue
-        reasons = blocked_reasons(spec, by_slug)
-        (blocked if reasons else buildable).append((spec, reasons))
+@dataclass
+class Queue:
+    buildable: list[Spec]
+    blocked: list[tuple[Spec, list[str]]]
+    malformed: list[Spec]
+    headerless: list[Spec]
 
+
+def classify(specs: list[Spec]) -> Queue:
+    by_slug = {s.slug: s for s in specs}
+    queue = Queue([], [], [], [])
+    for spec in specs:
+        if spec.malformed:
+            queue.malformed.append(spec)
+        elif spec.header is None:
+            queue.headerless.append(spec)
+        elif spec.header["status"] == "queued":
+            reasons = blocked_reasons(spec, by_slug)
+            if reasons:
+                queue.blocked.append((spec, reasons))
+            else:
+                queue.buildable.append(spec)
+    return queue
+
+
+def report(queue: Queue) -> str:
     out = ["Buildable, in order:"]
-    if not buildable:
+    if not queue.buildable:
         out.append("  (none)")
-    for n, (spec, _) in enumerate(buildable, 1):
+    for n, spec in enumerate(queue.buildable, 1):
         approved = datetime.fromtimestamp(spec.approved_at, timezone.utc)  # noqa: UP017
         when = approved.strftime("%Y-%m-%d")
         out.append(f"  {n}. {spec.slug} (approved {when})")
 
     out.append("Blocked:")
-    if not blocked:
+    if not queue.blocked:
         out.append("  (none)")
-    for spec, reasons in blocked:
+    for spec, reasons in queue.blocked:
         out.append(f"  {spec.slug}: {'; '.join(reasons)}")
 
-    malformed = [s for s in specs if s.malformed]
-    if malformed:
+    if queue.malformed:
         out.append("Header line doesn't parse, not queued:")
-        out.extend(f"  {s.path}" for s in malformed)
+        out.extend(f"  {s.path}" for s in queue.malformed)
 
-    headerless = [s.slug for s in specs if s.header is None and not s.malformed]
-    if headerless:
+    if queue.headerless:
         out.append("No header, not queued (count as built when depended on):")
-        out.extend(f"  {slug}" for slug in headerless)
+        out.extend(f"  {s.slug}" for s in queue.headerless)
     return "\n".join(out)
+
+
+def report_json(queue: Queue) -> str:
+    """The same queue for a program. Headerless specs are left out: nothing builds them."""
+
+    def issue(spec: Spec) -> int | None:
+        value = spec.header["issue"]
+        return None if value == "none" else int(value.removeprefix("#"))
+
+    return json.dumps(
+        {
+            "buildable": [
+                {
+                    "slug": s.slug,
+                    "path": s.path,
+                    "issue": issue(s),
+                    "approved_at": s.approved_at,
+                }
+                for s in queue.buildable
+            ],
+            "blocked": [{"slug": s.slug, "reasons": reasons} for s, reasons in queue.blocked],
+            "malformed": [{"path": s.path} for s in queue.malformed],
+        },
+        indent=2,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--ref", default="origin/main")
+    parser.add_argument("--json", action="store_true", help="print the queue as JSON")
     args = parser.parse_args(argv)
     try:
         specs = read_specs(args.repo, args.ref)
     except BacklogError as error:
         print(f"backlog: {error}", file=sys.stderr)
         return 1
-    print(report(specs))
+    queue = classify(specs)
+    print(report_json(queue) if args.json else report(queue))
     return 0
 
 

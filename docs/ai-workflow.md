@@ -17,7 +17,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | Guardrail changes need a person | Enforced | `guardrails.yml` (required check, runs `main`'s copy) fails until a person adds `guardrails-approved`; a new push removes it, and other labels leave it as it was |
 | Don't edit applied migrations | Enforced | Same hook; new migration files are allowed |
 | No network tools or force pushes | Enforced | Deny rules in `.claude/settings.json` |
-| Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials |
+| Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials. A cloud session running `/next` has the person's GitHub access; there the `ask` rule prompts the watching person on each push only in a permission mode that keeps `ask` rules, so the person picks the mode |
 | Commits go ahead without asking; the person checks after review | Advisory | `git commit` is on the allow list. `make pr` pushes and turns on auto-merge without a prompt, so read `git log -p main..HEAD` before running it |
 | Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review`, `guardrails` and `spec-gate`; `make pr` turns on auto-merge only when `main` requires all four; a person merges spec PRs after approving them |
 | A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing |
@@ -26,9 +26,11 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | A new spec merges only once a person approves it | Enforced | `spec-gate.yml` (required check, runs `main`'s copy) fails a PR that adds a spec until a person adds `spec-approved`; a new push removes it ([ADR 0004](adr/0004-spec-and-build-streams.md)) |
 | The spec writer on GitHub writes one new spec and nothing else | Enforced | `claude-spec.yml`: no shell or web tools, edits only under `docs/specs/`; the steps that push check that exactly one new spec changed |
 | Build to the spec, record departures | Advisory | `/build` skill, `docs/rubric.md`, the spec's Deviations |
+| One agent build at a time, and what it can't settle goes to a person | Advisory | `/next` refuses while a pull request labelled `agent-build` is open, builds one spec per session, and ends anything it can't settle in a draft pull request labelled `needs-person` ([ADR 0005](adr/0005-builds-in-a-cloud-session.md)) |
+| A feature issue's labels follow its spec | Enforced | `backlog-labels.yml` reads each merged spec's header line: a new queued spec moves its issue to `queued`, a built one takes `building` and `needs-person` off |
 | Review the diff, don't re-raise closed findings | Advisory | `/review` skill, the ledger, and in CI the pull request's Review section (only what a reviewer or the person ended counts as closed) |
 | Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_writes_require_a_csrf_token` (POST) and `test_updates_require_a_csrf_token` (PATCH) fail if CSRF is disabled |
-| Promote to production and tag a release | Human only | `make promote` waits for a typed `y`; the container has no Podman or GitHub credentials, so the agent can't run it |
+| Promote to production and tag a release | Human only | `make promote` waits for a typed `y`; the container has no Podman or GitHub credentials, so the agent can't run it. A cloud session has the person's GitHub access but no Podman, and `CLAUDE.md` forbids it to create release tags |
 
 If you keep adding emphasis to an advisory line and the agent still misses it, promote it to an enforced rule. If an enforced rule is only a preference, demote it.
 
@@ -51,6 +53,7 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 One line per change to a skill, the rubric or a guardrail, with the failure that caused it. Prompts get better one observed failure at a time.
 
+- 2026-12-11: `/next` builds the next approved spec in a cloud session a person starts, and `backlog-labels.yml` keeps each feature issue's labels in step: approved specs collected on `main` faster than builds that needed a person at the host to push, open the pull request and fetch each CI review. `make ci-review` now reads GitHub through `gh api` REST (`scripts/ci_review.py`), which the cloud session allows and `gh pr` is not; and after phase 1's trial, merged spec issues stayed `spec-in-review` with nothing to move them.
 - 2026-12-11: `claude-spec.yml` no longer turns on auto-merge, and the person merges a spec PR after approving it: on the first trial (#58), auto-merge turned on with the GitHub App's token never fired after every check passed, while the same flow merged once the person turned auto-merge on themselves (#60). Whether the App's token or the label-triggered `spec-gate` run finishing last was the cause is unconfirmed; merging by hand works with either.
 - 2026-12-11: specs can be written and approved on GitHub (`claude-spec.yml`, `spec-gate.yml`, `make backlog`), apart from building: approving a spec waited on a building session, so the backlog of approved specs never grew ahead of the builds. `guardrails.yml` now ignores labels other than its own, which would otherwise deadlock a PR that needs both approvals.
 - 2026-12-04: `/build` and `/review` no longer ask before each commit: the person was asked to OK commits before review had run, and wants their check to come after commit and review. Commits now go ahead without asking, and the person reads the reviewed branch before running `make pr`, which itself has no prompt.
