@@ -121,7 +121,7 @@ jobs:
           {
             echo "Spec for #$ISSUE: [\`docs/specs/$slug.md\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/spec/$slug/docs/specs/$slug.md)."
             echo
-            echo "Approve it by adding the \`spec-approved\` label; it then merges by itself once the checks pass."
+            echo "Approve it by adding the \`spec-approved\` label, then merge it: **Squash and merge** once every check is green, or **Enable auto-merge** if some are still running."
             echo "To change it, comment with \`@claude\` and what to change; a push removes the approval."
             echo
             echo "## Open questions"
@@ -142,24 +142,10 @@ jobs:
           url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "spec/$slug" \
             --title "Spec: $title" --body-file "$RUNNER_TEMP/body.md")"
 
-          # As in scripts/open-pr.sh: auto-merge only when main requires every check, since
-          # with none required it would merge at once. The App token can read rulesets.
-          contexts="$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" \
-            --jq '.[] | select(.type == "required_status_checks")
-                  | .parameters.required_status_checks[].context' 2>/dev/null || true)"
-          missing=""
-          for check in check review guardrails spec-gate; do
-            printf '%s\n' "$contexts" | grep -qx "$check" || missing="$missing $check"
-          done
-          if [ -z "$missing" ]; then
-            gh pr merge "$url" --auto --squash
-            merge_note="It merges by itself once approved and the checks pass."
-          else
-            merge_note="Auto-merge is off because main doesn't require:$missing. Merge it yourself once approved."
-          fi
-
+          # Auto-merge is left to the person. Enabled with the App's token it never fired, and
+          # merging is the person's act anyway: approve with the label, then merge.
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
-            --body "Spec pull request: $url. $merge_note"
+            --body "Spec pull request: $url. Read it, add \`spec-approved\`, then merge it."
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" \
             --remove-label needs-spec --add-label spec-in-review
 
