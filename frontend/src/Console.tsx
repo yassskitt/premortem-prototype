@@ -35,6 +35,7 @@ import {
   headlineLine,
 } from "./headline";
 import { usePoll } from "./poll";
+import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { ConsoleVotePanel } from "./Vote";
 import { Button, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
@@ -558,7 +559,7 @@ export function PressDayConsole({ id }: { id: number }) {
             ))}
           </ul>
           <Kicker tone="dim">In the room</Kicker>
-          <ul className="rows">
+          <ul className="rows room">
             {state.contributors.map((c) => (
               <li key={c.id}>
                 <span>
@@ -569,25 +570,31 @@ export function PressDayConsole({ id }: { id: number }) {
                   {ownerPhase && !c.owner && (
                     <Button
                       variant="secondary"
+                      className="ae-btn-icon"
                       aria-label={`Mark ${c.name} as the owner`}
+                      title={`Mark ${c.name} as the owner`}
                       onClick={() => act(() => markOwner(id, c.id))}
                     >
-                      Mark owner
+                      <StarIcon />
                     </Button>
                   )}
                   <Button
                     variant="secondary"
+                    className="ae-btn-icon"
                     aria-label={`New rejoin code for ${c.name}`}
+                    title={`New rejoin code for ${c.name}`}
                     onClick={() => newRejoinCode(c.id)}
                   >
-                    New rejoin code
+                    <KeyIcon />
                   </Button>
                   <Button
                     variant="secondary"
+                    className="ae-btn-icon"
                     aria-label={`Remove ${c.name}`}
+                    title={`Remove ${c.name}`}
                     onClick={() => act(() => removeContributor(id, c.id))}
                   >
-                    Remove
+                    <CrossIcon />
                   </Button>
                 </span>
               </li>

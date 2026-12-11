@@ -1,6 +1,6 @@
 # Spec: icons for the console's "In the room" buttons
 
-Issue: #57 · Depends on: none · Builder: agent · Status: queued
+Issue: #57 · Depends on: none · Builder: agent · Status: built
 
 **Summary.** In the console sidebar's "In the room" list, each person has up to three text buttons: Mark owner, New rejoin code and Remove. They become small icon buttons, so each row is shorter and easier to skim. What each button does doesn't change. Each keeps its spoken name (for screen readers) and gains a hover tooltip. No other button in the app changes.
 
@@ -17,13 +17,13 @@ Issue: #57 · Depends on: none · Builder: agent · Status: queued
 
 ## Acceptance criteria
 
-- [ ] In "In the room", the Mark owner, New rejoin code and Remove buttons render an SVG icon and no visible text.
-- [ ] Each keeps its current accessible name: "Mark <name> as the owner", "New rejoin code for <name>", "Remove <name>". Each also has a `title` equal to that name.
-- [ ] The SVGs are `aria-hidden` and not focusable, so the name is read once.
-- [ ] Each button still does what it did: the same API call, the same visibility rules (Mark owner only in the owner phase and for a non-owner; the other two always).
-- [ ] The buttons stay keyboard operable, with a visible focus state, and each is at least 44px wide and tall (`--touch-min`).
-- [ ] The "· Owner" hint beside the owner's name, the "Acknowledge" buttons in Live checks, and every button outside the "In the room" list are unchanged.
-- [ ] Existing tests that find these buttons by accessible name pass without edits.
+- [x] In "In the room", the Mark owner, New rejoin code and Remove buttons render an SVG icon and no visible text.
+- [x] Each keeps its current accessible name: "Mark <name> as the owner", "New rejoin code for <name>", "Remove <name>". Each also has a `title` equal to that name.
+- [x] The SVGs are `aria-hidden` and not focusable, so the name is read once.
+- [x] Each button still does what it did: the same API call, the same visibility rules (Mark owner only in the owner phase and for a non-owner; the other two always).
+- [x] The buttons stay keyboard operable, with a visible focus state, and each is at least 44px wide and tall (`--touch-min`). They stay native `<button>`s with the `.ae-btn` focus ring; the size is checked in the stylesheet (`ui.test.ts`), since jsdom computes no layout.
+- [x] The "· Owner" hint beside the owner's name, the "Acknowledge" buttons in Live checks, and every button outside the "In the room" list are unchanged.
+- [x] Existing tests that find these buttons by accessible name pass without edits.
 
 ## Edge cases
 
@@ -48,4 +48,6 @@ Issue: #57 · Depends on: none · Builder: agent · Status: queued
 
 ## Deviations
 
-- (none yet)
+- The spec's assumption said scoped CSS was needed because `.rows li` serves "Live checks and the phone"; it serves more lists than that (notes, correction, vote). The rule is scoped with a `room` class on the "In the room" list, so none of them change.
+- The 44px size is proven by a stylesheet test rather than a rendered measurement, because jsdom applies no CSS layout.
+- The Mark owner click test is new in `Console.test.tsx` (it needs an `/owner/` route in that file's stub server); the existing one in `Round.test.tsx` is unchanged.
