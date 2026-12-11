@@ -66,7 +66,7 @@ A developer, Claude's Stop hook or a pull request's CI run can run `make check` 
 
 ## Deviations
 
-- **The target is about 35 seconds, not 30: the person's decision, given in the build session's chat.** 30 seconds wasn't reachable without cutting backend work, and the person chose to accept about 35 seconds over the options below. The 45-second ceiling is the builder's figure, so a busy run doesn't fail the criterion; it waits on the person's confirmation. No test was cut. Measured on a 4-core cloud container with warm caches:
+- **The target is about 35 seconds, not 30: the person's decision, given in the build session's chat.** 30 seconds wasn't reachable without cutting backend work, and the person chose to accept about 35 seconds over the options below. The builder proposed the 45-second ceiling so a busy run doesn't fail the criterion, and the person confirmed it in the same chat. No test was cut. Measured on a 4-core cloud container with warm caches:
   - Before, serially: ruff 0.05 s, `tsc` 0.7 s, `makemigrations --check` 0.4 s, `pytest` 112 s (654 passed, 1 skipped), `vitest` 9-11 s (215 passed). `make check`: 130 s.
   - After: `pytest -n auto` alone takes 29-38 s, and `make check` takes 31-41 s across eight runs, with the backend suite as the floor.
   - Where the backend time goes: almost none of it is waiting. About 60 s of the 112 s is fixture setup that builds rooms through the API, led by `test_correction.py` (28 s), `test_board.py` (14 s) and `test_vote.py` (9 s), plus `test_demo.py` (14 s). Profiling one file shows the time inside the views' database queries, about 30 queries per request.
