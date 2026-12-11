@@ -36,6 +36,7 @@ import {
 } from "./headline";
 import { usePoll } from "./poll";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
+import { tabTitle, useTabTitle } from "./title";
 import { ConsoleVotePanel } from "./Vote";
 import { Button, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
@@ -301,6 +302,8 @@ export function PressDayConsole({ id }: { id: number }) {
       {shown}
     </p>
   );
+  // The live phase, not one being looked back at: the tab says what Advance would act on.
+  useTabTitle(state && tabTitle("Console", state.phase.name, state.decision_name));
   if (!state) return alert || null;
 
   const order = state.phases.map((p) => p.code);

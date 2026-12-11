@@ -28,6 +28,7 @@ import {
 import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
 import { WRITING_PROMPT } from "./headline";
 import { usePoll } from "./poll";
+import { tabTitle, useTabTitle } from "./title";
 import { PhoneVote } from "./Vote";
 import { Button, Field, Headline, Kicker, Masthead, OffRecordCard, PhaseTimer, Piece, Title } from "./ui";
 
@@ -495,6 +496,8 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       return false;
     }
   };
+
+  useTabTitle(state.moved || state.removed ? undefined : tabTitle(state.decision_name));
 
   if (state.moved) {
     return (

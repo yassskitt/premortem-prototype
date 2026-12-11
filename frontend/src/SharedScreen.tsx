@@ -6,6 +6,7 @@ import { formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, WorkingItem } from "./Correction";
+import { tabTitle, useTabTitle } from "./title";
 import { ScreenVote } from "./Vote";
 import { Headline, Kicker, Masthead, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
@@ -83,6 +84,8 @@ export function SharedScreen({ token }: { token: string }) {
       Lost connection. Reopen this screen from the console's public link.
     </p>
   );
+
+  useTabTitle(state && tabTitle("Screen", state.decision_name));
 
   if (!state) {
     return (

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Correction, Round, ScreenPiece, ScreenState } from "./api";
 import { SharedScreen } from "./SharedScreen";
@@ -27,6 +27,10 @@ function screenApi(state: ScreenState | null) {
   });
   return { server, calls };
 }
+
+beforeEach(() => {
+  document.title = "Premortem Panel";
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -198,4 +202,26 @@ test("in 04 the screen counts down and says alone, in silence", async () => {
   await wait(1000);
 
   expect(screen.getByLabelText("Time left")).toHaveTextContent("0:59");
+});
+
+test("the tab names the screen and the decision once the state loads, and nothing else", async () => {
+  useFakePolling();
+  const { server } = screenApi({ ...ROOM, decision_name: "Q3 pricing" });
+  render(<SharedScreen token="tok" />);
+  expect(document.title).toBe("Premortem Panel");
+  await wait(0);
+  expect(document.title).toBe("Screen · Q3 pricing");
+
+  server.state = { ...ROOM, decision_name: "Q3 pricing", phase: phase("04"), seconds_left: 300, here: 5, join_code: "XYZ789" };
+  await wait(1000);
+  expect(screen.getByText("Off the record")).toBeInTheDocument();
+  expect(document.title).toBe("Screen · Q3 pricing");
+});
+
+test("a screen with no press day keeps the tab's own title", async () => {
+  screenApi(null);
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("There's no press day here.")).toBeInTheDocument();
+  await waitFor(() => expect(document.title).toBe("Premortem Panel"));
 });

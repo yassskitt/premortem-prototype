@@ -1,6 +1,6 @@
 # Spec: tab titles that say which screen you're on
 
-Issue: #59 · Depends on: none · Builder: agent · Status: queued
+Issue: #59 · Depends on: none · Builder: agent · Status: built
 
 **Summary.** Every tab is titled "Premortem Panel", so a facilitator with the console and the shared screen side by side can't tell them apart. Each surface now sets its own tab title: the console shows "Console · <phase> · <decision>", the shared screen "Screen · <decision>", a contributor's phone "<decision>". With no press day open, or when signed out, the title stays "Premortem Panel". Nothing on the page itself changes, and no API changes.
 
@@ -19,15 +19,15 @@ Issue: #59 · Depends on: none · Builder: agent · Status: queued
 
 ## Acceptance criteria
 
-- [ ] With a press day open, the console's `document.title` is "Console · <live phase name> · <decision name>".
-- [ ] When the console's live phase changes (poll or Advance), the title updates to the new phase name.
-- [ ] While the console is looking back at an earlier phase, the title still names the live phase.
-- [ ] The shared screen's `document.title` is "Screen · <decision name>" once its state has loaded.
-- [ ] A joined phone's `document.title` is the decision's name.
-- [ ] The title is "Premortem Panel" on: the sign-in form, the press-day list, signed out after Sign out, the shared screen before its state loads or on a 404, and the phone's join form, removed and moved notices.
-- [ ] Opening a press day then going back to "All press days" or signing out returns the title to "Premortem Panel".
-- [ ] No rendered page content changes; `index.html`'s `<title>` stays "Premortem Panel".
-- [ ] No title changes for any reason other than surface, phase and decision name (not the timer, here count, join code, or the contributor's name).
+- [x] With a press day open, the console's `document.title` is "Console · <live phase name> · <decision name>".
+- [x] When the console's live phase changes (poll or Advance), the title updates to the new phase name.
+- [x] While the console is looking back at an earlier phase, the title still names the live phase.
+- [x] The shared screen's `document.title` is "Screen · <decision name>" once its state has loaded.
+- [x] A joined phone's `document.title` is the decision's name.
+- [x] The title is "Premortem Panel" on: the sign-in form, the press-day list, signed out after Sign out, the shared screen before its state loads or on a 404, and the phone's join form, removed and moved notices.
+- [x] Opening a press day then going back to "All press days" or signing out returns the title to "Premortem Panel".
+- [x] No rendered page content changes; `index.html`'s `<title>` stays "Premortem Panel".
+- [x] No title changes for any reason other than surface, phase and decision name (not the timer, here count, join code, or the contributor's name).
 
 ## Edge cases
 
@@ -54,4 +54,6 @@ Issue: #59 · Depends on: none · Builder: agent · Status: queued
 
 ## Deviations
 
-- (none yet)
+- The Assumptions' example phase, "Alone, in silence", is not a phase in the app. The titles use the real phase names, e.g. "Console · Off the record · Q3 pricing".
+- The spec placed the hook above the early returns in `PressDayConsole` and `Joined` only. `SharedScreen` also returns early when it has no state (before its first load, or on a 404), so it calls the hook above that return too, passing `undefined` there.
+- On "No rendered page content changes": the hook renders nothing, every existing rendering test passes unchanged, and a test pins `index.html`'s `<title>`. The criterion that two real tabs read differently is still judged by eye on `make dev`; it is not covered by `make check`.

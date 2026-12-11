@@ -46,7 +46,10 @@ function phoneApi(state: PhoneState | null) {
   return { server, calls };
 }
 
-beforeEach(() => visit("/join/"));
+beforeEach(() => {
+  visit("/join/");
+  document.title = "Premortem Panel";
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -466,4 +469,57 @@ test("an edit refused because time ran out stays in its field", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Writing time is over");
   expect(screen.getByLabelText("Note 1")).toHaveValue("Rewritten too late");
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+// The tab title
+
+test("a joined phone's tab names the decision, and the join form keeps the tab's own title", async () => {
+  phoneApi(null);
+  render(<Phone />);
+
+  await userEvent.type(await screen.findByLabelText("Join code"), "ABC234");
+  expect(document.title).toBe("Premortem Panel");
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  await screen.findByRole("heading", { name: "You're in, Ana" });
+  await waitFor(() => expect(document.title).toBe("Launch in April"));
+});
+
+test("a phone removed while open gets the tab's own title back", async () => {
+  useFakePolling();
+  const { server } = phoneApi({ ...JOINED, decision_name: "Q3 pricing", seconds_left: 300 });
+  render(<Phone />);
+  await wait(0);
+  expect(document.title).toBe("Q3 pricing");
+
+  server.state = { ...JOINED, decision_name: "Q3 pricing", seconds_left: 200, phase: phase("04") };
+  await wait(1000);
+  expect(document.title).toBe("Q3 pricing");
+
+  server.state = { removed: true };
+  await wait(1000);
+  expect(screen.getByText("The facilitator removed you from this press day.")).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
+});
+
+test("a phone moved to another device gets the tab's own title back", async () => {
+  useFakePolling();
+  const { server } = phoneApi(JOINED);
+  render(<Phone />);
+  await wait(0);
+  expect(document.title).toBe("Launch in April");
+
+  server.state = { moved: true };
+  await wait(1000);
+  expect(screen.getByRole("status")).toHaveTextContent("You rejoined on another device");
+  expect(document.title).toBe("Premortem Panel");
+});
+
+test("a phone that loads removed keeps the tab's own title", async () => {
+  phoneApi({ removed: true });
+  render(<Phone />);
+
+  expect(await screen.findByText("The facilitator removed you from this press day.")).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
 });
