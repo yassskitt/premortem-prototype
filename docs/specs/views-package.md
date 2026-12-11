@@ -15,7 +15,7 @@
   6. `actions.py`: routes for what happens inside a phase. These are next speaker, owner replied, acknowledge reply, merge, board item, split, ask, reveal, tie-break, correction item, working, and every phone write.
 - [ ] **Placement rule for the rest.** A helper that only parses or answers for one route sits beside that route (`_turn_number`, `_board_number`, `_version`, `_board_reply`, `_confidence`, `_note_text`, `_ballot`, and the `*_ERROR` constants). A helper used across layers goes in the earliest layer that needs it.
 - [ ] **Routes unchanged.** `views/__init__.py` re-exports every route `urls.py` names, including `remove`, `acknowledge` and `rejoin_code`, which are assignments rather than defs. So `config/urls.py` still reads `pressday.<name>` and is not edited.
-- [ ] **Code moves, it doesn't change.** Every function keeps its name, signature, body and docstring. The only edits are imports, and calls that reach a helper through another module.
+- [ ] **Code moves, it doesn't change.** Every function keeps its name, signature, body and docstring. The only edits are imports, and calls that reach a helper through another module. One exception: the dict the `screen` route builds inline moves, unchanged, into `_screen_state(press_day)` in `projections.py`, and `screen` returns `JsonResponse(_screen_state(press_day))`.
 - [ ] **Tests unchanged, bar where they reach into `views`.** No assertion or fixture changes. The only edits are:
   - imports;
   - test bodies that read a private name off `views` (`views._ballot`, `views.REJOIN_CODE_KEY` and the like, in `test_api.py`, `test_board.py`, `test_correction.py` and `test_vote.py`), which now read it from the module that defines it;

@@ -16,7 +16,7 @@ The room screen and phones keep showing the edition. A removed person can't see 
   - Each successful `advance` appends one, under `_locked`, in the same transaction as the phase change.
   - Times come from an explicit `timezone.now()` call, so the test `clock` fixture controls them.
 - [ ] **New `EditionItem`**: press_day, rank, title, fix, sign, owner_name, votes.
-- [ ] **`printed` becomes `printed_at`.** `PressDay.printed` is replaced by a nullable `printed_at`, and `PressDay` gains `metrics`. Both are in a new migration, which first deletes every existing press day as step 2's does: one printed before this step would keep its session, and would have no phase log. Staging and production hold mock data.
+- [ ] **`printed` becomes `printed_at`.** `PressDay.printed` is replaced by a nullable `printed_at`, and `PressDay` gains `metrics`. Both are in a new migration, which first deletes every existing press day as step 2's does: one printed before this step would keep its session, and would have no phase log. Like step 2's, it also deletes every Django session row: after print a phone is found by its contributor id alone, so no browser may hold an id from before. Staging and production hold mock data.
 - [ ] **At print.** `close` still locks the press day, refuses outside 10 with `409`, and refuses a second print with its existing message. In one transaction it:
   1. computes `totals`, as today;
   2. writes one `EditionItem` per top item in settled order, with rank 1 the lead and `votes` the item's total;
@@ -47,7 +47,7 @@ The room screen and phones keep showing the edition. A removed person can't see 
   - Phone writes: one guard in `_phone_write`, after the removed check, before any body is read.
   - Races with `close`, which deletes the seats:
     - `closing`: when its conditional update matches nothing, it checks for print before reading the seat back, so a write that loses the race gets this `409`, not a 500.
-    - Remove, acknowledge and New rejoin code are allowed in 10: they take `_locked` and re-check `printed_at` inside the lock before touching the session or a seat.
+    - Remove, acknowledge, acknowledging an owner reply and New rejoin code are allowed in 10: they take `_locked` and re-check `printed_at` inside the lock before touching the session or a seat.
     - `owners_call` updates and re-reads `PressDay`, which survives print, so a losing call keeps its existing `409`.
 - [ ] **Joining a printed press day** is `404`, because its join code no longer exists.
 - [ ] **Console after print.**
@@ -81,7 +81,7 @@ The room screen and phones keep showing the edition. A removed person can't see 
   - the console, screen and phone states after print;
   - a removed phone gets no edition;
   - `409` on facilitator and phone writes after print, with a second `close` keeping its message;
-  - a `closing` answer after print gets `409`, not 500, and Remove, acknowledge and New rejoin code racing `close` get `409`;
+  - a `closing` answer after print gets `409`, not 500, and Remove, acknowledge, acknowledging an owner reply and New rejoin code racing `close` get `409`;
   - the after-print privacy walk;
   - the existing after-print assertions that the phone's `confidence_sealed` and `said_sealed` are True change to null.
 - Backend (`test_demo.py`): its checks on pieces and `deleted_notes` move to before `close`, or read the metrics, because both are gone after print.

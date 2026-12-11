@@ -6,7 +6,7 @@
 
 ## Acceptance criteria
 
-- [ ] **Schema.** `Contributor` gains `email`, with a `UniqueConstraint` on (`press_day`, `email`). The new migration first deletes every existing press day, as steps 2 and 3 do, since existing contributors have no email to be unique on or to rejoin by. Staging and production hold mock data.
+- [ ] **Schema.** `Contributor` gains `email`, with a `UniqueConstraint` on (`press_day`, `email`). The new migration first deletes every existing press day, as steps 2 and 3 do, since existing contributors have no email to be unique on or to rejoin by. Like steps 2 and 3, it also deletes every Django session row, because adding the constraint rebuilds the `Contributor` table and its ids start again. Staging and production hold mock data.
 - [ ] **Joining.** `POST /api/join/` takes `code`, `name`, `email` and an optional `rejoin_code`.
   - The email is trimmed and lower-cased, then checked in the view: at most 254 characters, then Django's `validate_email`. A missing or bad one is `400 {"error": "..."}`, before any lookup.
   - A place is matched by email, not name. An email that already has a place in this press day needs its rejoin code: `400` with `needs_rejoin_code: true`, as a taken name works today. A wrong code counts towards the lock.
@@ -22,11 +22,12 @@
   - A "Your editions (n)" button appears whenever the list isn't empty: in the footer on live phases, and beside "Join another press day" on a printed phone.
   - The list is fetched when the phone loads and again when its press day prints, not polled; the button's count comes from it. The button opens the list by decision name and date. Choosing one shows it in the existing `Edition` component, with Back. `Phone.tsx` adapts the reply to `Edition`'s props: `closing` becomes `{printed: true, call, totals}`, and the items get empty `pieces` and `missing`.
   - `api.ts` gains `listEditions()`, `getEdition(id)` and `email` on console contributors.
+- [ ] **Smoke test and tunnel tests.** `scripts/smoke.py` sends a valid email in its join probe, so it still expects `404` for an unknown code; `config/test_deploy.py` and `config/test_tunnel.py` send an email in their joins.
 - [ ] **Demo.** The cast joins as `<name>@example.com`. The cast list and the instructions give each member's email and rejoin code.
 
 ## Edge cases
 
-- **Someone else's email.** Anyone who joins a live press day with another person's address can list that person's editions. This is accepted for the demo (decided 11 Dec 2026); confirming emails is deferred.
+- **Someone else's email.** Anyone who joins a live press day with another person's address can list that person's editions. This is a deliberate exception to `identifier-is-not-a-credential`, accepted for the demo (decided 11 Dec 2026) and recorded under Accepted risk in the ledger; confirming emails is deferred.
 - **Same person, new browser.** Same email plus the right rejoin code takes the seat; the email alone never does.
 - **Removed, then joins again.** `403` by email, even from a fresh browser.
 - **No editions.** There's no button.

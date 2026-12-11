@@ -29,7 +29,7 @@
   - Principles become one line each, linking the ADR where there is one.
   - The rule inventory stays. Each row is checked against `.claude/settings.json`, `.claude/hooks/` and the workflows, and corrected where wrong. Known disagreements to fix:
     - the CSRF row names two tests that don't exist; it names `test_every_write_refuses_a_request_without_a_csrf_token` and `test_phone_writes_need_a_csrf_token`, and says each phase has its own;
-    - edits to guardrails, workflows and `.env` are blocked by `guard_paths.py` alone (the deny rules only stop reading `.env*` and `~/.ssh`), and the hook doesn't cover `.claude/skills/` or `CLAUDE.md`, which only `guardrails.yml` catches;
+    - edits to guardrails, workflows and `.env` are blocked by `guard_paths.py` alone (the deny rules only stop reading `./.env`, `./.env.local`, `./.env.production`, `./.dev.vars` and `~/.ssh/**`; the four env patterns match the project root only, so a `.env` file elsewhere is readable), and the hook doesn't cover `.claude/skills/` or `CLAUDE.md`, which only `guardrails.yml` catches;
     - the deny rules cover `curl`, `wget`, `git push --force`/`-f` and `rm -rf`; other forced pushes fall to the `git push` ask rule;
     - the Stop hook skips the check when the working tree is clean or dependencies aren't installed;
     - `gh pr create` is on the allow list.

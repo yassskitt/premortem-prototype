@@ -32,7 +32,7 @@
   - `confidence` and `closing` update `Seat` filtered on `session__phase` and `session__press_day__printed`;
   - the rejoin updates `Seat` filtered on its `rejoin_code`;
   - the phase and version updates filter `Session`.
-- [ ] **Migration.** One new migration, `0008`, first deletes every `PressDay` (everything under it goes with it), then changes the schema. Applied migrations are not edited.
+- [ ] **Migration.** One new migration, `0008`, first deletes every `PressDay` (everything under it goes with it), then changes the schema. It also deletes every row of Django's session table, signing out facilitators and forgetting every phone. A rebuilt table can give old ids to new rows, and a browser still holding an old contributor id must not land on someone else's place. Applied migrations are not edited.
 - [ ] **No API change.** Every route takes and returns exactly what it does today, ids included. Ids in the API stay contributor ids, and seat ids never appear. Wherever a note leads to a person (`speaker_id`, `_move_on`, the already-said check), it goes through `seat.contributor_id`.
 - [ ] **`make check` passes.** `make demo` plays a press day through.
 
