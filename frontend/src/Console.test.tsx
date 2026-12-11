@@ -627,19 +627,83 @@ test("the tab names the console, the live phase and the decision, and follows an
 
 test("the tab follows another tab's advance, and nothing else that changes", async () => {
   useFakePolling();
-  const { server } = consoleApi({ phase: phase("04"), seconds_left: 300 });
+  const { server } = consoleApi({ phase: phase("02") });
   render(<PressDayConsole id={7} />);
   await wait(0);
-  expect(document.title).toBe("Console · Off the record · Launch in April");
+  expect(document.title).toBe("Console · Before we start · Launch in April");
 
-  server.state = { ...server.state, seconds_left: 200, here: 3, join_code: "XYZ789", contributors: [ANA] };
+  server.state = { ...server.state, here: 3, join_code: "XYZ789", contributors: [ANA] };
   await wait(1000);
   expect(screen.getByText("3 here")).toBeInTheDocument();
-  expect(document.title).toBe("Console · Off the record · Launch in April");
+  expect(document.title).toBe("Console · Before we start · Launch in April");
 
   server.state = { ...server.state, phase: phase("05") };
   await wait(1000);
   expect(document.title).toBe("Console · On the record · Launch in April");
+});
+
+test("while the clock runs, the tab leads with the time left and counts down with the page's timer", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ phase: phase("04"), seconds_left: 272 });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
+
+  server.state = { ...server.state, seconds_left: 61 };
+  await wait(1000);
+  expect(document.title).toBe("1:01 · Console · Off the record · Launch in April");
+  expect(document.title.split(" · ")[0]).toBe(screen.getByRole("timer", { name: "Time left" }).textContent);
+});
+
+test("when the time runs out, the tab says so", async () => {
+  consoleApi({ phase: phase("04"), seconds_left: 0 });
+  render(<PressDayConsole id={7} />);
+
+  await waitFor(() => expect(document.title).toBe("Time's up · Console · Off the record · Launch in April"));
+});
+
+test("advancing out of the clock's phase takes the time off the tab", async () => {
+  useFakePolling();
+  let state = consoleData({ phase: phase("04"), seconds_left: 0, contributors: [{ ...ANA, owner: true }] });
+  stubApi({
+    "GET /api/press-days/7/": () => Response.json(state),
+    "POST /api/press-days/7/advance/": () => {
+      state = { ...state, phase: phase("05"), seconds_left: null };
+      return Response.json(state);
+    },
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  expect(document.title).toBe("Time's up · Console · Off the record · Launch in April");
+
+  fireEvent.click(screen.getByRole("button", { name: "Advance to 05 On the record" }));
+  await wait(0);
+
+  expect(document.title).toBe("Console · On the record · Launch in April");
+});
+
+test("looking back while the clock runs keeps the time in the tab", async () => {
+  consoleApi({ phase: phase("04"), seconds_left: 272 });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("timer", { name: "Time left" });
+
+  lookBack("02 Before we start");
+
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
+});
+
+test("the time in the tab needs no timer of its own", async () => {
+  useFakePolling();
+  const setInterval = vi.spyOn(window, "setInterval");
+  consoleApi({ phase: phase("04"), seconds_left: 272 });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
+  // The next poll, and nothing else.
+  expect(vi.getTimerCount()).toBe(1);
+  expect(setInterval).not.toHaveBeenCalled();
 });
 
 test("looking back leaves the tab on the live phase", async () => {

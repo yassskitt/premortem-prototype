@@ -31,6 +31,7 @@ import {
 import { ConsoleClosingPanel, ConsoleCorrection, notReadyToPrint } from "./Correction";
 import {
   WRITING_PROMPT,
+  formatCountdown,
   formatEditionDate,
   headlineLine,
 } from "./headline";
@@ -252,6 +253,12 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
   );
 }
 
+/** The clock as the tab shows it: m:ss, "Time's up" at zero, nothing when the phase has none. */
+function clockInTab(secondsLeft: number | null): string {
+  if (secondsLeft === null) return "";
+  return secondsLeft === 0 ? "Time's up" : formatCountdown(secondsLeft);
+}
+
 export function PressDayConsole({ id }: { id: number }) {
   const load = useCallback(() => consoleState(id), [id]);
   const { data: state, error: loadError, replace } = usePoll(load);
@@ -302,8 +309,9 @@ export function PressDayConsole({ id }: { id: number }) {
       {shown}
     </p>
   );
-  // The live phase, not one being looked back at: the tab says what Advance would act on.
-  useTabTitle(state && tabTitle("Console", state.phase.name, state.decision_name));
+  // The live phase, not one being looked back at: the tab says what Advance would act on. While
+  // the phase has a clock, the tab leads with it, so it can be read from another tab.
+  useTabTitle(state && tabTitle(clockInTab(state.seconds_left), "Console", state.phase.name, state.decision_name));
   if (!state) return alert || null;
 
   const order = state.phases.map((p) => p.code);
