@@ -45,6 +45,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
+          # Spec pull requests are opened and updated by the GitHub App, and the action refuses
+          # bot actors not listed here. Empty (the variable unset) allows no bots.
+          allowed_bots: ${{ vars.BACKLOG_APP_SLUG }}
           prompt: |
             Review pull request #${{ github.event.pull_request.number }} by following
             .claude/skills/review/SKILL.md, including its "In CI" section. The change is

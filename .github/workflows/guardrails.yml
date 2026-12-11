@@ -28,6 +28,8 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           ADDED_LABEL: ${{ github.event.label.name }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
           LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'guardrails-approved') }}
         run: |
           # Old and new paths, so moving a file out of a guarded folder counts too. A failed
@@ -41,19 +43,54 @@ jobs:
             exit 0
           fi
 
-          # Only the act of approving passes: the event of a person adding the label. Any
-          # other event (a push, a reopen, another label) can't prove the label still covers
-          # the current code, since its payload is a snapshot from when it fired. So it
-          # removes the label and fails, and the person approves again after reading.
-          if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = guardrails-approved ]; then
-            echo "Guardrail changes approved by label:"
-            echo "$guarded"
-            exit 0
-          fi
-          if [ "$LABELED" = true ]; then
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label guardrails-approved
-          fi
-          echo "This pull request changes guardrails, which needs a person's approval:" >&2
-          echo "$guarded" >&2
-          echo "Read the diff, then add the guardrails-approved label." >&2
-          exit 1
+          deny() {
+            echo "This pull request changes guardrails, which needs a person's approval:" >&2
+            echo "$guarded" >&2
+            echo "Read the diff, then add the guardrails-approved label." >&2
+            exit 1
+          }
+
+          case "$ACTION" in
+            labeled|unlabeled)
+              if [ "$ADDED_LABEL" = guardrails-approved ]; then
+                # Only the act of approving passes. Removing the label withdraws it.
+                [ "$ACTION" = labeled ] || deny
+                # A person's act. The GitHub App's token can add labels and its events start
+                # runs, unlike the job's own token, so a label a bot adds approves nothing, and
+                # it is removed so that no later run can count it.
+                if [ "$SENDER_TYPE" != User ]; then
+                  gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label guardrails-approved
+                  deny
+                fi
+                echo "Guardrail changes approved by label:"
+                echo "$guarded"
+                exit 0
+              fi
+              # Another label (spec-approved, say): keep the result as it was, so a pull
+              # request that needs both approvals can get both. The approval still holds only
+              # if the label is on the pull request now and the head is the one this event
+              # saw; after a push, that push's own run removes the label and fails.
+              now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+                --jq '"\(.head.sha) \([.labels[].name] | index("guardrails-approved") != null)"')"
+              # And the label on it now was added by a person: the newest event that added
+              # it (events are listed oldest first) must have a user as its actor.
+              added_by="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+                --jq '.[] | select(.event == "labeled" and .label.name == "guardrails-approved") | .actor.type' \
+                | tail -n 1)"
+              if [ "$now" = "$EVENT_HEAD true" ] && [ "$added_by" = User ]; then
+                echo "Guardrail approval unchanged by another label:"
+                echo "$guarded"
+                exit 0
+              fi
+              deny
+              ;;
+            *)
+              # A push, a reopen or any other change: the payload is a snapshot from when the
+              # event fired, so it can't prove the label covers the current code. Remove it;
+              # the person approves again after reading.
+              if [ "$LABELED" = true ]; then
+                gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label guardrails-approved
+              fi
+              deny
+              ;;
+          esac
