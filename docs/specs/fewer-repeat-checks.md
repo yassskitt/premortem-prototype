@@ -1,6 +1,6 @@
 # Spec: stop re-running checks on code that hasn't changed
 
-Issue: none · Depends on: none · Builder: person · Status: queued
+Issue: none · Depends on: none · Builder: person · Status: built
 
 **Summary.** Several checks run again on code they have already passed. The CI review re-reads the whole pull request on every push, and again when a draft is marked ready with no new commits. A pull request that only changes docs installs and tests the whole app. `make check` runs several times locally on the same files. CI runs again on `main` after a merge that changed nothing. After this change each of these runs only on what changed since it last passed. Nothing that gates a merge today is weakened: the first CI review of a pull request, the label removal on a new push, and `check` on every code pull request all stay.
 
@@ -8,7 +8,7 @@ Issue: none · Depends on: none · Builder: person · Status: queued
 
 ## Acceptance criteria
 
-- [ ] **Where the CI review stands (`scripts/review_scope.py`).** Standard library only, Python 3.9, `gh api` REST only, like `scripts/ci_review.py`. Given a repository, a pull request number, its head SHA and the base SHA, it prints `mode=<full|incremental|skip>`, `base=<sha or empty>` and `docs_only=<true|false>` as `GITHUB_OUTPUT` lines.
+- [x] **Where the CI review stands (`scripts/review_scope.py`).** Standard library only, Python 3.9, `gh api` REST only, like `scripts/ci_review.py`. Given a repository, a pull request number, its head SHA and the base SHA, it prints `mode=<full|incremental|skip>`, `base=<sha or empty>` and `docs_only=<true|false>` as `GITHUB_OUTPUT` lines.
   - **Reads:**
     - the pull request's commits, `pulls/<n>/commits?per_page=100` across every page;
     - for each commit, newest first, `commits/<sha>/statuses`, keeping only statuses with context `review-verdict`;
@@ -30,7 +30,7 @@ Issue: none · Depends on: none · Builder: person · Status: queued
   - **`docs_only`** is `true` only when both hold:
     - every file, and every `previous_filename` of a renamed file, is under `docs/` but not under `docs/design/` (`frontend/src/tokens.test.ts` imports from there);
     - the files list ran to fewer than 3000 entries (the endpoint's limit).
-- [ ] **CI review only on what changed (`claude-review.yml`).** A step before Claude's runs `review_scope.py` from the base-branch checkout.
+- [ ] **CI review only on what changed (`claude-review.yml`).** *Unticked: a workflow runs only on GitHub. It passes actionlint, and its two shell steps passed against a stub `gh`: incremental with a diff, incremental whose diff fails (→ full), skip, full, the script missing (→ full) and the script crashing (→ full). The live trial proves the rest.* A step before Claude's runs `review_scope.py` from the base-branch checkout.
   - When the script is missing from the base branch (the pull request that delivers it), the step outputs `mode=full` and `docs_only=false`.
   - `skip`: the job passes with no Claude run and no new comment. This covers `ready_for_review` and `reopened` on a commit already cleared.
   - `incremental`: the workflow saves `compare/<base>...<head>` as a diff (`Accept: application/vnd.github.diff`) to `.review/incremental.diff` in the workspace. If fetching it fails, the run is `full`. Otherwise the prompt names the file and `base`, and asks for a re-review of that diff and of the Fix now findings the newest earlier review comment left open.
@@ -43,25 +43,25 @@ Issue: none · Depends on: none · Builder: person · Status: queued
     - `target_url` the run.
 
     Only `verdict` holds `statuses: write`, so the token the Claude action gets never does. No status is written when the review returned no result.
-- [ ] **The reviewer's instructions (`.claude/skills/review/SKILL.md`, "In CI").** A CI re-review follows the local re-review rules in Step 1, scoped to `.review/incremental.diff`. It still reads the ledger and the pull request's Review section from the full `gh pr diff` and the body. Findings that earlier CI review comments ended stay ended. A Fix now left open by the newest earlier comment is closed only if the code now shows the fix.
-- [ ] **A passing CI review with nothing to fix (`scripts/ci_review.py`).** When the newest `review` run concluded `success` and posted no comment during the run (a `skip`), it prints `the review of <sha> passed with nothing to fix` and exits 0. It writes no file. Every other refusal stays as it is.
-- [ ] **No app tests for a docs-only pull request (`ci.yml`).**
+- [ ] **The reviewer's instructions (`.claude/skills/review/SKILL.md`, "In CI").** *Unticked: the CI reviewer reads it only on GitHub; the live trial proves it.* A CI re-review follows the local re-review rules in Step 1, scoped to `.review/incremental.diff`. It still reads the ledger and the pull request's Review section from the full `gh pr diff` and the body. Findings that earlier CI review comments ended stay ended. A Fix now left open by the newest earlier comment is closed only if the code now shows the fix.
+- [x] **A passing CI review with nothing to fix (`scripts/ci_review.py`).** When the newest `review` run concluded `success` and posted no comment during the run (a `skip`), it prints `the review of <sha> passed with nothing to fix` and exits 0. It writes no file. Every other refusal stays as it is.
+- [ ] **No app tests for a docs-only pull request (`ci.yml`).** *Unticked: a workflow runs only on GitHub. It passes actionlint, and the step passed six cases against a stub `gh`: docs only, docs and code, `docs/design/`, a rename out of code, no files, and a failed call.*
   - For a `pull_request` event, the first step lists the files with `gh api --paginate repos/<repo>/pulls/<n>/files`, including renamed files' old names.
   - When all of them are under `docs/` and none is under `docs/design/`, and there are fewer than 3000, it says so in the log. The install, `make check` and frontend build steps are then skipped.
   - The `check` job still reports success under the same name, so branch protection is unchanged. The job gains `pull-requests: read`.
   - The logic stays inline in the workflow, which `guardrails.yml` protects, because the workflow runs the pull request's own copy of `scripts/`.
-- [ ] **No second CI run after a merge that changed nothing (`ci.yml`, push to `main`).** It skips the same steps when all of these hold:
+- [ ] **No second CI run after a merge that changed nothing (`ci.yml`, push to `main`).** *Unticked: as above. The step passed six cases against a stub `gh`: the same tree that passed, a different tree, a failed `check`, no pull request, a pull request merged as another commit, and a failed call.* It skips the same steps when all of these hold:
   - `commits/<sha>/pulls` returns a merged pull request whose `merge_commit_sha` is the pushed commit;
   - that pull request's head commit has the same tree as the pushed commit (`git/commits/<sha>` `.tree.sha`);
   - the head's newest `check` run (`commits/<head>/check-runs?check_name=check`) concluded `success`.
 
   Any failed call, or any rule that doesn't hold, means the full run. The job gains `checks: read`.
-- [ ] **`make check` once per set of files (Stop hook).**
+- [x] **`make check` once per set of files (Stop hook).**
   - **Skip.** `.claude/hooks/stop_check.sh` works out the tree of the working copy before running anything: untracked files included, ignored files excluded, using a temporary index (`GIT_INDEX_FILE`, `read-tree HEAD`, `add -A`, `write-tree`). If that tree matches the stamp at `git rev-parse --git-path check-pass` (which also works in a worktree), it exits 0 without running `make check`.
   - **Stamp.** After a passing run it writes that tree to the stamp. A failure leaves the stamp as it was.
   - **Unchanged.** The clean-tree skip and the missing-dependencies message stay as they are.
-- [ ] **`make check-once`.** A new Makefile target runs `.claude/hooks/check_once.sh`. That script holds the stamp logic, which the Stop hook also uses, so that it sits where the PreToolUse hook protects it. `/build` step 6 and `/pr` step 1 use `make check-once` instead of `make check`. `make check` itself is unchanged. `.claude/settings.json` allows `Bash(make check-once)`.
-- [ ] **Docs.**
+- [x] **`make check-once`.** A new Makefile target runs `.claude/hooks/check_once.sh`. That script holds the stamp logic, which the Stop hook also uses, so that it sits where the PreToolUse hook protects it. `/build` step 6 and `/pr` step 1 use `make check-once` instead of `make check`. `make check` itself is unchanged. `.claude/settings.json` allows `Bash(make check-once)`.
+- [x] **Docs.**
   - `docs/ai-workflow.md`: the rule rows for the CI review, `check` and the Stop hook say when each now skips, and a Changes line gives the reason (this spec).
   - `docs/security.md`: rows for the `review-verdict` status, the checks that make one trusted, and the `verdict` job's `statuses: write`.
   - `docs/ai-workflow.html`: matches wherever it describes the same rules.
@@ -127,4 +127,8 @@ Issue: none · Depends on: none · Builder: person · Status: queued
 
 ## Deviations
 
-- (none yet)
+- **Branch.** Built on the session's branch, `claude/busy-planck-u96kj6`, not one named after the slug: a cloud session can push only to its own branch.
+- **What the patch carries.** The spec puts the Makefile target and the hook tests with Claude's commits. They are in the patch instead, with the hooks they run: without `check_once.sh`, `make check-once` would fail and `test_stop_check.py` would fail `make check`. `scripts/review_scope.py`, the `ci_review.py` change, their tests and the docs are committed on the branch.
+- **A head that moved.** When the pull request's newest commit isn't the head the event named (a push landed in between), `review_scope.py` returns `full`. The spec didn't cover that case.
+- **No files is not docs-only.** A pull request with no changed files gets `docs_only=false` in `review_scope.py` and `ci.yml`, so nothing is skipped on an empty list.
+- **Read permissions on the review job.** `review` gains `actions: read` and `statuses: read`, which `review_scope.py` needs to read the runs and statuses it checks. The spec named only the `verdict` job's `statuses: write`. The job already had `pull-requests: write`, so it doesn't gain `pull-requests: read`.
