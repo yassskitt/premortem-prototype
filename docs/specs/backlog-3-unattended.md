@@ -128,4 +128,8 @@ The script, its test and the docs are ordinary changes. The person also:
 
 ## Deviations
 
-- (none yet)
+- **Handed over before building.** The pre-build check against the code found the following, which `/next` can't adapt to by itself:
+  - **The guarded paths make a hand-over certain.** The header says `Builder: agent`, but "How it gets built" puts `.claude/skills/next/`, `.claude/skills/build/`, `spec-gate.yml` and `CLAUDE.md` in a patch for the person. `/next` hands over on any change it needs to those paths, so an agent build always ends in a hand-over. Either the spec says a hand-over with a patch is the expected end, or the header goes back to `Builder: person`.
+  - **Claiming early breaks Hand-over step 1.** That step records the reason under **Deviations** only when the branch has no commits beyond `origin/main`. Once **Mark** commits the `Status: built` header, that is never true, so a hand-over after the claim (for example, at the spec check in step 4) records no reason. The criterion for `/next` needs to say where the reason goes then.
+  - **The time-limit hand-over can't follow Hand-over as written.** Hand-over steps 1 and 2 commit, push and convert to draft on the session's own branch. A later firing can't do that on another session's draft. Only the labels and comments (steps 3–5) carry over. The criterion should name the steps that apply.
+  - **Harmless drift.** "Turn and time limits" is in the plan's FAQ row "When does the builder stop and hand over?", not in the phase 3 row.
