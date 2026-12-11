@@ -46,11 +46,11 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | --- | --- | --- |
 | Container | Claude, `make check`, edits, local commits | No GitHub credentials, no Podman, no `~/.ssh` |
 | Host | `make pr`, `make ci-review`, deploys, tunnels | Your credentials, so you run these |
-| GitHub | `check`, `review`, `guardrails` | All three required to merge |
+| GitHub | `check`, `review`, `guardrails`, `spec-gate`; specs written from issues | All four required to merge |
 
 ## Your three decisions
 
-1. **Approve the spec.** Check scope both ways: nothing extra, nothing silently dropped.
+1. **Approve the spec.** Check scope both ways: nothing extra, nothing silently dropped. A PR that adds a spec fails `spec-gate` until you add the `spec-approved` label; a new push removes it. To have Claude write a spec on GitHub, open a feature issue and add `needs-spec`.
 2. **Approve guardrail changes.** A PR touching `.claude/`, `.github/workflows/` or `CLAUDE.md` fails `guardrails` until you read the diff and add the `guardrails-approved` label. A new push removes it.
 3. **Confirm production.** `make promote` lists the commits and waits for a typed `y`. The agent can't run it.
 
@@ -63,6 +63,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | `make claude` | Start Claude in the Podman sandbox |
 | `make container-install` | Install deps into the container's volumes |
 | `make pr` | Push, open or update the PR, enable auto-merge |
+| `make backlog` | Approved specs on `main` in build order, and what blocks the rest |
 | `make ci-review` | Save a failed CI review for Claude, then run `/build` again |
 | `make deploy-staging` | Build committed work, run on `:8081`, smoke-test (rolls back on failure) |
 | `make promote VERSION=x.y.z` | Same image to `:8080`, tag (you confirm) |
@@ -87,6 +88,7 @@ npm --prefix frontend test -- src/App.test.tsx
 | `make check skipped: run make install` | Run `make container-install` on the host. |
 | Frontend tests time out in the container | Busy host. Run `make check` on the host before suspecting the code. |
 | `guardrails` red | PR touches guarded paths. Read the diff, add `guardrails-approved`. |
+| `spec-gate` red | PR adds a spec. Read it, add `spec-approved`. |
 | `review` red | A Fix now, or an empty result (fails closed). `make ci-review`, then `/build`. |
 
 ## Deploy gotchas
@@ -100,9 +102,10 @@ npm --prefix frontend test -- src/App.test.tsx
 
 1. Create the GitHub repo, add it as `origin`, and `gh auth login` on the host.
 2. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret. For `@claude`, set the variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
-3. Turn on **Allow auto-merge** and **Allow squash merging**; create the label `guardrails-approved`.
-4. **Settings → Actions → Policies**: allow `pull_request_target` for `guardrails.yml` and set it **Active**. A repo-wide policy must also list `push`, `pull_request`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`.
-5. Protect `main`: require `check`, `review` and `guardrails`, but only once their workflow files are on `main`. `make pr` won't enable auto-merge until all three are required.
+3. Turn on **Allow auto-merge** and **Allow squash merging**; create the labels `guardrails-approved`, `spec-approved`, `needs-spec`, `spec-in-review` and `spec-failed`.
+   For specs from issues, create a GitHub App with Contents, Pull requests and Issues set to write and Actions and Checks set to read, and install it on this repository only. Add its id and private key as the secrets `BACKLOG_APP_ID` and `BACKLOG_APP_PRIVATE_KEY`, and its slug as the variable `BACKLOG_APP_SLUG`.
+4. **Settings → Actions → Policies**: allow `pull_request_target` for `guardrails.yml` and `spec-gate.yml` and set it **Active**. A repo-wide policy must also list `push`, `pull_request`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`.
+5. Protect `main`: require `check`, `review`, `guardrails` and `spec-gate`, but only once their workflow files are on `main`. `make pr` won't enable auto-merge until all four are required.
 6. Actions are pinned by SHA. After adding or upgrading one, run `./scripts/pin-actions.sh` and commit.
 
 ## Layout
@@ -111,7 +114,7 @@ npm --prefix frontend test -- src/App.test.tsx
 backend/    Django JSON API, pytest, ruff
 frontend/   React + TypeScript (Vite), Vitest
 .claude/    Agent permissions, hooks, skills (human-owned)
-.github/    CI, review, guardrails, @claude workflow
+.github/    CI, review, guardrails, spec writing and approval, @claude workflow, issue template
 docs/       Rubric, specs, review ledger, ADRs, security, container
 scripts/    Container launcher, deploy, smoke test, PR helper
 deploy/     Production image

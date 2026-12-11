@@ -34,7 +34,7 @@ fi
 # turned on only when main requires every check this loop relies on.
 # Required checks can come from classic branch protection or from rulesets, so read both. A
 # source that isn't set up (a 404) contributes nothing, which can only leave auto-merge off.
-required=(check review guardrails)
+required=(check review guardrails spec-gate)
 classic="$(gh api "repos/{owner}/{repo}/branches/main/protection/required_status_checks" \
   --jq '.contexts[]' 2>/dev/null || true)"
 rulesets="$(gh api "repos/{owner}/{repo}/rules/branches/main" \
@@ -47,7 +47,7 @@ for check in "${required[@]}"; do
 done
 if [ "${#missing[@]}" -eq 0 ]; then
   gh pr merge "$branch" --auto --squash
-  echo "auto-merge is on: the pull request merges when check, review and guardrails pass"
+  echo "auto-merge is on: the pull request merges when check, review, guardrails and spec-gate pass"
 else
   echo "main doesn't require: ${missing[*]}. Auto-merge was not turned on."
   echo "Merge it yourself once all checks pass, or require them on main (see README)."

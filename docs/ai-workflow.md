@@ -14,15 +14,17 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | Run the checks before saying done | Enforced | Stop hook runs `make check` and blocks on failure |
 | The same checks gate merging | Enforced | `ci.yml` runs `make check` |
 | Don't edit guardrails, workflows or `.env` | Enforced for Edit/Write tools; a shell command gets past the hook | `PreToolUse` hook (`guard_paths.py`), deny rules |
-| Guardrail changes need a person | Enforced | `guardrails.yml` (required check, runs `main`'s copy) fails until a person adds `guardrails-approved`; a new push removes it |
+| Guardrail changes need a person | Enforced | `guardrails.yml` (required check, runs `main`'s copy) fails until a person adds `guardrails-approved`; a new push removes it, and other labels leave it as it was |
 | Don't edit applied migrations | Enforced | Same hook; new migration files are allowed |
 | No network tools or force pushes | Enforced | Deny rules in `.claude/settings.json` |
 | Ask before push | Enforced | `ask` rule on `git push`, and the container has no GitHub credentials |
 | Commits go ahead without asking; the person checks after review | Advisory | `git commit` is on the allow list. `make pr` pushes and turns on auto-merge without a prompt, so read `git log -p main..HEAD` before running it |
-| Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review` and `guardrails`; `make pr` turns on auto-merge only when `main` requires all three |
+| Merge only when the checks and the CI review pass | Enforced | Required status checks `check`, `review`, `guardrails` and `spec-gate`; `make pr` and `claude-spec.yml` turn on auto-merge only when `main` requires all four |
 | A Fix now finding blocks the merge | Enforced in CI, advisory locally | `claude-review.yml` fails when the review reports one, or returns nothing |
 | Review in a context that didn't write the code | Enforced in CI, advisory locally | CI starts fresh; locally `/review` runs as a subagent |
 | Write a spec for non-trivial features, fact-checked before approval | Advisory | `/spec` skill |
+| A new spec merges only once a person approves it | Enforced | `spec-gate.yml` (required check, runs `main`'s copy) fails a PR that adds a spec until a person adds `spec-approved`; a new push removes it ([ADR 0004](adr/0004-spec-and-build-streams.md)) |
+| The spec writer on GitHub writes one new spec and nothing else | Enforced | `claude-spec.yml`: no shell or web tools, edits only under `docs/specs/`; the steps that push check that exactly one new spec changed |
 | Build to the spec, record departures | Advisory | `/build` skill, `docs/rubric.md`, the spec's Deviations |
 | Review the diff, don't re-raise closed findings | Advisory | `/review` skill, the ledger, and in CI the pull request's Review section (only what a reviewer or the person ended counts as closed) |
 | Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_writes_require_a_csrf_token` (POST) and `test_updates_require_a_csrf_token` (PATCH) fail if CSRF is disabled |
@@ -49,6 +51,7 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 One line per change to a skill, the rubric or a guardrail, with the failure that caused it. Prompts get better one observed failure at a time.
 
+- 2026-12-11: specs can be written and approved on GitHub (`claude-spec.yml`, `spec-gate.yml`, `make backlog`), apart from building: approving a spec waited on a building session, so the backlog of approved specs never grew ahead of the builds. `guardrails.yml` now ignores labels other than its own, which would otherwise deadlock a PR that needs both approvals.
 - 2026-12-04: `/build` and `/review` no longer ask before each commit: the person was asked to OK commits before review had run, and wants their check to come after commit and review. Commits now go ahead without asking, and the person reads the reviewed branch before running `make pr`, which itself has no prompt.
 - 2026-12-04: the person spent much of each slice waiting on re-reviews and repeated `make check` runs. Tests now use a fast password hasher (`make check` went from 30s to 5s, almost all of it in user setup). A local review after the first on a branch reviews only the change since the last reviewed commit, and findings already ended stay ended; a Fix now answer is judged once, not twice, before it goes to the person. `/build` runs single tests while iterating.
 - 2026-12-04: `bar-matches-stage` in the rubric, and `/review` takes its Fix now bar from it: PR #28 (docs only: specs) failed one CI review after another, each run finding a new blocker, while the person's bar for a demo is "is it functional". At Demo, Fix now is what stops it working, loses data, commits a secret, harms the person's machine or accounts, gets past sign-in, authorization or CSRF, or breaks `CLAUDE.md`; for docs, a spec that can't be built to its own criteria or the conditions above, rules that contradict, or a misstated control. Anything else is Ledger only if it breaks a named rubric rule, and Dismiss otherwise.
