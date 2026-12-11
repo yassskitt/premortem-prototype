@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { App } from "./App";
@@ -37,6 +37,7 @@ function facilitatorApi(signedIn: string | null) {
 }
 
 beforeEach(() => {
+  document.title = "Premortem Panel";
   document.cookie = "csrftoken=first";
   visit("/");
 });
@@ -161,4 +162,42 @@ test("the phone and the screen have their own addresses and need no sign-in", as
   render(<App />);
   expect(await screen.findByText("There's no press day here.")).toBeInTheDocument();
   expect(calls.some((c) => c.url.startsWith("/api/auth/"))).toBe(false);
+});
+
+// The tab title
+
+test("the sign-in form and the press-day list keep the tab's own title", async () => {
+  facilitatorApi(null);
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
+
+  await signInAs("editor", PASSWORD);
+
+  expect(await screen.findByText("Launch in April")).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
+});
+
+test("going back to all press days gives the tab its own title back", async () => {
+  facilitatorApi("editor");
+  visit("/press-days/7/");
+  render(<App />);
+  await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
+
+  await userEvent.click(screen.getByRole("button", { name: "All press days" }));
+
+  expect(await screen.findByRole("heading", { name: "Set the story" })).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
+});
+
+test("signing out from an open press day gives the tab its own title back", async () => {
+  facilitatorApi("editor");
+  visit("/press-days/7/");
+  render(<App />);
+  await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
+
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
 });

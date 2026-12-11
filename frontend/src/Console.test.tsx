@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ConsoleState } from "./api";
@@ -43,6 +43,10 @@ function consoleApi(initial: Partial<ConsoleState> = {}) {
   });
   return { server, calls };
 }
+
+beforeEach(() => {
+  document.title = "Premortem Panel";
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -607,4 +611,62 @@ test("Advance's hints stay with Advance, on the live phase only", async () => {
   expect(within(mainColumn()).queryByText("Not ready to print")).not.toBeInTheDocument();
   // The live check in the sidebar still says what 08 needs.
   expect(screen.getByText(/L4 · Not ready to print: Hiring needs a sign to watch/)).toBeInTheDocument();
+});
+
+// The tab title
+
+test("the tab names the console, the live phase and the decision, and follows an advance", async () => {
+  consoleApi();
+  render(<PressDayConsole id={7} />);
+  await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
+
+  await userEvent.click(screen.getByRole("button", { name: "Advance to 03 The headline" }));
+
+  await waitFor(() => expect(document.title).toBe("Console · The headline · Launch in April"));
+});
+
+test("the tab follows another tab's advance, and nothing else that changes", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ phase: phase("04"), seconds_left: 300 });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  expect(document.title).toBe("Console · Off the record · Launch in April");
+
+  server.state = { ...server.state, seconds_left: 200, here: 3, join_code: "XYZ789", contributors: [ANA] };
+  await wait(1000);
+  expect(screen.getByText("3 here")).toBeInTheDocument();
+  expect(document.title).toBe("Console · Off the record · Launch in April");
+
+  server.state = { ...server.state, phase: phase("05") };
+  await wait(1000);
+  expect(document.title).toBe("Console · On the record · Launch in April");
+});
+
+test("looking back leaves the tab on the live phase", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+
+  lookBack("04 Off the record");
+
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Off the record");
+  expect(document.title).toBe("Console · The correction · Launch in April");
+});
+
+test("a blank decision name is left out of the tab rather than shown empty", async () => {
+  consoleApi({ decision_name: "" });
+  render(<PressDayConsole id={7} />);
+
+  await waitFor(() => expect(document.title).toBe("Console · Before we start"));
+});
+
+test("the tab keeps its own title until the press day loads, and gets it back on leaving", async () => {
+  consoleApi();
+  const { unmount } = render(<PressDayConsole id={7} />);
+  expect(document.title).toBe("Premortem Panel");
+  await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
+
+  unmount();
+
+  expect(document.title).toBe("Premortem Panel");
 });
