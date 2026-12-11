@@ -3,7 +3,7 @@ VENV := backend/.venv
 BIN  := $(VENV)/bin
 export DJANGO_DEBUG := 1
 
-.PHONY: install lint typecheck test check backlog dev demo dev-backend dev-frontend claude container-install \
+.PHONY: install lint typecheck test check check-once backlog dev demo dev-backend dev-frontend claude container-install \
 	pr ci-review image deploy-staging promote rollback facilitator verify-deploy tunnel tunnel-stop
 
 install:
@@ -26,6 +26,10 @@ test:
 	npm --prefix frontend test
 
 check: lint typecheck test
+
+# make check, unless these exact files (untracked included) already passed it.
+check-once:
+	./.claude/hooks/check_once.sh
 
 # Approved specs on main, in the order they'd be built, and what blocks the rest. Fetches main
 # first; without network or credentials it reads the origin/main you already have.

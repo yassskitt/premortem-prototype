@@ -8,6 +8,9 @@ name: Claude review
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    # Only main is protected. A review against another base reads a different diff, and its
+    # verdict on a shared head commit must never stand in for the review into main.
+    branches: [main]
 
 permissions: {}
 
@@ -20,9 +23,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Read the code, comment on the pull request; nothing else. No id-token, as in claude.yml.
+    # actions and statuses are read-only: review_scope.py reads earlier verdicts and their runs.
     permissions:
       contents: read
       pull-requests: write
+      actions: read
+      statuses: read
+    outputs:
+      fix_now: ${{ steps.gate.outputs.fix_now }}
     steps:
       # The action skips fork pull requests and still succeeds, which would clear a required
       # check with no review. Fail instead: a person reviews outside contributions.
@@ -40,7 +48,51 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
+      # skip: this commit already passed. incremental: only the change since the last trusted
+      # verdict. full: everything. The script comes from the base branch, never from the change;
+      # before it exists there, and whenever it fails, the review is full.
+      - id: scope
+        name: Work out how much to review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [ -f scripts/review_scope.py ] \
+            && out="$(python3 scripts/review_scope.py --repo "$REPO" --pr "$PR" \
+                       --head "$HEAD_SHA" --base "$BASE_SHA" --base-ref "$BASE_REF")"; then
+            printf '%s\n' "$out" | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'mode=full\nbase=\ndocs_only=false\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      # The reviewer reads the change since the last verdict from this file. If GitHub won't
+      # produce the diff (too large, say), the review is full instead.
+      - id: mode
+        name: Fetch the change since the last review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MODE: ${{ steps.scope.outputs.mode }}
+          SINCE: ${{ steps.scope.outputs.base }}
+        run: |
+          if [ "$MODE" = incremental ]; then
+            mkdir -p .review
+            if ! gh api -H "Accept: application/vnd.github.diff" \
+                 "repos/$REPO/compare/$SINCE...$HEAD_SHA" > .review/incremental.diff; then
+              echo "Couldn't fetch the change since $SINCE; reviewing the whole pull request."
+              MODE=full
+            fi
+          fi
+          [ "$MODE" = skip ] && echo "This commit already passed the review; nothing to do."
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
       - id: review
+        if: steps.mode.outputs.mode != 'skip'
         uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -56,18 +108,22 @@ jobs:
             hunk. A file the change adds exists only in the diff. What the branch already
             settled is in the diff's ledger and the pull request body: read both, as the
             "In CI" section says, before reviewing.
+            ${{ steps.mode.outputs.mode == 'incremental' && format('This is a CI re-review. The last trusted review was of {0}; the change since then is in .review/incremental.diff. Review that file, plus the Fix now findings the newest earlier review comment (`gh pr view {1} --comments`) left open, as the "In CI" section says for a re-review.', steps.scope.outputs.base, github.event.pull_request.number) || '' }}
+            ${{ steps.scope.outputs.docs_only == 'true' && 'Every file this change touches is documentation that no test reads: judge it by the docs bar in `bar-matches-stage`.' || '' }}
             Post the report as one comment with `gh pr comment`, then return the number of
             open Fix now findings as fix_now.
           # Read-only tools plus one comment. --permission-mode default keeps this allowlist
           # strict instead of letting auto mode approve other commands.
           claude_args: |
-            --max-turns 30
+            --max-turns ${{ steps.scope.outputs.docs_only == 'true' && '15' || '30' }}
             --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
             --json-schema '{"type":"object","properties":{"fix_now":{"type":"integer","minimum":0}},"required":["fix_now"]}'
 
       # Fail closed: no result counts as not cleared, never as passed.
-      - name: Gate on the review
+      - id: gate
+        name: Gate on the review
+        if: steps.mode.outputs.mode != 'skip'
         env:
           RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
@@ -76,8 +132,36 @@ jobs:
             echo "The review returned no result, so this pull request is not cleared." >&2
             exit 1
           fi
+          echo "fix_now=$fix_now" >> "$GITHUB_OUTPUT"
           if [ "$fix_now" -gt 0 ]; then
             echo "$fix_now finding(s) must be fixed before merging. See the review comment." >&2
             exit 1
           fi
           echo "Review passed: no Fix now findings."
+
+  # Records the verdict on the head commit, so the next run can skip or review only what
+  # changed. A job of its own, so the token handed to the reviewer never holds statuses: write.
+  # review_scope.py trusts the status only if this run is claude-review.yml on that commit,
+  # ended the same way, with the base branch's copy of this file.
+  verdict:
+    needs: review
+    if: always() && needs.review.outputs.fix_now != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Record the review's verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FIX_NOW: ${{ needs.review.outputs.fix_now }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          state=success
+          [ "$FIX_NOW" -eq 0 ] || state=failure
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" \
+            -f state="$state" -f context=review-verdict \
+            -f description="fix_now=$FIX_NOW" -f target_url="$RUN_URL" > /dev/null
+          echo "Recorded review-verdict $state (fix_now=$FIX_NOW) on $HEAD_SHA."

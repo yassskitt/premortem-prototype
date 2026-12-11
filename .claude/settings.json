@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "Bash(make check)",
+      "Bash(make check-once)",
       "Bash(make lint)",
       "Bash(make typecheck)",
       "Bash(make test)",

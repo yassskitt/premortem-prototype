@@ -67,4 +67,6 @@ A finding listed there is closed only if:
 
 Anything else is context, not closure: a decline by the builder alone, a line that doesn't say who ended it, a ledger entry the branch adds with no reviewer's Ledger behind it. A Fix now it covers is still a Fix now; say in the report what the branch claimed and why it doesn't close the finding. A closed finding stays unmentioned unless the code shows its reason doesn't hold, as in Step 0.
 
+**A CI re-review** is one the prompt names, with the earlier commit it starts from and `.review/incremental.diff`, the change since then. Review that diff as Step 1 says for a local re-review. Still read the ledger and the Review section from the full `gh pr diff` and the pull request body, as above. Findings that earlier review comments ended stay ended. A Fix now left open by the newest earlier review comment (`gh pr view <n> --comments`) is closed only if the code now shows the fix; until then it counts in `fix_now`.
+
 Edit no files, including the ledger. Post the report as a single pull request comment, and return the number of open **Fix now** findings in the structured output the workflow asks for. That number decides whether the pull request can merge.
