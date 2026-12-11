@@ -31,7 +31,7 @@ A developer, Claude's Stop hook or a pull request's CI run can run `make check` 
 
 ## Acceptance criteria
 
-- [x] On a warm checkout, `make check` completes in about 35 seconds, and in 45 seconds or less, on the CI runner. *Proven by the CI job log's recorded step time and a timed local run.* (Was 30 seconds; see Deviations.) The CI job's `make check` step took 34 s on the runner.
+- [ ] On a warm checkout, `make check` completes in about 35 seconds, and in 45 seconds or less, on the CI runner. *Proven by the CI job log's recorded step time and a timed local run.* (Was 30 seconds; see Deviations.) **Not reliably met:** the same code's "Run make check" step took 34 s in CI job 150378136911 (run 48897042585, on 81303c2; pytest 32 s) and 51 s in job 150379681590 (run 48897482135, on c79c8fb; pytest 49 s). The runner's speed varies, so the ceiling is the person's to set again.
 - [x] `make check` still runs ruff lint, ruff format check, `tsc`, `makemigrations --check`, the full backend suite and the full frontend suite; the number of collected backend and frontend tests is not lower than before the change.
 - [x] A failing lint rule, type error, missing migration, failing backend test or failing frontend test each makes `make check` exit non-zero and prints that step's output.
 - [x] `make lint`, `make typecheck` and `make test` still work on their own.
