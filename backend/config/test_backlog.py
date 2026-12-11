@@ -8,6 +8,7 @@ config.
 import importlib.util
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,8 @@ BACKLOG_PATH = Path(__file__).resolve().parent.parent.parent / "scripts" / "back
 
 _spec = importlib.util.spec_from_file_location("backlog", BACKLOG_PATH)
 backlog = importlib.util.module_from_spec(_spec)
+# Registered before running it: dataclasses look the module up by name.
+sys.modules["backlog"] = backlog
 _spec.loader.exec_module(backlog)
 
 

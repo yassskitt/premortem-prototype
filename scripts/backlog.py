@@ -11,12 +11,14 @@ the file, then by path for specs added together. Specs read from the ref, not th
 so a branch's unmerged specs never count as approved.
 """
 
+from __future__ import annotations  # macOS ships Python 3.9, which needs this for `X | None`.
+
 import argparse
 import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone  # datetime.UTC needs 3.11; the host may have 3.9.
 from pathlib import Path
 
 SPEC_DIR = "docs/specs"
@@ -100,7 +102,7 @@ def read_specs(repo: Path, ref: str) -> list[Spec]:
             continue
         path = f"{SPEC_DIR}/{name}"
         added = git(repo, "log", ref, "--diff-filter=A", "--format=%ct", "--", path).split()
-        approved_at = int(added[-1]) if added else 0
+        approved_at = int(added[-1])
         text = git(repo, "show", f"{ref}:{path}")
         specs.append(parse(name.removesuffix(".md"), path, text, approved_at))
     specs.sort(key=lambda s: (s.approved_at, s.path))
@@ -135,7 +137,8 @@ def report(specs: list[Spec]) -> str:
     if not buildable:
         out.append("  (none)")
     for n, (spec, _) in enumerate(buildable, 1):
-        when = datetime.fromtimestamp(spec.approved_at, UTC).strftime("%Y-%m-%d")
+        approved = datetime.fromtimestamp(spec.approved_at, timezone.utc)  # noqa: UP017
+        when = approved.strftime("%Y-%m-%d")
         out.append(f"  {n}. {spec.slug} (approved {when})")
 
     out.append("Blocked:")
