@@ -1,6 +1,6 @@
 # Spec: backlog phase 3, the builder on a schedule
 
-Issue: none · Depends on: backlog-2-builder · Builder: person · Status: queued
+Issue: none · Depends on: backlog-2-builder · Builder: agent · Status: queued
 
 **Summary.** A scheduled task starts a fresh Claude Code cloud session three times each weekday, and each session runs `/next`. The repository's `/next` stays the whole of what a run does.
 - **One build at a time.** A run claims its spec at once with a draft pull request labelled `agent-build`, so a later firing refuses while that build is open. The schedule is therefore the daily cap.
