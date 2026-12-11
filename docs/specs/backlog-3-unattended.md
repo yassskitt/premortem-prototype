@@ -51,8 +51,8 @@ Hand-overs reach the person through GitHub only. See the [plan](../product/backl
   4. **The Backlog issue.** It runs `scripts/backlog_status.py` after it claims a spec, and just before it stops for any reason: a refusal, nothing buildable, a merge or a hand-over. If the update fails, it says so in its final message, and the build's outcome doesn't change.
   5. **Who starts it.** The intro says a person or a scheduled task starts the session. A push asks only in a permission mode that keeps `ask` rules; scheduled runs use Auto mode.
   6. **Never asking.** Every place `/build` or `/review` would ask, it hands over. This is the rule it follows today, now stated for runs that no one watches.
-- [ ] **`/build` (`.claude/skills/build/SKILL.md`).** In step 3, an unticked criterion's note goes under **Deviations**, naming the criterion, and not on the criterion's line.
-- [ ] **`CLAUDE.md`.** The cloud-session exception reads "a Claude Code cloud session that a person or their scheduled task starts".
+- [x] **`/build` (`.claude/skills/build/SKILL.md`).** In step 3, an unticked criterion's note goes under **Deviations**, naming the criterion, and not on the criterion's line.
+- [x] **`CLAUDE.md`.** The cloud-session exception reads "a Claude Code cloud session that a person or their scheduled task starts".
 - [x] **Docs.**
   - **ADR 0006:** builds run on a schedule. It covers:
     - Auto mode, with the `ask` rule kept;
@@ -131,10 +131,9 @@ The script, its test and the docs are ordinary changes. The person also:
 - **Built in a session a person watched.** `/next` first handed this spec over (draft pull request #73), because the check against the code found three problems. The person chose to build it in the same session. The first two items below are how those problems were settled, and the third is the guarded-path patch.
 - **A hand-over always records its reason.** The old Hand-over step 1 recorded the reason under **Deviations** only when the branch had no commits beyond `origin/main`. After an early claim that never holds, so `/next`'s Hand-over now always adds the reason and commits it.
 - **The time-limit hand-over uses only some of Hand-over's steps.** "As **Hand-over** does" can't hold in full, because a later firing can't commit or push on another session's branch. It makes the pull request a draft (`ccr/convert_to_draft`, which also turns auto-merge off), then runs Hand-over's steps 3 to 5: labels, comments, the Backlog issue.
-- **Guarded paths come as a patch, so four criteria stay unticked here.** The changes to `spec-gate.yml`, `.claude/skills/next/SKILL.md`, `.claude/skills/build/SKILL.md` and `CLAUDE.md` are in the patch on the pull request, for the person to apply and commit with `guardrails-approved`. What proves each:
+- **Guarded paths came as a patch, which the person committed on the branch.** That covers the changes to `spec-gate.yml`, `.claude/skills/next/SKILL.md`, `.claude/skills/build/SKILL.md` and `CLAUDE.md`. Two criteria stay unticked, because what proves them runs outside `make check`:
   - **Locking approved criteria:** the step was run against a stub `gh` backed by a local git repository, in 18 cases, all as expected. The cases were ticks (lower and capital `x`); edits outside the criteria; a header change; a reworded criterion with no label, with a person's label, with a bot's label (removed) and after a push (removed); a tick plus a reword; an added criterion; a removed spec; renames inside the folder, with ticks and with a reword; a rename out of the folder; `main` changing the spec after the branch was cut; an added spec, without and with the label; and a pull request with no spec. Not run on GitHub: the live `compare` and contents API calls.
   - **`/next`:** the text is in the patch. The first scheduled runs prove it, as the test plan says.
-  - **`/build` and `CLAUDE.md`:** the text is in the patch.
 - **`/next`'s steps renamed.** Fetching is a new step 0, ahead of **Refuse**, and **Mark** became **Claim**, because it now commits, pushes and opens the draft.
 - **Plan wording.** "Turn and time limits" was in the plan's FAQ row "When does the builder stop and hand over?", not in the phase 3 row. The FAQ row is the one changed.
 - **README troubleshooting.** The `spec-gate red` row now names changed criteria as well as added specs. Without that change, it would have misstated what the check does.
