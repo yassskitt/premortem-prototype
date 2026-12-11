@@ -49,7 +49,7 @@ Agreed Dec 11, 2026, before phase 2's spec.
 
 - **Order.** Phase 2 waits for phase 1's trial: three real requests become approved specs through issues first.
 - **How far a run goes.** A `/next` run doesn't end when its pull request opens. It subscribes to the pull request and answers CI review findings for up to two rounds. If a Fix now is still open after that, it labels the issue `needs-person` and hands over.
-- **The first queue.** Phase 2 adds header lines to the specs on `main` that aren't built yet, so the trial has real work. The spec lists which ones, for the person to approve.
+- **The first queue.** The trial builds the three specs that came through phase 1's trial: `console-room-icons`, `surface-tab-titles` and then `console-tab-title-timer`, which depends on it. Adding header lines to the older specs that aren't built yet waits until after the trial. (Agreed earlier the same day as part of phase 2; moved out on the person's call once the trial's specs existed.)
 
 ## Risks this plan accepts
 
