@@ -1,5 +1,7 @@
 # Spec: trim the reference docs to pointers (step 5 of the refactor)
 
+Issue: none · Depends on: contributors-by-email · Builder: agent · Status: queued
+
 **Summary.** After steps 1–4 land, the docs a newcomer reads to find their way around describe the code as it is, and say no more than they need to. The long API description and the privacy paragraph in `architecture.md` are replaced by pointers to the code that holds them. Copies of what the code, the scripts or other docs already say are removed. The onboarding HTML page and the workflow change log are deleted. Records of past decisions (specs, ADRs, the product brief and plan, the design system handoff, the review ledger) are left as they are.
 
 **Goal.** A newcomer can find where any part of the app, the workflow or the safeguards lives, and nothing they read describes code that has since changed.
