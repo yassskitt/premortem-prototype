@@ -5,7 +5,9 @@ then exits 1 for the steps listed in FAIL_STEPS.
 """
 
 import os
+import signal
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -107,3 +109,33 @@ def test_two_failures_each_print_whole_under_their_own_step(make_bin):
         "output of backend-test, last line",
     ]
     assert result.stdout.splitlines()[-1] == "make check failed: lint backend-test"
+
+
+def test_an_interrupt_stops_the_steps(make_bin):
+    # The fake make records its pid, then waits for a step that never starts.
+    env = {
+        **os.environ,
+        "PATH": f"{make_bin / 'bin'}{os.pathsep}{os.environ['PATH']}",
+        "STARTED": str(make_bin / "started"),
+        "FAIL_STEPS": "",
+        "WAITER": "lint",
+        "WAITS_FOR": "never",
+    }
+    pid_file = make_bin / "lint.pid"
+    fake = make_bin / "bin" / "make"
+    fake.write_text(fake.read_text().replace("#!/bin/sh\n", f'#!/bin/sh\necho $$ > "{pid_file}"\n'))
+    run = subprocess.Popen([str(CHECK), "lint"], env=env)  # noqa: S603
+    for _ in range(50):
+        if pid_file.exists() and pid_file.read_text().strip():
+            break
+        time.sleep(0.1)
+    run.send_signal(signal.SIGINT)
+    assert run.wait(timeout=10) != 0
+    step = int(pid_file.read_text())
+    for _ in range(20):
+        try:
+            os.kill(step, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    pytest.fail("the step was still running after the interrupt")

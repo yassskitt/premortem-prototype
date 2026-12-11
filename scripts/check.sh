@@ -21,6 +21,10 @@ for step in "${steps[@]}"; do
   pids+=($!)
 done
 
+# Background jobs start with Ctrl-C ignored, so pass an interrupt on as SIGTERM, which make
+# forwards to the step's own commands. Otherwise they keep running after the prompt returns.
+trap 'kill "${pids[@]}" 2>/dev/null; exit 130' INT TERM
+
 passed=()
 failed=()
 for i in "${!steps[@]}"; do

@@ -28,7 +28,8 @@ migrations:
 backend-test:
 	@$(BIN)/python -c 'import xdist' 2>/dev/null \
 	  || { echo "pytest-xdist is missing: run 'make install' first."; exit 1; }
-	cd backend && .venv/bin/pytest -n auto
+	# exec, so a SIGTERM from make (scripts/check.sh sends one on Ctrl-C) reaches pytest itself.
+	cd backend && exec .venv/bin/pytest -n auto
 
 frontend-test:
 	npm --prefix frontend test
