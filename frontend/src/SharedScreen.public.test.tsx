@@ -13,6 +13,7 @@ const ROOM: ScreenState = {
   phase: phase("02"),
   seconds_left: null,
   phase_clock: null,
+  writing_seconds: 300,
   here: 3,
   round: null,
   board: null,

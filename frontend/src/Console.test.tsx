@@ -400,17 +400,113 @@ test("looking back at 02 shows none of its script, clock, Hold or next step", as
   expect(screen.queryByRole("button", { name: "Show the headline" })).not.toBeInTheDocument();
 });
 
-test("in 03 the console has the read-aloud script: the fixed line, then the headline", async () => {
+const CUE = "State it as fact, not a question. No “what if” or “imagine”. The room's job is to put the pieces together.";
+
+test("in 03 the console has the read-aloud script, with its pauses, in order", async () => {
   consoleApi({ phase: phase("03") });
   render(<PressDayConsole id={7} />);
 
   const script = await screen.findByLabelText("Read aloud");
   expect(script).toHaveClass("paper");
   const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
-  expect(lines).toEqual(["It's April. It failed. Each of you may hold a piece of why.", "Launch in April fails"]);
+  expect(lines).toEqual([
+    "The Advance EditionThursday, April 1, 2027",
+    "It's April 1, 2027.",
+    "‖ Pause",
+    "Launch in April fails",
+    "Each of you may hold a piece of why.",
+    "‖ Pause · let it land",
+    "Alone, in silence, write every reason it failed.",
+  ]);
   for (const rule of [VALUES_SEALED, WHO_NOT_WHAT, COUNTS_ONLY, REPLIES_LOCKED]) {
     expect(screen.queryByText(rule)).not.toBeInTheDocument();
   }
+});
+
+test("in 03 the console cues how to state it, and what to say and avoid", async () => {
+  consoleApi({ phase: phase("03") });
+  render(<PressDayConsole id={7} />);
+
+  const cue = await screen.findByText(CUE, { exact: false });
+  expect(cue).toHaveTextContent(`Cue ${CUE}`);
+  expect(within(cue).getByText("Cue")).toHaveClass("ae-chip");
+  const frame = screen.getByRole("region", { name: "Hold the frame" });
+  expect(within(frame).getByRole("heading", { name: "Hold the frame" })).toBeInTheDocument();
+  expect(within(frame).getByText("Softening the frame is the first mistake Klein names")).toBeInTheDocument();
+  const say = within(frame).getByRole("list", { name: "Say" });
+  expect(within(say).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "“It failed.”",
+    "“Why did it fail?”",
+    "“What did we do, or not do?”",
+  ]);
+  expect(within(say).getByText("we").tagName).toBe("EM");
+  const avoid = within(frame).getByRole("list", { name: "Avoid" });
+  const struck = within(avoid).getAllByRole("listitem");
+  expect(struck.map((li) => li.textContent)).toEqual([
+    "“What could go wrong?”",
+    "“If it were to fail…”",
+    "“Any risks we should think about?”",
+  ]);
+  for (const li of struck) expect(li.firstElementChild?.tagName).toBe("DEL");
+});
+
+test("in 03 the sequence reminds to read aloud, then goes off the record", async () => {
+  const { calls } = consoleApi({ phase: phase("03"), writing_seconds: 90 });
+  render(<PressDayConsole id={7} />);
+
+  const sequence = await screen.findByRole("region", { name: "Sequence" });
+  const steps = within(sequence).getAllByRole("listitem");
+  expect(steps.map((s) => s.querySelector("strong")?.textContent)).toEqual([
+    "Reveal on every screen",
+    "Read it aloud",
+    "Start the 1:30 clock",
+  ]);
+  expect(steps[0]).toHaveClass("step-done");
+  expect(steps[0]).toHaveTextContent("Phones and the shared screen switch together");
+  expect(steps[1]).not.toHaveClass("step-done");
+  expect(steps[1]).toHaveTextContent("Slowly. Pause where marked.");
+  expect(steps[2]).toHaveTextContent("Phones open private notes");
+  expect(screen.queryByRole("button", { name: /Advance/ })).not.toBeInTheDocument();
+  expect(within(sequence).getByText("You can start now, but read it aloud first.")).toBeInTheDocument();
+
+  await userEvent.click(within(steps[1] as HTMLElement).getByRole("button", { name: "Done" }));
+
+  expect(steps[1]).toHaveClass("step-done");
+  expect(steps[1]).toHaveTextContent("Read");
+  expect(within(steps[1] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(sequence).getByText("Ready. The clock starts on every phone at once.")).toBeInTheDocument();
+  expect(screen.queryByText("You can start now, but read it aloud first.")).not.toBeInTheDocument();
+
+  const go = within(sequence).getByRole("button", { name: "Go off the record" });
+  expect(go).toHaveClass("ae-btn-primary");
+  expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([go]);
+  await userEvent.click(go);
+  await waitFor(() =>
+    expect(calls.find((c) => c.url === "/api/press-days/7/advance/")?.body).toEqual({ phase: "03" }),
+  );
+});
+
+test("Go off the record works without reading aloud first", async () => {
+  const { calls } = consoleApi({ phase: phase("03") });
+  render(<PressDayConsole id={7} />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Go off the record" }));
+
+  await waitFor(() =>
+    expect(calls.find((c) => c.url === "/api/press-days/7/advance/")?.body).toEqual({ phase: "03" }),
+  );
+});
+
+test.each(["02", "04"])("in %s the console has none of 03's lines", async (code) => {
+  consoleApi({ phase: phase(code), seconds_left: 300 });
+  render(<PressDayConsole id={7} />);
+
+  await screen.findByRole("heading", { name: phase(code).name });
+  expect(screen.queryByText("‖ Pause")).not.toBeInTheDocument();
+  expect(screen.queryByText(CUE, { exact: false })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Hold the frame" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Sequence" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Go off the record" })).not.toBeInTheDocument();
 });
 
 test("the track marks the phases before the current one as done", async () => {
@@ -429,7 +525,8 @@ test("the script's month is the edition date's, even on the 1st west of UTC", as
   consoleApi({ phase: phase("03"), edition_date: "2027-05-01" });
   render(<PressDayConsole id={7} />);
 
-  expect(await screen.findByText("It's May. It failed. Each of you may hold a piece of why.")).toBeInTheDocument();
+  expect(await screen.findByText("It's May 1, 2027.")).toBeInTheDocument();
+  expect(screen.getByText("Saturday, May 1, 2027")).toBeInTheDocument();
 });
 
 test("in 04 the console shows the time, notes per person and, at the server's threshold, the prompt cue", async () => {
@@ -605,6 +702,14 @@ test("looking back shows each finished phase read-only, with no Advance", async 
     expect(writingControls()).toEqual([]);
     expect(screen.queryByRole("button", { name: /^Advance/ })).not.toBeInTheDocument();
   }
+  // In 03, the script and how to hold the frame, but not the sequence or its action.
+  lookBack("03 The headline");
+  expect(screen.getByLabelText("Read aloud")).toHaveTextContent("‖ Pause · let it land");
+  expect(screen.getByText(CUE, { exact: false })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Hold the frame" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Sequence" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Go off the record" })).not.toBeInTheDocument();
+  expect(screen.queryByText("You can start now, but read it aloud first.")).not.toBeInTheDocument();
   // In 04, no timer or prompt; in 06b, the answer as well as the question.
   lookBack("04 Off the record");
   expect(screen.queryByLabelText("Time left")).not.toBeInTheDocument();

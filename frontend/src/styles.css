@@ -250,7 +250,7 @@ body {
   margin: var(--space-2) 0 0;
 }
 
-.read-aloud p {
+.read-aloud p:not(.ae-kicker) {
   margin: 0 0 var(--space-3);
   font: 400 20px/1.5 var(--font-display);
 }
@@ -531,4 +531,161 @@ body {
 
 .edition-item {
   margin-bottom: var(--space-4);
+}
+
+/* 03 on the console: the script's dateline, its pause marks, and what to do with the frame. */
+.read-aloud .read-aloud-dateline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-hair) solid var(--ink);
+  color: var(--dim);
+  font: 400 13px/1.4 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.read-aloud .pause {
+  margin: var(--space-3) 0;
+}
+
+.read-aloud .read-aloud-instruction {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+}
+
+.hold-frame-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.say-avoid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+
+.say-avoid li {
+  font: 400 20px/1.4 var(--font-display);
+}
+
+.say-avoid del {
+  color: var(--accent);
+}
+
+.sequence {
+  margin-bottom: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.sequence ol {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.step-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-round);
+  font-family: var(--font-display);
+}
+
+.step-done .step-number {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.step-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.step-text .hint {
+  font-size: 13px;
+}
+
+/* 03 on the shared screen: what happens now, what happens then, and how long writing takes. */
+.accent {
+  color: var(--accent);
+}
+
+.now-then {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.now-then-now {
+  margin: var(--space-4) 0 0;
+  font: 700 40px/1.15 var(--font-display);
+}
+
+.now-then-time {
+  margin: var(--space-4) 0 0;
+  color: var(--accent);
+  font: 900 72px/1 var(--font-display);
+}
+
+@media (max-width: 720px) {
+  .now-then {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 03 on the phone: the edition's date, the standby card and what makes a useful piece. */
+.dateline {
+  margin: 0 0 var(--space-4);
+  color: var(--dim);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.standby p {
+  margin: var(--space-1) 0 0;
+}
+
+.useful-pieces {
+  margin: var(--space-2) 0 var(--space-5);
+  padding-left: var(--space-5);
+}
+
+.useful-pieces li {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
 }

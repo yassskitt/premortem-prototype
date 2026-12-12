@@ -336,6 +336,7 @@ const SCREEN: ScreenState = {
   phase: phase("08"),
   seconds_left: null,
   phase_clock: null,
+  writing_seconds: 300,
   here: 2,
   round: null,
   board: null,

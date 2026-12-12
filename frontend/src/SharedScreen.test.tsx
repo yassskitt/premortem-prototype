@@ -12,6 +12,7 @@ const ROOM: ScreenState = {
   phase: phase("02"),
   seconds_left: null,
   phase_clock: null,
+  writing_seconds: 300,
   here: 3,
   round: null,
   board: null,
@@ -199,16 +200,49 @@ test("after 5 seconds of failed requests the screen says it lost its connection,
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("in 03 the screen shows the masthead, the date and the failure headline", async () => {
+const THEN_ON_THE_RECORD = `Notes stay on your phone. On your turn, you choose what to share. ${NOTES_DELETED}`;
+
+test("in 03 the screen shows the headline, what happens now and then, and the writing time", async () => {
   screenApi({ ...ROOM, phase: phase("03") });
   render(<SharedScreen token="tok" />);
 
   const headline = await screen.findByRole("heading", { name: "Launch in April fails" });
   expect(headline).toHaveClass("ae-headline-text");
   expect(screen.getByText("The Advance Edition")).toBeInTheDocument();
-  expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
-  expect(screen.getByText(NOTES_DELETED)).toBeInTheDocument();
+  expect(screen.getByText("Press day · Printed in advance for Thursday, April 1, 2027")).toBeInTheDocument();
+  const line = document.querySelector(".ae-headline-line");
+  expect(line).toHaveTextContent(
+    /^It's April\. It failed\. Each of you may hold a piece of why\. Put them together today\.$/,
+  );
+  expect(within(line as HTMLElement).getByText("Put them together today.")).toHaveClass("accent");
+  expect(screen.getByText("Now · off the record")).toBeInTheDocument();
+  expect(screen.getByText("Alone, in silence, write every reason it failed.")).toBeInTheDocument();
+  expect(screen.getByText("Then · on the record")).toBeInTheDocument();
+  expect(screen.getByText(THEN_ON_THE_RECORD)).toBeInTheDocument();
+  const time = screen.getByRole("region", { name: "Time" });
+  expect(time).toHaveTextContent(/^Time5:00Writing opens on your phone$/);
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  expect(document.querySelector(".ae-btn-primary")).toBeNull();
   expect(screen.queryByText(RATE_PRIVATELY)).not.toBeInTheDocument();
+});
+
+test("in 03 the screen's writing time is the server's, not a fixed five minutes", async () => {
+  screenApi({ ...ROOM, phase: phase("03"), writing_seconds: 90 });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByRole("region", { name: "Time" })).toHaveTextContent("1:30");
+});
+
+test.each(["02", "04"])("in %s the screen has none of 03's lines", async (code) => {
+  screenApi({ ...ROOM, phase: phase(code), seconds_left: 300 });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  expect(screen.queryByText(/Printed in advance/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Put them together today.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Now · off the record")).not.toBeInTheDocument();
+  expect(screen.queryByText(THEN_ON_THE_RECORD)).not.toBeInTheDocument();
+  expect(screen.queryByText("Writing opens on your phone")).not.toBeInTheDocument();
 });
 
 test("in 04 the screen counts down and says alone, in silence", async () => {

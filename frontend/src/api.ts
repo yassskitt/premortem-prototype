@@ -355,6 +355,8 @@ export interface ConsoleState extends PressDaySummary {
   phase_clock: PhaseClock | null;
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
+  /** The configured writing time for 04, in whole seconds. */
+  writing_seconds: number;
   here: number;
   confidence_sealed: number | null;
   confidence_expected: number | null;
@@ -445,6 +447,8 @@ export interface ScreenState {
   seconds_left: number | null;
   /** Null once printed. */
   phase_clock: PhaseClock | null;
+  /** The configured writing time for 04, in whole seconds. */
+  writing_seconds: number;
   here: number;
   round: Round<ScreenPiece> | null;
   board: Board<ScreenPiece> | null;
