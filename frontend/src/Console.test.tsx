@@ -797,6 +797,7 @@ test("a printed console has no look back, no phone link and nobody to act on", a
   expect(screen.queryByRole("button", { name: /^New rejoin code/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Acknowledge" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Wrong rejoin codes/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/L1 · .* · Joined late/)).not.toBeInTheDocument();
 });
 
 test("a printed console lists everyone who took part, marking who was removed", async () => {

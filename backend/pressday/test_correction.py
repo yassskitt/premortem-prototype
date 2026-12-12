@@ -1028,3 +1028,19 @@ def test_an_owners_call_that_loses_the_race_with_printing_keeps_its_refusal(clos
     assert refused.status_code == 409
     assert refused.json()["error"] == "The call is made only before the corrected edition prints."
     assert PressDay.objects.get().owners_call == ""
+
+
+def test_a_question_answer_that_loses_the_race_with_printing_is_refused(closing, monkeypatch):
+    piece = Note.objects.get(text="B1")
+    question = Question.objects.create(piece=piece, text="Why?")
+    real_filter = Question.objects.filter
+
+    def filter_then_print(*args, **kwargs):
+        # The view has found the question; the print lands just before the answer is written.
+        if kwargs.get("answered") is False:
+            print_meanwhile(closing.press_day)
+        return real_filter(*args, **kwargs)
+
+    monkeypatch.setattr(Question.objects, "filter", filter_then_print)
+    sent = post(closing.ben, f"/api/phone/questions/{question.id}/answer/", {"text": "Because"})
+    assert printed_error(sent)

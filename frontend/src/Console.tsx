@@ -329,7 +329,10 @@ export function PressDayConsole({ id }: { id: number }) {
   const phaseShown = state.phases.find((p) => p.code === viewing) ?? state.phase;
   const previous = state.phases[order.indexOf(phaseShown.code) - 1];
   const next = state.phases[order.indexOf(phaseShown.code) + 1];
-  const late = state.contributors.filter((c) => c.joined_late);
+  // Once printed the session is gone: nothing to look back at, nobody to act on, and no check
+  // left open.
+  const printed = state.printed_at !== null;
+  const late = printed ? [] : state.contributors.filter((c) => c.joined_late);
   const locked = state.contributors.filter((c) => c.locked);
   const writing = live === "04";
   const secondsLeft = state.seconds_left ?? 0;
@@ -346,8 +349,6 @@ export function PressDayConsole({ id }: { id: number }) {
   const vote = phaseShown.code === "07" ? state.vote : null;
   const correction = phaseShown.code === "08" ? state.correction : null;
   const closing = phaseShown.code === "10" ? state.closing : null;
-  // Once printed the session is gone: nothing to look back at, and nobody to act on.
-  const printed = state.printed_at !== null;
 
   /** Steps the look back to `code`; reaching the live phase ends it. */
   function lookAt(code: string) {
