@@ -1,6 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal
 
-from ...models import PressDay
+from ...models import PressDay, Seat
 
 # A room total is shown only over at least this many people, so it can't expose one answer.
 MIN_FOR_TOTAL = 4
@@ -17,7 +17,7 @@ def _totals(press_day: PressDay) -> dict:
     total over fewer than MIN_FOR_TOTAL people is None. Only those who answered the opening
     confidence can answer the closing one, so the confidence totals cover those who answered
     both."""
-    everyone = list(press_day.contributors.all())
+    everyone = list(Seat.objects.filter(session__press_day=press_day))
     both = [c for c in everyone if c.closing_confidence is not None]
     said = [c.said_everything for c in everyone if c.said_everything is not None]
     return {

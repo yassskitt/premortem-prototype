@@ -3,7 +3,7 @@
 import pytest
 from django.test import Client
 
-from .models import Contributor, Note, OwnerReply, PressDay
+from .models import Contributor, Note, OwnerReply, PressDay, Session
 from .test_api import (
     PASSWORD,
     add,
@@ -13,7 +13,7 @@ from .test_api import (
     post,
 )
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 
 def base(press_day: dict) -> str:
@@ -148,7 +148,7 @@ def test_advancing_from_04_needs_an_owner(console, press_day, clock):
     refused = post(console, f"{base(press_day)}/advance/", {"phase": "04"})
     assert refused.status_code == 409
     assert refused.json() == {"error": "Mark the owner first."}
-    assert PressDay.objects.get().phase == "04"
+    assert Session.objects.get().phase == "04"
 
     mark_owner(console, press_day, person("Ana").id)
     assert post(console, f"{base(press_day)}/advance/", {"phase": "04"}).status_code == 200
@@ -190,7 +190,7 @@ def test_someone_who_joins_during_05_is_not_in_the_order(sharing):
     join(Client(), sharing.press_day["join_code"], "Dee")
     order = console_state(sharing.console, sharing.press_day)["round"]["order"]
     assert [p["name"] for p in order] == ["Ben", "Cy", "Ana"]
-    assert len(PressDay.objects.get().turn_order) == 3
+    assert len(Session.objects.get().turn_order) == 3
 
 
 def test_a_contributor_with_no_notes_left_is_skipped_and_the_skip_counts_as_a_turn(sharing):
@@ -260,7 +260,7 @@ def test_passing_shares_nothing(sharing):
 def test_a_turn_refuses_bad_input(sharing, payload):
     response = post(sharing.ben, "/api/phone/turn/", payload)
     assert response.status_code == 400
-    assert PressDay.objects.get().turn_number == 0
+    assert Session.objects.get().turn_number == 0
 
 
 def test_sharing_an_unknown_or_someone_elses_note_is_not_found(sharing):
@@ -295,7 +295,7 @@ def test_of_two_tabs_choosing_at_once_the_second_is_refused(sharing):
     other_tab.cookies = sharing.ben.cookies
     assert share(sharing.ben, note_id("B1"), 0).status_code == 200
     assert pass_turn(other_tab, 0).status_code == 409
-    assert PressDay.objects.get().current_piece_id == note_id("B1")
+    assert Session.objects.get().current_piece_id == note_id("B1")
 
 
 def test_next_before_the_speaker_chose_counts_as_a_pass(sharing):
@@ -303,7 +303,7 @@ def test_next_before_the_speaker_chose_counts_as_a_pass(sharing):
     assert response.status_code == 200
     assert response.json()["round"]["speaker"]["name"] == "Ana"
     assert Note.objects.get(text="B1").shared_at is None
-    assert PressDay.objects.get().pass_shared is False
+    assert Session.objects.get().pass_shared is False
 
 
 def test_a_stale_next_is_refused(sharing):
@@ -376,8 +376,8 @@ def test_removing_the_speaker_moves_the_turn_on(sharing):
 def test_a_removed_contributors_unshared_notes_are_deleted_at_the_end(sharing):
     post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
     advance_to(sharing.console, sharing.press_day, "06b")
-    assert not Note.objects.filter(contributor__name="Ben").exists()
-    assert person("Ben").deleted_notes == 1
+    assert not Note.objects.filter(seat__contributor__name="Ben").exists()
+    assert person("Ben").seat.deleted_notes == 1
 
 
 # Already said
@@ -401,6 +401,13 @@ def test_a_note_is_marked_already_said_against_a_piece_and_undone(sharing):
     undone = unmark(sharing.ana, note_id("A2"))
     assert undone.status_code == 200
     assert Note.objects.get(text="A2").already_said is None
+
+
+def test_a_phone_sees_each_piece_by_its_speakers_contributor_id(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    ben = sharing.ben.get("/api/phone/").json()
+    [piece] = sharing.ana.get("/api/phone/").json()["round"]["pieces"]
+    assert piece["speaker_id"] == ben["id"] == person("Ben").id
 
 
 @pytest.mark.parametrize("payload", [{}, {"piece": "1"}, {"piece": False}, []])
@@ -462,7 +469,7 @@ def test_a_note_not_available_cannot_be_marked_and_one_not_marked_cannot_be_undo
 def test_your_own_piece_cannot_be_marked(sharing):
     share(sharing.ben, note_id("B1"), 0)
     sharing.next()  # Ana's turn
-    second = Note.objects.create(contributor=person("Ben"), text="B2")
+    second = Note.objects.create(seat=person("Ben").seat, text="B2")
     assert mark(sharing.ben, second.id, note_id("B1")).status_code == 409
     assert Note.objects.get(text="B2").already_said is None
 
@@ -482,11 +489,11 @@ def test_advancing_out_of_05_deletes_unshared_notes_and_keeps_the_count(sharing)
     share(sharing.ben, note_id("B1"), 0)
     sharing.next()
     pass_turn(sharing.ana, sharing.turn())
-    mark(sharing.cy, Note.objects.create(contributor=person("Cy"), text="C1").id, note_id("B1"))
-    Note.objects.create(contributor=person("Cy"), text="C2")
+    mark(sharing.cy, Note.objects.create(seat=person("Cy").seat, text="C1").id, note_id("B1"))
+    Note.objects.create(seat=person("Cy").seat, text="C2")
     advance_to(sharing.console, sharing.press_day, "06b")
     assert sorted(Note.objects.values_list("text", flat=True)) == ["B1", "C1"]
-    counts = {c.name: c.deleted_notes for c in Contributor.objects.all()}
+    counts = {c.name: c.seat.deleted_notes for c in Contributor.objects.all()}
     assert counts == {"Ana": 2, "Ben": 0, "Cy": 1}
 
 
@@ -501,7 +508,7 @@ def test_deleting_is_in_the_same_transaction_as_the_advance(sharing, monkeypatch
     sharing.console.raise_request_exception = False
     response = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
     assert response.status_code == 500
-    assert PressDay.objects.get().phase == "05"
+    assert Session.objects.get().phase == "05"
 
 
 def advance_to_end_of_round(room: Room) -> None:
@@ -595,7 +602,7 @@ def test_over_time_goes_at_the_advance(console, press_day, clock):
 
 
 def test_every_phase_has_its_budget(sharing, clock):
-    started = PressDay.objects.get().phase_started_at
+    started = Session.objects.get().phase_started_at
     assert started == clock.now
     clock.at(16 * 60 + 1)
     # 05 started at the clock's start too; its budget is 15 minutes.
@@ -633,7 +640,7 @@ def test_the_new_writes_need_a_csrf_token(sharing):
     assert pass_turn(phone, 0).status_code == 403
     assert mark(phone, note_id("B1"), 1).status_code == 403
     assert phone.delete(f"/api/phone/notes/{note_id('B1')}/already-said/").status_code == 403
-    assert PressDay.objects.get().turn_number == 0
+    assert Session.objects.get().turn_number == 0
 
 
 def test_a_browser_without_a_contributor_cannot_take_a_turn(sharing):

@@ -6,13 +6,13 @@ import pytest
 from django.test import Client
 
 from .conftest import Clock
-from .models import BoardItem, PressDay, Question
+from .models import BoardItem, Question, Session
 from .test_api import PASSWORD, add, advance_to, facilitator_client, join, post
 from .test_round import Room, base, console_state, mark, note_id, pass_turn, person, share
 from .views import actions, lifecycle
 from .views.phases.board import _cut_title
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 
 class Board(Room):
@@ -150,7 +150,7 @@ def test_with_nothing_shared_the_board_is_empty_and_advancing_works(console, pre
     advance_to(console, press_day, "06b")
     assert console_state(console, press_day)["board"] == {"version": 0, "items": []}
     advance_to(console, press_day, "07")
-    assert PressDay.objects.get().phase == "07"
+    assert Session.objects.get().phase == "07"
 
 
 # Merge
@@ -323,7 +323,7 @@ def test_a_write_that_loses_a_race_with_another_tab_is_refused(board, monkeypatc
     real_pieces = actions._pieces
 
     def other_tab_writes_first(press_day):
-        PressDay.objects.filter(pk=press_day.pk).update(board_version=2)
+        Session.objects.filter(press_day_id=press_day.pk).update(board_version=2)
         return real_pieces(press_day)
 
     monkeypatch.setattr(actions, "_pieces", other_tab_writes_first)
@@ -396,7 +396,7 @@ def test_a_question_that_loses_a_race_with_the_advance_is_refused(board, monkeyp
     real_pieces = actions._pieces
 
     def advance_lands_first(press_day):
-        PressDay.objects.filter(pk=press_day.pk).update(phase="07")
+        Session.objects.filter(press_day_id=press_day.pk).update(phase="07")
         return real_pieces(press_day)
 
     monkeypatch.setattr(actions, "_pieces", advance_lands_first)
@@ -540,7 +540,7 @@ def test_closing_questions_is_in_the_same_transaction_as_the_advance(board, monk
     monkeypatch.setattr(lifecycle, "_close_questions", fail)
     with pytest.raises(RuntimeError):
         post(board.console, f"{base(board.press_day)}/advance/", {"phase": "06b"})
-    assert PressDay.objects.get().phase == "06b"
+    assert Session.objects.get().phase == "06b"
 
 
 def test_board_writes_before_06b_are_refused(console, press_day, clock):

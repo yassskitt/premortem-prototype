@@ -9,10 +9,10 @@ from django.test import Client
 from django.utils import timezone
 
 from . import models
-from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, Note, PressDay
+from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, Note, PressDay, Seat, Session
 from .views import access, actions, lifecycle
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 PASSWORD = "correct horse battery"
 VALID = {"decision_name": "Launch in April", "edition_date": "2027-04-01", "story": "We ship."}
@@ -35,18 +35,20 @@ def advance_to(console: Client, press_day: dict, phase: str) -> None:
     contributor as the owner if nobody is; passing 05, it passes every turn left; passing 07,
     it reveals the votes, which needs everyone to have voted."""
     base = f"/api/press-days/{press_day['id']}"
-    current = PressDay.objects.get(pk=press_day["id"]).phase
+    current = Session.objects.get(press_day_id=press_day["id"]).phase
     while current != phase:
         if current == "04":
             writing_over = timezone.now() - timedelta(seconds=settings.WRITING_SECONDS)
-            PressDay.objects.filter(pk=press_day["id"]).update(writing_started_at=writing_over)
+            Session.objects.filter(press_day_id=press_day["id"]).update(
+                writing_started_at=writing_over
+            )
             if PressDay.objects.get(pk=press_day["id"]).owner is None:
                 first = Contributor.objects.filter(press_day_id=press_day["id"], removed=False)[0]
                 post(console, f"{base}/owner/", {"contributor": first.id})
         if current == "05":
             while (state := console.get(f"{base}/").json())["round"]["speaker"]:
                 post(console, f"{base}/turn/next/", {"turn": state["round"]["turn"]})
-        if current == "07" and not PressDay.objects.get(pk=press_day["id"]).revealed:
+        if current == "07" and not Session.objects.get(press_day_id=press_day["id"]).revealed:
             post(console, f"{base}/reveal/")
         current = post(console, f"{base}/advance/", {"phase": current}).json()["phase"]["code"]
 
@@ -75,7 +77,7 @@ def test_create_returns_a_join_code_and_a_screen_link(console):
 
 
 def test_a_join_code_already_in_use_is_drawn_again(console, press_day, monkeypatch):
-    PressDay.objects.update(join_code="AAAAAA")
+    Session.objects.update(join_code="AAAAAA")
     draws = iter("AAAAAA" + "BBBBBB")
     real_choice = models.secrets.choice
 
@@ -172,12 +174,12 @@ def test_another_facilitators_press_day_is_not_found(press_day):
     join(Client(), press_day["join_code"], "Ana")
     contributor_id = Contributor.objects.get(name="Ana").id
     other = facilitator_client("subeditor")
-    code_before = Contributor.objects.get().rejoin_code
+    code_before = Seat.objects.get().rejoin_code
     for method, url in facilitator_endpoints(press_day, contributor_id):
         assert call(other, method, url).status_code == 404, url
-    assert PressDay.objects.get().phase == "02"
+    assert Session.objects.get().phase == "02"
     assert not Contributor.objects.get().removed
-    assert Contributor.objects.get().rejoin_code == code_before
+    assert Seat.objects.get().rejoin_code == code_before
 
 
 def test_a_contributor_of_another_press_day_is_not_found(console, press_day):
@@ -357,7 +359,7 @@ def test_a_stale_phase_is_refused_and_changes_nothing(console, press_day):
     post(console, url, {"phase": "02"})
     stale = post(console, url, {"phase": "02"})
     assert stale.status_code == 409
-    assert PressDay.objects.get().phase == "03"
+    assert Session.objects.get().phase == "03"
 
 
 @pytest.mark.parametrize(
@@ -366,7 +368,7 @@ def test_a_stale_phase_is_refused_and_changes_nothing(console, press_day):
 def test_advance_refuses_bad_input(console, press_day, payload):
     response = post(console, f"/api/press-days/{press_day['id']}/advance/", payload)
     assert response.status_code == 400
-    assert PressDay.objects.get().phase == "02"
+    assert Session.objects.get().phase == "02"
 
 
 def test_an_advance_that_loses_a_race_is_refused(monkeypatch, console, press_day):
@@ -374,13 +376,13 @@ def test_an_advance_that_loses_a_race_is_refused(monkeypatch, console, press_day
     real_next_phase = lifecycle.next_phase
 
     def other_tab_advances_first(phase):
-        PressDay.objects.filter(pk=press_day["id"]).update(phase="03")
+        Session.objects.filter(press_day_id=press_day["id"]).update(phase="03")
         return real_next_phase(phase)
 
     monkeypatch.setattr(lifecycle, "next_phase", other_tab_advances_first)
     response = post(console, f"/api/press-days/{press_day['id']}/advance/", {"phase": "02"})
     assert response.status_code == 409
-    assert PressDay.objects.get().phase == "03"
+    assert Session.objects.get().phase == "03"
 
 
 # What each surface sees
@@ -442,9 +444,9 @@ def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
     # Signed out, the CSRF check answers before the sign-in check.
     assert post(Client(enforce_csrf_checks=True), "/api/press-days/", VALID).status_code == 403
     assert PressDay.objects.count() == 1
-    assert PressDay.objects.get().phase == "02"
+    assert Session.objects.get().phase == "02"
     assert Contributor.objects.filter(removed=False).count() == 1
-    assert Contributor.objects.get().rejoin_code == ana_code
+    assert Seat.objects.get().rejoin_code == ana_code
 
     strict.get("/api/csrf/")
     token = strict.cookies["csrftoken"].value
@@ -499,7 +501,7 @@ def test_a_wrong_code_is_refused_and_counted(press_day, ana_with_code):
     response = rejoin(Client(), press_day, "Ana", "ZZZZZZ")
     assert response.status_code == 400
     assert response.json() == {"error": "That rejoin code doesn't match."}
-    assert Contributor.objects.get().wrong_rejoin_codes == 1
+    assert Seat.objects.get().wrong_rejoin_codes == 1
 
 
 def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day, ana_with_code):
@@ -513,7 +515,7 @@ def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day,
 @pytest.mark.parametrize("code", [7, ["ABC234"], {"code": "ABC234"}, True])
 def test_a_rejoin_code_that_is_not_text_is_refused(press_day, ana_with_code, code):
     assert rejoin(Client(), press_day, "Ana", code).status_code == 400
-    assert Contributor.objects.get().wrong_rejoin_codes == 0
+    assert Seat.objects.get().wrong_rejoin_codes == 0
 
 
 def test_a_blank_rejoin_code_is_no_code_so_a_new_name_still_joins(press_day):
@@ -568,14 +570,14 @@ def test_of_two_browsers_sending_the_right_code_at_once_one_gets_the_place(
     real_new_rejoin_code = lifecycle.new_rejoin_code
 
     def other_browser_rejoins_first():
-        Contributor.objects.update(rejoin_code="OTHER2")
+        Seat.objects.update(rejoin_code="OTHER2")
         return real_new_rejoin_code()
 
     monkeypatch.setattr(lifecycle, "new_rejoin_code", other_browser_rejoins_first)
     late = Client()
     response = rejoin(late, press_day, "Ana", code)
     assert response.status_code == 400
-    assert Contributor.objects.get().rejoin_code == "OTHER2"
+    assert Seat.objects.get().rejoin_code == "OTHER2"
     assert late.get("/api/phone/").status_code == 404
 
 
@@ -585,7 +587,7 @@ def test_a_removed_browser_is_refused_before_its_code_is_checked(console, press_
     post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
     join(Client(), press_day["join_code"], "Ana")
     assert rejoin(phone, press_day, "Ana", "ZZZZZZ").status_code == 403
-    assert Contributor.objects.get(removed=False).wrong_rejoin_codes == 0
+    assert Seat.objects.get(contributor__removed=False).wrong_rejoin_codes == 0
 
 
 def lock(press_day: dict) -> None:
@@ -647,28 +649,10 @@ def test_a_new_rejoin_code_for_a_removed_contributor_is_not_found(
 
 
 def forget_the_rejoin_code(phone: Client) -> None:
-    """Make the session look like one from before rejoin codes existed."""
+    """Make the session hold no rejoin code."""
     session = phone.session
     del session[access.REJOIN_CODE_KEY]
     session.save()
-
-
-def test_a_session_from_before_rejoin_codes_keeps_its_place(press_day, ana_with_code):
-    phone, code = ana_with_code
-    Contributor.objects.update(code_from_migration=True)
-    forget_the_rejoin_code(phone)
-    assert phone.get("/api/phone/").json()["rejoin_code"] == code
-    assert phone.session[access.REJOIN_CODE_KEY] == code
-
-
-def test_a_session_from_before_rejoin_codes_is_cut_off_once_the_code_has_changed(
-    press_day, ana_with_code
-):
-    phone, code = ana_with_code
-    Contributor.objects.update(code_from_migration=True)
-    forget_the_rejoin_code(phone)
-    assert rejoin(Client(), press_day, "Ana", code).status_code == 200
-    assert phone.get("/api/phone/").json() == {"moved": True}
 
 
 def test_a_session_without_a_code_is_cut_off_from_a_place_taken_since(press_day, ana_with_code):
@@ -680,17 +664,7 @@ def test_a_session_without_a_code_is_cut_off_from_a_place_taken_since(press_day,
 def test_a_rejoin_code_with_other_characters_is_just_wrong(press_day, ana_with_code):
     response = rejoin(Client(), press_day, "Ana", "ÄBC234")
     assert response.status_code == 400
-    assert Contributor.objects.get().wrong_rejoin_codes == 1
-
-
-def test_a_new_rejoin_code_cuts_off_a_session_from_before_rejoin_codes(
-    console, press_day, ana_with_code
-):
-    phone, _ = ana_with_code
-    Contributor.objects.update(code_from_migration=True)
-    forget_the_rejoin_code(phone)
-    issue_rejoin_code(console, press_day, Contributor.objects.get().id)
-    assert phone.get("/api/phone/").json() == {"moved": True}
+    assert Seat.objects.get().wrong_rejoin_codes == 1
 
 
 # Confidence (02)
@@ -711,14 +685,14 @@ def test_a_browser_cut_off_by_a_rejoin_cannot_write(press_day, ana):
     code = ana.get("/api/phone/").json()["rejoin_code"]
     assert rejoin(Client(), press_day, "Ana", code).status_code == 200
     assert seal(ana, {"confidence": 3}).status_code == 404
-    assert Contributor.objects.get().confidence is None
+    assert Seat.objects.get().confidence is None
 
 
 def test_confidence_is_sealed_on_the_contributor(ana):
     response = seal(ana, {"confidence": 4})
     assert response.status_code == 201
     assert response.json()["confidence_sealed"] is True
-    assert Contributor.objects.get().confidence == 4
+    assert Seat.objects.get().confidence == 4
     assert ana.get("/api/phone/").json()["confidence_sealed"] is True
 
 
@@ -744,13 +718,13 @@ def test_confidence_refuses_anything_but_an_integer_from_1_to_5(ana, payload):
     response = seal(ana, payload)
     assert response.status_code == 400
     assert "error" in response.json()
-    assert Contributor.objects.get().confidence is None
+    assert Seat.objects.get().confidence is None
 
 
 def test_a_second_confidence_answer_is_refused(ana):
     seal(ana, {"confidence": 4})
     assert seal(ana, {"confidence": 1}).status_code == 409
-    assert Contributor.objects.get().confidence == 4
+    assert Seat.objects.get().confidence == 4
 
 
 def test_confidence_outside_02_is_refused(console, press_day, ana):
@@ -758,7 +732,7 @@ def test_confidence_outside_02_is_refused(console, press_day, ana):
     refused = seal(ana, {"confidence": 4})
     assert refused.status_code == 409
     assert refused.json() == {"error": "Confidence is asked only before the press day starts."}
-    assert Contributor.objects.get().confidence is None
+    assert Seat.objects.get().confidence is None
 
 
 def test_confidence_checks_input_before_phase(console, press_day, ana):
@@ -771,12 +745,12 @@ def test_confidence_that_loses_a_race_with_an_advance_is_refused(press_day, ana)
     real_confidence = actions._confidence
 
     def advance_first(value):
-        PressDay.objects.update(phase="03")
+        Session.objects.update(phase="03")
         return real_confidence(value)
 
     with mock.patch.object(actions, "_confidence", advance_first):
         assert seal(ana, {"confidence": 4}).status_code == 409
-    assert Contributor.objects.get().confidence is None
+    assert Seat.objects.get().confidence is None
 
 
 def test_a_browser_without_a_contributor_cannot_answer(console, press_day, ana):
@@ -784,7 +758,7 @@ def test_a_browser_without_a_contributor_cannot_answer(console, press_day, ana):
     contributor_id = Contributor.objects.get().id
     post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
     assert seal(ana, {"confidence": 4}).status_code == 404
-    assert Contributor.objects.get().confidence is None
+    assert Seat.objects.get().confidence is None
 
 
 def test_the_console_counts_sealed_answers_of_those_who_joined_in_02(console, press_day, ana):
@@ -817,7 +791,7 @@ def seconds_left(client: Client, url: str) -> int | None:
 
 
 def test_advancing_into_04_starts_the_writing_time(writing, clock):
-    assert PressDay.objects.get().writing_started_at == clock.start
+    assert Session.objects.get().writing_started_at == clock.start
 
 
 @pytest.mark.parametrize(
@@ -862,7 +836,7 @@ def test_advancing_from_04_waits_for_the_writing_time(console, writing, clock):
     refused = post(console, url, {"phase": "04"})
     assert refused.status_code == 409
     assert refused.json() == {"error": "Writing time isn't over."}
-    assert PressDay.objects.get().phase == "04"
+    assert Session.objects.get().phase == "04"
 
     clock.at(300)
     assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
@@ -1129,7 +1103,7 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
             post(
                 ana,
                 "/api/phone/turn/",
-                {"turn": turn, "note": Note.objects.get(contributor__name="Ana").id},
+                {"turn": turn, "note": Note.objects.get(seat__contributor__name="Ana").id},
             )
         allowed = STATE_FIELDS | (ROUND_FIELDS if phase == "05" else set())
         for where, state in state_endpoints().items():
