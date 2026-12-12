@@ -1,6 +1,6 @@
 # Spec: let a late joiner in, and catch them up
 
-Issue: none · Depends on: design-live-checks-banner · Builder: agent · Status: queued
+Issue: none · Depends on: design-live-checks-banner · Builder: agent · Status: built
 
 **Summary.** Today anyone who joins after phase 02 is in at once, and the console only notes it (L1 · Joined late · Acknowledge). The prototype makes L1 a decision: "<name> is waiting to join", with "Let <name> in" and "Not now". Once let in, the phone shows a 30-second catch-up (the story, the headline, the missed opening confidence, what comes next) with one action, "I'm caught up". A contributor who rejoins with their rejoin code gets the same catch-up. This takes gap-list lines 56–59 (the phone) and 198 (the console's L1 actions).
 
