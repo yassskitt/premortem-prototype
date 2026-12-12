@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-mortem — the other ending</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.45}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 14px clamp(16px, 4vw, 56px); border-bottom: 1px solid {{c.rule}}; font-size: 14px">
+    <span style="font-weight: 600">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <div style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap">
+      <span style="font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">● Live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <span style="color: {{c.ink}}; font-weight: 700">01:02:10</span> · booked 75 min</span>
+      <span style="display: flex; align-items: center; gap: 10px">
+        <span style="{{avatar}}">K</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span>
+      </span>
+    </div>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1100px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 11px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1400px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 680px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+
+      <section aria-labelledby="s-loop" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">09 · Optional · if it had gone well</span>
+          <h2 id="s-loop" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1.02; letter-spacing: -0.02em">What would we keep?</h2>
+          <span style="font-size: 14px; color: {{c.ink2}}">Runs only after the correction is locked, so it can't soften the headline.</span>
+        </div>
+        <ol aria-label="Success loop steps" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+          <li style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 0 0; border-top: 3px solid {{c.ink}}"><span style="font-weight: 700">✓ The headline</span><span style="font-size: 13px; color: {{c.ink2}}">“It went well.”</span></li>
+          <li style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 0; border-top: 3px solid {{c.ink}}; border-left: 1px solid {{c.rule2}}"><span style="font-weight: 700">✓ Off the record</span><span style="font-size: 13px; color: {{c.ink2}}">3:00, alone</span></li>
+          <li style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 0; border-top: 3px solid {{c.accent}}; border-left: 1px solid {{c.rule2}}"><span style="font-weight: 700; color: {{c.accent}}">● On the record</span><span style="font-size: 13px; color: {{c.ink2}}">In turn, owner last</span></li>
+          <li style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 0; border-top: 1px solid {{c.rule}}; border-left: 1px solid {{c.rule2}}"><span style="font-weight: 700; color: {{c.dim}}">Protect</span><span style="font-size: 13px; color: {{c.dim}}">Pick enablers to keep</span></li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="s-en" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 id="s-en" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Enablers shared · {{count}}</h2>
+          <span style="font-size: 13px; color: {{c.dim}}">Mark up to 3 to protect · <b style="color: {{c.ink}}">{{protectedCount}}/3</b></span>
+        </div>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+          <sc-for list="{{enablers}}" as="e" hint-placeholder-count="6">
+            <li style="{{e.rowStyle}}">
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-family: 'Fraunces', serif; font-size: 18px">{{e.text}}</span>
+                <span style="font-size: 12px; color: {{c.dim}}">{{e.who}} · flip side of {{e.link}}</span>
+              </span>
+              <span style="font-weight: 700; font-size: 13px; min-width: 28px; text-align: right">{{e.plus}}</span>
+              <button type="button" aria-pressed="{{e.on}}" onClick="{{e.toggle}}" disabled="{{e.disabled}}" style="{{e.btnStyle}}">{{e.btn}}</button>
+            </li>
+          </sc-for>
+        </ul>
+        <span style="font-size: 13px; color: {{c.dim}}">“Flip side of” links each enabler to a failure group. Protected enablers go into the export.</span>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px" aria-label="The other ending status">
+      <section aria-labelledby="s-turn" style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="s-turn" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">On the record · pass 1</h2>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 800; background: {{c.ink}}; color: {{c.bg}}">DO</span>
+          <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px">Dana Ortiz</span><span style="font-size: 12px; color: {{c.dim}}">Owner · last in the pass</span></span>
+        </div>
+        <span style="font-size: 13px; color: {{c.dim}}">One pass is usually enough. End it when everyone has passed or time is up.</span>
+        <div style="display: flex; gap: 8px">
+          <button type="button" style="flex: 1; min-height: 44px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}">Pass</button>
+          <button type="button" style="flex: 1; min-height: 44px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}">End round</button>
+        </div>
+      </section>
+
+      <section style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-size: 14px">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 3px"><rect x="3.5" y="9" width="13" height="9" rx="1.5"></rect><path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3"></path></svg>
+        <span><b>The correction is locked.</b> <span style="color: {{c.ink2}}">Nothing here changes the top three, owners or signs to watch.</span></span>
+      </section>
+
+      <section aria-labelledby="s-next" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="s-next" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Next · 10 Corrected edition</h2>
+        <a href="Close.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Go to the corrected edition <span aria-hidden="true">→</span></a>
+        <span style="font-size: 13px; color: {{c.dim}}">Protecting enablers is optional.</span>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 12px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.rule}}; font-size: 12px; color: {{c.dim}}">
+    <span>● Synced · the other ending on · booked 75 min</span>
+    <span>P protect · ⌘ Enter go to the corrected edition</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  state = { prot: { E1: true, E2: true } };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'The story', 'done'], ['03', 'Headline', 'done'], ['04', 'Off the record', 'done'],
+      ['05', 'On the record', 'done'], ['06', 'Putting it together', 'done'], ['07', 'The lead', 'done'],
+      ['08', 'The correction', 'done'], ['09', 'Success', 'on'], ['10', 'Corrected edition', '4m']
+    ];
+    const curIdx = 8;
+    const track = phases.map((p, i) => {
+      const done = i < curIdx, now = i === curIdx;
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim)
+      };
+    });
+    const defs = [
+      { id: 'E1', text: 'Every account saw a projected first invoice a month early, so nobody was surprised.', who: 'Priya', plus: 3, link: '2 · bill shock' },
+      { id: 'E2', text: 'We only held the date after the Dec 15 check passed.', who: 'Dana', plus: 2, link: '1 · date over evidence (the lead)' },
+      { id: 'E3', text: 'Finance called each of the top 20 accounts before launch.', who: 'Marcus', plus: 2, link: '2 · bill shock' },
+      { id: 'E4', text: 'Sales comp switched to usage the same week as pricing.', who: 'Sam', plus: 2, link: '3 · sales and pricing' },
+      { id: 'E5', text: 'Support had billing macros and two extra people for launch week.', who: 'Ade', plus: 1, link: 'support (unranked)' },
+      { id: 'E6', text: 'One definition of usage, owned by billing.', who: 'Jo', plus: 1, link: '4 · metering (watch)' }
+    ];
+    const pc = defs.filter(d => s.prot[d.id]).length;
+    const enablers = defs.map(d => {
+      const on = !!s.prot[d.id];
+      return {
+        text: d.text, who: d.who, link: d.link, plus: '+' + d.plus,
+        on: on ? 'true' : 'false',
+        disabled: !on && pc >= 3,
+        btn: on ? '✓ Protected' : 'Protect',
+        toggle: () => this.setState({ prot: Object.assign({}, s.prot, { [d.id]: !on }) }),
+        btnStyle: 'flex: none; min-width: 108px; min-height: 40px; border-radius: 999px; font-size: 13px; font-weight: 700; ' + (on ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink),
+        rowStyle: 'display: flex; align-items: center; gap: 14px; padding: 12px ' + (on ? '12px' : '0') + '; border-bottom: 1px solid ' + c.rule2 + (on ? '; background: ' + c.paper : '')
+      };
+    });
+    return {
+      c, track, enablers, count: defs.length, protectedCount: pc,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design tokens</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 2360px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.5; padding: 40px 56px; display: flex; flex-direction: column; gap: 32px">
+
+  <header style="display: flex; flex-direction: column; gap: 8px; border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 16px 0 18px">
+    <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Pre-Mortem · Tokens</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.025em">The Advance Edition: <span style="font-style: italic; font-weight: 400">neutral, editorial, plain.</span></h1>
+    <p style="margin: 0; font-size: 17px; color: {{c.ink2}}; max-width: 80ch">A newspaper printed before the failure. Paper, ink and one accent. Rules and columns instead of cards. Works in light and dark with the same layouts.</p>
+  </header>
+
+  <section aria-labelledby="t-color" style="display: flex; flex-direction: column; gap: 14px">
+    <h2 id="t-color" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Color · one set of names, two themes</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}">
+      <sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+        <div style="{{t.wrap}}">
+          <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 22px; color: {{t.ink}}">{{t.name}}</span>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px">
+            <sc-for list="{{t.items}}" as="s" hint-placeholder-count="9">
+              <div style="display: flex; align-items: center; gap: 10px">
+                <span aria-hidden="true" style="{{s.swatch}}"></span>
+                <span style="display: flex; flex-direction: column; line-height: 1.25; min-width: 0">
+                  <span style="font-size: 13px; font-weight: 700; color: {{t.ink}}">{{s.token}} <span style="font-weight: 400; color: {{t.dim}}; font-variant-numeric: tabular-nums">{{s.hex}}</span></span>
+                  <span style="font-size: 12px; color: {{t.dim}}">{{s.use}}</span>
+                </span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); border-top: 1px solid {{c.ink}}">
+    <section aria-labelledby="t-type" style="display: flex; flex-direction: column; gap: 14px; padding: 18px 32px 0 0">
+      <h2 id="t-type" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Type · contrast, not variety</h2>
+      <div style="display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid {{c.rule2}}; padding-bottom: 12px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 64px; line-height: 0.95; letter-spacing: -0.035em">Launch fails</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Headline · Fraunces 800–900 · 56–112 · tracking −0.03em · only the failure and correction headlines</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid {{c.rule2}}; padding-bottom: 12px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 36px; line-height: 1.05; letter-spacing: -0.02em">Screen title, <span style="font-style: italic; font-weight: 400">with a turn.</span></span>
+        <span style="font-size: 12px; color: {{c.dim}}">Title · Fraunces 800, 28–54 · italic 400 for the turn, once per title at most</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid {{c.rule2}}; padding-bottom: 12px">
+        <span style="font-family: 'Fraunces', serif; font-size: 22px; line-height: 1.4; color: {{c.ink2}}">Standfirst. One or two sentences under a title.</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Standfirst · Fraunces 400, 20–29 · ink2</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid {{c.rule2}}; padding-bottom: 12px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Kicker · section label</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Public Sans 700, 12–13 · uppercase · tracking 0.14em · accent for the kicker, ink or dim for labels</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid {{c.rule2}}; padding-bottom: 12px">
+        <span style="font-size: 16px">Body 16 to read, 15 for UI. Plain sentences that say what to do.</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Public Sans 400/700 · 1.5 · hints 13, captions 12</span>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 20px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 56px; line-height: 1; color: {{c.accent}}">5:00</span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1">71 → 52</span>
+        <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K</span>
+      </div>
+      <span style="font-size: 12px; color: {{c.dim}}">Figures, timers: Fraunces 800. Codes and counts: Public Sans, tabular figures. No monospace.</span>
+    </section>
+
+    <section aria-labelledby="t-shape" style="display: flex; flex-direction: column; gap: 16px; padding: 18px 0 0 32px; border-left: 1px solid {{c.rule}}">
+      <h2 id="t-shape" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Space, shape, motion</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 13px; color: {{c.dim}}">Spacing scale (px)</span>
+        <div style="display: flex; align-items: flex-end; gap: 14px">
+          <sc-for list="{{space}}" as="s" hint-placeholder-count="8">
+            <span style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+              <span aria-hidden="true" style="{{s.box}}"></span>
+              <span style="font-size: 12px; font-variant-numeric: tabular-nums">{{s.v}}</span>
+            </span>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border-top: 1px solid {{c.rule2}}; padding-top: 14px">
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span aria-hidden="true" style="width: 88px; height: 44px; border-radius: 999px; background: {{c.accent}}"></span><span style="font-size: 12px; color: {{c.dim}}">Pill · buttons, chips</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span aria-hidden="true" style="width: 88px; height: 44px; border-bottom: 2px solid {{c.ink}}"></span><span style="font-size: 12px; color: {{c.dim}}">Underline · fields</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span aria-hidden="true" style="width: 88px; height: 44px; background: {{c.paper}}; border: 1px solid {{c.rule}}"></span><span style="font-size: 12px; color: {{c.dim}}">Square box · paper only</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.rule2}}; padding-top: 14px; font-size: 14px; color: {{c.ink2}}">
+        <span><b style="color: {{c.ink}}">Rules, not cards.</b> 3px ink rule over a masthead or a primary column; 1px ink under it; 1px rule between columns; rule2 between rows.</span>
+        <span><b style="color: {{c.ink}}">Paper boxes</b> for things you take away or that stay private: copy blocks, the off-the-record card, a preview clipping.</span>
+        <span><b style="color: {{c.ink}}">44px</b> minimum touch target; 56–60px for the one primary action.</span>
+        <span><b style="color: {{c.ink}}">No pulse, no glow.</b> The next action is the only accent-filled thing on the screen. Transitions 150ms, off with reduced motion.</span>
+      </div>
+    </section>
+  </div>
+
+  <section aria-labelledby="t-rules" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}; padding-top: 16px">
+    <h2 id="t-rules" style="grid-column: 1 / -1; margin: 0 0 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Color rules</h2>
+    <div style="padding-right: 22px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px; color: {{c.accent}}">Accent</span><span style="font-size: 13px; color: {{c.ink2}}">The next action, Needed and Hold, the failure headline. Never decoration, never per person.</span></div>
+    <div style="padding: 0 22px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px">Ink</span><span style="font-size: 13px; color: {{c.ink2}}">Everything else. Done and clear are ink and dim with a ✓, not a second color.</span></div>
+    <div style="padding: 0 22px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px"><span style="border-bottom: 2px dashed {{c.dim}}">Suggested edit</span></span><span style="font-size: 13px; color: {{c.ink2}}">Dashed, labelled “Suggested edit · AI”. AI wording stays a suggestion until a named person accepts it.</span></div>
+    <div style="padding-left: 22px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px">Totals only</span><span style="font-size: 13px; color: {{c.ink2}}">Private values (confidence, “said everything?”) are never shown or colored by person.</span></div>
+  </section>
+
+  <section aria-labelledby="t-words" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid {{c.ink}}; padding-top: 16px">
+    <h2 id="t-words" style="grid-column: 1 / -1; margin: 0 0 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Words · voice and tone</h2>
+    <div style="padding-right: 32px; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{voice}}" as="v" hint-placeholder-count="7">
+        <span style="display: flex; flex-direction: column; padding-bottom: 8px; border-bottom: 1px solid {{c.rule2}}"><span style="font-weight: 700">{{v.rule}}</span><span style="font-size: 13px; color: {{c.ink2}}">{{v.eg}}</span></span>
+      </sc-for>
+    </div>
+    <div style="padding-left: 32px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 0">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}; padding-bottom: 6px">The metaphor, where it is used</span>
+      <sc-for list="{{lexicon}}" as="w" hint-placeholder-count="18">
+        <span style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid {{c.rule2}}"><span style="font-family: 'Fraunces', serif; font-weight: 600">{{w.term}}</span><span style="font-size: 13px; color: {{c.ink2}}">{{w.means}}</span></span>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":2360}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const dark = this.props.theme === 'dark';
+    const c = P[dark ? 'dark' : 'light'];
+    const uses = { bg: 'Page', paper: 'Boxes, clippings', ink: 'Text, heavy rules', ink2: 'Secondary text', dim: 'Labels, hints', rule: 'Column rules', rule2: 'Row rules, disabled', accent: 'Next action, needed, hold', onAccent: 'Text on accent' };
+    const mk = (name, p, first) => ({
+      name, ink: p.ink, dim: p.dim,
+      wrap: 'display: flex; flex-direction: column; gap: 14px; padding: 18px 24px 22px; background: ' + p.bg + (first ? '' : '; border-left: 1px solid ' + c.rule),
+      items: Object.keys(uses).map(k => ({ token: k, hex: p[k], use: uses[k], swatch: 'width: 36px; height: 36px; flex: none; background: ' + p[k] + '; border: 1px solid ' + p.rule }))
+    });
+    const themes = [mk('Light', P.light, true), mk('Dark', P.dark, false)];
+    const space = [4, 8, 12, 16, 24, 32, 48, 72].map(v => ({ v, box: 'width: ' + v + 'px; height: ' + v + 'px; background: ' + c.ink }));
+    const voice = [
+      { rule: 'Instruct, briefly.', eg: '“Add what success looks like to continue.” Not an explanation of why the room needs it.' },
+      { rule: 'Metaphor only where it moves the story.', eg: 'Mastheads, headlines, the declaration, the correction. Forms and buttons stay plain.' },
+      { rule: 'Hedge; never promise an outcome.', eg: '“Dated the day it might fail.” “Plan revised before launch.” “The ending isn’t written yet.”' },
+      { rule: 'Pieces, not blame.', eg: 'Everyone may hold a piece of why. Never “someone knew and didn’t say.” No “hate”.' },
+      { rule: 'Say privacy the same way every time.', eg: '“Unshared notes are deleted after the sharing round. Only the count is kept.”' },
+      { rule: 'Keep roles, buttons and labels plain.', eg: 'Owner (never “plan owner”) and facilitator go into real invites. Buttons say the action: “Test the room”, “Run session”, “Save and continue”.' },
+      { rule: 'Never: investigation, exposé, report, byline.', eg: 'They lean toward blame or attribution. No press clichés (“Stop the press”, “Extra!”).' }
+    ];
+    const lexicon = [
+      { term: 'The Advance Edition', means: 'Masthead on every session surface.' },
+      { term: '[name] fails', means: 'The failure headline, built from the owner’s short name.' },
+      { term: 'Edition date', means: 'The failure horizon: the date the story is printed for.' },
+      { term: 'The story', means: 'Kicker for preparing the decision (page 2).' },
+      { term: 'Contributors · the room', means: 'The people who bring pieces; the room is them together (page 3).' },
+      { term: 'Before we go to print', means: 'The checks that end each prep step.' },
+      { term: 'Needed · Hold · Note', means: 'Check levels. Hold, as in “hold the front page”.' },
+      { term: 'Suggested edit', means: 'AI wording, dashed, until someone accepts it.' },
+      { term: 'Proofs', means: 'The facilitator’s final check before the session.' },
+      { term: 'Press day', means: 'The session itself (page 4).' },
+      { term: 'Off the record', means: 'Silent writing. Private; deleted if not shared.' },
+      { term: 'On the record', means: 'The sharing round, each in turn, owner last.' },
+      { term: 'Putting it together', means: 'Grouping the shared reasons.' },
+      { term: 'Choosing the lead', means: 'The vote, named this on every surface. Counts stay “votes”.' },
+      { term: 'The correction', means: 'Fixes, owners and signs to watch.' },
+      { term: 'Corrected edition', means: 'Session close: failure headline struck, revised one above it.' },
+      { term: 'The other ending', means: 'Optional: same date, the plan worked. What to protect.' },
+      { term: 'Next editions', means: 'Follow-ups: follow-up edition (+14 days), go/no-go, edition day review.' }
+    ];
+    return { c, themes, space, voice, lexicon };
+  }
+}
+</script>
+</body>
+</html>

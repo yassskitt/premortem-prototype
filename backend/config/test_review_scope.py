@@ -159,6 +159,25 @@ def test_a_status_from_a_changed_workflow_is_ignored(github):
     assert scope().mode == "full"
 
 
+def test_any_workflow_copy_trusts_a_status_from_a_changed_workflow(github):
+    github.verdict(C3, "success", 501)
+    github.answers[f"{BASE}/contents/{WORKFLOW}?ref={C3}"] = {"sha": BAD_BLOB}
+    assert review_scope.scope(REPO, 7, C3, BASE_SHA, "main", any_workflow_copy=True).mode == "skip"
+
+
+def test_any_workflow_copy_still_ignores_a_status_whose_run_disagrees(github):
+    github.verdict(C3, "success", 501, head_sha=C2)
+    assert review_scope.scope(REPO, 7, C3, BASE_SHA, "main", any_workflow_copy=True).mode == "full"
+
+
+def test_main_passes_any_workflow_copy(github, capsys):
+    github.verdict(C3, "success", 501)
+    github.answers[f"{BASE}/contents/{WORKFLOW}?ref={C3}"] = {"sha": BAD_BLOB}
+    argv = ["--repo", REPO, "--pr", "7", "--head", C3, "--base", BASE_SHA, "--base-ref", "main"]
+    review_scope.main([*argv, "--any-workflow-copy"])
+    assert capsys.readouterr().out.startswith("mode=skip\n")
+
+
 @pytest.mark.parametrize(
     "target_url",
     [None, "https://example.com/elsewhere", "https://github.com/other/repo/actions/runs/501"],

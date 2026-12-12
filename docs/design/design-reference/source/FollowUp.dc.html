@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edition day · follow up with people</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+textarea{font:inherit;box-sizing:border-box}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Next editions · 3 of 3 · edition day</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span>Dana Ortiz</span><span style="font-size: 12px; color: {{c.dim}}; font-weight: 400">Owner</span></span></span>
+  </header>
+
+  <main style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 56px) 48px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <ol aria-label="Edition day steps" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px">
+          <li style="padding: 6px 12px 0 0; border-top: 3px solid {{c.ink}}; font-size: 13px; font-weight: 700">✓ 1 · Front page</li>
+          <li style="padding: 6px 12px 0; border-top: 3px solid {{c.ink}}; border-left: 1px solid {{c.rule2}}; font-size: 13px; font-weight: 700"><a href="CheckIn.dc.html" style="color: {{c.ink}}">✓ 2 · Each sign to watch</a></li>
+          <li aria-current="step" style="padding: 6px 12px 0; border-top: 3px solid {{c.accent}}; border-left: 1px solid {{c.rule2}}; font-size: 13px; font-weight: 700; color: {{c.accent}}">3 · Follow up with people</li>
+        </ol>
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Edition day · the people behind the pieces</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.02em">They put it on the record. <span style="font-style: italic; font-weight: 400">It showed up.</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 19px; color: {{c.ink2}}; max-width: 52ch">Five people raised pieces that came true, at least partly. Pick how to follow up with each. Nothing is sent; copy each note.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; border-top: 3px solid {{c.ink}}">
+        <sc-for list="{{people}}" as="p" hint-placeholder-count="5">
+          <article style="{{p.cardStyle}}">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+              <span style="{{avatarLg}}">{{p.initials}}</span>
+              <span style="flex: 1 1 160px; display: flex; flex-direction: column; line-height: 1.25"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 20px">{{p.name}}</span><span style="font-size: 13px; color: {{c.dim}}">{{p.role}}</span></span>
+              <button type="button" onClick="{{p.select}}" aria-pressed="{{p.activeStr}}" style="{{p.selectStyle}}">{{p.selectLabel}}</button>
+            </div>
+            <sc-for list="{{p.said}}" as="q" hint-placeholder-count="1">
+              <div style="display: flex; flex-direction: column; gap: 6px; padding-left: 14px; border-left: 3px solid {{c.rule}}">
+                <span style="font-size: 12px; font-weight: 700; color: {{c.dim}}">{{q.how}} · {{q.item}}</span>
+                <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 18px">“{{q.quote}}”</span>
+                <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px"><span style="{{q.chipStyle}}">{{q.status}}</span><span style="color: {{c.ink2}}">{{q.sign}}</span></span>
+              </div>
+            </sc-for>
+            <div role="group" aria-label="{{p.actionsLabel}}" style="display: flex; gap: 6px; flex-wrap: wrap">
+              <sc-for list="{{p.actions}}" as="a" hint-placeholder-count="3">
+                <button type="button" aria-pressed="{{a.on}}" onClick="{{a.toggle}}" style="{{a.style}}">{{a.label}}</button>
+              </sc-for>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+
+      <section style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">Pieces that haven't shown up (yet)</h2>
+        <span style="font-size: 14px; color: {{c.ink2}}">Priya and Jo flagged metering trust. Credits are under 2% so far. The concern may have been wrong, or a fix may have worked. A short thanks still counts.</span>
+        <button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 14px">Thank them anyway</button>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 17px">Off the record, still gone.</span>
+        <span style="font-size: 14px; color: {{c.ink2}}">4 notes were written but never shared. Unshared notes are deleted after the sharing round. Only the count is kept. <a href="#" style="color: {{c.ink}}; font-weight: 700">Re-send the open question</a> to give them another way in.</span>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 28px" aria-label="Draft and team credit">
+      <section aria-labelledby="fu-draft" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+          <h2 id="fu-draft" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Note to {{activeFirst}}</h2>
+          <span style="font-size: 12px; color: {{c.dim}}">Draft · edit freely</span>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 4px">
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message draft</span>
+          <textarea rows="12" value="{{draft}}" onChange="{{onDraft}}" style="background: {{c.paper}}; border: 1px solid {{c.rule}}; color: {{c.ink}}; padding: 14px 16px; resize: vertical; font-family: 'Fraunces', serif; font-size: 16px; line-height: 1.55"></textarea>
+        </label>
+        <button type="button" onClick="{{markSent}}" style="min-height: 48px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700; font-size: 15px">{{sendLabel}}</button>
+        <span style="font-size: 12px; color: {{c.dim}}">Paste into email, chat or a DM. Copying marks {{activeFirst}} as followed up; the note itself isn't stored.</span>
+      </section>
+
+      <section aria-labelledby="fu-credit" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="fu-credit" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">Credit in your team update</h2>
+        <p style="margin: 0; padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-family: 'Fraunces', serif; font-size: 16px; line-height: 1.55">{{creditText}}</p>
+        <span style="font-size: 12px; color: {{c.dim}}">Only people marked “Credit in update” appear. Ask first if someone might prefer not to be named.</span>
+        <button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 14px">Copy for team update</button>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 44px; line-height: 1">{{sentCount}}</span><span style="color: {{c.ink2}}">of 5 followed up</span></div>
+        <span style="font-size: 13px; color: {{c.dim}}">This is the last edition for this decision.</span>
+        <a href="FollowUpDone.dc.html" style="min-height: 52px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Finish edition day <span aria-hidden="true">→</span></a>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  state = {
+    active: 'PR',
+    acts: {
+      PR: { thank: true, ask: true, credit: true },
+      MB: { thank: true, credit: true },
+      SL: { thank: true, ask: true },
+      AO: { thank: true, credit: true },
+      JT: { thank: true }
+    },
+    drafts: {},
+    sent: {}
+  };
+
+  people() {
+    return [
+      { id: 'PR', name: 'Priya Raman', first: 'Priya', role: 'Billing Eng', said: [
+        { how: 'On the record, pass 1', item: 'piece 2', quote: 'We launched before finance could forecast invoices; big accounts got bill shock.', sign: 'Top-20 first invoice above 120%', st: 'partly', outcome: '4 of our top 20 accounts got first invoices above 120%. The invoice preview your piece led to caught 3 of them before they went out.' }
+      ] },
+      { id: 'MB', name: 'Marcus Bell', first: 'Marcus', role: 'Finance · owns fix 2', said: [
+        { how: 'On the record, pass 1', item: 'piece 2', quote: 'We never modeled what our top 20 accounts would pay.', sign: 'Top-20 first invoice above 120%', st: 'partly', outcome: '4 of the top 20 came in above 120%.' },
+        { how: 'On the record, pass 2', item: 'piece 3', quote: 'Renewal pricing wasn’t decided until December, so sales improvised.', sign: 'Flat-plan quotes after Jan 15', st: 'yes', outcome: '2 flat-plan quotes went out Jan 18–20.' }
+      ] },
+      { id: 'SL', name: 'Sam Lee', first: 'Sam', role: 'Sales Ops · owns fix 3', said: [
+        { how: 'On the record, pass 1', item: 'piece 3', quote: 'Sales kept quoting the old flat plans; comp never changed.', sign: 'Flat-plan quotes after Jan 15', st: 'yes', outcome: '2 flat-plan quotes went out Jan 18–20.' }
+      ] },
+      { id: 'AO', name: 'Ade Okafor', first: 'Ade', role: 'Support Lead · outsider in the room', said: [
+        { how: 'Accepted a suggested edit', item: 'piece 1', quote: 'No metric that would pause the rollout; nobody could stop it.', sign: 'Date announced externally before the check', st: 'yes', outcome: 'Sales previewed the launch date to 3 accounts before the Dec 15 check.' }
+      ] },
+      { id: 'JT', name: 'Jo Tanaka', first: 'Jo', role: 'Product', said: [
+        { how: 'Accepted a suggested edit', item: 'piece 2', quote: 'No way to estimate a bill before checkout.', sign: 'Top-20 first invoice above 120%', st: 'partly', outcome: '4 of the top 20 came in above 120%.' }
+      ] }
+    ];
+  }
+
+  compose(p, a) {
+    const s = p.said[0];
+    const lines = ['Hi ' + p.first + ',', ''];
+    lines.push('In December’s pre-mortem you said: “' + s.quote + '”');
+    lines.push('');
+    lines.push((s.st === 'yes' ? 'It happened. ' : 'It partly happened. ') + s.outcome);
+    if (p.said.length > 1) lines.push('Your other piece showed up too: ' + p.said[1].outcome);
+    lines.push('');
+    if (a.thank) lines.push('Thank you for putting it on the record. It changed the plan, and it’s part of why we caught what we did.');
+    if (a.ask) lines.push('What would you do differently from here? I’d like your take before the next big decision.');
+    if (a.credit) lines.push('I’d like to credit you in the next team update, if that’s OK with you.');
+    lines.push('', 'Dana');
+    return lines.join('\n');
+  }
+
+  renderVals() {
+    const PAL = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = PAL[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const all = this.people();
+    const av = size => 'width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px';
+    const pill = 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; ';
+    const actDefs = [['thank', 'Thank them'], ['ask', 'Ask what they’d do now'], ['credit', 'Credit in update']];
+    const people = all.map(p => {
+      const a = s.acts[p.id] || {};
+      const active = s.active === p.id, sent = !!s.sent[p.id];
+      return {
+        initials: p.id, name: p.name, role: p.role,
+        activeStr: active ? 'true' : 'false',
+        select: () => this.setState({ active: p.id }),
+        selectLabel: sent ? '✓ Copied' : active ? 'Editing note' : 'Write note',
+        selectStyle: 'flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 700; ' + (active ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'background: transparent; color: ' + (sent ? c.dim : c.ink) + '; border: 1px solid ' + (sent ? c.rule : c.ink)),
+        actionsLabel: 'Follow-up actions for ' + p.name,
+        said: p.said.map(q => ({
+          how: q.how, item: q.item, quote: q.quote, sign: q.sign,
+          status: q.st === 'yes' ? 'Happened' : 'Partly',
+          chipStyle: pill + (q.st === 'yes' ? 'background: ' + c.accent + '; color: ' + c.onAccent : 'border: 1px solid ' + c.accent + '; color: ' + c.accent)
+        })),
+        actions: actDefs.map(([k, l]) => {
+          const on = !!a[k];
+          return {
+            label: (on ? '✓ ' : '') + l, on: on ? 'true' : 'false',
+            toggle: () => {
+              const na = Object.assign({}, a, { [k]: !on });
+              const drafts = Object.assign({}, s.drafts); delete drafts[p.id];
+              this.setState({ acts: Object.assign({}, s.acts, { [p.id]: na }), drafts, active: p.id });
+            },
+            style: 'min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; ' + (on ? 'background: ' + c.paper + '; color: ' + c.ink + '; border: 1px solid ' + c.ink + '; font-weight: 700' : 'background: transparent; color: ' + c.ink2 + '; border: 1px solid ' + c.rule)
+          };
+        }),
+        cardStyle: 'display: flex; flex-direction: column; gap: 12px; padding: 16px ' + (active ? '16px' : '0') + '; border-bottom: 1px solid ' + c.rule2 + '; ' + (active ? 'background: ' + c.paper + '; outline: 2px solid ' + c.ink + '; outline-offset: -2px' : '')
+      };
+    });
+
+    const cur = all.find(p => p.id === s.active);
+    const draft = s.drafts[cur.id] !== undefined ? s.drafts[cur.id] : this.compose(cur, s.acts[cur.id] || {});
+    const credited = all.filter(p => (s.acts[p.id] || {}).credit).map(p => p.first);
+    const nameList = credited.length <= 1 ? credited.join('') : credited.slice(0, -1).join(', ') + ' and ' + credited[credited.length - 1];
+    const creditText = credited.length
+      ? 'A thank-you from the pricing launch: in December’s pre-mortem, ' + nameList + ' raised pieces that showed up after launch, including bill shock for our biggest accounts and the date going out before our check. Because they said it early, we had an invoice preview and a check in place. Keep raising these.'
+      : 'Mark someone “Credit in update” to draft this.';
+    return {
+      c, people, draft,
+      avatar: av(32), avatarLg: av(40),
+      activeFirst: cur.first,
+      onDraft: e => this.setState({ drafts: Object.assign({}, s.drafts, { [cur.id]: e.target.value }) }),
+      markSent: () => this.setState({ sent: Object.assign({}, s.sent, { [cur.id]: true }) }),
+      sendLabel: s.sent[cur.id] ? '✓ Copied · copy again' : 'Copy note',
+      creditText,
+      sentCount: Object.keys(s.sent).filter(k => s.sent[k]).length
+    };
+  }
+}
+</script>
+</body>
+</html>

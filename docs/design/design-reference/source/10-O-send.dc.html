@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send follow-ups</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Next editions · Step 10 of 11</span></span>
+    <span style="display: flex; align-items: center; gap: 16px"><a href="OwnerDebrief.dc.html" style="color: {{c.ink}}">Your debrief</a><span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span>Dana Ortiz</span></span>
+  </header>
+
+  <nav aria-label="Your journey" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 980px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 10px; flex: 1 1 520px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Send follow-ups · CTA 5 · by Fri Dec 4</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.025em">Close the loop <span style="font-style: italic; font-weight: 400">while the room remembers.</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 48ch">Three messages to paste where your team talks. Nothing is sent from here.</p>
+      </div>
+      <span style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1; color: {{countColor}}">{{done}} of 3</span><span style="font-size: 13px; color: {{c.dim}}">copied</span></span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; border-top: 3px solid {{c.ink}}">
+      <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3">
+        <section style="display: flex; flex-wrap: wrap; gap: 24px; padding: 20px 0; border-bottom: 1px solid {{c.rule}}">
+          <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px; line-height: 1; color: {{c.accent}}">{{m.n}}</span>
+            <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px; line-height: 1.15">{{m.title}}</h2>
+            <span style="font-size: 13px; font-weight: 700; color: {{c.dim}}">{{m.to}}</span>
+            <span style="font-size: 14px; color: {{c.ink2}}">{{m.why}}</span>
+          </div>
+          <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+            <p style="margin: 0; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}; white-space: pre-line; font-family: 'Fraunces', serif; font-size: 17px; line-height: 1.5">{{m.text}}</p>
+            <button type="button" onClick="{{m.copy}}" style="{{m.btnStyle}}">{{m.btnLabel}}</button>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; border-top: 1px solid {{c.ink}}; padding-top: 16px">
+      <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 420px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Next editions</span>
+        <span style="display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px">
+          <span><b>Dec 17</b> <span style="color: {{c.ink2}}">follow-up edition</span></span>
+          <span><b>Jan 1</b> <span style="color: {{c.ink2}}">go/no-go</span></span>
+          <span><b>Apr 1</b> <span style="color: {{c.ink2}}">edition day</span></span>
+        </span>
+        <span style="font-size: 13px; color: {{c.dim}}">One calendar file with all three. Each links back here.</span>
+      </span>
+      <span style="display: flex; gap: 10px; flex-wrap: wrap">
+        <button type="button" onClick="{{ics}}" style="{{icsStyle}}">{{icsLabel}}</button>
+        <a href="11-O-checkin-14.dc.html" style="display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 26px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px">Done <span aria-hidden="true">→</span></a>
+      </span>
+    </section>
+    <span style="font-size: 13px; color: {{c.dim}}">Not sent by Dec 4? Your home shows a Note (K1). The thank-you names people only by role in the plan, never who added a +1.</span>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  state = { copied: {}, ics: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const defs = [
+      { id: 'thanks', n: '01', title: 'Thank the room', to: 'To: everyone who was there (6)', why: 'People tend to speak up next time when they see it mattered.',
+        text: 'Thank you for yesterday’s pre-mortem on usage-based pricing. You brought 14 pieces, and three of them changed the plan. I know some weren’t easy to say about my own plan. I’m glad you did.' },
+      { id: 'outcome', n: '02', title: 'Share what you decided', to: 'To: contributors, and anyone else who should know', why: 'Shows the pieces went somewhere. Same summary as the CSV, in plain words.',
+        text: 'Decision: we’re modifying the plan before Jan 15.\n1. Date held over pilot evidence → go/no-go check on Dec 15 (me)\n2. Customers hit with bill shock → projected first invoice 30 days out, first bill capped at 120% (Marcus)\n3. Sales and pricing out of sync → retire flat-plan quotes Jan 15, move comp to usage plans (Sam)\nWatching: metering accuracy; no way to roll prices back.' },
+      { id: 'owners', n: '03', title: 'Hand off the fixes', to: 'To: Marcus and Sam (fix owners)', why: 'Each owner gets their item and its signs to watch, so nothing waits on you.',
+        text: 'You own one of the fixes from the pre-mortem. Yours, and the signs to watch we agreed:\nMarcus: invoice preview + 120% cap. Watch for any top-20 first invoice above 120%, and billing tickets above 2× in launch week.\nSam: retire flat-plan quotes. Watch for any flat-plan quote after Jan 15.\nI’ll check in on Dec 17 to see where these are.' }
+    ];
+    const msgs = defs.map(d => {
+      const on = !!s.copied[d.id];
+      return {
+        n: d.n, title: d.title, to: d.to, why: d.why, text: d.text,
+        copy: () => this.setState({ copied: Object.assign({}, s.copied, { [d.id]: true }) }),
+        btnLabel: on ? '✓ Copied' : 'Copy message',
+        btnStyle: 'align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (on ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: none')
+      };
+    });
+    const done = defs.filter(d => s.copied[d.id]).length;
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 9;
+    const track = steps.map((label, i) => {
+      const dn = i < cur, now = i === cur;
+      return {
+        label, glyph: dn ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : dn ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : dn ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || dn ? c.ink : c.dim)
+      };
+    });
+    return {
+      c, track, msgs, done, countColor: done === 3 ? c.ink : c.dim,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      ics: () => this.setState({ ics: true }),
+      icsLabel: s.ics ? '✓ Downloaded' : 'Download .ics',
+      icsStyle: 'min-height: 52px; padding: 0 22px; border-radius: 999px; font-weight: 700; font-size: 14px; background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink
+    };
+  }
+}
+</script>
+</body>
+</html>

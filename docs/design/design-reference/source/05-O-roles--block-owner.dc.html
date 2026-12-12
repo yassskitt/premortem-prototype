@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Needed: owner as facilitator</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 720px; height: 680px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; padding: 28px 36px; display: flex; flex-direction: column; gap: 16px">
+  <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Step 5 · state · R1 + R2 Needed</span>
+
+  <span style="display: flex; flex-direction: column; gap: 4px">
+    <label for="rb-name" style="font-size: 14px; font-weight: 700">Facilitator name</label>
+    <input id="rb-name" type="text" value="Dana Ortiz" aria-invalid="true" aria-describedby="rb-msg" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.accent}}; color: {{c.ink}}; font: inherit; font-size: 18px">
+  </span>
+
+  <div id="rb-msg" style="display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+    <span style="display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; background: {{c.accent}}; color: {{c.onAccent}}">Needed</span>
+      <span style="flex: 1; font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px">You can't facilitate your own plan.</span>
+      <span style="font-size: 12px; color: {{c.dim}}">R1</span>
+    </span>
+    <span style="color: {{c.ink2}}">The facilitator decides who speaks and when to move on. If that's the owner, every pause reads as a signal.</span>
+    <span style="font-weight: 700">Who could do it?</span>
+    <span style="display: flex; flex-direction: column; font-size: 14px; color: {{c.ink2}}">
+      <span style="padding: 6px 0; border-top: 1px solid {{c.rule2}}">A peer from another team</span>
+      <span style="padding: 6px 0; border-top: 1px solid {{c.rule2}}">Someone in ops, product or a PMO, unaffected by the outcome</span>
+      <span style="padding: 6px 0; border-top: 1px solid {{c.rule2}}">An outside facilitator. They only need an account.</span>
+    </span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+    <span style="display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; background: {{c.accent}}; color: {{c.onAccent}}">Needed</span>
+      <span style="flex: 1; font-weight: 700">Other case: “Marcus Bell is a contributor”</span>
+      <span style="font-size: 12px; color: {{c.dim}}">R2</span>
+    </span>
+    <span style="font-size: 13px; color: {{c.ink2}}">Facilitators don't write, vote or rate, so Marcus would lose his voice.</span>
+    <span style="display: flex; gap: 8px; flex-wrap: wrap">
+      <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-weight: 700; font-size: 14px">Pick someone else</button>
+      <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}; font-size: 14px">Remove Marcus as a contributor</button>
+    </span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":720,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    return { c: P[this.props.theme === 'dark' ? 'dark' : 'light'] };
+  }
+}
+</script>
+</body>
+</html>

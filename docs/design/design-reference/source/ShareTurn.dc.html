@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared screen — on the record</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<a href="ShareAI.dc.html" aria-label="Advance shared screen to suggested edits" style="display: block; color: inherit; text-decoration: none; cursor: pointer">
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; padding: 36px 72px 32px; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 4px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 12px 0 10px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 44px; line-height: 1; letter-spacing: -0.02em">The Advance Edition</span>
+    <span style="display: flex; gap: 18px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}"><span>On the record</span><span>·</span><span>Pass 2 · turn 9</span></span>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: 470px minmax(0, 1fr); min-height: 0">
+    <div style="padding-right: 44px; display: flex; flex-direction: column; justify-content: center; gap: 22px">
+      <span style="font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Now on the record</span>
+      <div style="display: flex; align-items: center; gap: 22px">
+        <span style="width: 120px; height: 120px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 900; font-size: 44px; border: 3px solid {{c.accent}}; color: {{c.accent}}">MB</span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 64px; line-height: 0.95; letter-spacing: -0.02em">Marcus<br>Bell</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid {{c.rule}}; padding-top: 16px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Up next</span>
+        <div style="display: flex; align-items: baseline; gap: 12px; font-family: 'Fraunces', serif; font-size: 26px">
+          <span>Jo</span><span aria-hidden="true" style="color: {{c.dim}}">→</span><span>Ade</span><span aria-hidden="true" style="color: {{c.dim}}">→</span><span style="font-weight: 800">Dana</span><span style="font-family: 'Public Sans', sans-serif; font-size: 15px; color: {{c.dim}}">owner, always last</span>
+        </div>
+      </div>
+    </div>
+
+    <section aria-label="Pieces shared so far" style="padding-left: 44px; border-left: 1px solid {{c.ink}}; display: flex; flex-direction: column; gap: 0">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">The pieces so far · 8</span>
+        <span style="font-size: 15px; color: {{c.dim}}">+n = others had it too</span>
+      </div>
+      <sc-for list="{{pieces}}" as="p" hint-placeholder-count="6">
+        <div style="{{p.row}}">
+          <span style="flex: 1; font-family: 'Fraunces', serif; font-size: 21px; line-height: 1.3">{{p.text}} <span style="font-family: 'Public Sans', sans-serif; font-size: 15px; font-weight: 700; color: {{c.dim}}">{{p.who}}</span></span>
+          <span style="{{p.plusStyle}}">{{p.plus}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 14px; border-top: 1px solid {{c.ink}}; padding-top: 16px">
+    <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 22px; border: 1px solid {{c.accent}}; color: {{c.accent}}">No replies yet</span>
+    <span style="font-size: 20px; color: {{c.ink2}}">If something sparks a thought, add it to the bottom of your notes.</span>
+  </div>
+</div>
+</a>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const rows = [
+      ['Metering undercounted usage early; we issued credits and lost trust.', 'Priya', '+1', 'new'],
+      ['The self-serve upgrade page showed old prices for weeks.', 'Sam', '', ''],
+      ['We picked the launch date before the pilot finished.', 'Dana', '+2', ''],
+      ['Support had no billing macros or extra staffing for the ticket spike.', 'Ade', '', ''],
+      ['Two teams shipped two different definitions of “usage”.', 'Jo', '+1', ''],
+      ['We never modeled what our top 20 accounts would pay.', 'Marcus', '+1', 'old']
+    ];
+    const pieces = rows.map(([text, who, plus, kind]) => ({
+      text, who, plus,
+      plusStyle: plus ? 'flex: none; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 20px; color: ' + c.ink : 'display: none',
+      row: 'display: flex; gap: 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid ' + c.rule2 + (kind === 'new' ? '; background: ' + c.paper + '; padding-left: 14px; padding-right: 14px; border-top: 1px solid ' + c.ink : '') + (kind === 'old' ? '; opacity: 0.6' : '')
+    }));
+    return { c, pieces };
+  }
+}
+</script>
+</body>
+</html>

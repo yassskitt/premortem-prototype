@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The other ending — write what worked</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45; padding: 20px 22px 20px; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid {{c.ink}}; padding-bottom: 8px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 17px">The Advance Edition</span>
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px; color: {{c.accent}}">1:35</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Optional · if it had gone well · Priya</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 28px; line-height: 1.08; letter-spacing: -0.015em">It's April 1, 2027. It worked. Why?</h1>
+    <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{c.ink2}}">Name what we did that made it work.</span>
+  </div>
+
+  <ol style="list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+    <li style="display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid {{c.rule2}}"><span style="font-family: 'Fraunces', serif; font-weight: 800; color: {{c.accent}}">1</span><span style="font-family: 'Fraunces', serif; font-size: 17px">Every account saw a projected first invoice a month early, so nobody was surprised.</span></li>
+    <li style="display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid {{c.rule2}}"><span style="font-family: 'Fraunces', serif; font-weight: 800; color: {{c.accent}}">2</span><span style="font-family: 'Fraunces', serif; font-size: 17px">Credits followed one written policy, so support didn't have to improvise.</span></li>
+  </ol>
+
+  <span style="display: flex; flex-direction: column; gap: 8px">
+    <label for="ps-new" style="font-weight: 700; font-size: 14px">Another reason it worked</label>
+    <textarea id="ps-new" rows="2" placeholder="It worked because we…" style="padding: 10px 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-size: 18px; resize: none"></textarea>
+    <button type="button" style="min-height: 48px; border-radius: 999px; background: {{c.ink}}; border: none; color: {{c.bg}}; font-weight: 700">Add to my notes</button>
+  </span>
+
+  <div style="padding: 12px 14px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px">
+    <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px">Off the record until you share.</span>
+    <span style="font-size: 13px; color: {{c.ink2}}">Your failure reasons and the agreed fixes are saved and unchanged.</span>
+  </div>
+  <a href="PhoneClose.dc.html" style="align-self: center; flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px dashed {{c.dim}}; border-radius: 999px; color: {{c.dim}}; font-size: 11px; text-decoration: none">Prototype · close →</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    return { c: P[this.props.theme === 'dark' ? 'dark' : 'light'] };
+  }
+}
+</script>
+</body>
+</html>

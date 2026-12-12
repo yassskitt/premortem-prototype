@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your pre-mortem</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Home</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span>Dana Ortiz</span><span style="font-size: 12px; color: {{c.dim}}; font-weight: 400">Owner</span></span></span>
+  </header>
+
+  <div style="width: 100%; max-width: 1440px; margin: 0 auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start">
+
+    <nav aria-labelledby="hm-list" style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; padding: 32px 24px 32px clamp(16px, 4vw, 56px); display: flex; flex-direction: column; gap: 0">
+      <h2 id="hm-list" style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Your pre-mortems</h2>
+      <a href="03-O-home.dc.html" aria-current="page" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 0 10px 12px; border-left: 3px solid {{c.accent}}; border-bottom: 1px solid {{c.rule2}}; color: {{c.ink}}; text-decoration: none">
+        <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px; line-height: 1.25">Usage-based pricing launch</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Step 4 of 11 · The room</span>
+      </a>
+      <a href="02-O-decision.dc.html" style="margin-top: 14px; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 999px; border: 1px solid {{c.ink}}; color: {{c.ink}}; text-decoration: none; font-size: 14px; font-weight: 700">+ New pre-mortem</a>
+    </nav>
+
+    <main style="flex: 999 1 720px; min-width: 0; box-sizing: border-box; padding: 32px clamp(16px, 4vw, 56px) 56px 24px; display: flex; flex-direction: column; gap: 28px">
+
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">✓ Story ready · ✓ Pledge agreed</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 48px; line-height: 1; letter-spacing: -0.025em">Usage-based pricing launch</h1>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 19px; color: {{c.ink2}}">Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.</span>
+      </div>
+
+      <nav aria-label="Journey" style="overflow-x: auto">
+        <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 900px">
+          <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+            <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span></li>
+          </sc-for>
+        </ol>
+      </nav>
+
+      <section style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.rule}}; padding: 18px 0">
+        <span style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 360px">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Next · CTA 2 · The contributors</span>
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.1">Test the room</span>
+          <span style="color: {{c.ink2}}">4–6 people who know the plan, with at least one likely to disagree.</span>
+        </span>
+        <a href="04-O-crew.dc.html" style="min-height: 56px; min-width: 240px; box-sizing: border-box; padding: 0 24px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Test the room <span aria-hidden="true">→</span></a>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 0">
+        <section aria-labelledby="hm-time" style="padding-right: 32px; display: flex; flex-direction: column; gap: 12px">
+          <h2 id="hm-time" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Timeline</h2>
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+            <sc-for list="{{timeline}}" as="m" hint-placeholder-count="4">
+              <li style="display: flex; gap: 14px; align-items: stretch">
+                <span style="display: flex; flex-direction: column; align-items: center; width: 14px; flex: none">
+                  <span aria-hidden="true" style="{{m.dot}}"></span>
+                  <span aria-hidden="true" style="{{m.stem}}"></span>
+                </span>
+                <span style="display: flex; flex-direction: column; padding-bottom: 14px">
+                  <span style="font-size: 13px; font-weight: 700; color: {{m.color}}">{{m.date}}</span>
+                  <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px">{{m.label}}</span>
+                  <span style="font-size: 13px; color: {{c.dim}}">{{m.sub}}</span>
+                </span>
+              </li>
+            </sc-for>
+          </ol>
+        </section>
+
+        <section aria-labelledby="hm-ready" style="padding-left: 32px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 0">
+          <h2 id="hm-ready" style="margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Before we go to print · by step</h2>
+          <sc-for list="{{ready}}" as="r" hint-placeholder-count="6">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid {{c.rule2}}">
+              <span style="font-size: 12px; color: {{c.dim}}; width: 22px; font-variant-numeric: tabular-nums">{{r.n}}</span>
+              <span style="flex: 1; font-weight: 700">{{r.name}}</span>
+              <span style="font-size: 13px; color: {{c.dim}}">{{r.detail}}</span>
+              <span style="{{r.chip}}">{{r.state}}</span>
+            </div>
+          </sc-for>
+          <span style="font-size: 13px; color: {{c.dim}}; padding-top: 10px">Acknowledged holds: none.</span>
+        </section>
+      </div>
+
+      <section aria-labelledby="hm-story" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+          <h2 id="hm-story" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">The story</h2>
+          <a href="02-O-decision.dc.html" style="font-size: 14px; font-weight: 700; color: {{c.ink}}">Edit</a>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px 24px">
+          <span style="display: flex; flex-direction: column; grid-column: 1 / -1"><span style="font-size: 12px; color: {{c.dim}}">Success looks like</span><span>Usage-based pricing live for all new and renewing accounts, with churn and billing disputes at or below today's levels.</span></span>
+          <span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{c.dim}}">Commitment</span><span style="font-weight: 700">Jan 15, 2027</span></span>
+          <span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{c.dim}}">Edition date</span><span style="font-weight: 700">Apr 1, 2027</span></span>
+          <span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{c.dim}}">Status</span><span style="font-weight: 700">Approved</span></span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 3;
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur;
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim)
+      };
+    });
+    const tl = (date, label, sub, kind, last) => ({
+      date, label, sub, color: kind === 'now' ? c.accent : kind === 'edition' ? c.accent : c.dim,
+      dot: 'width: 13px; height: 13px; border-radius: 50%; flex: none; box-sizing: border-box; ' + (kind === 'now' ? 'background: ' + c.accent : kind === 'edition' ? 'border: 2px solid ' + c.accent : 'border: 2px solid ' + c.ink),
+      stem: last ? 'display: none' : 'flex: 1; width: 1px; background: ' + c.rule + '; min-height: 24px'
+    });
+    const timeline = [
+      tl('Oct 16, 2026', 'Today', '91 days to commitment', 'now'),
+      tl('By Jan 1, 2027', 'Press day', 'At least 14 days before you commit', 'next'),
+      tl('Jan 15, 2027', 'Commitment', 'When it becomes hard to undo', 'next'),
+      tl('Apr 1, 2027', 'Edition date', 'The date the story is printed for', 'edition', true)
+    ];
+    const pill = 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; white-space: nowrap; ';
+    const chip = st => pill + (st === '✓' ? 'color: ' + c.dim : st === 'Next' ? 'background: ' + c.ink + '; color: ' + c.bg : 'border: 1px solid ' + c.rule + '; color: ' + c.dim);
+    const ready = [
+      ['02', 'Decision', '9 of 9', '✓'],
+      ['03', 'Account + pledge', 'Agreed Oct 16', '✓'],
+      ['04', 'The room', 'Not started', 'Next'],
+      ['05', 'Roles', 'Not started', 'Later'],
+      ['06', 'Facilitator', 'Not invited', 'Later'],
+      ['07', 'Schedule', 'Not set', 'Later']
+    ].map(([n, name, detail, state]) => ({ n, name, detail, state, chip: chip(state) }));
+    return {
+      c, track, timeline, ready,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px'
+    };
+  }
+}
+</script>
+</body>
+</html>

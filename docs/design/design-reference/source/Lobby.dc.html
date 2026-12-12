@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Before we start · console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <span style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; font-weight: 400">
+      <span style="padding: 2px 12px; border-radius: 999px; border: 1px solid {{c.ink}}; font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <b style="color: {{c.ink}}">00:02:48</b> · 57 min left of 60</span>
+      <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">K</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span></span>
+    </span>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1040px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 12px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">02 · Before we start</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.02em">The room reads <span style="font-style: italic; font-weight: 400">the story.</span></h1>
+      </div>
+
+      <section aria-labelledby="l-crew" style="display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="l-crew" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Contributors · check-in</h2>
+          <span style="display: flex; gap: 16px; font-size: 14px; font-variant-numeric: tabular-nums">
+            <span><b>5</b><span style="color: {{c.dim}}">/6 here</span></span>
+            <span><b>4</b><span style="color: {{c.dim}}">/6 confidence sealed</span></span>
+          </span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); column-gap: 24px">
+          <sc-for list="{{crew}}" as="p" hint-placeholder-count="6">
+            <div style="{{p.cardStyle}}">
+              <div style="display: flex; align-items: center; gap: 12px">
+                <span style="{{p.avatarStyle}}">{{p.initials}}</span>
+                <span style="display: flex; flex-direction: column; line-height: 1.25; min-width: 0">
+                  <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px">{{p.name}}</span>
+                  <span style="font-size: 12px; color: {{c.dim}}">{{p.role}}</span>
+                </span>
+                <span style="margin-left: auto; font-family: 'Fraunces', serif; font-weight: 800; font-size: 16px; color: {{c.dim}}" aria-label="Turn order position">{{p.order}}</span>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+                <span style="{{p.presenceStyle}}">{{p.presence}}</span>
+                <span style="{{p.confStyle}}">{{p.conf}}</span>
+                <sc-if value="{{p.tag}}" hint-placeholder-val="{{ false }}">
+                  <span style="{{p.tagStyle}}">{{p.tag}}</span>
+                </sc-if>
+              </div>
+              <sc-if value="{{p.away}}" hint-placeholder-val="{{ false }}">
+                <button type="button" style="align-self: flex-start; min-height: 36px; padding: 0 14px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}; font-size: 13px">Resend join link</button>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+
+        <div role="status" style="display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-top: 14px; padding: 12px 14px; background: {{c.paper}}; border: 1px dashed {{c.accent}}">
+          <span style="width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 800; border: 1px dashed {{c.accent}}; color: {{c.accent}}">?</span>
+          <span style="flex: 1 1 260px"><b style="color: {{c.accent}}">Chris W.</b> joined with the code but isn't a listed contributor.</span>
+          <span style="display: flex; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 18px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700">Admit</button>
+            <button type="button" style="min-height: 40px; padding: 0 18px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}">Remove</button>
+          </span>
+        </div>
+      </section>
+
+      <section aria-labelledby="l-script" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 id="l-script" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Say</h2>
+          <span style="font-size: 12px; color: {{c.dim}}">Read aloud · stay neutral</span>
+        </div>
+        <p style="margin: 0; padding-left: 16px; border-left: 3px solid {{c.ink}}; font-family: 'Fraunces', serif; font-style: italic; font-size: 22px; line-height: 1.45; max-width: 60ch">“Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not Dana. The room only sees the total, at the end.”</p>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 24px" aria-label="Phase control">
+      <section aria-labelledby="l-phase" style="display: flex; flex-direction: column; gap: 14px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+          <h2 id="l-phase" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Before we start</h2>
+          <span style="font-size: 13px; color: {{c.dim}}">budget 3:00</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 10px">
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 80px; line-height: 0.9; font-variant-numeric: tabular-nums">2:12</span>
+          <span style="color: {{c.dim}}">elapsed</span>
+        </div>
+        <div aria-hidden="true" style="height: 3px; background: {{c.rule2}}"><div style="width: 73%; height: 100%; background: {{c.ink}}"></div></div>
+        <div role="group" aria-label="Timer controls" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <button type="button" style="min-height: 44px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}">← Back</button>
+          <button type="button" style="min-height: 44px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}">Pause</button>
+          <button type="button" style="min-height: 44px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}">+1 min</button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid {{c.rule2}}; padding-top: 12px">
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Confidence sealed</span><span style="font-variant-numeric: tabular-nums"><b>4</b>/6</span></div>
+          <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px">
+            <span style="height: 8px; background: {{c.ink}}"></span>
+            <span style="height: 8px; background: {{c.ink}}"></span>
+            <span style="height: 8px; background: {{c.ink}}"></span>
+            <span style="height: 8px; background: {{c.ink}}"></span>
+            <span style="height: 8px; background: transparent; border: 1px solid {{c.rule}}"></span>
+            <span style="height: 8px; background: transparent; border: 1px solid {{c.rule}}"></span>
+          </div>
+          <button type="button" style="align-self: flex-start; min-height: 36px; padding: 0 14px; border-radius: 999px; background: {{c.ink}}; border: none; color: {{c.bg}}; font-size: 13px; font-weight: 700">Nudge the 2 still reading</button>
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-size: 13px">
+          <span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span>
+          <span style="color: {{c.ink2}}">Moving on now marks Priya and Jo as missing the first confidence answer. They can still write, share and help choose the lead.</span>
+        </div>
+
+        <a href="Declare.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Show the headline <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section aria-labelledby="l-screen" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="l-screen" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">On the shared screen</h2>
+        <div aria-hidden="true" style="aspect-ratio: 16 / 9; background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 14px; box-sizing: border-box; display: flex; gap: 12px">
+          <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px">
+            <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Join</span>
+            <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 32px; letter-spacing: 0.04em; line-height: 1">4F2K</span>
+            <span style="font-size: 9px; color: {{c.dim}}">5/6 here</span>
+          </div>
+          <div style="flex: 1.3; border-left: 1px solid {{c.rule}}; padding-left: 12px; display: flex; flex-direction: column; justify-content: center; gap: 6px">
+            <span style="height: 5px; width: 40%; background: {{c.ink}}"></span>
+            <span style="height: 5px; width: 90%; background: {{c.rule2}}"></span>
+            <span style="height: 5px; width: 80%; background: {{c.rule2}}"></span>
+            <span style="height: 5px; width: 60%; background: {{c.rule2}}"></span>
+          </div>
+        </div>
+        <div role="radiogroup" aria-label="Shared screen view" style="display: flex; gap: 6px; flex-wrap: wrap">
+          <button type="button" role="radio" aria-checked="true" style="min-height: 40px; padding: 0 14px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: 1px solid {{c.ink}}; font-size: 13px; font-weight: 700">Join + story</button>
+          <button type="button" role="radio" aria-checked="false" style="min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: {{c.ink2}}; border: 1px solid {{c.rule}}; font-size: 13px">Story only</button>
+          <button type="button" role="radio" aria-checked="false" style="min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: {{c.ink2}}; border: 1px solid {{c.rule}}; font-size: 13px">Blank</button>
+        </div>
+      </section>
+
+      <section style="padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 17px">Values are sealed.</span>
+        <span style="font-size: 13px; color: {{c.ink2}}">You see who has rated, never what. The room sees only the total shift, at close.</span>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 10px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.ink}}; font-size: 12px; color: {{c.dim}}">
+    <span>Synced · 5 phones · 1 shared screen · 1 remote</span>
+    <span>Space pause · ⌘ Enter show the headline</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'Before we start', '3m'], ['03', 'The headline', '2m'], ['04', 'Off the record', '5m'],
+      ['05', 'On the record', '12–15m'], ['06', 'Putting it together', '8m'], ['07', 'Choosing the lead', '3m'],
+      ['08', 'The correction', '18m'], ['09', 'Success', 'off'], ['10', 'Corrected edition', '4m']
+    ];
+    const CUR = 1;
+    const track = phases.map((p, i) => {
+      const done = i < CUR, now = i === CUR, off = p[2] === 'off';
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : off ? '1px dashed ' + c.rule : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; line-height: 1.25; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim) + (off ? '; text-decoration: line-through' : '')
+      };
+    });
+    const chip = (kind) => 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; ' + (kind === 'solid' ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : kind === 'out' ? 'border: 1px solid ' + c.ink2 + '; color: ' + c.ink2 : kind === 'dim' ? 'border: 1px dashed ' + c.rule + '; color: ' + c.dim : 'border: 1px solid ' + c.rule + '; color: ' + c.ink2);
+    const rows = [
+      { name: 'Sam Lee', role: 'Sales Ops', initials: 'SL', order: 1, state: 'sealed' },
+      { name: 'Priya Raman', role: 'Billing Eng', initials: 'PR', order: 2, state: 'reading' },
+      { name: 'Marcus Bell', role: 'Finance', initials: 'MB', order: 3, state: 'sealed', tag: 'Skeptic' },
+      { name: 'Jo Tanaka', role: 'Product', initials: 'JT', order: 4, state: 'away' },
+      { name: 'Ade Okafor', role: 'Support Lead', initials: 'AO', order: 5, state: 'sealed', tag: 'Outsider' },
+      { name: 'Dana Ortiz', role: 'Head of Pricing · owner', initials: 'DO', order: 6, state: 'sealed', owner: true }
+    ];
+    const crew = rows.map(r => {
+      const away = r.state === 'away';
+      return Object.assign({}, r, {
+        tag: r.owner ? 'Goes last' : (r.tag || ''),
+        away,
+        tagStyle: r.owner ? chip('solid') : chip('rule'),
+        presence: away ? '○ Not joined' : '● Here',
+        presenceStyle: away ? chip('dim') : chip('out'),
+        conf: r.state === 'sealed' ? '✓ Confidence sealed' : r.state === 'reading' ? 'Reading the story…' : 'Waiting',
+        confStyle: r.state === 'sealed' ? chip('rule') : chip('dim'),
+        cardStyle: 'padding: 12px 0; border-bottom: 1px solid ' + c.rule2 + '; display: flex; flex-direction: column; gap: 10px; opacity: ' + (away ? '0.8' : '1'),
+        avatarStyle: 'width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 14px; ' + (r.owner ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'color: ' + (away ? c.dim : c.ink) + '; border: 1px ' + (away ? 'dashed ' + c.rule : 'solid ' + c.ink))
+      });
+    });
+    return {
+      c, track, crew,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px'
+    };
+  }
+}
+</script>
+</body>
+</html>

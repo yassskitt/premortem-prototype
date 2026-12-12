@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner — you go last</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.45; padding: 20px 22px 20px; display: flex; flex-direction: column; gap: 12px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid {{c.ink}}; padding-bottom: 8px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 17px">The Advance Edition</span>
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.accent}}">On the record · pass 2</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Owner · Dana</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.05">You go last.</h1>
+    <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{c.ink2}}">3 turns until yours.</span>
+  </div>
+
+  <ol aria-label="Turn order this pass" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}">
+    <sc-for list="{{order}}" as="o" hint-placeholder-count="6">
+      <li style="{{o.style}}"><span style="{{o.av}}">{{o.ini}}</span><span style="{{o.labelStyle}}">{{o.label}}</span></li>
+    </sc-for>
+  </ol>
+
+  <div style="padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 2px">
+    <span style="font-weight: 700">Hear it, don't answer it.</span>
+    <span style="font-size: 13px; color: {{c.ink2}}">Replies open after the round. Your pieces count the same.</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 0; flex: 1; min-height: 0; border-top: 3px solid {{c.ink}}; padding-top: 8px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}; padding-bottom: 4px">Your notes</span>
+    <div style="display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid {{c.rule2}}">
+      <span style="flex: 1; font-family: 'Fraunces', serif; font-size: 16px; color: {{c.dim}}; text-decoration: line-through; text-decoration-color: {{c.rule}}">We picked the launch date before the pilot finished.</span>
+      <span style="font-size: 11px; color: {{c.dim}}">shared · +2</span>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center; padding: 9px 10px; margin: 4px 0; background: {{c.paper}}; border: 2px solid {{c.ink}}">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Fraunces', serif; font-size: 16px">I kept the January date when the pilot data came back ambiguous.</span><span style="font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.accent}}">Up next</span></span>
+      <button type="button" aria-pressed="false" style="flex: none; min-width: 60px; min-height: 40px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 13px; font-weight: 700">Said</button>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid {{c.rule2}}">
+      <span style="flex: 1; font-family: 'Fraunces', serif; font-size: 16px">Exec review only saw the upside model.</span>
+      <button type="button" aria-pressed="false" style="flex: none; min-width: 60px; min-height: 40px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 13px; font-weight: 700">Said</button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+    <label for="po-note" style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.dim}}">Note to self · off the record</label>
+    <textarea id="po-note" rows="2" placeholder="Something to answer after the round…" style="padding: 6px 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-size: 15px; resize: none">Ask Sam which accounts got the old quote</textarea>
+  </div>
+  <a href="PhoneOwnerDecide.dc.html" style="align-self: center; flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px dashed {{c.dim}}; border-radius: 999px; color: {{c.dim}}; font-size: 11px; text-decoration: none">Prototype · owner at close →</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const order = [['SL', 'done'], ['PR', 'done'], ['MB', 'now'], ['JT', 'next'], ['AO', ''], ['DO', 'you']].map(([ini, st], i) => ({
+      ini, label: st || ' ',
+      style: 'display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 8px; ' + (st === 'done' ? 'opacity: 0.5' : ''),
+      av: 'width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 12px; box-sizing: border-box; ' + (st === 'now' ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent : st === 'you' ? 'border: 2px dashed ' + c.ink : 'border: 1px solid ' + c.ink),
+      labelStyle: 'font-size: 10px; font-weight: 700; color: ' + (st === 'now' ? c.accent : st === 'you' ? c.ink : c.dim)
+    }));
+    return { c, order };
+  }
+}
+</script>
+</body>
+</html>

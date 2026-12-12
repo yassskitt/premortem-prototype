@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared screen — choosing the lead</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<a href="ShareMitigate.dc.html" aria-label="Advance shared screen to the correction" style="display: block; color: inherit; text-decoration: none; cursor: pointer">
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; padding: 36px 72px 32px; display: flex; flex-direction: column; gap: 18px; overflow: hidden">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 4px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 12px 0 10px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 44px; line-height: 1; letter-spacing: -0.02em">The Advance Edition</span>
+    <span style="display: flex; gap: 18px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}"><span>Choosing the lead</span><span>·</span><span>18 votes · all 6 in</span></span>
+  </div>
+
+  <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 52px; line-height: 1; letter-spacing: -0.02em">Where the room thinks <span style="font-style: italic; font-weight: 400">the story leads.</span></h1>
+
+  <ol style="list-style: none; margin: 0; padding: 0; flex: 1; display: flex; flex-direction: column; border-top: 3px solid {{c.ink}}">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <li style="{{r.row}}">
+        <span style="{{r.numStyle}}">{{r.n}}</span>
+        <span style="{{r.nameStyle}}">{{r.name}}</span>
+        <span aria-hidden="true" style="flex: 1; height: 14px; background: {{c.rule2}}"><span style="{{r.bar}}"></span></span>
+        <span style="flex: none; width: 44px; text-align: right; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px">{{r.votes}}</span>
+      </li>
+    </sc-for>
+  </ol>
+
+  <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+    <span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 22px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Tie at 3rd</span>
+    <span style="font-size: 19px; color: {{c.ink2}}">Kitt will carry both forward or call a quick revote. The lead and two more get a correction; the next two go on the watch list.</span>
+  </div>
+</div>
+</a>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const data = [
+      ['1', 'Date held over pilot evidence', 6, 'lead'],
+      ['2', 'Customers hit with bill shock', 5, 'top'],
+      ['3', 'Sales and pricing out of sync', 3, 'tie'],
+      ['3', 'Metering we couldn’t trust', 3, 'tie'],
+      ['5', 'No way to roll prices back', 1, 'rest'],
+      ['6', 'Support not ready', 0, 'rest']
+    ];
+    const rows = data.map(([n, name, votes, kind]) => {
+      const strong = kind !== 'rest';
+      return {
+        n: kind === 'lead' ? 'Lead' : n, name, votes,
+        row: 'display: flex; align-items: center; gap: 20px; padding: ' + (strong ? '12px 0' : '8px 0') + '; border-bottom: 1px solid ' + c.rule2 + (kind === 'rest' ? '; opacity: 0.7' : ''),
+        numStyle: 'flex: none; width: 64px; font-family: \'Fraunces\', serif; font-weight: 800; font-size: ' + (kind === 'lead' ? '20px; color: ' + c.accent + '; text-transform: uppercase; letter-spacing: 0.06em' : '30px; color: ' + (strong ? c.ink : c.dim)),
+        nameStyle: 'flex: 0 0 480px; font-family: \'Fraunces\', serif; font-weight: ' + (strong ? '800' : '400') + '; font-size: ' + (kind === 'lead' ? '30px' : strong ? '26px' : '22px'),
+        bar: 'display: block; height: 100%; width: ' + Math.round(votes / 6 * 100) + '%; background: ' + (kind === 'lead' ? c.accent : kind === 'tie' ? c.ink2 : strong ? c.ink : c.dim)
+      };
+    });
+    return { c, rows };
+  }
+}
+</script>
+</body>
+</html>

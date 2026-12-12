@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-mortem — the correction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,select,textarea,input{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.45}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 14px clamp(16px, 4vw, 56px); border-bottom: 1px solid {{c.rule}}; font-size: 14px">
+    <span style="font-weight: 600">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <div style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap">
+      <span style="font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">● Live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <span style="color: {{c.ink}}; font-weight: 700">00:44:30</span> · 15 min left of 60</span>
+      <span style="display: flex; align-items: center; gap: 10px">
+        <span style="{{avatar}}">K</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span>
+      </span>
+    </div>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1100px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 11px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1400px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 680px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+
+      <div role="tablist" aria-label="Top three" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr))">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+          <button type="button" role="tab" aria-selected="{{t.selected}}" onClick="{{t.pick}}" style="{{t.style}}">
+            <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%">
+              <span style="{{t.rankStyle}}">{{t.rank}}</span>
+              <span style="{{t.statusStyle}}">{{t.status}}</span>
+            </span>
+            <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px; text-align: left; line-height: 1.2">{{t.name}}</span>
+          </button>
+        </sc-for>
+      </div>
+
+      <section role="tabpanel" aria-labelledby="m-title" style="display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">08 · The correction · {{cur.kicker}} · {{cur.votes}} votes</span>
+            <h2 id="m-title" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1.02; letter-spacing: -0.02em">{{cur.name}}</h2>
+            <span style="font-size: 13px; color: {{c.dim}}">{{cur.reasons}}</span>
+          </div>
+          <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: {{timerColor}}">{{cur.timer}}</span>
+        </div>
+
+        <div role="radiogroup" aria-label="Response" style="display: flex; gap: 8px">
+          <button type="button" role="radio" aria-checked="{{mitOn}}" onClick="{{setMit}}" style="{{mitStyle}}">Fix it</button>
+          <button type="button" role="radio" aria-checked="{{accOn}}" onClick="{{setAcc}}" style="{{accStyle}}">Accept the risk</button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="m-text" style="font-weight: 700">{{textLabel}}</label>
+          <textarea id="m-text" rows="3" value="{{cur.text}}" onChange="{{onText}}" placeholder="{{textPlaceholder}}" style="background: transparent; color: {{c.ink}}; border: none; border-bottom: 2px solid {{c.ink}}; padding: 8px 2px; resize: vertical; font-family: 'Fraunces', serif; font-size: 19px; line-height: 1.45"></textarea>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 24px; align-items: start">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="m-owner" style="font-weight: 700">Owner</label>
+            <select id="m-owner" value="{{cur.owner}}" onChange="{{onOwner}}" style="height: 48px; background: transparent; color: {{c.ink}}; border: none; border-bottom: 2px solid {{c.ink}}; padding: 0 2px; font-size: 17px; color-scheme: {{c.scheme}}">
+              <option value="">Choose a named owner…</option>
+              <option value="Dana Ortiz">Dana Ortiz</option>
+              <option value="Sam Lee">Sam Lee</option>
+              <option value="Priya Raman">Priya Raman</option>
+              <option value="Marcus Bell">Marcus Bell</option>
+              <option value="Jo Tanaka">Jo Tanaka</option>
+              <option value="Ade Okafor">Ade Okafor</option>
+            </select>
+            <span style="font-size: 12px; color: {{c.dim}}">One person, not a team.</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-weight: 700">Signs to watch</span>
+            <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+              <sc-for list="{{cur.warn}}" as="w" hint-placeholder-count="2">
+                <li style="display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid {{c.rule2}}">
+                  <span aria-hidden="true" style="color: {{c.accent}}">▲</span>
+                  <span style="flex: 1; font-size: 14px">{{w.text}}</span>
+                  <button type="button" onClick="{{w.remove}}" aria-label="{{w.removeLabel}}" style="width: 36px; height: 36px; background: transparent; border: none; color: {{c.dim}}; font-size: 16px">×</button>
+                </li>
+              </sc-for>
+            </ul>
+            <div style="display: flex; gap: 8px; align-items: flex-end">
+              <input type="text" aria-label="New sign to watch" value="{{draftWarn}}" onChange="{{onDraftWarn}}" placeholder="We'd know it's happening when…" style="flex: 1; min-width: 0; height: 40px; background: transparent; color: {{c.ink}}; border: none; border-bottom: 2px solid {{c.ink}}; padding: 0 2px; font-size: 14px">
+              <button type="button" onClick="{{addWarn}}" style="min-height: 40px; padding: 0 16px; border-radius: 999px; background: {{c.ink}}; border: none; color: {{c.bg}}; font-weight: 700; font-size: 13px">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid {{c.rule}}; padding-top: 14px; flex-wrap: wrap">
+          <button type="button" onClick="{{prev}}" disabled="{{isFirst}}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}">← Previous</button>
+          <button type="button" onClick="{{next}}" disabled="{{isLast}}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700">Next item →</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="m-watch" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 id="m-watch" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">Watch list · ranks 4–5</h2>
+          <span style="font-size: 13px; color: {{c.dim}}">Signs to watch only. No owner, no fix.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr))">
+          <div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 24px 0 0">
+            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px">4 · Metering we couldn't trust</span><span style="font-size: 12px; color: {{c.dim}}">3 votes</span></span>
+            <span style="display: flex; gap: 8px; align-items: center; font-size: 14px"><span aria-hidden="true" style="color: {{c.accent}}">▲</span>Credit requests above 2% of invoices in the first cycle</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 0 0 24px; border-left: 1px solid {{c.rule}}">
+            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px">5 · No way to roll prices back</span><span style="font-size: 12px; color: {{c.dim}}">1 vote</span></span>
+            <span style="display: flex; gap: 8px; align-items: center; font-size: 14px; color: {{c.dim}}"><span aria-hidden="true">○</span>Add a sign to watch…</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px" aria-label="Ready to print">
+      <section aria-labelledby="m-gate" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="m-gate" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Before we go to print</h2>
+        <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 52px; line-height: 1; color: {{gateColor}}">{{doneCount}}/3</span><span style="color: {{c.ink2}}">top items complete</span></div>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+          <sc-for list="{{gate}}" as="g" hint-placeholder-count="3">
+            <li style="display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}">
+              <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 16px">{{g.rank}} · {{g.name}}</span>
+              <span style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px">
+                <span style="{{g.c1Style}}">{{g.c1}}</span>
+                <span style="{{g.c2Style}}">{{g.c2}}</span>
+                <span style="{{g.c3Style}}">{{g.c3}}</span>
+              </span>
+            </li>
+          </sc-for>
+        </ul>
+        <span style="font-size: 13px; color: {{c.dim}}">The corrected edition prints only when each top item has a fix or an accepted risk, a named owner and a sign to watch.</span>
+      </section>
+
+      <section aria-labelledby="m-next" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="m-next" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Next · 10 Corrected edition</h2>
+        <span style="font-size: 13px; color: {{c.dim}}">Success mode is off for this session, so 09 is skipped.</span>
+        <sc-if value="{{blocked}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-size: 14px"><span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; background: {{c.accent}}; color: {{c.onAccent}}">Needed</span><span><b>Not ready to print.</b> {{blockText}}</span></div>
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Go to the corrected edition</button>
+        </sc-if>
+        <sc-if value="{{ready}}" hint-placeholder-val="{{ false }}">
+          <a href="Close.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Go to the corrected edition <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <a href="Success.dc.html" style="align-self: flex-start; font-size: 13px; color: {{c.dim}}; text-decoration: underline">Preview 09 success mode (off in this session) →</a>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 12px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.rule}}; font-size: 12px; color: {{c.dim}}">
+    <span>● Synced · shared screen follows the item you're on</span>
+    <span>[ / ] switch item · ⌘ Enter go to the corrected edition</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  state = {
+    active: 'C1',
+    draftWarn: '',
+    items: {
+      C2: { mode: 'mitigate', text: 'Add a go/no-go check on Dec 15 tied to pilot churn and invoice accuracy. The CFO and Dana decide together, and either can pause.', owner: 'Dana Ortiz', warn: ['Pilot churn above 3% by week 6', 'Launch date announced externally before the check'] },
+      C1: { mode: 'mitigate', text: 'Send every account a projected first invoice 30 days before launch, and cap the first bill at 120% of today’s price.', owner: 'Marcus Bell', warn: [] },
+      C3: { mode: 'mitigate', text: '', owner: '', warn: [] }
+    }
+  };
+
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA', scheme: 'light' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F', scheme: 'dark' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'The story', 'done'], ['03', 'Headline', 'done'], ['04', 'Off the record', 'done'],
+      ['05', 'On the record', 'done'], ['06', 'Putting it together', 'done'], ['07', 'The lead', 'done'],
+      ['08', 'The correction', '18m'], ['09', 'Success', 'off'], ['10', 'Corrected edition', '4m']
+    ];
+    const curIdx = 7;
+    const track = phases.map((p, i) => {
+      const done = i < curIdx, now = i === curIdx, off = p[0] === '09';
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : off ? '1px dashed ' + c.rule : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim) + (off ? '; text-decoration: line-through' : '')
+      };
+    });
+
+    const meta = [
+      { id: 'C2', rank: 1, votes: 6, name: 'Date held over pilot evidence', reasons: 'Dana ×2 · suggested edit via Ade · +4', timer: '5:40 · done' },
+      { id: 'C1', rank: 2, votes: 5, name: 'Customers hit with bill shock', reasons: 'Priya · Marcus · suggested edit via Jo · +5', timer: '6:10 / 6:00' },
+      { id: 'C3', rank: 3, votes: 3, name: 'Sales and pricing out of sync', reasons: 'Sam ×2 · Marcus · +2 · won revote 4–2', timer: '0:00 / 6:00' }
+    ];
+    const checks = it => ({
+      plan: (it.text || '').trim().length > 0,
+      owner: !!it.owner,
+      warn: it.warn.length > 0
+    });
+    const isDone = it => { const k = checks(it); return k.plan && k.owner && k.warn; };
+    const statusOf = it => {
+      const k = checks(it);
+      if (k.plan && k.owner && k.warn) return 'done';
+      if (k.plan || k.owner || k.warn) return 'partial';
+      return 'empty';
+    };
+
+    const tabs = meta.map((m, i) => {
+      const it = s.items[m.id], st = statusOf(it), sel = s.active === m.id;
+      return {
+        rank: String(m.rank), name: m.name,
+        selected: sel ? 'true' : 'false',
+        pick: () => this.setState({ active: m.id, draftWarn: '' }),
+        status: st === 'done' ? '✓ Complete' : st === 'partial' ? 'In progress' : 'Not started',
+        statusStyle: 'font-size: 12px; font-weight: 700; color: ' + (st === 'done' ? c.dim : st === 'partial' ? c.accent : c.dim),
+        rankStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 26px; line-height: 1; color: ' + (sel ? c.accent : c.ink),
+        style: 'min-height: 84px; padding: 10px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: ' + c.ink + '; background: ' + (sel ? c.paper : 'transparent') + '; border: none; border-top: ' + (sel ? '3px solid ' + c.accent : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : '')
+      };
+    });
+
+    const m = meta.find(x => x.id === s.active);
+    const it = s.items[s.active];
+    const upd = patch => this.setState({ items: Object.assign({}, s.items, { [s.active]: Object.assign({}, it, patch) }) });
+    const accept = it.mode === 'accept';
+    const segStyle = on => 'min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; ' + (on ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.rule);
+    const idx = meta.findIndex(x => x.id === s.active);
+
+    const gate = meta.map(x => {
+      const k = checks(s.items[x.id]), acc = s.items[x.id].mode === 'accept';
+      const cs = ok => 'font-weight: ' + (ok ? '400' : '700') + '; color: ' + (ok ? c.dim : c.accent);
+      return {
+        rank: x.rank, name: x.name,
+        c1: (k.plan ? '✓ ' : '○ ') + (acc ? 'Risk accepted' : 'Fix'), c1Style: cs(k.plan),
+        c2: (k.owner ? '✓ ' : '○ ') + 'Owner', c2Style: cs(k.owner),
+        c3: (k.warn ? '✓ ' : '○ ') + 'Sign to watch', c3Style: cs(k.warn)
+      };
+    });
+    const doneCount = meta.filter(x => isDone(s.items[x.id])).length;
+    const blocked = doneCount < 3;
+    const missing = meta.filter(x => !isDone(s.items[x.id])).map(x => x.rank).join(' and ');
+
+    return {
+      c, track, tabs, gate, doneCount,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      cur: {
+        kicker: m.rank === 1 ? 'The lead' : 'No. ' + m.rank, votes: m.votes, name: m.name, reasons: m.reasons, timer: m.timer,
+        text: it.text, owner: it.owner,
+        warn: it.warn.map((w, i) => ({ text: w, removeLabel: 'Remove sign to watch: ' + w, remove: () => upd({ warn: it.warn.filter((_, j) => j !== i) }) }))
+      },
+      timerColor: m.id === 'C1' ? c.accent : c.dim,
+      mitOn: accept ? 'false' : 'true', accOn: accept ? 'true' : 'false',
+      mitStyle: segStyle(!accept), accStyle: segStyle(accept),
+      setMit: () => upd({ mode: 'mitigate' }),
+      setAcc: () => upd({ mode: 'accept' }),
+      textLabel: accept ? 'Why we accept this risk' : 'What we’ll do differently',
+      textPlaceholder: accept ? 'e.g. Preventing it costs more than it would if it happened, because…' : 'A concrete change to the plan, not “communicate better”',
+      onText: e => upd({ text: e.target.value }),
+      onOwner: e => upd({ owner: e.target.value }),
+      draftWarn: s.draftWarn,
+      onDraftWarn: e => this.setState({ draftWarn: e.target.value }),
+      addWarn: () => { const t = (s.draftWarn || '').trim(); if (!t) return; this.setState({ draftWarn: '', items: Object.assign({}, s.items, { [s.active]: Object.assign({}, it, { warn: it.warn.concat([t]) }) }) }); },
+      isFirst: idx === 0, isLast: idx === meta.length - 1,
+      prev: () => idx > 0 && this.setState({ active: meta[idx - 1].id, draftWarn: '' }),
+      next: () => idx < meta.length - 1 && this.setState({ active: meta[idx + 1].id, draftWarn: '' }),
+      gateColor: blocked ? c.accent : c.ink,
+      blocked,
+      blockText: 'Still needed: ' + missing + '.',
+      ready: !blocked
+    };
+  }
+}
+</script>
+</body>
+</html>
