@@ -1,6 +1,6 @@
 # Spec: the correction, one item at a time, with "Accept the risk"
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** In 08 the console lists every top item with three text fields, and readiness shows only as a Live-checks line. The prototype works one item at a time: a "Fix it / Accept the risk" choice, owner and signs-to-watch fields with their helpers, "← Previous / Next item →", and a "Before we go to print" panel counting complete items. The shared screen adds a rail of the top items marked Done, Now or Next, and the phone lists them all instead of only the one being worked on. Accepting a risk is new: the item then needs a reason instead of a fix, and the printed edition says the risk was accepted.
 
