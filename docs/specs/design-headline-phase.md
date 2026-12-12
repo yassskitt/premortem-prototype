@@ -1,6 +1,6 @@
 # Spec: the headline phase, as designed
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** Phase 03 is where the facilitator reads the headline and the room learns what comes next. Today each surface shows little more than the headline: the console a two-line script, the shared screen the headline and one privacy sentence, the phone the headline and "Listen to the facilitator". The prototype gives each surface its full 03 screen: a teleprompter script with pauses, a cue and say/avoid columns, and a short sequence ending in "Go off the record" on the console; a now/then layout with the writing time on the shared screen; a standby card and guidance on what makes a useful piece on the phone. This pass builds those, from rows 41–55 of `docs/design/design-reference/gap-list.md` (line 47 is already done).
 
