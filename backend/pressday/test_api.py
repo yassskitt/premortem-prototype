@@ -700,6 +700,7 @@ def test_screen_shows_the_room_without_names(console, press_day, clock):
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
         "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
+        "writing_seconds": 300,
         "here": 2,
         "round": None,
         "board": None,
@@ -1189,6 +1190,24 @@ def test_console_and_phone_carry_when_the_prompt_appears(
     assert ana.get("/api/phone/").json()["prompt_at_seconds_left"] == prompt_at
 
 
+@pytest.mark.parametrize("phase", ["02", "03", "04", "printed"])
+@pytest.mark.parametrize("writing_seconds", [300, 90])
+def test_console_and_screen_carry_the_writing_time_and_the_phone_does_not(
+    console, press_day, ana, settings, phase, writing_seconds
+):
+    settings.WRITING_SECONDS = writing_seconds
+    if phase == "printed":
+        printed(press_day)
+    else:
+        advance_to(console, press_day, phase)
+    console_state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    screen_state = Client().get(f"/api{press_day['screen_url']}").json()
+    assert console_state["writing_seconds"] == writing_seconds
+    assert screen_state["writing_seconds"] == writing_seconds
+    if phase != "printed":
+        assert "writing_seconds" not in ana.get("/api/phone/").json()
+
+
 # Notes
 
 
@@ -1383,9 +1402,9 @@ STATE_FIELDS = {
         "screen_url", "public_url", "phases", "printed_at", "prompt_at_seconds_left",
         "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
         "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
-        "email",
+        "email", "writing_seconds",
     },
-    "screen": _ANY_STATE,
+    "screen": _ANY_STATE | {"writing_seconds"},
     "phone": _ANY_STATE | {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
         "notes", "shared", "already_said", "confidence_count", "in", "of",
