@@ -65,8 +65,7 @@
       "Bash(rm -rf *)",
       "Bash(gh pr merge *)",
       "Bash(gh issue delete *)",
-      "Bash(gh repo delete *)",
-      "Bash(gh api *)"
+      "Bash(gh repo delete *)"
     ]
   },
   "hooks": {
