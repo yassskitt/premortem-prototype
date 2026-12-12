@@ -1,6 +1,6 @@
 # Spec: live checks as a banner
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** The console lists every open live check at once in its sidebar, each as a short label, most with no way to act on it. The design puts them in a banner under the phase track instead, one at a time, most urgent first, each saying what to do and offering the action. This pass moves the checks into that banner and gives the owner-reply (L2), over-time (L3) and not-ready-to-print (L4) checks their wording and actions. The late-join check (L1) moves into the banner unchanged; its "Let in / Not now" actions come in `design-late-join-catch-up`. No rule changes: every action does something the console can already do.
 
