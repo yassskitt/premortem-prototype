@@ -12,5 +12,6 @@ export { PhaseTimer } from "./PhaseTimer";
 export { Piece } from "./Piece";
 export { Title } from "./Title";
 export { TurnCard } from "./TurnCard";
+export { type RailPerson, TurnRail } from "./TurnRail";
 export { VoteBars } from "./VoteBars";
 export { VoteStepper } from "./VoteStepper";

@@ -16,22 +16,22 @@ Issue: none · Depends on: none · Builder: agent · Status: built
 
 The number in brackets is the line in `gap-list.md`. Strings are word for word; N is a number from the round.
 
-- [ ] **Console [91]:** the turn order becomes a horizontal rail labelled "Turn order this pass": each person's monogram and name, with "done" for everyone earlier in this pass, "now" for the speaker (in the accent colour), "next" for the one right after, and "last" for the owner when none of those applies. With the round over, no one is marked now or next. Removed contributors are left out, as now.
-- [ ] **Console [93]:** before the speaker chooses, the speaker card shows a secondary "Pass" button, which calls the same action "Next speaker" calls today, and "Next speaker" (primary) is disabled. After the speaker has shared or passed, "Pass" is gone and "Next speaker" is enabled.
-- [ ] **Console [99]:** the record lists newest first under the kicker "On the record" with the legend "Newest first · “+n” = others had it too"; a piece that others also said shows "+n" (n = how many), with the existing list of their names and words under it.
-- [ ] **Console [100]:** in 05 only, the advance button reads "Put it together", under a kicker "Next · " + the next phase's code and name. Its enabling rule and hint ("The sharing round isn't over") are unchanged.
-- [ ] **TurnCard [101]:** shows the speaker's monogram in an outlined circle beside the name, on every surface that uses it, using the `radius-round` token.
-- [ ] **Shared screen [102]:** the TurnCard kicker reads "Now on the record". The console's and phones' kickers are set per surface below or kept.
-- [ ] **Shared screen [103]:** the vertical turn-order list is replaced by an "Up next" row: the names after the speaker in this pass, in order, with "owner, always last" after the owner's name. When the speaker is last in the pass, or the round is over, the row isn't shown.
-- [ ] **Shared screen [104]:** the pieces kicker reads "The pieces so far · N", N being the number of pieces.
-- [ ] **Shared screen [105]:** "Also said by N" becomes "+N", with the legend "+n = others had it too" beside the kicker. Pieces nobody else said show no mark.
-- [ ] **Shared screen [106, chip only]:** while the round is on, a status chip "No replies yet". Gone once everyone has passed.
-- [ ] **Phone, my turn [107, 108, 110, 111]:** the title is "Your turn." with the line "Share your most important piece that hasn't been said." under it; the notes are a radio group with legend "Your notes · pick one"; one primary "Share this one" shares the picked note; the secondary pass button reads "Pass this turn". One accent-filled button on the screen.
-- [ ] **Phone, waiting, not the owner [113, 115]:** "Now: name" and the plain list are replaced by a TurnCard: the speaker's monogram, kicker "On the record", "<name> is speaking", the existing "Listen. Replies open after the round." line, the piece once shared, and a count "N turns left" ("1 turn left"): turns still to go in this pass, the current one included, counted from the order.
-- [ ] **Phone, waiting [116]:** the already-said picker's kicker reads "Heard yours? Tap “Said”." and its button reads "Said" (accessible name unchanged: "Mark note N already said"). Picking which piece stays.
-- [ ] **Phone, the owner, not their turn [118, 119]:** "Now: name", the plain list and the "You go last" hint are replaced by the title "You go last.", the line "N turns until yours." ("1 turn until yours."), N being the places in the order from the speaker's, included, to the owner's, excluded, and the speaker's piece once shared, as now, and the rail as on the console, with the owner marked "you" instead of "last". The existing "Hear it, don't answer it." block stays. The count shows only while the round is on and the owner still has a note to share; otherwise only the title shows.
-- [ ] The phone's plain turn-order list is gone in every 05 state; the speaker after choosing ("You shared" / "You passed") and the round-over screen show no order.
-- [ ] Lines 91, 93, 99–105, 107, 108, 110, 111, 113, 115, 116, 118 and 119 are ticked `[x]` in `gap-list.md`. Lines 92, 106 and 121 stay open, each with a note of what's left.
+- [x] **Console [91]:** the turn order becomes a horizontal rail labelled "Turn order this pass": each person's monogram and name, with "done" for everyone earlier in this pass, "now" for the speaker (in the accent colour), "next" for the one right after, and "last" for the owner when none of those applies. With the round over, no one is marked now or next. Removed contributors are left out, as now.
+- [x] **Console [93]:** before the speaker chooses, the speaker card shows a secondary "Pass" button, which calls the same action "Next speaker" calls today, and "Next speaker" (primary) is disabled. After the speaker has shared or passed, "Pass" is gone and "Next speaker" is enabled.
+- [x] **Console [99]:** the record lists newest first under the kicker "On the record" with the legend "Newest first · “+n” = others had it too"; a piece that others also said shows "+n" (n = how many), with the existing list of their names and words under it.
+- [x] **Console [100]:** in 05 only, the advance button reads "Put it together", under a kicker "Next · " + the next phase's code and name. Its enabling rule and hint ("The sharing round isn't over") are unchanged.
+- [x] **TurnCard [101]:** shows the speaker's monogram in an outlined circle beside the name, on every surface that uses it, using the `radius-round` token.
+- [x] **Shared screen [102]:** the TurnCard kicker reads "Now on the record". The console's and phones' kickers are set per surface below or kept.
+- [x] **Shared screen [103]:** the vertical turn-order list is replaced by an "Up next" row: the names after the speaker in this pass, in order, with "owner, always last" after the owner's name. When the speaker is last in the pass, or the round is over, the row isn't shown.
+- [x] **Shared screen [104]:** the pieces kicker reads "The pieces so far · N", N being the number of pieces.
+- [x] **Shared screen [105]:** "Also said by N" becomes "+N", with the legend "+n = others had it too" beside the kicker. Pieces nobody else said show no mark.
+- [x] **Shared screen [106, chip only]:** while the round is on, a status chip "No replies yet". Gone once everyone has passed.
+- [x] **Phone, my turn [107, 108, 110, 111]:** the title is "Your turn." with the line "Share your most important piece that hasn't been said." under it; the notes are a radio group with legend "Your notes · pick one"; one primary "Share this one" shares the picked note; the secondary pass button reads "Pass this turn". One accent-filled button on the screen.
+- [x] **Phone, waiting, not the owner [113, 115]:** "Now: name" and the plain list are replaced by a TurnCard: the speaker's monogram, kicker "On the record", "<name> is speaking", the existing "Listen. Replies open after the round." line, the piece once shared, and a count "N turns left" ("1 turn left"): turns still to go in this pass, the current one included, counted from the order.
+- [x] **Phone, waiting [116]:** the already-said picker's kicker reads "Heard yours? Tap “Said”." and its button reads "Said" (accessible name unchanged: "Mark note N already said"). Picking which piece stays.
+- [x] **Phone, the owner, not their turn [118, 119]:** "Now: name", the plain list and the "You go last" hint are replaced by the title "You go last.", the line "N turns until yours." ("1 turn until yours."), N being the places in the order from the speaker's, included, to the owner's, excluded, and the speaker's piece once shared, as now, and the rail as on the console, with the owner marked "you" instead of "last". The existing "Hear it, don't answer it." block stays. The count shows only while the round is on and the owner still has a note to share; otherwise only the title shows.
+- [x] The phone's plain turn-order list is gone in every 05 state; the speaker after choosing ("You shared" / "You passed") and the round-over screen show no order.
+- [x] Lines 91, 93, 99–105, 107, 108, 110, 111, 113, 115, 116, 118 and 119 are ticked `[x]` in `gap-list.md`. Lines 92, 106 and 121 stay open, each with a note of what's left.
 
 ## Edge cases
 
@@ -59,4 +59,9 @@ The number in brackets is the line in `gap-list.md`. Strings are word for word; 
 
 ## Deviations
 
-- (none yet)
+- **The rail once the round is over:** the spec says no one is marked now or next then, but not who is done. With no speaker, "earlier in this pass" has no anchor, so everyone, the owner included, is marked "done": the whole pass has had its turn.
+- **Look-back at 05 has no gate of its own for Pass and Next speaker.** They sit in the speaker card, which shows only while there is a speaker, and 05 can't be left while the round runs (Advance and the over-time Move on both wait for it), so a look-back at 05 always shows the round over. A separate check would guard a state nothing can produce.
+- **The owner's phone once the round is over** shows the round-over screen ("Everyone has passed", no order), like every other phone, rather than "You go last.", following the edge case that the round over has no counts and no order.
+- **Shared screen layout:** "Up next" sits under the speaker card, and the pieces so far move into the side column where the turn order was.
+- **The console's legend** "Newest first · …" shows once there is a piece; with none, "Nothing shared yet." stands alone as before.
+- **The 360 px, both-themes walk through `make demo`** wasn't run here: this cloud session has no host to run the demo on. The rail wraps and truncates names in CSS; tests pin one accent-filled button on the speaker's phone and the console. The walk is left for the person.
