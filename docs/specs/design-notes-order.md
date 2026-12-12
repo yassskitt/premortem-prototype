@@ -1,6 +1,6 @@
 # Spec: my notes, most important first
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** In Off the record (04) the phone lists a contributor's notes in the order they were written, and nothing says that order matters. The prototype asks for one reason per note, most important first, and gives each note a move-up control, because note 1 is the one the contributor means to share first when the sharing round (05) comes. This pass takes the six phone rows of `docs/design/design-reference/gap-list.md` about that list: the subtitle, the hint, the list's name, the move-up control, and the add-note field's words. The order is the contributor's own: only their phone sees it, and it goes with the notes.
 
