@@ -99,6 +99,9 @@ export interface ConsoleContributor {
   /** How many they wrote in 04, counting those deleted unshared at the end of 05; null for
    * someone who joined after 04, and once printed. */
   notes_written: number | null;
+  /** In live 04, how many of their notes were written since the prompt appeared; null
+   * otherwise. */
+  notes_since_prompt: number | null;
   /** Whether they have sealed their first confidence answer: null for someone who joined after
    * 02, and once printed. Never the value. */
   confidence_sealed: boolean | null;
@@ -389,6 +392,8 @@ export interface Note {
   shared: boolean;
   /** The piece this note was marked as already saying, if any: on the record too. */
   already_said: number | null;
+  /** Written once the prompt about what we did had appeared. */
+  since_prompt: boolean;
 }
 
 export interface ConfidenceCount {
@@ -457,6 +462,10 @@ export interface ScreenState {
   phase_clock: PhaseClock | null;
   /** The configured writing time for 04, in whole seconds. */
   writing_seconds: number;
+  /** The seconds left in 04 when the prompt about what we did appears. */
+  prompt_at_seconds_left: number;
+  /** In live 04, the room's notes so far; null otherwise. Never whose. */
+  notes_so_far: number | null;
   here: number;
   round: Round<ScreenPiece> | null;
   board: Board<ScreenPiece> | null;

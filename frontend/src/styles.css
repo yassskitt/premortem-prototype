@@ -264,9 +264,56 @@ body {
   font: inherit;
 }
 
-.prompt {
-  margin: 0 0 var(--space-4);
-  font: 400 italic 20px/1.4 var(--font-display);
+/* 04's notes so far: name, a pip per note, the count; wrapping on a phone. */
+.rows li.note-count {
+  flex-wrap: wrap;
+}
+
+.pips {
+  display: flex;
+  flex: 1 1 120px;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.pip {
+  display: inline-block;
+  width: 18px;
+  height: 6px;
+}
+
+.pip-before {
+  background: var(--dim);
+}
+
+.pip-since {
+  background: var(--ink);
+}
+
+.pip-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+/* The shared screen's line under 04: the room's count, then the privacy line. */
+.screen-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.screen-foot p {
+  margin: 0;
+}
+
+.screen-foot-count {
+  font: 800 40px/1 var(--font-display);
 }
 
 /* The private confidence: the question, a big figure with its word, the slider and its ends. */

@@ -5,8 +5,8 @@ import type { ConsoleState } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, confidence_sealed: true };
-const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, confidence_sealed: null };
+const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: true };
+const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: null };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -624,33 +624,140 @@ test("the script's month is the edition date's, even on the 1st west of UTC", as
   expect(screen.getByText("Saturday, May 1, 2027")).toBeInTheDocument();
 });
 
-test("in 04 the console shows the time, notes per person and, at the server's threshold, the prompt cue", async () => {
+const WRITING: Partial<ConsoleState> = {
+  phase: phase("04"),
+  seconds_left: 151,
+  here: 2,
+  contributors: [
+    { ...ANA, notes: 3, notes_since_prompt: 0 },
+    { ...BEN, notes: 0, notes_since_prompt: 0 },
+  ],
+};
+
+function noteCounts(): string[] {
+  const list = screen.getByRole("list", { name: "Contributors · notes so far" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent ?? "");
+}
+
+function pips(name: string): string[] {
+  const row = within(screen.getByRole("list", { name: "Contributors · notes so far" }))
+    .getByText(name)
+    .closest("li")!;
+  return [...row.querySelectorAll(".pip")].map((pip) => pip.className.replace("pip ", ""));
+}
+
+test("in 04 before the prompt the console shows the time in two parts and each person's count", async () => {
+  consoleApi(WRITING);
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByLabelText("Time left")).toHaveTextContent("2:31");
+  expect(screen.getByText("left · 2:29 of 5:00")).toBeInTheDocument();
+  expect(screen.getByText("Open · 2:30")).toBeInTheDocument();
+  expect(screen.getByText("Prompt · 2:30")).toBeInTheDocument();
+  expect(screen.getByText("0:00")).toBeInTheDocument();
+  expect(screen.getByText("5:00")).toBeInTheDocument();
+  expect(screen.queryByText(/prompt sent/)).not.toBeInTheDocument();
+  expect(noteCounts()).toEqual(["Ana3", "Ben0"]);
+  expect(pips("Ana")).toEqual(["pip-before", "pip-before", "pip-before"]);
+  expect(pips("Ben")).toEqual([]);
+  expect(screen.getByText("Before the prompt")).toBeInTheDocument();
+  expect(screen.getByText("Since “what did we do”")).toBeInTheDocument();
+  expect(screen.getByText(COUNTS_ONLY)).toBeInTheDocument();
+  expect(screen.getByText(REPLIES_LOCKED)).toBeInTheDocument();
+  expect(screen.queryByText("Prompt live")).not.toBeInTheDocument();
+  expect(screen.queryByText("On phones now")).not.toBeInTheDocument();
+  expect(screen.queryByText(/since prompt/)).not.toBeInTheDocument();
+});
+
+test("from the prompt on the console says it is live, what the phones show and who wrote since", async () => {
   useFakePolling();
-  const { server } = consoleApi({
-    phase: phase("04"),
-    seconds_left: 31,
-    prompt_at_seconds_left: 30,
-    here: 2,
-    contributors: [
-      { ...ANA, notes: 3 },
-      { ...BEN, notes: 0 },
-    ],
-  });
+  const { server } = consoleApi(WRITING);
   render(<PressDayConsole id={7} />);
   await wait(0);
 
-  expect(screen.getByLabelText("Time left")).toHaveTextContent("0:31");
-  const counts = within(screen.getByRole("list", { name: "Notes written" })).getAllByRole("listitem");
-  expect(counts.map((li) => li.textContent)).toEqual(["Ana3", "Ben0"]);
-  expect(screen.getByText(COUNTS_ONLY)).toBeInTheDocument();
-  expect(screen.getByText(REPLIES_LOCKED)).toBeInTheDocument();
-  expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
-
-  server.state = { ...server.state, seconds_left: 30 };
+  server.state = {
+    ...server.state,
+    seconds_left: 150,
+    contributors: [
+      { ...ANA, notes: 3, notes_since_prompt: 1 },
+      { ...BEN, notes: 2, notes_since_prompt: 0 },
+    ],
+  };
   await wait(1000);
 
-  expect(screen.getByText("Read the prompt aloud")).toBeInTheDocument();
-  expect(screen.getByText("Now: what did we do, or not do, that let it fail?")).toBeInTheDocument();
+  expect(screen.getByText("Prompt live")).toHaveClass("ae-chip-role");
+  const box = screen.getByLabelText("On phones now");
+  expect(box).toHaveTextContent("On phones now“Name something we did, or didn't do, that caused this.”");
+  expect(within(box).getByText("we").tagName).toBe("EM");
+  expect(screen.getByText("2:30 prompt sent ✓")).toBeInTheDocument();
+  expect(noteCounts()).toEqual(["Ana3 · +1 since prompt", "Ben2 · none since prompt"]);
+  expect(pips("Ana")).toEqual(["pip-before", "pip-before", "pip-since"]);
+  expect(pips("Ben")).toEqual(["pip-before", "pip-before"]);
+  expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
+});
+
+test("the console's two parts of writing time are the server's", async () => {
+  consoleApi({ ...WRITING, writing_seconds: 90, prompt_at_seconds_left: 45, seconds_left: 45 });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByText("Open · 0:45")).toBeInTheDocument();
+  expect(screen.getByText("Prompt · 0:45")).toBeInTheDocument();
+  expect(screen.getByText("0:45 prompt sent ✓")).toBeInTheDocument();
+  expect(screen.getByText("left · 0:45 of 1:30")).toBeInTheDocument();
+  expect(screen.getByText("1:30")).toBeInTheDocument();
+});
+
+test("when writing time is over the prompt is no longer live but its box and counts stay", async () => {
+  consoleApi({ ...WRITING, seconds_left: 0, contributors: [{ ...ANA, notes: 2, notes_since_prompt: 2 }] });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByLabelText("On phones now")).toBeInTheDocument();
+  expect(screen.queryByText("Prompt live")).not.toBeInTheDocument();
+  expect(screen.getByText("left · 5:00 of 5:00")).toBeInTheDocument();
+  expect(noteCounts()).toEqual(["Ana2 · +2 since prompt"]);
+});
+
+test("in 04 the aside totals the room's notes, and from the prompt how many came since", async () => {
+  useFakePolling();
+  const { server } = consoleApi(WRITING);
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  const total = screen.getByRole("region", { name: "The room · total" });
+  expect(total).toHaveTextContent("The room · total3notes written");
+  expect(total).not.toHaveTextContent("since the prompt");
+
+  server.state = {
+    ...server.state,
+    seconds_left: 100,
+    contributors: [
+      { ...ANA, notes: 4, notes_since_prompt: 1 },
+      { ...BEN, notes: 2, notes_since_prompt: 2 },
+    ],
+  };
+  await wait(1000);
+  expect(total).toHaveTextContent("The room · total6notes written3 since the prompt");
+});
+
+test("with nobody in the room the console's totals read 0", async () => {
+  consoleApi({ ...WRITING, contributors: [], seconds_left: 10 });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByRole("region", { name: "The room · total" })).toHaveTextContent(
+    "The room · total0notes written0 since the prompt",
+  );
+});
+
+test("04's advance goes on the record and says the phones stop at the server's time", async () => {
+  consoleApi({ ...WRITING, writing_seconds: 240, seconds_left: 0, contributors: [{ ...ANA, owner: true }] });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByRole("button", { name: "Go on the record" })).toBeEnabled();
+  expect(
+    screen.getByText("Phones show “Writing time is over” at 4:00. You still start the round."),
+  ).toBeInTheDocument();
 });
 
 test("advance stays disabled in 04 until writing time is over", async () => {
@@ -659,13 +766,13 @@ test("advance stays disabled in 04 until writing time is over", async () => {
   render(<PressDayConsole id={7} />);
   await wait(0);
 
-  expect(screen.getByRole("button", { name: "Advance to 05 On the record" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Go on the record" })).toBeDisabled();
   expect(screen.getByText("Writing time isn't over")).toBeInTheDocument();
 
   server.state = { ...server.state, seconds_left: 0 };
   await wait(1000);
 
-  expect(screen.getByRole("button", { name: "Advance to 05 On the record" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Go on the record" })).toBeEnabled();
   expect(screen.queryByText("Writing time isn't over")).not.toBeInTheDocument();
 });
 
@@ -679,8 +786,8 @@ function inEight(): Partial<ConsoleState> {
     confidence_sealed: 1,
     confidence_expected: 1,
     contributors: [
-      { ...ANA, owner: true, notes: 0, notes_written: 2 },
-      { ...BEN, notes: 0, notes_written: null },
+      { ...ANA, owner: true, notes: 0, notes_written: 2, notes_since_prompt: null },
+      { ...BEN, notes: 0, notes_written: null, notes_since_prompt: null },
     ],
     round: {
       order: [{ id: 1, name: "Ana", owner: true }],
@@ -808,7 +915,9 @@ test("looking back shows each finished phase read-only, with no Advance", async 
   // In 04, no timer or prompt; in 06b, the answer as well as the question.
   lookBack("04 Off the record");
   expect(screen.queryByLabelText("Time left")).not.toBeInTheDocument();
-  expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
+  expect(screen.queryByText("On phones now")).not.toBeInTheDocument();
+  expect(screen.queryByText("Contributors · notes so far")).not.toBeInTheDocument();
+  expect(document.querySelector(".pip")).toBeNull();
   // The rules that applied then still show.
   expect(screen.getByText(COUNTS_ONLY)).toBeInTheDocument();
   expect(screen.getByText(REPLIES_LOCKED)).toBeInTheDocument();
@@ -995,7 +1104,7 @@ test("advancing out of the clock's phase takes the time off the tab", async () =
   await wait(0);
   expect(document.title).toBe("Time's up · Console · Off the record · Launch in April");
 
-  fireEvent.click(screen.getByRole("button", { name: "Advance to 05 On the record" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go on the record" }));
   await wait(0);
 
   expect(document.title).toBe("Console · On the record · Launch in April");
@@ -1056,7 +1165,7 @@ test("the tab keeps its own title until the press day loads, and gets it back on
 
 /** A press day printed at the end of the demo: Ben removed, Dee joined late, 05 ran over. */
 function printedState(): Partial<ConsoleState> {
-  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null, confidence_sealed: null };
+  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null, notes_since_prompt: null, confidence_sealed: null };
   return {
     phase: phase("10"),
     printed_at: "2027-04-01T12:00:00+00:00",

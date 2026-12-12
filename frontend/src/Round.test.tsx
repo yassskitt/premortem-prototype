@@ -92,8 +92,8 @@ function phoneOf(
 }
 
 const ANAS_NOTES = [
-  { id: 10, text: "No budget", shared: false, already_said: null },
-  { id: 11, text: "Nobody tested", shared: false, already_said: null },
+  { id: 10, text: "No budget", shared: false, already_said: null, since_prompt: false },
+  { id: 11, text: "Nobody tested", shared: false, already_said: null, since_prompt: false },
 ];
 
 function buttonNames(): string[] {
@@ -107,7 +107,7 @@ beforeEach(() => visit("/join/"));
 test("the speaker's phone asks for one note, picked from a radio group, with one accent action", async () => {
   useFakePolling();
   const notes = [
-    { id: 21, text: "We hired late", shared: false, already_said: null },
+    { id: 21, text: "We hired late", shared: false, already_said: null, since_prompt: false },
   ];
   const calls = phoneApi(phoneOf(2, { notes }), {
     "POST /api/phone/turn/": () =>
@@ -145,8 +145,8 @@ test("the speaker's phone asks for one note, picked from a radio group, with one
 test("a new turn for the same speaker starts with no note picked", async () => {
   useFakePolling();
   const notes = [
-    { id: 21, text: "We hired late", shared: false, already_said: null },
-    { id: 22, text: "Nobody owned it", shared: false, already_said: null },
+    { id: 21, text: "We hired late", shared: false, already_said: null, since_prompt: false },
+    { id: 22, text: "Nobody owned it", shared: false, already_said: null, since_prompt: false },
   ];
   let state = phoneOf(3, { notes, round: round([], { speaker: { id: 3, name: "Cy" } }) });
   stubApi({
@@ -171,8 +171,8 @@ test("the turn picker numbers notes in the order their author put them in 04", a
   useFakePolling();
   // Written second, moved up to first in 04: the server sends the list in that order.
   const notes = [
-    { id: 22, text: "Nobody owned it", shared: false, already_said: null },
-    { id: 21, text: "We hired late", shared: false, already_said: null },
+    { id: 22, text: "Nobody owned it", shared: false, already_said: null, since_prompt: false },
+    { id: 21, text: "We hired late", shared: false, already_said: null, since_prompt: false },
   ];
   const calls = phoneApi(phoneOf(2, { notes }), {
     "POST /api/phone/turn/": () =>
@@ -193,7 +193,7 @@ test("the turn picker numbers notes in the order their author put them in 04", a
 test("the speaker can pass instead", async () => {
   useFakePolling();
   const notes = [
-    { id: 21, text: "We hired late", shared: false, already_said: null },
+    { id: 21, text: "We hired late", shared: false, already_said: null, since_prompt: false },
   ];
   const calls = phoneApi(phoneOf(2, { notes }), {
     "POST /api/phone/turn/": () =>
@@ -220,7 +220,7 @@ test("a phone waiting its turn has no share controls, and only already said and 
   useFakePolling();
   const notes = [
     ...ANAS_NOTES,
-    { id: 12, text: "Late hires", shared: false, already_said: 20 },
+    { id: 12, text: "Late hires", shared: false, already_said: 20, since_prompt: false },
   ];
   phoneApi(
     phoneOf(1, { notes, round: round([B1], { chosen: true, piece: 20 }) }),
@@ -432,6 +432,8 @@ function screenOf(changes: Partial<Round<ScreenPiece>> = {}): ScreenState {
     seconds_left: null,
     phase_clock: null,
     writing_seconds: 300,
+    prompt_at_seconds_left: 150,
+    notes_so_far: null,
     here: 3,
     round: round(pieces, { chosen: true, piece: 20, ...changes }),
     board: null,
@@ -497,7 +499,7 @@ const PERSON = {
   late_acknowledged: false,
   locked: false,
   notes: 0,
-  notes_written: 0,
+  notes_written: 0, notes_since_prompt: null,
   confidence_sealed: true,
 };
 
@@ -770,7 +772,7 @@ test("until an owner is marked the console shows a Needed and can't leave 04", a
   ).toBeInTheDocument();
   expect(
     await shown(() =>
-      screen.getByRole("button", { name: "Advance to 05 On the record" }),
+      screen.getByRole("button", { name: "Go on the record" }),
     ),
   ).toBeDisabled();
 
@@ -785,7 +787,7 @@ test("until an owner is marked the console shows a Needed and can't leave 04", a
   );
   expect(
     await shown(() =>
-      screen.getByRole("button", { name: "Advance to 05 On the record" }),
+      screen.getByRole("button", { name: "Go on the record" }),
     ),
   ).toBeEnabled();
   expect(screen.queryByText("Needed")).not.toBeInTheDocument();
@@ -894,7 +896,7 @@ test("while someone else speaks, a contributor's phone says to listen, and the o
 
 test("the speaker's phone and every phone once the round is over say nothing about replies", async () => {
   useFakePolling();
-  phoneApi(phoneOf(2, { notes: [{ id: 30, text: "We hired late", shared: false, already_said: null }] }));
+  phoneApi(phoneOf(2, { notes: [{ id: 30, text: "We hired late", shared: false, already_said: null, since_prompt: false }] }));
   const { unmount } = render(<Phone />);
   await wait(0);
 

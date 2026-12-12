@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 
 import type { JoinedPhoneState, PastEdition, PhoneState } from "./api";
+import { OFF_THE_RECORD } from "./headline";
 import { Phone } from "./Phone";
 import { phase, stubApi, useFakePolling, visit, wait } from "./testApi";
 
@@ -575,8 +576,8 @@ const WRITING: JoinedPhoneState = {
   phase: phase("04"),
   seconds_left: 300,
   notes: [
-    { id: 1, text: "No budget", shared: false, already_said: null },
-    { id: 2, text: "We hired late", shared: false, already_said: null },
+    { id: 1, text: "No budget", shared: false, already_said: null, since_prompt: false },
+    { id: 2, text: "We hired late", shared: false, already_said: null, since_prompt: false },
   ],
 };
 
@@ -589,7 +590,7 @@ function writingApi(state: JoinedPhoneState = WRITING) {
     "GET /api/phone/": () => Response.json(server.state),
     "POST /api/phone/notes/": (body) => {
       if (server.closed) return refused();
-      const note = { id: 99, text: (body as { text: string }).text, shared: false, already_said: null };
+      const note = { id: 99, text: (body as { text: string }).text, shared: false, already_said: null, since_prompt: false };
       server.state = { ...server.state, notes: [...server.state.notes, note] };
       return Response.json(server.state, { status: 201 });
     },
@@ -713,20 +714,89 @@ test("every note but the first moves up one place", async () => {
 
 const STILL_OFF = "Still off the record. Only you can see these.";
 
-test("the prompt about what we did appears once the time left reaches the server's threshold", async () => {
+test("the prompt about what we did heads the phone once the time left reaches the server's threshold", async () => {
   useFakePolling();
   const { server } = writingApi({ ...WRITING, seconds_left: 31, prompt_at_seconds_left: 30 });
   render(<Phone />);
   await wait(0);
-  expect(screen.queryByText("Now: what did we do, or not do, that let it fail?")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(OFF_THE_RECORD);
+  expect(screen.queryByText("New prompt")).not.toBeInTheDocument();
   expect(screen.queryByText(STILL_OFF)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Another reason · 2 so far")).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "My notes, most important first" })).toBeInTheDocument();
 
   server.state = { ...server.state, seconds_left: 30 };
   await wait(1000);
 
-  expect(screen.getByText("Now: what did we do, or not do, that let it fail?")).toBeInTheDocument();
+  const title = screen.getByRole("heading", { level: 1 });
+  expect(title).toHaveTextContent("Name something we did, or didn't do, that caused this.");
+  expect(within(title).getByText("we").tagName).toBe("EM");
+  expect(screen.queryByText(OFF_THE_RECORD)).not.toBeInTheDocument();
+  expect(screen.getByText("New prompt").parentElement).toHaveTextContent("New prompt0:30");
+  expect(screen.getByLabelText("What did we do, or not do?")).toBeEnabled();
   expect(screen.getByText(STILL_OFF)).toBeInTheDocument();
+  expect(screen.getByText(/Unshared notes are deleted/)).toBeInTheDocument();
   expect(screen.getByLabelText("Time left")).toHaveTextContent("0:30");
+});
+
+test.each([
+  [120, "2 minutes"],
+  [60, "1 minute"],
+  [150, "2:30"],
+])("a prompt of %i seconds is said to last %s", async (promptAt, length) => {
+  writingApi({ ...WRITING, seconds_left: promptAt, prompt_at_seconds_left: promptAt });
+  render(<Phone />);
+
+  const row = (await screen.findByText("New prompt")).parentElement!;
+  expect(row).toHaveTextContent(`New prompt${length}`);
+});
+
+const PROMPTED: JoinedPhoneState = {
+  ...WRITING,
+  seconds_left: 100,
+  notes: [
+    { id: 1, text: "No budget", shared: false, already_said: null, since_prompt: false },
+    { id: 2, text: "We hid the pilot", shared: false, already_said: null, since_prompt: true },
+    { id: 3, text: "We hired late", shared: false, already_said: null, since_prompt: false },
+  ],
+};
+
+function group(name: string): string[] {
+  return within(screen.getByRole("region", { name }))
+    .getAllByRole("listitem")
+    .map((li) => li.querySelector("span")?.textContent ?? "");
+}
+
+test("from the prompt on the phone groups its notes, each keeping its number", async () => {
+  writingApi(PROMPTED);
+  render(<Phone />);
+
+  await screen.findByRole("region", { name: "Since the prompt" });
+  expect(group("Since the prompt")).toEqual(["2. We hid the pilot"]);
+  expect(group("Earlier")).toEqual(["1. No budget", "3. We hired late"]);
+  const regions = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+  expect(regions.indexOf("Since the prompt")).toBeLessThan(regions.indexOf("Earlier"));
+  expect(screen.getByRole("button", { name: "Move note 2 up" })).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "My notes, most important first" })).not.toBeInTheDocument();
+});
+
+test("a group with no notes isn't shown", async () => {
+  writingApi({ ...PROMPTED, notes: PROMPTED.notes.filter((n) => !n.since_prompt) });
+  render(<Phone />);
+
+  await screen.findByRole("region", { name: "Earlier" });
+  expect(screen.queryByRole("region", { name: "Since the prompt" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Since the prompt")).not.toBeInTheDocument();
+});
+
+test("once time is up the phone keeps its groups and goes back to the instruction", async () => {
+  writingApi({ ...PROMPTED, seconds_left: 0 });
+  render(<Phone />);
+
+  expect(await screen.findByRole("region", { name: "Since the prompt" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(OFF_THE_RECORD);
+  expect(screen.queryByText("New prompt")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("What did we do, or not do?")).toBeDisabled();
 });
 
 test("at 0 the phone stops adding and editing and says writing time is over", async () => {
@@ -742,7 +812,7 @@ test("at 0 the phone stops adding and editing and says writing time is over", as
 
   expect(screen.getByRole("status")).toHaveTextContent("Writing time is over");
   expect(screen.getByRole("button", { name: "Add to my notes" })).toBeDisabled();
-  expect(screen.getByLabelText("Another reason · 2 so far")).toBeDisabled();
+  expect(screen.getByLabelText("What did we do, or not do?")).toBeDisabled();
   expect(screen.queryByRole("button", { name: /^Move note/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Edit note 1" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Delete note 1" })).not.toBeInTheDocument();
