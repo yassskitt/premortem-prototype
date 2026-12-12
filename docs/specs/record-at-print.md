@@ -1,6 +1,6 @@
 # Spec: keep the record, delete the session at print (step 3 of 4)
 
-Issue: none · Depends on: live-session-tables · Builder: agent · Status: queued
+Issue: none · Depends on: live-session-tables · Builder: agent · Status: built
 
 **Summary.** When the corrected edition prints, everything people typed or chose is deleted: notes, questions, the board, ballots and private answers. The press day keeps:
 - the edition: the owner's call, the top items with their fixes and owners, and the room totals;
