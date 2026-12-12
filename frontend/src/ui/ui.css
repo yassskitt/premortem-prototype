@@ -373,6 +373,12 @@
   color: var(--accent);
 }
 
+.ae-offrecord-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* PhaseStrip */
 .ae-phases {
   display: flex;

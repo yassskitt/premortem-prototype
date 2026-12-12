@@ -223,6 +223,22 @@ interface SharingProps {
   readOnly?: boolean;
 }
 
+export const VALUES_SEALED = "Values are sealed.";
+export const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
+export const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
+export const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
+export const NO_REPLIES = "No replies or rebuttals until the round ends, including from the owner.";
+
+/** Under the notes counts in 04: what the facilitator can't see, and what comes after. */
+function WritingRules() {
+  return (
+    <>
+      <p className="hint">{COUNTS_ONLY}</p>
+      <p className="hint">{REPLIES_LOCKED}</p>
+    </>
+  );
+}
+
 function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingProps) {
   const piece = round.pieces.find((p) => p.id === round.piece);
   return (
@@ -256,6 +272,7 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
       )}
       <Kicker tone="dim">On the record</Kicker>
       {round.pieces.length === 0 ? <p className="hint">Nothing shared yet.</p> : <Pieces pieces={round.pieces} />}
+      <p className="hint">{NO_REPLIES}</p>
     </>
   );
 }
@@ -384,6 +401,8 @@ export function PressDayConsole({ id }: { id: number }) {
               <p className="join-code">{state.join_code}</p>
               <p className="label">{state.decision_name}</p>
               <p className="story">{state.story}</p>
+              <p className="label">{VALUES_SEALED}</p>
+              <p className="hint">{WHO_NOT_WHAT}</p>
             </>
           )}
           {phaseShown.code === "03" && (
@@ -403,6 +422,7 @@ export function PressDayConsole({ id }: { id: number }) {
                   </li>
                 ))}
               </ul>
+              <WritingRules />
             </>
           )}
           {!lookingBack && writing && (
@@ -425,6 +445,7 @@ export function PressDayConsole({ id }: { id: number }) {
                   </li>
                 ))}
               </ul>
+              <WritingRules />
             </>
           )}
           {round && (

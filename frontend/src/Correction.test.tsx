@@ -55,6 +55,7 @@ function sent(calls: { url: string; method: string; body: unknown }[], url: stri
   return calls.filter((c) => c.url === url && c.method !== "GET").map((c) => c.body);
 }
 
+const ONE_OWNER = "One person, not a team.";
 const field = (label: string) => screen.getByLabelText(label);
 const type = (label: string, text: string) => fireEvent.change(field(label), { target: { value: text } });
 
@@ -70,6 +71,7 @@ test("a correction field saves 300 ms after typing stops, one field at a time", 
   render(<PressDayConsole id={7} />);
 
   await shown(() => field("Fix for We hired late"));
+  expect(screen.getAllByText(ONE_OWNER)).toHaveLength(2);
   fireEvent.focus(field("Fix for We hired late"));
   type("Fix for We hired late", "Hire");
   await wait(200);
@@ -252,9 +254,13 @@ test("the phone follows along with the working item, read-only", async () => {
   expect(screen.getByRole("heading", { name: "Nobody tested" })).toBeInTheDocument();
   expect(screen.getByText("No test plan by March 1")).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.getByText("Read-only. Ideas? Say them out loud; the facilitator captures them.")).toBeInTheDocument();
 });
 
 // Closing answers on the phone
+
+const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";
+const ON_THE_RECORD = "On the record: shown on the shared screen.";
 
 const ASKING: PhoneClosing = {
   printed: false,
@@ -283,6 +289,7 @@ test("the phone asks Said everything? and the closing confidence, each sealed on
   await shown(() => screen.getByText("Said everything?"));
   expect(screen.getByText("How confident are you that Launch in April will succeed?")).toBeInTheDocument();
   expect(screen.getAllByText("Nobody sees your number. The room sees only the total.").length).toBeGreaterThan(0);
+  expect(screen.getByText(NOT_ANCHORED)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Not quite" }));
   await shown(() => expect(screen.queryByRole("button", { name: "Not quite" })).not.toBeInTheDocument());
@@ -300,6 +307,7 @@ test("a contributor who didn't answer the opening question isn't asked the closi
 
   await shown(() => screen.getByText("Said everything?"));
   expect(screen.queryByText(/How confident are you/)).not.toBeInTheDocument();
+  expect(screen.queryByText(NOT_ANCHORED)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Yes" })).toBeInTheDocument();
 });
 
@@ -311,11 +319,13 @@ test("the owner's phone asks for the call, in plain words, once", async () => {
   render(<Phone />);
 
   await shown(() => screen.getByText("Your call, as the owner"));
+  expect(screen.getByText(ON_THE_RECORD)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Go ahead with the corrections" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Rethink the decision" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Hold until the corrections are in" }));
 
   expect(await shown(() => screen.getByText("Your call is in"))).toBeInTheDocument();
+  expect(screen.queryByText(ON_THE_RECORD)).not.toBeInTheDocument();
   expect(sent(calls, "/api/phone/owners-call/")).toEqual([{ call: "hold" }]);
 });
 
@@ -326,6 +336,7 @@ test("no phone but the owner's is asked for the call", async () => {
 
   await shown(() => screen.getByText("Said everything?"));
   expect(screen.queryByText("Your call, as the owner")).not.toBeInTheDocument();
+  expect(screen.queryByText(ON_THE_RECORD)).not.toBeInTheDocument();
 });
 
 // Printing
@@ -441,4 +452,5 @@ test("a read-only correction shows each item's fix, owner and sign as text, and 
   expect(screen.queryAllByRole("textbox")).toEqual([]);
   expect(screen.queryAllByRole("combobox")).toEqual([]);
   expect(screen.queryByText("On the screen and phones")).not.toBeInTheDocument();
+  expect(screen.queryByText(ONE_OWNER)).not.toBeInTheDocument();
 });

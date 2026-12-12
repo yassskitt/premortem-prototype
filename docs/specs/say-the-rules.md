@@ -1,6 +1,6 @@
 # Spec: say the rules where they apply
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** The design review (`docs/design/design-reference/gap-list.md`) found about 190 differences between the prototype and the app. This first pass takes one theme from it: the app already keeps its privacy and turn-taking rules (sealed confidence, notes only the writer sees, owner last, no replies during the round, hidden votes), but it never says them on the screen where they apply. Twenty lines of the list (19 P2, one P3) add the sentence that says the rule, on the console, the shared screen or the phone. Nothing about what people can do changes: this is text only.
 
@@ -10,26 +10,26 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 Each sentence appears word for word, on the surface and in the phase named, and in no other phase. The prototype's sample names are made general: "Kitt" becomes "The facilitator", "all six" becomes "everyone". The number in brackets is the line in `gap-list.md` that holds the row.
 
-- [ ] **02 · console:** "Values are sealed." and "You see who has rated, never what. The room sees only the total shift, at close." [row 17]
-- [ ] **02 · shared screen:** "Then rate your confidence privately. Only the room total is ever shown." [26]
-- [ ] **03 · shared screen:** "Unshared notes are deleted after the sharing round. Only the count is kept." [47]
-- [ ] **04 · console:** "Counts only. You never see a note until it goes on the record." and "Replies stay locked until everyone passes in a row." [66, 70]
-- [ ] **04 · shared screen:** "Alone, in silence. Only you can see your notes." [77]
-- [ ] **04 and 05 · phone:** the off-the-record card adds "Only you can see these." and "On your turn, choose what goes on the record." above the fixed deletion sentence, which stays word for word. The card already shows in both phases, and both lines hold in both. [85]
-- [ ] **04 · phone, after the writing prompt arrives:** "Still off the record. Only you can see these." under the add-note button. [90]
-- [ ] **05 · console:** "No replies or rebuttals until the round ends, including from the owner." [95]
-- [ ] **05 · phone, round still on, not your turn, not the owner:** "Listen. Replies open after the round." [114]
-- [ ] **05 · phone, round still on, the owner:** "Hear it, don't answer it." and "Replies open after the round. Your pieces count the same." [120]
-- [ ] **06b · console:** "Questions clarify. They don't debate whether a reason counts." [133]
-- [ ] **06b · shared screen:** "The facilitator may ask an author to clarify. Questions only, no debate. Choosing the lead is next." [140]
-- [ ] **06b · phone, no question waiting:** "Merged reasons keep your name and their +1s. Choosing the lead is next." [145]
-- [ ] **07 · console, before reveal:** "Tallies stay hidden from everyone, you included, until everyone has voted." [148]
-- [ ] **07 · phone, before reveal:** "Your votes are private. Totals show once everyone's in." [157]
-- [ ] **08 · console, by each item's owner field:** "One person, not a team." [162]
-- [ ] **08 · phone:** "Read-only. Ideas? Say them out loud; the facilitator captures them." [169]
-- [ ] **10 · phone, the owner's call form:** "On the record: shown on the shared screen." [172]
-- [ ] **10 · phone, after-confidence question:** "Your earlier answer isn't shown, so it can't anchor you." [187]
-- [ ] Each row above is ticked `[x]` in `gap-list.md`, except lines 140 and 172, which stay open with a note of the part left (the chip; the export).
+- [x] **02 · console:** "Values are sealed." and "You see who has rated, never what. The room sees only the total shift, at close." [row 17]
+- [x] **02 · shared screen:** "Then rate your confidence privately. Only the room total is ever shown." [26]
+- [x] **03 · shared screen:** "Unshared notes are deleted after the sharing round. Only the count is kept." [47]
+- [x] **04 · console:** "Counts only. You never see a note until it goes on the record." and "Replies stay locked until everyone passes in a row." [66, 70]
+- [x] **04 · shared screen:** "Alone, in silence. Only you can see your notes." [77]
+- [x] **04 and 05 · phone:** the off-the-record card adds "Only you can see these." and "On your turn, choose what goes on the record." above the fixed deletion sentence, which stays word for word. The card already shows in both phases, and both lines hold in both. [85]
+- [x] **04 · phone, after the writing prompt arrives:** "Still off the record. Only you can see these." under the add-note button. [90]
+- [x] **05 · console:** "No replies or rebuttals until the round ends, including from the owner." [95]
+- [x] **05 · phone, round still on, not your turn, not the owner:** "Listen. Replies open after the round." [114]
+- [x] **05 · phone, round still on, the owner:** "Hear it, don't answer it." and "Replies open after the round. Your pieces count the same." [120]
+- [x] **06b · console:** "Questions clarify. They don't debate whether a reason counts." [133]
+- [x] **06b · shared screen:** "The facilitator may ask an author to clarify. Questions only, no debate. Choosing the lead is next." [140]
+- [x] **06b · phone, no question waiting:** "Merged reasons keep your name and their +1s. Choosing the lead is next." [145]
+- [x] **07 · console, before reveal:** "Tallies stay hidden from everyone, you included, until everyone has voted." [148]
+- [x] **07 · phone, before reveal:** "Your votes are private. Totals show once everyone's in." [157]
+- [x] **08 · console, by each item's owner field:** "One person, not a team." [162]
+- [x] **08 · phone:** "Read-only. Ideas? Say them out loud; the facilitator captures them." [169]
+- [x] **10 · phone, the owner's call form:** "On the record: shown on the shared screen." [172]
+- [x] **10 · phone, after-confidence question:** "Your earlier answer isn't shown, so it can't anchor you." [187]
+- [x] Each row above is ticked `[x]` in `gap-list.md`, except lines 140 and 172, which stay open with a note of the part left (the chip; the export).
 - [ ] Rule and privacy lines use the existing `hint` text style and tokens; none is accent-coloured, so each screen keeps one accent action.
 
 ## Edge cases
@@ -60,4 +60,9 @@ Engineering choices: each sentence is an exported constant next to the component
 
 ## Deviations
 
-- (none yet)
+- **One accent per screen (last criterion):** not proven by a test of its own. Every new line is a `hint` or `label` paragraph with no accent colour, and the existing tests that count accent-filled buttons in 02 and 06b still pass. The 360 px and both-theme walk through `make demo` hasn't been done yet; it needs the host.
+- **02 console:** the two lines sit in the main column under the story, not beside the arrivals count in the sidebar, so looking back at 02 still shows them. The sidebar is live-only.
+- **05 phone, the owner:** the owner's block shows while someone else is speaking. On the owner's own turn the phone shows the note picker instead, as it does for everyone.
+- **06b with nothing shared:** neither the console's nor the screen's questions line shows. With no pieces there is nobody to ask.
+- **04 phone:** "Still off the record. Only you can see these." stays after writing time ends, because the prompt has still arrived.
+- **Branch:** built on `claude/magical-keller-rdi73i`, the branch this cloud session may push to, not a branch named after the slug.

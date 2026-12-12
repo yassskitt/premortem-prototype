@@ -38,6 +38,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
+const NOTES_DELETED = "Unshared notes are deleted after the sharing round. Only the count is kept.";
+
 test("phase 02 shows the masthead's date, the join code, the story and the count", async () => {
   screenApi(ROOM);
   render(<SharedScreen token="tok" />);
@@ -47,6 +50,7 @@ test("phase 02 shows the masthead's date, the join code, the story and the count
   expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("3 here")).toBeInTheDocument();
+  expect(screen.getByText(RATE_PRIVATELY)).toBeInTheDocument();
 });
 
 test("the edition date is the same day wherever the screen's browser is", async () => {
@@ -187,6 +191,8 @@ test("in 03 the screen shows the masthead, the date and the failure headline", a
   expect(headline).toHaveClass("ae-headline-text");
   expect(screen.getByText("The Advance Edition")).toBeInTheDocument();
   expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  expect(screen.getByText(NOTES_DELETED)).toBeInTheDocument();
+  expect(screen.queryByText(RATE_PRIVATELY)).not.toBeInTheDocument();
 });
 
 test("in 04 the screen counts down and says alone, in silence", async () => {
@@ -197,6 +203,8 @@ test("in 04 the screen counts down and says alone, in silence", async () => {
 
   expect(screen.getByRole("heading", { name: "Alone, in silence" })).toBeInTheDocument();
   expect(screen.getByLabelText("Time left")).toHaveTextContent("5:00");
+  expect(screen.getByText("Alone, in silence. Only you can see your notes.")).toBeInTheDocument();
+  expect(screen.queryByText(NOTES_DELETED)).not.toBeInTheDocument();
 
   server.state = { ...ROOM, phase: phase("04"), seconds_left: 59 };
   await wait(1000);
