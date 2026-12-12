@@ -191,11 +191,11 @@ test("after 02 the join block leaves out 02's hint and count", async () => {
   expect(screen.queryByText("3 here")).not.toBeInTheDocument();
 });
 
-test("in 05 the join block sits beside the turn order", async () => {
+test("in 05 the join block sits beside the speaker", async () => {
   screenApi({ ...ROOM, phase: phase("05"), round: SHARING });
   render(<SharedScreen token="tok" />);
 
-  expect(await screen.findByRole("list", { name: "Turn order" })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Speaking: Ben" })).toBeInTheDocument();
   expect(within(screen.getByRole("complementary", { name: "Join" })).getByText("ABC234")).toBeInTheDocument();
 });
 

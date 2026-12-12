@@ -35,8 +35,9 @@ import { OFF_THE_RECORD, WRITING_PROMPT, formatCountdown, formatEditionDate, for
 import { usePoll } from "./poll";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { tabTitle, useTabTitle } from "./title";
+import { railOf } from "./turns";
 import { ConsoleVotePanel } from "./Vote";
-import { Button, CheckRow, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
+import { Button, CheckRow, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard, TurnRail } from "./ui";
 
 /** The day an edition printed, in the facilitator's own time zone. */
 function printedDate(iso: string): string {
@@ -209,20 +210,26 @@ function PublicAddress({ state }: { state: ConsoleState }) {
 /** The owner can be marked until sharing starts. */
 const OWNER_PHASES = ["02", "03", "04"];
 
+export const ALSO_SAID_LEGEND = "Newest first · “+n” = others had it too";
+
+/** The record, newest first; a piece others also said carries "+n" and their notes. */
 function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
   return (
     <ol className="pieces" aria-label="On the record">
-      {pieces.map((p) => (
+      {[...pieces].reverse().map((p) => (
         <li key={p.id}>
           <Piece text={p.text} author={p.speaker}>
             {p.also_said.length > 0 && (
-              <ul className="also-said" aria-label={`Already said by others: ${p.text}`}>
-                {p.also_said.map((a, i) => (
-                  <li key={i}>
-                    {a.name}: {a.text}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <span className="also-said-count">+{p.also_said.length}</span>
+                <ul className="also-said" aria-label={`Already said by others: ${p.text}`}>
+                  {p.also_said.map((a, i) => (
+                    <li key={i}>
+                      {a.name}: {a.text}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </Piece>
         </li>
@@ -261,24 +268,23 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
   const piece = round.pieces.find((p) => p.id === round.piece);
   return (
     <>
-      <Kicker tone="dim">Turn order · pass {round.pass}</Kicker>
-      <ol className="order" aria-label="Turn order">
-        {round.order.map((p) => (
-          <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
-            {p.name}
-            {p.owner && " · Owner"}
-          </li>
-        ))}
-      </ol>
+      <TurnRail people={railOf(round)} />
       {round.speaker ? (
         <TurnCard
           name={round.speaker.name}
           text={piece?.text}
           status={round.chosen ? `${round.speaker.name} passed` : "Choosing a note…"}
         >
-          <Button variant="primary" onClick={onNext}>
-            Next speaker
-          </Button>
+          <p className="actions">
+            {!round.chosen && (
+              <Button variant="secondary" onClick={onNext}>
+                Pass
+              </Button>
+            )}
+            <Button variant="primary" disabled={!round.chosen} onClick={onNext}>
+              Next speaker
+            </Button>
+          </p>
         </TurnCard>
       ) : (
         <p role="status">Everyone has passed</p>
@@ -289,7 +295,14 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
         </Button>
       )}
       <Kicker tone="dim">On the record</Kicker>
-      {round.pieces.length === 0 ? <p className="hint">Nothing shared yet.</p> : <Pieces pieces={round.pieces} />}
+      {round.pieces.length === 0 ? (
+        <p className="hint">Nothing shared yet.</p>
+      ) : (
+        <>
+          <p className="hint">{ALSO_SAID_LEGEND}</p>
+          <Pieces pieces={round.pieces} />
+        </>
+      )}
       <p className="hint">{NO_REPLIES}</p>
     </>
   );
@@ -807,6 +820,9 @@ export function PressDayConsole({ id }: { id: number }) {
               onPrint={() => act(() => printEdition(id))}
             />
           )}
+          {!lookingBack && hasAdvance && live === "05" && (
+            <Kicker tone="dim">{`Next · ${following.code} ${following.name}`}</Kicker>
+          )}
           {!lookingBack && hasAdvance && (
             <Button
               variant={roundOn ? "secondary" : "primary"}
@@ -817,6 +833,8 @@ export function PressDayConsole({ id }: { id: number }) {
                 <>
                   Show the headline <span aria-hidden="true">→</span>
                 </>
+              ) : live === "05" ? (
+                "Put it together"
               ) : (
                 `Advance to ${following.code} ${following.name}`
               )}

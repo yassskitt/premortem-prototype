@@ -7,8 +7,9 @@ import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, ScreenCorrection } from "./Correction";
 import { tabTitle, useTabTitle } from "./title";
+import { upNext } from "./turns";
 import { ScreenVote } from "./Vote";
-import { Headline, Kicker, Masthead, NOTES_DELETED, PhaseTimer, Piece, Title, TurnCard } from "./ui";
+import { Chip, Headline, Kicker, Masthead, NOTES_DELETED, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
 export const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
 export const ALONE_IN_SILENCE = "Alone, in silence. Only you can see your notes.";
@@ -45,35 +46,46 @@ function JoinCorner({ code }: { code: string }) {
   );
 }
 
+export const ALSO_SAID_KEY = "+n = others had it too";
+
 /** The sharing round: speakers go on the record by name. */
 function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
   const piece = round.pieces.find((p) => p.id === round.piece);
+  const after = upNext(round);
   return (
     <div className="columns">
       <section>
+        {!round.over && <Chip level="status">No replies yet</Chip>}
         {round.speaker ? (
-          <TurnCard name={round.speaker.name} text={piece?.text} size="lg" />
+          <TurnCard name={round.speaker.name} kicker="Now on the record" text={piece?.text} size="lg" />
         ) : (
           <Title size="lg">Everyone has passed</Title>
         )}
-        <Kicker tone="dim">On the record</Kicker>
+        {after.length > 0 && (
+          <>
+            <Kicker tone="dim">Up next</Kicker>
+            <ol className="up-next" aria-label="Up next">
+              {after.map((p) => (
+                <li key={p.id}>
+                  {p.name}
+                  {p.owner && " · owner, always last"}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
+      <aside>
+        <div className="kicker-row">
+          <Kicker tone="dim">{`The pieces so far · ${round.pieces.length}`}</Kicker>
+          <p className="hint">{ALSO_SAID_KEY}</p>
+        </div>
         <ol className="pieces" aria-label="On the record">
           {round.pieces.map((p) => (
             <li key={p.id}>
               <Piece text={p.text} author={p.speaker}>
-                {p.also_said > 0 && <span className="hint">Also said by {p.also_said}</span>}
+                {p.also_said > 0 && <span className="also-said-count">+{p.also_said}</span>}
               </Piece>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <aside>
-        <Kicker tone="dim">Turn order</Kicker>
-        <ol className="order" aria-label="Turn order">
-          {round.order.map((p) => (
-            <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
-              {p.name}
-              {p.owner && " · Owner"}
             </li>
           ))}
         </ol>

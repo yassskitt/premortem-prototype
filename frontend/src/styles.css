@@ -758,3 +758,76 @@ body {
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+
+.also-said-count {
+  margin-left: var(--space-2);
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.up-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  font: 400 18px/1.4 var(--font-sans);
+}
+
+.up-next li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.turns-left {
+  margin: 0;
+  font: 700 15px/1.4 var(--font-sans);
+}
+
+.pick-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.pick-note legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--dim);
+  font: 700 12px/1.4 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pick-note-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--rule);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pick-note-option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: var(--space-1) 0 0;
+  accent-color: var(--accent);
+}

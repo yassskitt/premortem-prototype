@@ -36,8 +36,9 @@ import { CALLS, Edition, PhoneCorrection } from "./Correction";
 import { OFF_THE_RECORD, WRITING_PROMPT, failureHeadline, formatEditionDate, headlineLine } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
+import { railOf, turns, turnsLeft, turnsUntil } from "./turns";
 import { PhoneVote } from "./Vote";
-import { Button, Field, Headline, Kicker, Masthead, OffRecordCard, PhaseTimer, Piece, Title } from "./ui";
+import { Button, Field, Headline, Kicker, Masthead, OffRecordCard, PhaseTimer, Piece, Title, TurnCard, TurnRail } from "./ui";
 
 export const FILLED_FROM_LINK = "✓ Filled from your link";
 export const NAME_SHOWN_ON_RECORD = "Shown next to what you share on the record.";
@@ -549,13 +550,57 @@ function AlreadySaidPicker({ note, number, pieces, act }: { note: Note; number: 
         <Button
           variant="secondary"
           type="submit"
-          
           aria-label={`Mark note ${number} already said`}
-          disabled={!piece}>
-          Already said
+          disabled={!piece}
+        >
+          Said
         </Button>
       </form>
     </li>
+  );
+}
+
+export const SHARE_MOST_IMPORTANT = "Share your most important piece that hasn't been said.";
+
+/** The speaker's phone before they choose: pick one note, then share it, or pass. */
+function YourTurn({ turn, available, act }: { turn: number; available: { note: Note; number: number }[]; act: Act }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  return (
+    <>
+      <Title standfirst={SHARE_MOST_IMPORTANT}>Your turn.</Title>
+      <fieldset className="pick-note">
+        <legend>Your notes · pick one</legend>
+        {available.map(({ note, number }) => (
+          <label key={note.id} className="pick-note-option">
+            <input
+              type="radio"
+              name="note"
+              value={note.id}
+              checked={picked === note.id}
+              onChange={() => setPicked(note.id)}
+            />
+            <span>
+              <span className="note-number">{number}.</span> {note.text}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="actions">
+        <Button
+          variant="primary"
+          disabled={picked === null}
+          onClick={() => {
+            if (picked !== null) void act(() => shareNote(turn, picked));
+          }}
+        >
+          Share this one
+        </Button>
+        <Button variant="secondary" onClick={() => void act(() => passTurn(turn))}>
+          Pass this turn
+        </Button>
+      </p>
+      <OffRecordCard />
+    </>
   );
 }
 
@@ -570,65 +615,44 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   const othersPieces = round.pieces.filter((p) => p.speaker_id !== state.id);
   const myTurn = round.speaker?.id === state.id;
 
-  if (myTurn && !round.chosen) {
-    return (
-      <>
-        <Title>Your turn: pick one note to share</Title>
-        <ol className="rows notes" aria-label="Your notes">
-          {available.map(({ note, number }) => (
-            <li key={note.id}>
-              <span>
-                <span className="note-number">{number}.</span> {note.text}
-              </span>
-              <Button
-                variant="primary"
-                aria-label={`Share note ${number}`}
-                onClick={() => void act(() => shareNote(round.turn, note.id))}
-              >
-                Share
-              </Button>
-            </li>
-          ))}
-        </ol>
-        <Button variant="secondary" onClick={() => void act(() => passTurn(round.turn))}>
-          Pass
-        </Button>
-        <OffRecordCard />
-      </>
-    );
-  }
+  if (myTurn && !round.chosen) return <YourTurn key={round.turn} turn={round.turn} available={available} act={act} />;
 
   const shared = pieceOf(round.piece);
   return (
     <>
       {myTurn ? (
-        <Title>{shared ? "You shared" : "You passed"}</Title>
-      ) : round.speaker ? (
-        <Title>Now: {round.speaker.name}</Title>
-      ) : (
+        <>
+          <Title>{shared ? "You shared" : "You passed"}</Title>
+          {shared && <Piece text={shared.text} />}
+        </>
+      ) : !round.speaker ? (
         <Title>Everyone has passed</Title>
-      )}
-      {shared && <Piece text={shared.text} />}
-      <ol className="order" aria-label="Turn order">
-        {round.order.map((p) => (
-          <li key={p.id} aria-current={p.id === round.speaker?.id ? "step" : undefined}>
-            {p.id === state.id ? "You" : p.name}
-            {p.owner && " · Owner"}
-          </li>
-        ))}
-      </ol>
-      {state.owner && <p className="hint">You go last</p>}
-      {!myTurn && !round.over && (state.owner ? (
-        <div className="paper" aria-label="While others speak">
-          <p className="label">{OWNER_HEARS}</p>
-          <p className="hint">{OWNER_REPLIES_LATER}</p>
-        </div>
+      ) : state.owner ? (
+        <>
+          <Title standfirst={available.length > 0 ? `${turns(turnsUntil(round, state.id))} until yours.` : undefined}>
+            You go last.
+          </Title>
+          {shared && <Piece text={shared.text} />}
+          <TurnRail people={railOf(round, state.id)} />
+          <div className="paper" aria-label="While others speak">
+            <p className="label">{OWNER_HEARS}</p>
+            <p className="hint">{OWNER_REPLIES_LATER}</p>
+          </div>
+        </>
       ) : (
-        <p className="hint">{LISTEN}</p>
-      ))}
+        <TurnCard
+          name={round.speaker.name}
+          kicker="On the record"
+          title={`${round.speaker.name} is speaking`}
+          text={shared?.text}
+        >
+          <p className="hint">{LISTEN}</p>
+          <p className="turns-left">{`${turns(turnsLeft(round))} left`}</p>
+        </TurnCard>
+      )}
       {!myTurn && available.length > 0 && othersPieces.length > 0 && (
         <>
-          <Kicker tone="dim">Already said by someone else?</Kicker>
+          <Kicker tone="dim">Heard yours? Tap “Said”.</Kicker>
           <ol className="rows notes" aria-label="Mark already said">
             {available.map(({ note, number }) => (
               <AlreadySaidPicker key={note.id} note={note} number={number} pieces={othersPieces} act={act} />

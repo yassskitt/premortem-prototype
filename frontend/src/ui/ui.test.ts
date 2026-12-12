@@ -16,3 +16,8 @@ test("an icon button is a circle the size of the touch minimum", () => {
   expect(rule).toContain("width: var(--touch-min);");
   expect(rule).toContain("padding: 0;");
 });
+
+test("a monogram is a circle drawn with the round radius", () => {
+  const rule = uiCss.match(/\.ae-monogram \{([^}]*)\}/)?.[1] ?? "";
+  expect(rule).toContain("border-radius: var(--radius-round);");
+});
