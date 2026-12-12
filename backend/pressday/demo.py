@@ -67,6 +67,7 @@ class Scenario:
     decision_name: str
     edition_date: str
     story: str
+    success: str
     cast: tuple[Person, ...]
     owners_call: str
     # Fast-forward's board: groups of pieces to merge, then titles by any piece in the item.
@@ -92,6 +93,10 @@ SCENARIO = Scenario(
         "In March we move every checkout from our old payments provider to a new one. It is "
         "cheaper per transaction, supports the wallets customers keep asking for, and the old "
         "contract ends in April. Six weeks after the switch, the move has failed."
+    ),
+    success=(
+        "Every checkout runs on the new provider by the end of March, with no more failed "
+        "payments than today."
     ),
     cast=(
         Person(
@@ -655,6 +660,7 @@ class Demo:
                 "decision_name": scenario.decision_name,
                 "edition_date": scenario.edition_date,
                 "story": scenario.story,
+                "success": scenario.success,
             },
         )
         if status != 201:

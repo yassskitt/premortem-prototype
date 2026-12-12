@@ -15,7 +15,8 @@ AFTER = [("pressday", "0008_live_session")]
 RECORD = [("pressday", "0009_record_at_print")]
 EMAIL = [("pressday", "0010_contributor_email")]
 PERCENT = [("pressday", "0011_confidence_percent")]
-LATEST = [("pressday", "0012_correction_accepted")]
+ACCEPTED = [("pressday", "0012_correction_accepted")]
+LATEST = [("pressday", "0013_press_day_success")]
 
 
 def migrate(targets):
@@ -244,3 +245,21 @@ def test_the_accepted_migration_keeps_every_item_as_a_fix(transactional_db):
     assert list(EditionItem.objects.values_list("pk", "fix", "accepted")) == [
         (printed.pk, "F", False)
     ]
+
+
+def test_the_success_migration_leaves_an_existing_press_day_without_one(transactional_db):
+    apps = migrate(ACCEPTED)
+    OldPressDay = apps.get_model("pressday", "PressDay")
+    facilitator = get_user_model().objects.create_user("editor", password=PASSWORD)
+    old = OldPressDay.objects.create(
+        facilitator_id=facilitator.id,
+        decision_name="Launch in April",
+        edition_date=date(2027, 4, 1),
+        story="We ship.",
+        screen_token="token",
+    )
+
+    apps = migrate(LATEST)
+
+    press_day = apps.get_model("pressday", "PressDay").objects.get(pk=old.pk)
+    assert (press_day.story, press_day.success) == ("We ship.", "")

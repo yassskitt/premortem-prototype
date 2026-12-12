@@ -112,6 +112,9 @@ def test_a_join_code_already_in_use_is_drawn_again(console, press_day, monkeypat
         {"story": ""},
         {"story": "s" * 5001},
         {"story": ["We ship."]},
+        {"success": "s" * 501},
+        {"success": 7},
+        {"success": ["It ships."]},
     ],
 )
 def test_create_refuses_bad_input(console, change):
@@ -127,8 +130,39 @@ def test_create_refuses_a_body_that_is_not_an_object(console, body):
 
 
 def test_create_accepts_the_longest_fields(console):
-    payload = {**VALID, "decision_name": "x" * 120, "story": "s" * 5000}
+    payload = {**VALID, "decision_name": "x" * 120, "story": "s" * 5000, "success": "s" * 500}
     assert post(console, "/api/press-days/", payload).status_code == 201
+
+
+def test_success_too_long_is_refused_with_its_own_error(console):
+    response = post(console, "/api/press-days/", {**VALID, "success": "s" * 501})
+    assert response.json() == {"error": "success must be text of at most 500 characters"}
+
+
+@pytest.mark.parametrize(
+    ("given", "stored"),
+    [
+        ({}, ""),
+        ({"success": None}, ""),
+        ({"success": "   "}, ""),
+        ({"success": "  It ships on time.  "}, "It ships on time."),
+        ({"success": " " + "s" * 500 + " "}, "s" * 500),
+    ],
+)
+def test_create_stores_success_trimmed_or_empty(console, given, stored):
+    response = post(console, "/api/press-days/", {**VALID, **given})
+    assert response.status_code == 201
+    assert response.json()["success"] == stored
+    assert PressDay.objects.get().success == stored
+
+
+def test_every_surface_carries_success(console):
+    press_day = post(console, "/api/press-days/", {**VALID, "success": "It ships."}).json()
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    assert console.get(f"/api/press-days/{press_day['id']}/").json()["success"] == "It ships."
+    assert Client().get(f"/api{press_day['screen_url']}").json()["success"] == "It ships."
+    assert phone.get("/api/phone/").json()["success"] == "It ships."
 
 
 def test_nothing_on_a_press_day_can_be_edited(console, press_day):
@@ -241,6 +275,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "decision_name": "Launch in April",
         "edition_date": "2027-04-01",
         "story": "We ship.",
+        "success": "",
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
         "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
@@ -696,6 +731,7 @@ def test_screen_shows_the_room_without_names(console, press_day, clock):
         "decision_name": "Launch in April",
         "edition_date": "2027-04-01",
         "story": "We ship.",
+        "success": "",
         "join_code": press_day["join_code"],
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
@@ -1391,7 +1427,7 @@ def keys(value: object) -> set[str]:
 # Every field each surface's state may carry in 02-04. A new one has to be added here on
 # purpose, so a confidence number can't leak under another name.
 _ANY_STATE = {
-    "id", "decision_name", "edition_date", "story", "join_code", "phase", "code", "name",
+    "id", "decision_name", "edition_date", "story", "success", "join_code", "phase", "code", "name",
     "seconds_left", "here", "removed", "text", "owner", "round", "board", "vote", "correction",
     "closing", "phase_clock", "budget_seconds", "elapsed_seconds",
 }  # fmt: skip

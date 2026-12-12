@@ -133,6 +133,7 @@ test("creating a press day opens its console at its own address", async () => {
     decision_name: "Launch in April",
     edition_date: "2027-04-01",
     story: "We ship on the first.",
+    success: "",
   });
 });
 

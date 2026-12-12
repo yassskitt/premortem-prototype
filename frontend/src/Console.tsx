@@ -43,11 +43,15 @@ function printedDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
 
+export const SUCCESS_LOOKS_LIKE = "Success looks like";
+export const OPTIONAL = "Optional";
+
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
   const [decisionName, setDecisionName] = useState("");
   const [editionDate, setEditionDate] = useState("");
   const [story, setStory] = useState("");
+  const [success, setSuccess] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,7 +64,12 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
     event.preventDefault();
     setError(null);
     try {
-      const created = await createPressDay({ decision_name: decisionName, edition_date: editionDate, story });
+      const created = await createPressDay({
+        decision_name: decisionName,
+        edition_date: editionDate,
+        story,
+        success,
+      });
       onOpen(created.id);
     } catch (e) {
       setError((e as Error).message);
@@ -102,6 +111,17 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
           value={story}
           maxLength={5000}
           onChange={(e) => setStory(e.target.value)}
+        />
+        <Field
+          className="field-wide"
+          label={SUCCESS_LOOKS_LIKE}
+          id="success"
+          hint={OPTIONAL}
+          multiline
+          rows={2}
+          value={success}
+          maxLength={500}
+          onChange={(e) => setSuccess(e.target.value)}
         />
         <Button variant="primary" type="submit">
           Create press day
@@ -534,6 +554,12 @@ export function PressDayConsole({ id }: { id: number }) {
               <p className="join-code">{state.join_code}</p>
               <p className="label">{state.decision_name}</p>
               <p className="story">{state.story}</p>
+              {state.success && (
+                <>
+                  <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
+                  <p className="story">{state.success}</p>
+                </>
+              )}
               {lobby && (
                 <div className="paper read-aloud" aria-label="Read aloud">
                   <p className="read-aloud-head">

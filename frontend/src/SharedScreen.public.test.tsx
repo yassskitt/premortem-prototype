@@ -9,6 +9,7 @@ const ROOM: ScreenState = {
   decision_name: "Launch in April",
   edition_date: "2027-04-01",
   story: "We ship on the first.",
+  success: "",
   join_code: "ABC234",
   phase: phase("02"),
   seconds_left: null,

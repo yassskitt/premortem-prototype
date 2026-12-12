@@ -60,6 +60,8 @@ class PressDay(models.Model):
     decision_name = models.CharField(max_length=120)
     edition_date = models.DateField()
     story = models.TextField()
+    # What a good outcome looks like, if the facilitator wrote one with the story.
+    success = models.CharField(max_length=500, blank=True, default="")
     screen_token = models.CharField(max_length=64, unique=True)
     owner = models.ForeignKey(
         "Contributor", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"

@@ -15,6 +15,9 @@ MAX_DECISION_NAME = 120
 MAX_STORY = 5000
 
 
+MAX_SUCCESS = 500
+
+
 MAX_CONTRIBUTOR_NAME = 40
 
 
@@ -88,6 +91,17 @@ def _text(value: object, max_length: int) -> str | None:
         return None
     value = value.strip()
     return value if 1 <= len(value) <= max_length else None
+
+
+def _optional_text(value: object, max_length: int) -> str | None:
+    """The value stripped, if it is absent, null or a string of at most max_length characters
+    once stripped; "" stands for absent."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value if len(value) <= max_length else None
 
 
 def _edition_date(value: object) -> date | None:

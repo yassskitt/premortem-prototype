@@ -45,6 +45,7 @@ from .common import (
     MAX_DECISION_NAME,
     MAX_EMAIL,
     MAX_STORY,
+    MAX_SUCCESS,
     OWNER_PHASES,
     SHARING_PHASE,
     VOTING_PHASE,
@@ -53,6 +54,7 @@ from .common import (
     _edition_date,
     _error,
     _locked,
+    _optional_text,
     _seconds_left,
     _text,
     _whole_number,
@@ -90,6 +92,9 @@ def collection(request: HttpRequest) -> JsonResponse:
     story = _text(data.get("story"), MAX_STORY)
     if story is None:
         return _error("story must be 1-5000 characters", 400)
+    success = _optional_text(data.get("success"), MAX_SUCCESS)
+    if success is None:
+        return _error("success must be text of at most 500 characters", 400)
 
     with transaction.atomic():
         press_day = PressDay.objects.create(
@@ -97,6 +102,7 @@ def collection(request: HttpRequest) -> JsonResponse:
             decision_name=decision_name,
             edition_date=edition_date,
             story=story,
+            success=success,
             screen_token=new_screen_token(),
             phase_log=[_log_entry(FIRST_PHASE, timezone.now())],
         )

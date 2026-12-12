@@ -38,6 +38,26 @@ import { tabTitle, useTabTitle } from "./title";
 import { PhoneVote } from "./Vote";
 import { Button, Field, Headline, Kicker, Masthead, OffRecordCard, PhaseTimer, Piece, Title } from "./ui";
 
+export const FILLED_FROM_LINK = "✓ Filled from your link";
+export const NAME_SHOWN_ON_RECORD = "Shown next to what you share on the record.";
+export const JOIN_REASSURANCES = [
+  "No account. Nothing to install.",
+  "Off the record first. Only you can see your notes.",
+  "Totals only. Your ratings are never shown on their own.",
+];
+export const BRIEF_KICKER = "02 · The story · ";
+export const SUCCESS_LOOKS_LIKE = "Success looks like";
+export const OFF_THE_RECORD_KICKER = "Off the record";
+export const ONLY_YOU_SEE_THIS = "Only you see this";
+export const OWNER_WELCOME_KICKER = "You're in · owner";
+export const ownerWelcomeTitle = (name: string) => `Hi ${name}. Today you go last.`;
+export const OWNER_SAME_SCREENS = "Same screens as everyone else. In every round, your turn comes after all contributors.";
+export const OWNER_PLEDGE_KICKER = "Your pledge";
+export const OWNER_PLEDGE = "I'll go last. I won't rebut until the round ends.";
+export const OWNER_RATINGS_PRIVATE = "Your ratings are private too.";
+export const OWNER_RATINGS_COUNT = "Even on your own plan, they count only in room totals.";
+export const READ_THE_STORY = "Read the story";
+
 /** The code in a join link (/join/?code=...), or "". */
 function linkCode(): string {
   return new URLSearchParams(window.location.search).get("code") ?? "";
@@ -45,6 +65,8 @@ function linkCode(): string {
 
 function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; title: string }) {
   const [code, setCode] = useState(linkCode);
+  // The code is still the link's own until the person edits it.
+  const [codeFromLink, setCodeFromLink] = useState(() => linkCode() !== "");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   // Asked for once the email turns out to have a place, so the person can take it back.
@@ -72,16 +94,21 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
         </p>
       )}
       <Field
-        label="Join code"
+        label="Code"
         id="code"
         autoCapitalize="characters"
+        hint={codeFromLink ? FILLED_FROM_LINK : undefined}
         value={code}
-        onChange={(e) => setCode(e.target.value)}
+        onChange={(e) => {
+          setCode(e.target.value);
+          setCodeFromLink(false);
+        }}
       />
       <Field
         label="Your name"
         id="name"
         autoComplete="given-name"
+        hint={NAME_SHOWN_ON_RECORD}
         maxLength={40}
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -109,6 +136,11 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
       <Button variant="primary" type="submit">
         Join
       </Button>
+      {JOIN_REASSURANCES.map((line) => (
+        <p key={line} className="hint">
+          {line}
+        </p>
+      ))}
     </form>
   );
 }
@@ -209,6 +241,8 @@ function OpeningConfidence({ sealed, count, onSeal }: OpeningConfidenceProps) {
   }
   return (
     <>
+      <Kicker>{OFF_THE_RECORD_KICKER}</Kicker>
+      <p className="hint">{ONLY_YOU_SEE_THIS}</p>
       <form
         className="paper"
         onSubmit={(event) => {
@@ -713,6 +747,26 @@ function EditionsButton({ count, onOpen }: { count: number; onOpen: () => void }
   );
 }
 
+/** 02's first screen for the plan's owner: they go last, and their ratings are private too. */
+function OwnerWelcome({ name, onRead }: { name: string; onRead: () => void }) {
+  return (
+    <>
+      <Kicker>{OWNER_WELCOME_KICKER}</Kicker>
+      <Title>{ownerWelcomeTitle(name)}</Title>
+      <p>{OWNER_SAME_SCREENS}</p>
+      <Kicker>{OWNER_PLEDGE_KICKER}</Kicker>
+      <p>{OWNER_PLEDGE}</p>
+      <section className="paper">
+        <p className="label">{OWNER_RATINGS_PRIVATE}</p>
+        <p className="hint">{OWNER_RATINGS_COUNT}</p>
+      </section>
+      <Button variant="primary" onClick={onRead}>
+        {READ_THE_STORY}
+      </Button>
+    </>
+  );
+}
+
 interface JoinedProps {
   initial: PhoneState;
   onJoined: (state: PhoneState) => void;
@@ -726,6 +780,12 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   const state = data ?? initial;
   const editions = useEditions(!state.removed && !state.moved && state.closing?.printed === true);
   const [showEditions, setShowEditions] = useState(false);
+  const isOwner = !state.removed && !state.moved && state.owner;
+  // The owner's welcome is read once per marking: unmarked, and marked again, it shows again.
+  const [readWelcome, setReadWelcome] = useState(false);
+  useEffect(() => {
+    if (!isOwner) setReadWelcome(false);
+  }, [isOwner]);
 
   /** Run a write and show the state it returns; false, with the reason shown, if it was refused. */
   const act: Act = async (action) => {
@@ -809,11 +869,23 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       {error}
     </p>
   );
+  if (state.phase.code === "02" && state.owner && !readWelcome) {
+    return (
+      <>
+        {lostConnection}
+        <OwnerWelcome name={state.name} onRead={() => setReadWelcome(true)} />
+        {footer}
+      </>
+    );
+  }
   if (state.phase.code === "02") {
     return (
       <>
         {lostConnection}
-        <Kicker>{state.decision_name}</Kicker>
+        <Kicker>
+          {BRIEF_KICKER}
+          {state.decision_name}
+        </Kicker>
         <Title>You're in, {state.name}</Title>
         {state.phase_clock && (
           <PhaseTimer
@@ -822,6 +894,12 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
           />
         )}
         <p className="story">{state.story}</p>
+        {state.success && (
+          <>
+            <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
+            <p className="story">{state.success}</p>
+          </>
+        )}
         {alert}
         <OpeningConfidence
           sealed={state.confidence_sealed === true}

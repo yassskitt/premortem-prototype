@@ -86,6 +86,8 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     assert "Demo ready" in demo.printed
     press_day = demo.demo.press_day
     assert f"/press-days/{press_day['id']}/" in demo.printed
+    assert SCENARIO.success
+    assert PressDay.objects.get(pk=press_day["id"]).success == SCENARIO.success
     assert f"code {press_day['join_code']}" in demo.printed
     width = max(len(m.email) for m in demo.demo.cast)
     for member in demo.demo.cast:
