@@ -1,15 +1,28 @@
 import { useCallback } from "react";
 
-import { ApiError, type Round, type ScreenPiece, screenState, timeLeft } from "./api";
+import { ApiError, type Round, type ScreenPiece, type ScreenState, screenState, timeLeft } from "./api";
 import { ScreenBoard } from "./Board";
-import { OFF_THE_RECORD, formatCountdown, formatEditionDate, headlineLine } from "./headline";
+import { OFF_THE_RECORD, failureHeadline, formatCountdown, formatEditionDate, headlineLine } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, ScreenCorrection } from "./Correction";
 import { tabTitle, useTabTitle } from "./title";
 import { upNext } from "./turns";
 import { ScreenVote } from "./Vote";
-import { Chip, Headline, Kicker, Masthead, NOTES_DELETED, PhaseTimer, Piece, Title, TurnCard } from "./ui";
+import {
+  Chip,
+  Headline,
+  Kicker,
+  Masthead,
+  NOTES_DELETED,
+  PhaseTimer,
+  Piece,
+  Title,
+  TurnCard,
+  WRITING_PROMPT_STANDFIRST,
+  WritingBar,
+  WritingPrompt,
+} from "./ui";
 
 export const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
 export const ALONE_IN_SILENCE = "Alone, in silence. Only you can see your notes.";
@@ -94,6 +107,44 @@ function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
   );
 }
 
+/** Off the record: the clock in its two parts, the prompt once it arrives, and the room's count. */
+function Writing({ state }: { state: ScreenState }) {
+  const secondsLeft = state.seconds_left ?? 0;
+  return (
+    <>
+      <div className="columns">
+        <section>
+          <Kicker>Off the record</Kicker>
+          <Title size="lg">Alone, in silence</Title>
+          <Kicker tone="dim">Time left</Kicker>
+          <PhaseTimer secondsLeft={secondsLeft} size="lg" />
+          <WritingBar
+            writingSeconds={state.writing_seconds}
+            promptAt={state.prompt_at_seconds_left}
+            secondsLeft={secondsLeft}
+            variant="screen"
+          />
+        </section>
+        {secondsLeft <= state.prompt_at_seconds_left && (
+          <section aria-label="New prompt">
+            <Title size="lg" kicker="New prompt" standfirst={WRITING_PROMPT_STANDFIRST}>
+              <WritingPrompt ending="led here" />
+            </Title>
+          </section>
+        )}
+      </div>
+      <footer className="screen-foot">
+        {state.notes_so_far !== null && (
+          <p>
+            <strong className="screen-foot-count">{state.notes_so_far}</strong> notes written so far
+          </p>
+        )}
+        <p className="hint">{ALONE_IN_SILENCE}</p>
+      </footer>
+    </>
+  );
+}
+
 /** The room's screen: read-only. Names appear only from 05, as speakers on the record. */
 export function SharedScreen({ token }: { token: string }) {
   const load = useCallback(() => screenState(token), [token]);
@@ -149,14 +200,7 @@ export function SharedScreen({ token }: { token: string }) {
           </div>
         </>
       )}
-      {state.phase.code === "04" && (
-        <>
-          <Kicker>Off the record</Kicker>
-          <Title size="lg">Alone, in silence</Title>
-          <PhaseTimer secondsLeft={state.seconds_left ?? 0} size="lg" />
-          <p className="hint">{ALONE_IN_SILENCE}</p>
-        </>
-      )}
+      {state.phase.code === "04" && <Writing state={state} />}
       {state.phase.code === "02" && state.join_code && (
         <div className="columns">
           <section>
@@ -235,8 +279,10 @@ export function SharedScreen({ token }: { token: string }) {
     <main className="page page-screen">
       <Masthead
         date={
-          code === "03"
-            ? `Press day · Printed in advance for ${formatEditionDate(state.edition_date)}`
+          code === "04"
+            ? `Off the record · ${failureHeadline(state.decision_name)}`
+            : code === "03"
+              ? `Press day · Printed in advance for ${formatEditionDate(state.edition_date)}`
             : code === "02"
               ? `${BEFORE_WE_START_LINE}${formatEditionDate(state.edition_date)}`
               : formatEditionDate(state.edition_date)

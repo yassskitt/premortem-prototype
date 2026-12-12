@@ -33,12 +33,25 @@ import {
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PhoneCorrection } from "./Correction";
-import { OFF_THE_RECORD, WRITING_PROMPT, failureHeadline, formatEditionDate, headlineLine } from "./headline";
+import { OFF_THE_RECORD, failureHeadline, formatCountdown, formatEditionDate, headlineLine } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
 import { railOf, turns, turnsLeft, turnsUntil } from "./turns";
 import { PhoneVote } from "./Vote";
-import { Button, Field, Headline, Kicker, Masthead, OffRecordCard, PhaseTimer, Piece, Title, TurnCard, TurnRail } from "./ui";
+import {
+  Button,
+  Field,
+  Headline,
+  Kicker,
+  Masthead,
+  OffRecordCard,
+  PhaseTimer,
+  Piece,
+  Title,
+  TurnCard,
+  TurnRail,
+  WritingPrompt,
+} from "./ui";
 
 export const FILLED_FROM_LINK = "✓ Filled from your link";
 export const NAME_SHOWN_ON_RECORD = "Shown next to what you share on the record.";
@@ -476,10 +489,26 @@ function NoteRow({ note, number, open, act }: NoteRowProps) {
   );
 }
 
+export const WHAT_DID_WE_DO = "What did we do, or not do?";
+
+/** The prompt's share of writing time: "2 minutes" when whole, else m:ss. */
+export function promptLength(seconds: number): string {
+  if (seconds % 60 !== 0) return formatCountdown(seconds);
+  const minutes = seconds / 60;
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
 function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   const [text, setText] = useState("");
   const secondsLeft = state.seconds_left ?? 0;
   const open = secondsLeft > 0;
+  const prompted = secondsLeft <= state.prompt_at_seconds_left;
+  // Each note keeps its number in the whole list, whichever group it shows in.
+  const numbered = state.notes.map((note, i) => ({ note, number: i + 1 }));
+  const groups = [
+    { name: "Since the prompt", notes: numbered.filter(({ note }) => note.since_prompt) },
+    { name: "Earlier", notes: numbered.filter(({ note }) => !note.since_prompt) },
+  ];
 
   async function onAdd(event: FormEvent) {
     event.preventDefault();
@@ -493,20 +522,47 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
         Phase {state.phase.code} · {state.phase.name}
       </Kicker>
       <PhaseTimer secondsLeft={secondsLeft} />
-      <Title>{OFF_THE_RECORD}</Title>
+      {open && prompted && (
+        <div className="kicker-row">
+          <Kicker>New prompt</Kicker>
+          <span className="hint">{promptLength(state.prompt_at_seconds_left)}</span>
+        </div>
+      )}
+      <Title>{open && prompted ? <WritingPrompt /> : OFF_THE_RECORD}</Title>
       <p className="hint">{ONE_REASON_PER_NOTE}</p>
-      {open && secondsLeft <= state.prompt_at_seconds_left && <p className="prompt">{WRITING_PROMPT}</p>}
-      <ol className="rows notes" aria-label="My notes, most important first">
-        {state.notes.map((note, i) => (
-          <NoteRow key={note.id} note={note} number={i + 1} open={open} act={act} />
-        ))}
-      </ol>
+      {prompted ? (
+        groups.map(
+          (group) =>
+            group.notes.length > 0 && (
+              <section key={group.name} aria-label={group.name}>
+                <Kicker tone="dim">{group.name}</Kicker>
+                <ol className="rows notes">
+                  {group.notes.map(({ note, number }) => (
+                    <NoteRow key={note.id} note={note} number={number} open={open} act={act} />
+                  ))}
+                </ol>
+              </section>
+            ),
+        )
+      ) : (
+        <ol className="rows notes" aria-label="My notes, most important first">
+          {state.notes.map((note, i) => (
+            <NoteRow key={note.id} note={note} number={i + 1} open={open} act={act} />
+          ))}
+        </ol>
+      )}
       {state.notes.length > 0 && <p className="hint">{NOTE_ONE_FIRST}</p>}
       {!open && <p role="status">Writing time is over</p>}
       <form onSubmit={onAdd}>
         <Field
           className="field-wide"
-          label={state.notes.length ? `Another reason · ${state.notes.length} so far` : "One reason"}
+          label={
+            prompted
+              ? WHAT_DID_WE_DO
+              : state.notes.length
+                ? `Another reason · ${state.notes.length} so far`
+                : "One reason"
+          }
           id="new-note"
           multiline
           rows={4}
@@ -519,7 +575,7 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
           Add to my notes
         </Button>
       </form>
-      {secondsLeft <= state.prompt_at_seconds_left && <p className="hint">{STILL_OFF_THE_RECORD}</p>}
+      {prompted && <p className="hint">{STILL_OFF_THE_RECORD}</p>}
       <OffRecordCard />
     </>
   );

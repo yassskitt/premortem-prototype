@@ -14,6 +14,8 @@ const ROOM: ScreenState = {
   seconds_left: null,
   phase_clock: null,
   writing_seconds: 300,
+  prompt_at_seconds_left: 150,
+  notes_so_far: null,
   here: 3,
   round: null,
   board: null,
@@ -86,7 +88,7 @@ test("in 02 with no success line the screen shows neither the kicker nor a line"
   expect(screen.queryByText("Success looks like")).not.toBeInTheDocument();
 });
 
-test.each(["04", "05"])("in %s the masthead doesn't say before we start", async (code) => {
+test.each(["05"])("in %s the masthead doesn't say before we start", async (code) => {
   screenApi({ ...ROOM, phase: phase(code), seconds_left: 300 });
   render(<SharedScreen token="tok" />);
 
@@ -272,11 +274,14 @@ test("in 03 the screen's writing time is the server's, not a fixed five minutes"
   expect(await screen.findByRole("region", { name: "Time" })).toHaveTextContent("1:30");
 });
 
-test.each(["02", "04"])("in %s the screen has none of 03's lines", async (code) => {
+test.each([
+  ["02", /Thursday, April 1, 2027$/],
+  ["04", "Off the record · Launch in April fails"],
+])("in %s the screen has none of 03's lines", async (code, masthead) => {
   screenApi({ ...ROOM, phase: phase(code), seconds_left: 300 });
   render(<SharedScreen token="tok" />);
 
-  expect(await screen.findByText(/Thursday, April 1, 2027$/)).toBeInTheDocument();
+  expect(await screen.findByText(masthead)).toBeInTheDocument();
   expect(screen.queryByText(/Printed in advance/)).not.toBeInTheDocument();
   expect(screen.queryByText("Put them together today.")).not.toBeInTheDocument();
   expect(screen.queryByText("Now · off the record")).not.toBeInTheDocument();
@@ -299,6 +304,83 @@ test("in 04 the screen counts down and says alone, in silence", async () => {
   await wait(1000);
 
   expect(screen.getByLabelText("Time left")).toHaveTextContent("0:59");
+});
+
+test("in 04 the masthead names the phase and the failure in place of the date", async () => {
+  screenApi({ ...ROOM, phase: phase("04"), seconds_left: 300, notes_so_far: 0 });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("Off the record · Launch in April fails")).toBeInTheDocument();
+  expect(screen.queryByText(/April 1, 2027/)).not.toBeInTheDocument();
+});
+
+const WRITING: ScreenState = { ...ROOM, phase: phase("04"), seconds_left: 151, notes_so_far: 4 };
+
+test("before the prompt the screen shows the two parts of writing time and no prompt", async () => {
+  screenApi(WRITING);
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("Time left")).toBeInTheDocument();
+  expect(screen.getByText("Open · 2:30")).toBeInTheDocument();
+  expect(screen.getByText("Prompt · 2:30")).toBeInTheDocument();
+  expect(screen.queryByText("New prompt")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Something we could change/)).not.toBeInTheDocument();
+});
+
+test("from the prompt on the screen gives it a column and ticks the open part", async () => {
+  screenApi({ ...WRITING, seconds_left: 150 });
+  render(<SharedScreen token="tok" />);
+
+  const prompt = await screen.findByRole("region", { name: "New prompt" });
+  expect(prompt).toHaveTextContent("New prompt");
+  expect(within(prompt).getByRole("heading")).toHaveTextContent(
+    "Name something we did, or didn't do, that led here.",
+  );
+  expect(within(prompt).getByText("we").tagName).toBe("EM");
+  expect(prompt).toHaveTextContent("Not the market. Not luck. Something we could change.");
+  expect(screen.getByText("Open · 2:30 ✓")).toBeInTheDocument();
+  expect(screen.getByText("Prompt · 2:30")).toBeInTheDocument();
+});
+
+test("the screen's bar fills each part in ink as its time passes", async () => {
+  screenApi({ ...WRITING, seconds_left: 100 });
+  render(<SharedScreen token="tok" />);
+
+  await screen.findByText("Open · 2:30 ✓");
+  const fills = [...document.querySelectorAll<HTMLElement>(".ae-writing-track > span")];
+  expect(fills.map((fill) => fill.style.width)).toEqual(["100%", "33.3333%"]);
+});
+
+test("when writing time ends both parts of the screen's bar are ticked", async () => {
+  screenApi({ ...WRITING, seconds_left: 0 });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("Prompt · 2:30 ✓")).toBeInTheDocument();
+  expect(screen.getByText("Open · 2:30 ✓")).toBeInTheDocument();
+});
+
+test("the screen's bar takes its parts from the server's times", async () => {
+  screenApi({ ...WRITING, writing_seconds: 90, prompt_at_seconds_left: 45, seconds_left: 60 });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("Open · 0:45")).toBeInTheDocument();
+  expect(screen.getByText("Prompt · 0:45")).toBeInTheDocument();
+  expect(screen.queryByText("New prompt")).not.toBeInTheDocument();
+});
+
+test("in 04 the screen's footer counts the room's notes so far", async () => {
+  useFakePolling();
+  const { server } = screenApi(WRITING);
+  render(<SharedScreen token="tok" />);
+  await wait(0);
+
+  const footer = screen.getByText(/notes written so far/).closest("footer")!;
+  expect(footer).toHaveTextContent("4 notes written so far");
+  expect(footer).toHaveTextContent("Alone, in silence. Only you can see your notes.");
+
+  server.state = { ...WRITING, notes_so_far: 27 };
+  await wait(1000);
+  expect(footer).toHaveTextContent("27 notes written so far");
 });
 
 test("the tab names the screen and the decision once the state loads, and nothing else", async () => {

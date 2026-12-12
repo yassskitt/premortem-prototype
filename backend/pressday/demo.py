@@ -377,11 +377,15 @@ class Member:
             self._put_first(state)
             return
         if self.demo.pace:
-            # Spread over the first half of writing time.
-            total = state["prompt_at_seconds_left"] * 2
-            elapsed = total - state["seconds_left"]
-            if elapsed < len(written) * (total / 2) / len(self.person.notes):
-                return
+            # All but the last spread over the time before the prompt; the last waits for it.
+            prompt_at = state["prompt_at_seconds_left"]
+            if len(todo) == 1:
+                if state["seconds_left"] > prompt_at:
+                    return
+            else:
+                elapsed = prompt_at * 2 - state["seconds_left"]
+                if elapsed < len(written) * prompt_at / (len(self.person.notes) - 1):
+                    return
         self._write("POST", "/api/phone/notes/", {"text": todo[0]}, "wrote a note")
 
     def _put_first(self, state: dict) -> None:

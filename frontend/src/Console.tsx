@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from
 import { type BoardActions, ConsoleBoard } from "./Board";
 import {
   ApiError,
+  type ConsoleContributor,
   type ConsolePiece,
   type ConsoleState,
   type PhaseClock,
@@ -31,13 +32,28 @@ import {
   workOn,
 } from "./api";
 import { ConsoleClosingPanel, ConsoleCorrection, READY_HINT, list, notReadyToPrint } from "./Correction";
-import { OFF_THE_RECORD, WRITING_PROMPT, formatCountdown, formatEditionDate, formatEditionDay } from "./headline";
+import { OFF_THE_RECORD, formatCountdown, formatEditionDate, formatEditionDay } from "./headline";
 import { usePoll } from "./poll";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { tabTitle, useTabTitle } from "./title";
 import { railOf } from "./turns";
 import { ConsoleVotePanel } from "./Vote";
-import { Button, CheckRow, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard, TurnRail } from "./ui";
+import {
+  Button,
+  CheckRow,
+  Chip,
+  Field,
+  Headline,
+  Kicker,
+  PhaseStrip,
+  PhaseTimer,
+  Piece,
+  Title,
+  TurnCard,
+  TurnRail,
+  WritingBar,
+  WritingPrompt,
+} from "./ui";
 
 /** The day an edition printed, in the facilitator's own time zone. */
 function printedDate(iso: string): string {
@@ -261,6 +277,106 @@ function WritingRules() {
       <p className="hint">{COUNTS_ONLY}</p>
       <p className="hint">{REPLIES_LOCKED}</p>
     </>
+  );
+}
+
+export const NOTES_SO_FAR = "Contributors · notes so far";
+
+/** Under 04's advance: the phones stop by themselves, the round doesn't start by itself. */
+export function writingOverCaption(writingSeconds: number): string {
+  return `Phones show “Writing time is over” at ${formatCountdown(writingSeconds)}. You still start the round.`;
+}
+
+function sinceLine(since: number): string {
+  return since === 0 ? "none since prompt" : `+${since} since prompt`;
+}
+
+/** One pip per note: those before the prompt, then those since. */
+function Pips({ before, since }: { before: number; since: number }) {
+  return (
+    <span className="pips" aria-hidden="true">
+      {Array.from({ length: before }, (_, i) => (
+        <span key={`b${i}`} className="pip pip-before" />
+      ))}
+      {Array.from({ length: since }, (_, i) => (
+        <span key={`s${i}`} className="pip pip-since" />
+      ))}
+    </span>
+  );
+}
+
+interface WritingLiveProps {
+  contributors: ConsoleContributor[];
+  secondsLeft: number;
+  writingSeconds: number;
+  promptAt: number;
+}
+
+/** Live 04: the clock in its two parts, what the phones show, and each person's counts. */
+function WritingLive({ contributors, secondsLeft, writingSeconds, promptAt }: WritingLiveProps) {
+  const sent = secondsLeft <= promptAt;
+  const elapsed = writingSeconds - secondsLeft;
+  return (
+    <>
+      {sent && secondsLeft > 0 && (
+        <p>
+          <Chip level="role">Prompt live</Chip>
+        </p>
+      )}
+      <PhaseTimer secondsLeft={secondsLeft} />
+      <p className="hint">
+        left · {formatCountdown(elapsed)} of {formatCountdown(writingSeconds)}
+      </p>
+      <WritingBar writingSeconds={writingSeconds} promptAt={promptAt} secondsLeft={secondsLeft} variant="console" />
+      {sent && (
+        <div className="paper read-aloud" aria-label="On phones now">
+          <Kicker tone="dim">On phones now</Kicker>
+          <p>
+            “<WritingPrompt />”
+          </p>
+        </div>
+      )}
+      <Kicker tone="dim">{NOTES_SO_FAR}</Kicker>
+      <ul className="rows" aria-label={NOTES_SO_FAR}>
+        {contributors.map((c) => {
+          const notes = c.notes ?? 0;
+          const since = c.notes_since_prompt ?? 0;
+          return (
+            <li key={c.id} className="note-count">
+              <span>{c.name}</span>
+              <Pips before={notes - since} since={since} />
+              <span>
+                {notes}
+                {sent && <span className="hint"> · {sinceLine(since)}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="hint pip-legend">
+        <span>
+          <span className="pip pip-before" aria-hidden="true" /> Before the prompt
+        </span>
+        <span>
+          <span className="pip pip-since" aria-hidden="true" /> Since “what did we do”
+        </span>
+      </p>
+      <WritingRules />
+    </>
+  );
+}
+
+/** Live 04's aside: the room's notes, and how many came since the prompt. */
+function RoomTotal({ contributors, promptSent }: { contributors: ConsoleContributor[]; promptSent: boolean }) {
+  const total = contributors.reduce((sum, c) => sum + (c.notes ?? 0), 0);
+  const since = contributors.reduce((sum, c) => sum + (c.notes_since_prompt ?? 0), 0);
+  return (
+    <section aria-label="The room · total">
+      <Kicker tone="dim">The room · total</Kicker>
+      <p className="count">{total}</p>
+      <p>notes written</p>
+      {promptSent && <p>{since} since the prompt</p>}
+    </section>
   );
 }
 
@@ -764,27 +880,12 @@ export function PressDayConsole({ id }: { id: number }) {
             </>
           )}
           {!lookingBack && writing && (
-            <>
-              <PhaseTimer secondsLeft={secondsLeft} />
-              {secondsLeft <= state.prompt_at_seconds_left && (
-                <div className="paper read-aloud" aria-label="Read aloud">
-                  <p>
-                    <Chip level="hold">Read the prompt aloud</Chip>
-                  </p>
-                  <p>{WRITING_PROMPT}</p>
-                </div>
-              )}
-              <Kicker tone="dim">Notes written</Kicker>
-              <ul className="rows" aria-label="Notes written">
-                {state.contributors.map((c) => (
-                  <li key={c.id}>
-                    <span>{c.name}</span>
-                    <span>{c.notes}</span>
-                  </li>
-                ))}
-              </ul>
-              <WritingRules />
-            </>
+            <WritingLive
+              contributors={state.contributors}
+              secondsLeft={secondsLeft}
+              writingSeconds={state.writing_seconds}
+              promptAt={state.prompt_at_seconds_left}
+            />
           )}
           {round && (
             <Sharing
@@ -833,12 +934,17 @@ export function PressDayConsole({ id }: { id: number }) {
                 <>
                   Show the headline <span aria-hidden="true">→</span>
                 </>
+              ) : live === "04" ? (
+                "Go on the record"
               ) : live === "05" ? (
                 "Put it together"
               ) : (
                 `Advance to ${following.code} ${following.name}`
               )}
             </Button>
+          )}
+          {!lookingBack && hasAdvance && writing && (
+            <p className="hint">{writingOverCaption(state.writing_seconds)}</p>
           )}
           {!lookingBack &&
             blockedBy.map((hint) => (
@@ -878,6 +984,9 @@ export function PressDayConsole({ id }: { id: number }) {
             <p>
               {state.confidence_sealed}/{state.confidence_expected} confidence sealed
             </p>
+          )}
+          {writing && (
+            <RoomTotal contributors={state.contributors} promptSent={secondsLeft <= state.prompt_at_seconds_left} />
           )}
           <Kicker tone="dim">{printed ? "Who took part" : "Contributors · arrivals"}</Kicker>
           <ul className="rows room">

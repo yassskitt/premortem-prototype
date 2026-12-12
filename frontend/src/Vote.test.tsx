@@ -286,6 +286,8 @@ function onScreen(vote: Vote): ScreenState {
     seconds_left: null,
     phase_clock: null,
     writing_seconds: 300,
+  prompt_at_seconds_left: 150,
+  notes_so_far: null,
     here: 3,
     round: null,
     board: null,

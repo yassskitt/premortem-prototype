@@ -15,3 +15,5 @@ export { TurnCard } from "./TurnCard";
 export { type RailPerson, TurnRail } from "./TurnRail";
 export { VoteBars } from "./VoteBars";
 export { VoteStepper } from "./VoteStepper";
+export { WritingBar } from "./WritingBar";
+export { WRITING_PROMPT_STANDFIRST, WritingPrompt } from "./WritingPrompt";

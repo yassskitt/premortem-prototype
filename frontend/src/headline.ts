@@ -26,7 +26,6 @@ export function formatEditionDay(iso: string): string {
 /** 04's instruction, as the headline phase announces it and the phone heads its notes. */
 export const OFF_THE_RECORD = "Alone, in silence, write every reason it failed.";
 
-export const WRITING_PROMPT = "Now: what did we do, or not do, that let it fail?";
 
 /**
  * The month of a YYYY-MM-DD date, read from the text itself: parsing it as a Date would put the
