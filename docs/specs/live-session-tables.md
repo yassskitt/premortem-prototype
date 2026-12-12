@@ -1,6 +1,6 @@
 # Spec: move the live session out of PressDay (step 2 of 4)
 
-Issue: none · Depends on: views-package · Builder: agent · Status: queued
+Issue: none · Depends on: views-package · Builder: agent · Status: built
 
 **Summary.** The tables change shape, but nothing anyone sees changes. Everything about a press day that only matters while it runs moves into a new `Session`: the join code, the phase, the sharing round, the board, the vote. Each contributor's private, live answers move into a new `Seat`. `PressDay` and `Contributor` keep what the printed record will need. The migration deletes every existing press day, since staging and production hold only mock data. Step 3 then deletes the session at print.
 
