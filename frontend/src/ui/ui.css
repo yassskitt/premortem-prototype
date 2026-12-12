@@ -472,6 +472,22 @@
   letter-spacing: -0.02em;
 }
 
+.ae-timer-over .ae-timer-value {
+  color: var(--accent);
+}
+
+.ae-timer-bar {
+  display: block;
+  height: 4px;
+  background: var(--rule2);
+}
+
+.ae-timer-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
 /* Piece */
 .ae-piece {
   display: flex;

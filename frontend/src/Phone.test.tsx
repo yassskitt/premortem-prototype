@@ -16,6 +16,7 @@ const JOINED: JoinedPhoneState = {
   story: "We ship on the first.",
   phase: phase("02"),
   seconds_left: null,
+  phase_clock: null,
   prompt_at_seconds_left: 150,
   confidence_sealed: false,
   owner: false,
@@ -88,6 +89,21 @@ test("a new phone joins with the code from its link and sees the story", async (
     name: "Ana",
     email: "ana@example.com",
   });
+});
+
+test.each([
+  [132, "0:48"],
+  [220, "0:00"],
+])("in 02 the phone's clock above the story shows time left, stopping at 0:00 (%i s spent)", async (spent, shown) => {
+  phoneApi({ ...JOINED, phase_clock: { budget_seconds: 180, elapsed_seconds: spent } });
+  render(<Phone />);
+
+  const timer = await screen.findByRole("timer", { name: "Time left" });
+  expect(timer).toHaveTextContent(shown);
+  expect(timer).not.toHaveClass("ae-timer-over");
+  expect(timer.querySelector(".ae-timer-bar")).not.toBeNull();
+  const story = screen.getByText("We ship on the first.");
+  expect(timer.compareDocumentPosition(story) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("a refused join shows why and keeps the form", async () => {

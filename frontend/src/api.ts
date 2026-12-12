@@ -99,6 +99,20 @@ export interface ConsoleContributor {
   /** How many they wrote in 04, counting those deleted unshared at the end of 05; null for
    * someone who joined after 04, and once printed. */
   notes_written: number | null;
+  /** Whether they have sealed their first confidence answer: null for someone who joined after
+   * 02, and once printed. Never the value. */
+  confidence_sealed: boolean | null;
+}
+
+/** The live phase's budget and the whole seconds spent in it. */
+export interface PhaseClock {
+  budget_seconds: number;
+  elapsed_seconds: number;
+}
+
+/** Time left against the budget; below zero once over. */
+export function timeLeft(clock: PhaseClock): number {
+  return clock.budget_seconds - clock.elapsed_seconds;
 }
 
 export interface Speaker {
@@ -329,6 +343,8 @@ export interface ConsoleState extends PressDaySummary {
   phases: Phase[];
   /** Writing time left in 04, in whole seconds; null in every other phase. */
   seconds_left: number | null;
+  /** Null once printed. */
+  phase_clock: PhaseClock | null;
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
   here: number;
@@ -377,6 +393,8 @@ export interface JoinedPhoneState {
   story: string;
   phase: Phase;
   seconds_left: number | null;
+  /** Null once printed. */
+  phase_clock: PhaseClock | null;
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
   confidence_sealed: boolean | null;
@@ -410,6 +428,8 @@ export interface ScreenState {
   join_code: string | null;
   phase: Phase;
   seconds_left: number | null;
+  /** Null once printed. */
+  phase_clock: PhaseClock | null;
   here: number;
   round: Round<ScreenPiece> | null;
   board: Board<ScreenPiece> | null;

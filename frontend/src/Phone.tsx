@@ -27,6 +27,7 @@ import {
   primeCsrf,
   sealConfidence,
   shareNote,
+  timeLeft,
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
@@ -687,6 +688,12 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         {lostConnection}
         <Kicker>{state.decision_name}</Kicker>
         <Title>You're in, {state.name}</Title>
+        {state.phase_clock && (
+          <PhaseTimer
+            secondsLeft={Math.max(0, timeLeft(state.phase_clock))}
+            budget={state.phase_clock.budget_seconds}
+          />
+        )}
         <p className="story">{state.story}</p>
         {alert}
         <Confidence

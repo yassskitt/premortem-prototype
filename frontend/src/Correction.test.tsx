@@ -23,8 +23,8 @@ afterEach(() => {
 });
 
 const ROOM = [
-  { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2 },
-  { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1 },
+  { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2, confidence_sealed: true },
+  { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1, confidence_sealed: true },
 ];
 
 function item(id: number, title: string, changes: Partial<ConsoleCorrectionItem> = {}): ConsoleCorrectionItem {
@@ -179,6 +179,7 @@ const SCREEN: ScreenState = {
   join_code: "ABC234",
   phase: phase("08"),
   seconds_left: null,
+  phase_clock: null,
   here: 2,
   round: null,
   board: null,
@@ -232,6 +233,7 @@ const BENS_PHONE: JoinedPhoneState = {
   story: "We ship on the first.",
   phase: phase("08"),
   seconds_left: null,
+  phase_clock: null,
   prompt_at_seconds_left: 150,
   confidence_sealed: true,
   owner: false,

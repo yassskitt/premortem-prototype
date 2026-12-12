@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { ApiError, type Round, type ScreenPiece, screenState } from "./api";
+import { ApiError, type Round, type ScreenPiece, screenState, timeLeft } from "./api";
 import { ScreenBoard } from "./Board";
 import { formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
@@ -122,6 +122,13 @@ export function SharedScreen({ token }: { token: string }) {
       {state.phase.code === "02" && state.join_code && (
         <div className="columns">
           <section>
+            {state.phase_clock && (
+              <PhaseTimer
+                secondsLeft={Math.max(0, timeLeft(state.phase_clock))}
+                budget={state.phase_clock.budget_seconds}
+                size="lg"
+              />
+            )}
             <Kicker>{state.decision_name}</Kicker>
             <p className="story">{state.story}</p>
             <p className="hint">{RATE_PRIVATELY}</p>

@@ -76,6 +76,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     confidence_sealed: 0,
     confidence_expected: 0,
     over_time: null,
+    phase_clock: null,
     round: null,
     board: null,
     vote: null,

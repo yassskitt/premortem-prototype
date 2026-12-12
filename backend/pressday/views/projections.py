@@ -24,6 +24,7 @@ from .common import (
     _active,
     _over_time,
     _phase,
+    _phase_clock,
     _phase_code,
     _reached,
     _seconds_left,
@@ -299,6 +300,7 @@ def _printed_contributors(press_day: PressDay) -> list[dict]:
             "owner": c.id == press_day.owner_id,
             "notes": None,
             "notes_written": None,
+            "confidence_sealed": None,
         }
         for c in press_day.contributors.all()
     ]
@@ -333,6 +335,9 @@ def _live_console(press_day: PressDay) -> dict:
                 "owner": c.id == press_day.owner_id,
                 "notes": c.note_count,
                 "notes_written": _notes_written(c, c.note_count),
+                "confidence_sealed": c.seat.confidence is not None
+                if c.joined_phase == FIRST_PHASE
+                else None,
             }
             for c in active
         ],
@@ -367,6 +372,7 @@ def _console_state(press_day: PressDay) -> dict:
         "confidence_sealed": live["confidence_sealed"],
         "confidence_expected": live["confidence_expected"],
         "over_time": _over_time(press_day),
+        "phase_clock": _phase_clock(press_day),
         "round": _round(press_day, "console"),
         "board": _board(press_day, "console"),
         "vote": _vote(press_day, "console"),
@@ -405,6 +411,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "story": press_day.story,
         "phase": _phase(_phase_code(press_day)),
         "seconds_left": _seconds_left(press_day),
+        "phase_clock": _phase_clock(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "confidence_sealed": None if seat is None else seat.confidence is not None,
         "owner": contributor.id == press_day.owner_id,
@@ -435,6 +442,7 @@ def _screen_state(press_day: PressDay) -> dict:
         "join_code": None if press_day.printed_at is not None else press_day.session.join_code,
         "phase": _phase(_phase_code(press_day)),
         "seconds_left": _seconds_left(press_day),
+        "phase_clock": _phase_clock(press_day),
         "here": _active(press_day).count(),
         "round": _round(press_day, "screen"),
         "board": _board(press_day, "screen"),

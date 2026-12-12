@@ -822,7 +822,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
     assert console["phase"] == {"code": "10", "name": "Corrected edition"}
     assert console["printed_at"] == PressDay.objects.get().printed_at.isoformat()
     for key in ["join_code", "seconds_left", "confidence_sealed", "confidence_expected",
-                "over_time", "round", "board", "vote"]:  # fmt: skip
+                "over_time", "phase_clock", "round", "board", "vote"]:  # fmt: skip
         assert console[key] is None, key
     assert console["owner_replies"] == []
     assert console["here"] == 3
@@ -847,7 +847,8 @@ def test_after_printing_every_surface_reads_the_record(closing):
         "printed": True, "call": "go", "totals": totals, "confidence_in": None,
         "confidence_of": None, "said_in": None, "said_of": None, "call_made": None,
     }  # fmt: skip
-    seatless = {"late_acknowledged": None, "locked": None, "notes": None, "notes_written": None}
+    seatless = {"late_acknowledged": None, "locked": None, "notes": None, "notes_written": None,
+                "confidence_sealed": None}  # fmt: skip
     assert console["contributors"] == [
         {"id": person(name).id, "name": name, "email": email_for(name),
          "joined_late": name == "Dee",
@@ -858,6 +859,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
     screen = closing.screen()
     assert screen["phase"]["code"] == "10"
     assert (screen["join_code"], screen["seconds_left"], screen["here"]) == (None, None, 3)
+    assert screen["phase_clock"] is None
     assert (screen["round"], screen["board"], screen["vote"]) == (None, None, None)
     assert screen["correction"] == {"working": None, "items": shown}
     assert screen["closing"] == {"printed": True, "call": "go", "totals": totals}

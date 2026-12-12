@@ -11,6 +11,7 @@ const ROOM: ScreenState = {
   join_code: "ABC234",
   phase: phase("02"),
   seconds_left: null,
+  phase_clock: null,
   here: 3,
   round: null,
   board: null,
@@ -51,6 +52,21 @@ test("phase 02 shows the masthead's date, the join code, the story and the count
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("3 here")).toBeInTheDocument();
   expect(screen.getByText(RATE_PRIVATELY)).toBeInTheDocument();
+});
+
+test.each([
+  [132, "0:48", 132 / 180],
+  [220, "0:00", 1],
+])("in 02 the screen's large clock shows time left, stopping at 0:00 (%i s spent)", async (spent, shown, bar) => {
+  screenApi({ ...ROOM, phase_clock: { budget_seconds: 180, elapsed_seconds: spent } });
+  render(<SharedScreen token="tok" />);
+
+  const timer = await screen.findByRole("timer", { name: "Time left" });
+  expect(timer).toHaveTextContent(shown);
+  expect(timer).toHaveClass("ae-timer-lg");
+  expect(timer).not.toHaveClass("ae-timer-over");
+  const fill = timer.querySelector<HTMLElement>(".ae-timer-bar > span")!;
+  expect(parseFloat(fill.style.width)).toBeCloseTo(bar * 100);
 });
 
 test("the edition date is the same day wherever the screen's browser is", async () => {

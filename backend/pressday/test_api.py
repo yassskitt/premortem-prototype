@@ -225,7 +225,7 @@ def test_a_contributor_of_another_press_day_is_not_found(console, press_day):
 # Join, late join and remove
 
 
-def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day):
+def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day, clock):
     phone = Client()
     response = join(phone, press_day["join_code"].lower(), "  Ana  ")
     assert response.status_code == 201
@@ -243,6 +243,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "story": "We ship.",
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
+        "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
         "prompt_at_seconds_left": 150,
         "confidence_sealed": False,
         "owner": False,
@@ -679,7 +680,7 @@ def test_phone_follows_the_phase(console, press_day):
     assert phone.get("/api/phone/").json()["phase"] == {"code": "03", "name": "The headline"}
 
 
-def test_screen_shows_the_room_without_names(console, press_day):
+def test_screen_shows_the_room_without_names(console, press_day, clock):
     join(Client(), press_day["join_code"], "Ana")
     join(Client(), press_day["join_code"], "Ben")
     response = Client().get(f"/api{press_day['screen_url']}")
@@ -691,6 +692,7 @@ def test_screen_shows_the_room_without_names(console, press_day):
         "join_code": press_day["join_code"],
         "phase": {"code": "02", "name": "Before we start"},
         "seconds_left": None,
+        "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
         "here": 2,
         "round": None,
         "board": None,
@@ -1345,7 +1347,7 @@ def keys(value: object) -> set[str]:
 _ANY_STATE = {
     "id", "decision_name", "edition_date", "story", "join_code", "phase", "code", "name",
     "seconds_left", "here", "removed", "text", "owner", "round", "board", "vote", "correction",
-    "closing",
+    "closing", "phase_clock", "budget_seconds", "elapsed_seconds",
 }  # fmt: skip
 STATE_FIELDS = {
     "list": {"press_days", "id", "decision_name", "edition_date", "phase", "code", "name",
