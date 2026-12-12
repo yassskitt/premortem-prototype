@@ -19,6 +19,7 @@ const JOINED: JoinedPhoneState = {
   phase_clock: null,
   prompt_at_seconds_left: 150,
   confidence_sealed: false,
+  confidence_count: null,
   owner: false,
   round: null,
   question: null,
@@ -302,43 +303,77 @@ test("a phone whose place was taken on another device says so and offers the joi
 
 // Confidence, the headline and off the record
 
-test("in 02 the phone asks for confidence privately and then shows only Sealed", async () => {
-  const server = { state: JOINED };
+const SAVED_PRIVACY = "Nobody sees your number. The room sees only the total shift at the end.";
+
+test("in 02 the phone asks for confidence on a 0-100% slider and saves it once", async () => {
+  const server = { state: { ...JOINED, confidence_count: { in: 2, of: 6 } } };
   const calls = stubApi({
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () => Response.json(server.state),
     "POST /api/phone/confidence/": () => {
-      server.state = { ...JOINED, confidence_sealed: true };
+      server.state = { ...server.state, confidence_sealed: true, confidence_count: { in: 3, of: 6 } };
       return Response.json(server.state, { status: 201 });
     },
   });
   render(<Phone />);
 
-  const scale = await screen.findByRole("group", {
-    name: "How confident are you that Launch in April will succeed?",
-  });
-  expect(within(scale).getByLabelText("1 Not at all")).toBeInTheDocument();
-  expect(within(scale).getByLabelText("5 Very")).toBeInTheDocument();
-  expect(screen.getByText("Nobody sees your number. The room sees only the total.")).toBeInTheDocument();
+  const slider = await screen.findByRole("slider", { name: "How confident are you that this plan will succeed?" });
+  expect(slider).toHaveAttribute("min", "0");
+  expect(slider).toHaveAttribute("max", "100");
+  expect(slider).toHaveAttribute("step", "5");
+  expect(slider).toHaveValue("50");
+  expect(slider).toHaveAttribute("aria-valuetext", "50 percent, Toss-up");
+  expect(document.querySelector(".confidence-figure")).toHaveTextContent("50%");
+  for (const end of ["Very unlikely", "Near certain"]) expect(screen.getByText(end)).toBeInTheDocument();
+  expect(screen.getAllByText("Toss-up")).toHaveLength(2);
+  expect(screen.getByText(SAVED_PRIVACY)).toBeInTheDocument();
   // There is no earlier answer to anchor on at the start.
   expect(screen.queryByText("Your earlier answer isn't shown, so it can't anchor you.")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Seal my answer" })).toBeDisabled();
 
-  await userEvent.click(within(scale).getByLabelText("4"));
-  await userEvent.click(screen.getByRole("button", { name: "Seal my answer" }));
+  fireEvent.change(slider, { target: { value: "70" } });
+  expect(slider).toHaveAttribute("aria-valuetext", "70 percent, Likely");
+  expect(document.querySelector(".confidence-figure")).toHaveTextContent("70%");
+  await userEvent.click(screen.getByRole("button", { name: "Save my rating" }));
 
-  expect(await screen.findByText("Sealed")).toBeInTheDocument();
-  expect(screen.queryByRole("group")).not.toBeInTheDocument();
-  expect(screen.queryByText("4")).not.toBeInTheDocument();
-  expect(calls.find((c) => c.url === "/api/phone/confidence/")?.body).toEqual({ confidence: 4 });
+  const saved = await screen.findByRole("status");
+  expect(saved).toHaveTextContent("✓ Rating saved, off the record.");
+  expect(saved).toHaveTextContent(SAVED_PRIVACY);
+  expect(saved).toHaveTextContent("3 of 6 saved");
+  expect(screen.getByText("Next: the facilitator reads the headline.")).toBeInTheDocument();
+  expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+  expect(screen.queryByText(/70/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Change rating" })).not.toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/api/phone/confidence/")?.body).toEqual({ confidence: 70 });
 });
 
-test("a phone whose confidence is sealed shows Sealed after a reload, not the question", async () => {
-  phoneApi({ ...JOINED, confidence_sealed: true });
+test.each([
+  [0, "Very unlikely"],
+  [20, "Very unlikely"],
+  [25, "Doubtful"],
+  [40, "Doubtful"],
+  [45, "Toss-up"],
+  [60, "Toss-up"],
+  [65, "Likely"],
+  [80, "Likely"],
+  [85, "Near certain"],
+  [100, "Near certain"],
+])("a confidence of %i%% reads %s", async (value, word) => {
+  phoneApi(JOINED);
   render(<Phone />);
 
-  expect(await screen.findByText("Sealed")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Seal my answer" })).not.toBeInTheDocument();
+  const slider = await screen.findByRole("slider");
+  fireEvent.change(slider, { target: { value: String(value) } });
+  expect(slider).toHaveAttribute("aria-valuetext", `${value} percent, ${word}`);
+  expect(document.querySelector(".confidence-word")).toHaveTextContent(word);
+});
+
+test("a phone whose confidence is saved shows it saved after a reload, not the question", async () => {
+  phoneApi({ ...JOINED, confidence_sealed: true, confidence_count: { in: 5, of: 6 } });
+  render(<Phone />);
+
+  expect(await screen.findByText("✓ Rating saved, off the record.")).toBeInTheDocument();
+  expect(screen.getByText("5 of 6 saved")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save my rating" })).not.toBeInTheDocument();
 });
 
 test("in 03 the phone shows the headline, then asks the room to listen", async () => {
@@ -622,7 +657,10 @@ const HIRING: PastEdition = {
   edition_date: "2026-11-02",
   printed_at: "2026-11-02T11:00:00+00:00",
   call: "go",
-  totals: { confidence: { before: "2.5", after: "3.5" }, said_everything: { yes: 4, of: 5 } },
+  totals: {
+    confidence: { before: "71", after: "52", scale: 100 },
+    said_everything: { average: "3.8", yes: null, of: 5 },
+  },
   items: [{ id: 41, title: "Nobody owned onboarding", fix: "Name an owner", owner: "Cy", sign: "No plan by May" }],
 };
 

@@ -227,6 +227,15 @@ export function ConsoleCorrection({
   );
 }
 
+function confidenceShift({ before, after, scale }: NonNullable<Totals["confidence"]>): string {
+  const unit = scale === 100 ? "%" : "";
+  return `${before}${unit} before, ${after}${unit} after`;
+}
+
+function saidEverything(said: NonNullable<Totals["said_everything"]>): string {
+  return said.average === null ? `${said.yes} of ${said.of} said yes` : `${said.average} of 5`;
+}
+
 /** The room totals with the privacy sentence; each one too few answered says so. */
 export function RoomTotals({ totals }: { totals: Totals }) {
   const { confidence, said_everything: said } = totals;
@@ -236,11 +245,11 @@ export function RoomTotals({ totals }: { totals: Totals }) {
       <ul className="rows">
         <li>
           <span>Confidence</span>
-          <span>{confidence ? `${confidence.before} before, ${confidence.after} after` : TOO_FEW}</span>
+          <span>{confidence ? confidenceShift(confidence) : TOO_FEW}</span>
         </li>
         <li>
           <span>Said everything?</span>
-          <span>{said ? `${said.yes} of ${said.of} said yes` : TOO_FEW}</span>
+          <span>{said ? saidEverything(said) : TOO_FEW}</span>
         </li>
       </ul>
       <p className="hint">{PRIVACY}</p>

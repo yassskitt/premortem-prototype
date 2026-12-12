@@ -67,6 +67,7 @@ const BENS_PHONE: JoinedPhoneState = {
   phase_clock: null,
   prompt_at_seconds_left: 150,
   confidence_sealed: true,
+  confidence_count: null,
   owner: false,
   round: null,
   question: null,

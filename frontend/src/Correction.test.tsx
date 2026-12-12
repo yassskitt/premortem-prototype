@@ -236,6 +236,7 @@ const BENS_PHONE: JoinedPhoneState = {
   phase_clock: null,
   prompt_at_seconds_left: 150,
   confidence_sealed: true,
+  confidence_count: null,
   owner: false,
   round: null,
   question: null,
@@ -278,39 +279,79 @@ function closingPhone(closing: Partial<PhoneClosing> = {}, changes: Partial<Join
   return { ...BENS_PHONE, phase: phase("10"), closing: { ...ASKING, ...closing }, ...changes };
 }
 
-test("the phone asks Said everything? and the closing confidence, each sealed on its own", async () => {
+const ANSWERS_COUNT = "Your answers count toward the room total. They're never shown or exported on their own.";
+
+test("the phone asks two private questions and seals them together", async () => {
   useFakePolling();
   const calls = phoneApi(closingPhone(), {
-    "POST /api/phone/closing/": (body) =>
-      "confidence" in (body as object)
-        ? closingPhone({ said_sealed: true, confidence_sealed: true })
-        : closingPhone({ said_sealed: true }),
+    "POST /api/phone/closing/": () => closingPhone({ said_sealed: true, confidence_sealed: true }),
   });
   render(<Phone />);
 
-  await shown(() => screen.getByText("Said everything?"));
-  expect(screen.getByText("How confident are you that Launch in April will succeed?")).toBeInTheDocument();
-  expect(screen.getAllByText("Nobody sees your number. The room sees only the total.").length).toBeGreaterThan(0);
-  expect(screen.getByText(NOT_ANCHORED)).toBeInTheDocument();
+  expect(await shown(() => screen.getByRole("heading", { name: "Two private questions." }))).toBeInTheDocument();
+  expect(screen.getByText("Off the record · Ben")).toBeInTheDocument();
+  expect(screen.getByText("Totals only. Never shown or exported on their own.")).toBeInTheDocument();
+  expect(screen.queryByText("Before the edition prints")).not.toBeInTheDocument();
+  const slider = screen.getByRole("slider", { name: "Now, how confident are you this plan will succeed?" });
+  expect(slider).toHaveValue("50");
+  expect(slider).toHaveAttribute("step", "5");
+  const question = slider.closest("section")!;
+  expect(question).toHaveTextContent(NOT_ANCHORED);
+  for (const end of ["Very unlikely", "Toss-up", "Near certain"]) {
+    expect(within(question).getAllByText(end).length).toBeGreaterThan(0);
+  }
 
-  fireEvent.click(screen.getByRole("button", { name: "Not quite" }));
-  await shown(() => expect(screen.queryByRole("button", { name: "Not quite" })).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole("radio", { name: "4" }));
-  fireEvent.click(screen.getByRole("button", { name: "Seal my answer" }));
-  await shown(() => expect(screen.getAllByText("Sealed")).toHaveLength(2));
+  const rating = screen.getByRole("radiogroup", {
+    name: "Said everything? Did you say everything you wanted to about this plan?",
+  });
+  const choices = within(rating).getAllByRole("radio");
+  expect(choices.map((c) => c.getAttribute("aria-label"))).toEqual([
+    "1 of 5, held a lot back",
+    "2 of 5",
+    "3 of 5",
+    "4 of 5",
+    "5 of 5, said it all",
+  ]);
+  expect(screen.getByText("Held a lot back")).toBeInTheDocument();
+  expect(screen.getByText("Said it all")).toBeInTheDocument();
+  const seal = screen.getByRole("button", { name: "Seal my answers" });
+  expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([seal]);
+  expect(seal).toBeDisabled();
 
-  expect(sent(calls, "/api/phone/closing/")).toEqual([{ said_everything: false }, { confidence: 4 }]);
+  fireEvent.change(slider, { target: { value: "35" } });
+  fireEvent.click(within(rating).getByRole("radio", { name: "4 of 5" }));
+  expect(within(rating).getByRole("radio", { name: "4 of 5" })).toHaveAttribute("aria-checked", "true");
+  expect(seal).toBeEnabled();
+  fireEvent.click(seal);
+
+  const sealed = await shown(() => screen.getByRole("status"));
+  expect(sealed).toHaveTextContent("✓ Sealed");
+  expect(within(sealed).getByRole("heading", { name: "Thank you." })).toBeInTheDocument();
+  expect(sealed).toHaveTextContent("Totals only.");
+  expect(sealed).toHaveTextContent(ANSWERS_COUNT);
+  expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Change answers" })).not.toBeInTheDocument();
+  expect(sent(calls, "/api/phone/closing/")).toEqual([{ said_everything: 4, confidence: 35 }]);
 });
 
-test("a contributor who didn't answer the opening question isn't asked the closing one", async () => {
+test.each([
+  ["didn't answer the opening question", { ask_confidence: false }],
+  ["has its closing confidence sealed already", { confidence_sealed: true }],
+])("a contributor who %s is asked one private question", async (_, closing) => {
   useFakePolling();
-  phoneApi(closingPhone({ ask_confidence: false }));
+  const calls = phoneApi(closingPhone(closing), {
+    "POST /api/phone/closing/": () => closingPhone({ ...closing, said_sealed: true }),
+  });
   render(<Phone />);
 
-  await shown(() => screen.getByText("Said everything?"));
-  expect(screen.queryByText(/How confident are you/)).not.toBeInTheDocument();
+  expect(await shown(() => screen.getByRole("heading", { name: "One private question." }))).toBeInTheDocument();
+  expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   expect(screen.queryByText(NOT_ANCHORED)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Yes" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "1 of 5, held a lot back" }));
+  fireEvent.click(screen.getByRole("button", { name: "Seal my answers" }));
+
+  await shown(() => screen.getByText("Thank you."));
+  expect(sent(calls, "/api/phone/closing/")).toEqual([{ said_everything: 1 }]);
 });
 
 test("the owner's phone asks for the call, in plain words, once", async () => {
@@ -336,7 +377,7 @@ test("no phone but the owner's is asked for the call", async () => {
   phoneApi(closingPhone());
   render(<Phone />);
 
-  await shown(() => screen.getByText("Said everything?"));
+  await shown(() => screen.getByText("Two private questions."));
   expect(screen.queryByText("Your call, as the owner")).not.toBeInTheDocument();
   expect(screen.queryByText(ON_THE_RECORD)).not.toBeInTheDocument();
 });
@@ -355,8 +396,14 @@ const COUNTS: ConsoleClosing = {
 };
 
 const TOTALS: Closing["totals"] = {
-  confidence: { before: "2.5", after: "3.0" },
-  said_everything: { yes: 4, of: 5 },
+  confidence: { before: "71", after: "52", scale: 100 },
+  said_everything: { average: "3.8", yes: null, of: 5 },
+};
+
+/** Printed before confidence was a percent: 1-5 averages and a yes count. */
+const OLD_TOTALS: Closing["totals"] = {
+  confidence: { before: "3.4", after: "2.9", scale: 5 },
+  said_everything: { average: null, yes: 3, of: 5 },
 };
 
 const PRINTED: Closing = { printed: true, call: "go", totals: TOTALS };
@@ -379,7 +426,7 @@ test("the console counts answers, never what, and prints the corrected edition",
   fireEvent.click(print);
 
   const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));
-  expect(within(edition).getByText("2.5 before, 3.0 after")).toBeInTheDocument();
+  expect(within(edition).getByText("71% before, 52% after")).toBeInTheDocument();
   expect(within(edition).getByText("Test in March")).toBeInTheDocument();
   expect(sent(calls, "/api/press-days/7/close/")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Print the corrected edition" })).not.toBeInTheDocument();
@@ -402,9 +449,19 @@ test("after printing the screen shows the corrected edition", async () => {
     "FixTest in MarchOwnerBenSign to watchNo test plan by March 1",
   );
   const totals = within(edition).getByRole("region", { name: "Room totals" });
-  expect(totals).toHaveTextContent("Confidence2.5 before, 3.0 after");
-  expect(totals).toHaveTextContent("Said everything?4 of 5 said yes");
+  expect(totals).toHaveTextContent("Confidence71% before, 52% after");
+  expect(totals).toHaveTextContent("Said everything?3.8 of 5");
   expect(totals).toHaveTextContent("Nobody sees your number. The room sees only the total.");
+});
+
+test("an edition printed on the old scales keeps its 1-5 averages and yes count", async () => {
+  useFakePolling();
+  screenApi({ ...SCREEN, phase: phase("10"), closing: { ...PRINTED, totals: OLD_TOTALS } });
+  render(<SharedScreen token="tok" />);
+
+  const totals = await shown(() => screen.getByRole("region", { name: "Room totals" }));
+  expect(totals).toHaveTextContent("Confidence3.4 before, 2.9 after");
+  expect(totals).toHaveTextContent("Said everything?3 of 5 said yes");
 });
 
 test("a total over too few people, and no call, say so on the edition", async () => {
@@ -428,10 +485,10 @@ test("once printed a phone that hadn't answered stops asking and shows the editi
   render(<Phone />);
 
   const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));
-  expect(within(edition).getByText("4 of 5 said yes")).toBeInTheDocument();
+  expect(within(edition).getByText("3.8 of 5")).toBeInTheDocument();
   expect(within(edition).getByText("No test plan by March 1")).toBeInTheDocument();
-  expect(screen.queryByText("Said everything?", { selector: ".label" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Not quite" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Seal my answers" })).not.toBeInTheDocument();
 });
 
 test("a read-only correction shows each item's fix, owner and sign as text, and no controls", () => {
