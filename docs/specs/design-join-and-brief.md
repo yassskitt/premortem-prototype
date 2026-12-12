@@ -1,6 +1,6 @@
 # Spec: joining and the story brief, as designed
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** The design review (`docs/design/design-reference/gap-list.md`) lists what the first minutes of a press day are missing: the shared screen's join card, the phone's join form, the phone's story brief, and an owner's own welcome. This pass adds what the app can say truthfully today: a "Success looks like" line the facilitator may write with the story, the join form's labels and reassurances, the brief's kicker and private framing, and, for the owner, a first screen that says they go last. Names, the facilitator's name and an expected head count aren't added: the app has none, or keeps them off the screen before 05.
 
