@@ -9,11 +9,11 @@ import type {
 } from "./api";
 import { Button, Field, Group, GroupBoard, Piece } from "./ui";
 
-/** The console's actions on the board; each sends the board's version where it needs one. */
 export const QUESTIONS_CLARIFY = "Questions clarify. They don't debate whether a reason counts.";
 export const QUESTIONS_ONLY =
   "The facilitator may ask an author to clarify. Questions only, no debate. Choosing the lead is next.";
 
+/** The console's actions on the board; each sends the board's version where it needs one. */
 export interface BoardActions {
   merge: (items: number[]) => Promise<boolean>;
   keepSeparate: (piece: number) => Promise<boolean>;
