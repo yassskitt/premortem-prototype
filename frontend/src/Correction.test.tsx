@@ -119,6 +119,25 @@ test("an owner named in the room is saved as that contributor, any other name as
   ]);
 });
 
+test("moving to the next item before a field saves still saves what was typed", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(correcting([HIRED, TESTED]), {
+    "PATCH /api/press-days/7/correction/1/": () => ({}),
+    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 2, items: [HIRED, TESTED] } }),
+  });
+  render(<PressDayConsole id={7} />);
+
+  await shown(() => field(FIX));
+  fireEvent.focus(field(FIX));
+  type(FIX, "Hire in January");
+  await wait(100);
+  fireEvent.blur(field(FIX));
+  fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+  await shown(() => screen.getByRole("region", { name: "Nobody tested" }));
+  await wait(1000);
+  expect(sent(calls, "/api/press-days/7/correction/1/")).toEqual([{ fix: "Hire in January" }]);
+});
+
 test("an emptied field is not sent", async () => {
   useFakePolling();
   const { calls } = consoleApi(correcting([TESTED]), {

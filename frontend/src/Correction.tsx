@@ -183,7 +183,15 @@ function SavedField({ id, label, value, maxLength, placeholder, hint, list, onSa
   const [draft, setDraft] = useState<string>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const editing = useRef(false);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  /** The save waiting on its timer, sent at once if the field goes away first. */
+  const pending = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      pending.current?.();
+    },
+    [],
+  );
 
   function settle() {
     if (!editing.current && timer.current === undefined) setDraft(undefined);
@@ -192,9 +200,11 @@ function SavedField({ id, label, value, maxLength, placeholder, hint, list, onSa
   function onChange(text: string) {
     setDraft(text);
     clearTimeout(timer.current);
+    // Empty would be refused; the saved value comes back once the field is left.
+    pending.current = text.trim() ? () => void onSave(text.trim()) : undefined;
     timer.current = setTimeout(() => {
       timer.current = undefined;
-      // Empty would be refused; the saved value comes back once the field is left.
+      pending.current = undefined;
       if (text.trim()) void onSave(text.trim()).then(settle);
       else settle();
     }, SAVE_AFTER_MS);
@@ -366,7 +376,7 @@ export function ConsoleCorrection({
           list="in-the-room"
           onSave={(text) => onSave(item.id, owner(text))}
         />
-        <h3 className="label" id={`signs-${item.id}`}>
+        <h3 className="label">
           Signs to watch
         </h3>
         <SavedField
