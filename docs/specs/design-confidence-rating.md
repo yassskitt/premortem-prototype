@@ -33,7 +33,7 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 - [ ] **10 phone** (line 188): "Said everything? Did you say everything you wanted to about this plan?" as a radiogroup of five 44px buttons, 1–5, each named "N of 5" (1 adds ", held a lot back", 5 ", said it all"), with "Held a lot back" and "Said it all" under the ends.
 - [ ] **10 phone** (line 189): "Seal my answers" is the one accent button, disabled until a 1–5 is chosen. Sealed: "✓ Sealed", "Thank you.", "Totals only." and "Your answers count toward the room total. They're never shown or exported on their own." The owner's call form is unchanged.
 - [ ] **Room totals** (`RoomTotals`): scale 100 reads "71% before, 52% after"; scale 5 keeps "3.4 before, 2.9 after"; a new average reads "3.8 of 5"; an old record keeps "3 of 5 said yes". `api.ts` types match.
-- [ ] `demo.py` answers on the new scales, and lines 36–39, 185, 186, 188 and 189 are ticked in `gap-list.md`, 37 noting "Change rating" was decided against.
+- [ ] `demo.py` answers on the new scales, sealing each closing in one request, and lines 36–39, 185, 186, 188 and 189 are ticked in `gap-list.md`, 37 noting "Change rating" was decided against.
 
 ## Edge cases
 
