@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from .demo import SCENARIO, Demo, Facilitator, Http, ballot, ensure_facilitator, wait_for_api
-from .models import Contributor, PressDay, Seat
+from .models import Contributor, EditionItem, PressDay, Seat
 
 PASSWORD = "a demo passphrase"
 
@@ -113,6 +113,8 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
         SCENARIO.text("a2"),
     ]
     assert [item["owner"] for item in state["correction"]["items"]] == ["Morgan", "Ben", "Chloe"]
+    assert [item["accepted"] for item in state["correction"]["items"]] == [False, False, True]
+    assert list(EditionItem.objects.values_list("accepted", flat=True)) == [False, False, True]
     assert state["closing"]["call"] == "hold"
     totals = state["closing"]["totals"]
     # The cast's answers, sealed on the percent and 1-5 scales.

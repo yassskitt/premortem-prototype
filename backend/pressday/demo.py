@@ -55,9 +55,11 @@ class Person:
 
 @dataclass(frozen=True)
 class Correction:
+    # The fix or, for an accepted risk, the reason to accept it.
     fix: str
     owner: str
     sign: str
+    accepted: bool = False
 
 
 @dataclass(frozen=True)
@@ -189,9 +191,11 @@ SCENARIO = Scenario(
             sign="The side-by-side run is cut short or the rollback isn't rehearsed.",
         ),
         Correction(
-            fix="Name one owner for refunds, from request to bank.",
+            fix="Refunds are rare in the first month, and handling each by hand costs less than "
+            "delaying the switch to build the flow.",
             owner="Chloe",
             sign="A refund older than three days with no status.",
+            accepted=True,
         ),
     ),
 )
@@ -568,6 +572,9 @@ class Facilitator:
         items = state["correction"]["items"]
         for item, correction in zip(items, self.demo.scenario.corrections, strict=False):
             path = f"/correction/{item['id']}/"
+            if item["accepted"] != correction.accepted:
+                self._write("PATCH", path, {"accepted": correction.accepted})
+                return
             if "fix" in item["missing"]:
                 self._write("PATCH", path, {"fix": correction.fix})
                 return

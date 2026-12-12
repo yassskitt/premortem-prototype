@@ -186,8 +186,10 @@ class BoardItem(models.Model):
 
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="board_items")
     title = models.CharField(max_length=120)
-    # The correction (08), for a top item: its fix, its owner and its sign to watch.
+    # The correction (08), for a top item: its fix, its owner and its sign to watch. When the
+    # risk is accepted, `fix` holds the reason for accepting it instead.
     fix = models.CharField(max_length=280, blank=True)
+    accepted = models.BooleanField(default=False)
     sign = models.CharField(max_length=280, blank=True)
     # Kept by name, so an owner removed later still owns the fix; someone not in the room has
     # only a name.
@@ -263,6 +265,8 @@ class EditionItem(models.Model):
     rank = models.PositiveSmallIntegerField()
     title = models.CharField(max_length=120)
     fix = models.CharField(max_length=280)
+    # `fix` is the reason the risk was accepted, not a fix.
+    accepted = models.BooleanField(default=False)
     sign = models.CharField(max_length=280)
     owner_name = models.CharField(max_length=40)
     votes = models.PositiveIntegerField()
