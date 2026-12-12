@@ -13,6 +13,11 @@ workflow, and ran for this pull request into this base and for no pull request i
 A run for another pull request on the same commit reviewed it against a different base, so its
 verdict says nothing about this one.
 
+`--any-workflow-copy` drops the base-copy condition. claude-review.yml passes it only for a
+label other than review-deps, where the job never runs the reviewer and only repeats the head's
+verdict: a pull request that changes the workflow runs its own copy anyway, and guardrails.yml
+holds it for a person, so the condition would only turn its passed review red on every label.
+
 `docs_only` says whether every changed file is documentation that no test reads.
 """
 
@@ -52,9 +57,12 @@ def for_this_pull_request(run: dict[str, Any], number: int, base_ref: str) -> bo
 
 
 def trusted_verdict(
-    repo: str, sha: str, workflow_blob: str, number: int, base_ref: str
+    repo: str, sha: str, workflow_blob: str | None, number: int, base_ref: str
 ) -> str | None:
-    """The state of the trusted `review-verdict` on `sha`, or None if it has none."""
+    """The state of the trusted `review-verdict` on `sha`, or None if it has none.
+
+    `workflow_blob` None trusts a verdict from any copy of the workflow.
+    """
     run_link = re.compile(rf"^https://[^/]+/{re.escape(repo)}/actions/runs/(\d+)(?:/|$)")
     for status in ci_review.all_pages(f"repos/{repo}/commits/{sha}/statuses"):
         if status.get("context") != CONTEXT or status.get("state") not in ("success", "failure"):
@@ -68,7 +76,7 @@ def trusted_verdict(
             and run.get("head_sha") == sha
             and run.get("conclusion") == status["state"]
             and for_this_pull_request(run, number, base_ref)
-            and blob(repo, sha) == workflow_blob
+            and (workflow_blob is None or blob(repo, sha) == workflow_blob)
         ):
             return status["state"]
     return None
@@ -78,12 +86,14 @@ def blob(repo: str, ref: str) -> str:
     return ci_review.gh_api(f"repos/{repo}/contents/{WORKFLOW}?ref={ref}")["sha"]
 
 
-def review_mode(repo: str, number: int, head: str, base_sha: str, base_ref: str) -> tuple[str, str]:
+def review_mode(
+    repo: str, number: int, head: str, base_sha: str, base_ref: str, any_workflow_copy: bool = False
+) -> tuple[str, str]:
     commits = [c["sha"] for c in ci_review.all_pages(f"repos/{repo}/pulls/{number}/commits")]
     # The head moves when a push lands after the event; review it all rather than guess.
     if len(commits) >= COMMITS_LIMIT or commits[-1] != head:
         return "full", ""
-    workflow_blob = blob(repo, base_sha)
+    workflow_blob = None if any_workflow_copy else blob(repo, base_sha)
     head_verdict = trusted_verdict(repo, head, workflow_blob, number, base_ref)
     if head_verdict == "success":
         return "skip", ""
@@ -104,9 +114,11 @@ def is_docs_only(files: list[Any]) -> bool:
     return all(p.startswith(DOCS) and not p.startswith(TESTED_DOCS) for p in paths)
 
 
-def scope(repo: str, number: int, head: str, base_sha: str, base_ref: str) -> Scope:
+def scope(
+    repo: str, number: int, head: str, base_sha: str, base_ref: str, any_workflow_copy: bool = False
+) -> Scope:
     try:
-        mode, base = review_mode(repo, number, head, base_sha, base_ref)
+        mode, base = review_mode(repo, number, head, base_sha, base_ref, any_workflow_copy)
     except CiReviewError:
         mode, base = "full", ""
     try:
@@ -123,8 +135,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head", required=True, help="the pull request's head SHA")
     parser.add_argument("--base", required=True, help="the base branch's SHA")
     parser.add_argument("--base-ref", required=True, help="the base branch's name")
+    parser.add_argument(
+        "--any-workflow-copy",
+        action="store_true",
+        help="trust a verdict whatever copy of claude-review.yml the commit has",
+    )
     args = parser.parse_args(argv)
-    result = scope(args.repo, args.pr, args.head, args.base, args.base_ref)
+    result = scope(args.repo, args.pr, args.head, args.base, args.base_ref, args.any_workflow_copy)
     print(f"mode={result.mode}\nbase={result.base}\ndocs_only={str(result.docs_only).lower()}")
     return 0
 
