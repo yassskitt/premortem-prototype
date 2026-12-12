@@ -2,12 +2,14 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ApiError,
+  type EditionSummary,
   type JoinedPhoneState,
   type Note,
   type PhonePiece,
   type PhoneQuestion,
   type PhoneState,
   type OwnersCall,
+  type PastEdition,
   type PhoneClosing,
   addNote,
   answerClosing,
@@ -15,7 +17,9 @@ import {
   castVotes,
   deleteNote,
   editNote,
+  getEdition,
   join,
+  listEditions,
   makeCall,
   markAlreadySaid,
   passTurn,
@@ -26,7 +30,7 @@ import {
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
-import { WRITING_PROMPT } from "./headline";
+import { WRITING_PROMPT, formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
 import { PhoneVote } from "./Vote";
@@ -40,7 +44,8 @@ function linkCode(): string {
 function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; title: string }) {
   const [code, setCode] = useState(linkCode);
   const [name, setName] = useState("");
-  // Asked for once the name turns out to be taken, so the person can take their place back.
+  const [email, setEmail] = useState("");
+  // Asked for once the email turns out to have a place, so the person can take it back.
   const [askRejoinCode, setAskRejoinCode] = useState(false);
   const [rejoinCode, setRejoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +54,7 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
     event.preventDefault();
     setError(null);
     try {
-      onJoined(await join(code, name, askRejoinCode ? rejoinCode : undefined));
+      onJoined(await join(code, name, email, askRejoinCode ? rejoinCode : undefined));
     } catch (e) {
       if (e instanceof ApiError && e.needsRejoinCode) setAskRejoinCode(true);
       setError((e as Error).message);
@@ -78,6 +83,15 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
         maxLength={40}
         value={name}
         onChange={(e) => setName(e.target.value)}
+      />
+      <Field
+        label="Your email"
+        id="email"
+        type="email"
+        autoComplete="email"
+        maxLength={254}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
       />
       {askRejoinCode && (
         <Field
@@ -470,6 +484,84 @@ function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
   );
 }
 
+/** One past edition, fetched when chosen, in the same shape the printed phone shows. */
+function PastEditionView({ id, onBack }: { id: number; onBack: () => void }) {
+  const { data, error } = useEdition(id);
+  return (
+    <>
+      <Button variant="secondary" onClick={onBack}>
+        Back
+      </Button>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {data && (
+        <>
+          <Kicker tone="dim">{formatEditionDate(data.edition_date)}</Kicker>
+          <Edition
+            decisionName={data.decision_name}
+            closing={{ printed: true, call: data.call, totals: data.totals }}
+            items={data.items.map((item) => ({ ...item, pieces: [], missing: [] }))}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+function useEdition(id: number) {
+  const [data, setData] = useState<PastEdition>();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    getEdition(id).then(setData, (e: Error) => setError(e.message));
+  }, [id]);
+  return { data, error };
+}
+
+/** The printed editions this person took part in: a list by decision and date, and one chosen. */
+function YourEditions({ editions, onClose }: { editions: EditionSummary[]; onClose: () => void }) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  if (chosen !== null) return <PastEditionView id={chosen} onBack={() => setChosen(null)} />;
+  return (
+    <>
+      <Button variant="secondary" onClick={onClose}>
+        Back
+      </Button>
+      <Title>Your editions</Title>
+      <ul className="rows" aria-label="Your editions">
+        {editions.map((e) => (
+          <li key={e.id}>
+            <Button variant="secondary" onClick={() => setChosen(e.id)}>
+              {e.decision_name} · {formatEditionDate(e.edition_date)}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** The editions list, fetched on load and again when this press day prints; never polled. */
+function useEditions(printed: boolean): EditionSummary[] {
+  const [editions, setEditions] = useState<EditionSummary[]>([]);
+  useEffect(() => {
+    // A browser whose place moved holds no contributor, so has no list: no button.
+    listEditions().then(setEditions, () => setEditions([]));
+  }, [printed]);
+  return editions;
+}
+
+function EditionsButton({ count, onOpen }: { count: number; onOpen: () => void }) {
+  if (count === 0) return null;
+  return (
+    <Button variant="secondary" onClick={onOpen}>
+      Your editions ({count})
+    </Button>
+  );
+}
+
 interface JoinedProps {
   initial: PhoneState;
   onJoined: (state: PhoneState) => void;
@@ -481,6 +573,8 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   const { data, lost, replace } = usePoll(phoneState);
   const [error, setError] = useState<string | null>(null);
   const state = data ?? initial;
+  const editions = useEditions(!state.removed && !state.moved && state.closing?.printed === true);
+  const [showEditions, setShowEditions] = useState(false);
 
   /** Run a write and show the state it returns; false, with the reason shown, if it was refused. */
   const act: Act = async (action) => {
@@ -516,6 +610,10 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
+  if (showEditions) {
+    return <YourEditions editions={editions} onClose={() => setShowEditions(false)} />;
+  }
+  const editionsButton = <EditionsButton count={editions.length} onOpen={() => setShowEditions(true)} />;
   if (state.closing?.printed) {
     // The press day is over: its codes are gone, and there is nothing left to rejoin.
     return (
@@ -534,14 +632,15 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
             }}
           >
             Join another press day
-          </a>
+          </a>{" "}
+          {editionsButton}
         </p>
       </>
     );
   }
   const lostConnection = lost && (
     <p role="alert" className="error">
-      Lost connection. Scan the new code on the shared screen, then rejoin with your name and code{" "}
+      Lost connection. Scan the new code on the shared screen, then rejoin with your email and code{" "}
       {state.rejoin_code}.
     </p>
   );
@@ -551,6 +650,7 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       <Button variant="secondary" onClick={onJoinAnother}>
         Join a different press day
       </Button>
+      {editionsButton}
     </>
   );
   const alert = error && (

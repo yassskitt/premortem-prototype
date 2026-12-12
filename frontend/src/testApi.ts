@@ -106,6 +106,7 @@ export function phoneApi(
   return stubApi({
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () => Response.json(server.state),
+    "GET /api/phone/editions/": () => Response.json({ editions: [] }),
     ...handlers,
   });
 }
