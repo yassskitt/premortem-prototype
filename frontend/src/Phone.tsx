@@ -615,7 +615,7 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   const othersPieces = round.pieces.filter((p) => p.speaker_id !== state.id);
   const myTurn = round.speaker?.id === state.id;
 
-  if (myTurn && !round.chosen) return <YourTurn turn={round.turn} available={available} act={act} />;
+  if (myTurn && !round.chosen) return <YourTurn key={round.turn} turn={round.turn} available={available} act={act} />;
 
   const shared = pieceOf(round.piece);
   return (

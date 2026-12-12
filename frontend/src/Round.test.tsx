@@ -142,6 +142,31 @@ test("the speaker's phone asks for one note, picked from a radio group, with one
   expect(screen.queryByRole("list", { name: "Turn order this pass" })).not.toBeInTheDocument();
 });
 
+test("a new turn for the same speaker starts with no note picked", async () => {
+  useFakePolling();
+  const notes = [
+    { id: 21, text: "We hired late", shared: false, already_said: null },
+    { id: 22, text: "Nobody owned it", shared: false, already_said: null },
+  ];
+  let state = phoneOf(3, { notes, round: round([], { speaker: { id: 3, name: "Cy" } }) });
+  stubApi({
+    "GET /api/csrf/": () => Response.json({ ok: true }),
+    "GET /api/phone/": () => Response.json(state),
+    "GET /api/phone/editions/": () => Response.json({ editions: [] }),
+  });
+  render(<Phone />);
+  await wait(0);
+
+  fireEvent.click(await shown(() => screen.getByRole("radio", { name: "1. We hired late" })));
+  expect(screen.getByRole("button", { name: "Share this one" })).toBeEnabled();
+
+  // Passed on from the console, with nobody else left: the turn comes straight back.
+  state = phoneOf(3, { notes, round: round([], { speaker: { id: 3, name: "Cy" }, pass: 2, turn: 7 }) });
+  await wait(5000);
+  await shown(() => expect(screen.getByRole("button", { name: "Share this one" })).toBeDisabled());
+  expect(screen.getByRole("radio", { name: "1. We hired late" })).not.toBeChecked();
+});
+
 test("the turn picker numbers notes in the order their author put them in 04", async () => {
   useFakePolling();
   // Written second, moved up to first in 04: the server sends the list in that order.
