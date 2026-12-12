@@ -749,7 +749,7 @@ make check passes          → exit 0</code></pre>
       <div><span>docs/specs/&lt;slug&gt;.md</span><span>The approved target: acceptance criteria (ticked once a test proves them), edge cases, out of scope, Deviations.</span></div>
       <div><span>docs/rubric.md</span><span>The named rules both building and review use.</span></div>
       <div><span>docs/reviews/LEDGER.md</span><span>Open, deferred and accepted findings, each with its trigger, plus the <b>Stage</b> line that sets the merge bar.</span></div>
-      <div><span>.git/pr/&lt;branch&gt;-review.md</span><span><code>reviewed &lt;sha&gt;</code>, <code>fix-now-open &lt;n&gt;</code>, then every finding with how it ended and who ended it. <code>/pr</code> refuses without it.</span></div>
+      <div><span>.git/pr/&lt;branch&gt;-review.md</span><span><code>reviewed &lt;sha&gt;</code>, <code>fix-now-open &lt;n&gt;</code>, <code>settled &lt;sha&gt;</code>, then every finding with how it ended and who ended it. <code>/pr</code> refuses without it, or unless <code>settled</code> names <code>HEAD</code>.</span></div>
       <div><span>.git/pr/&lt;branch&gt;.md</span><span>PR title and body (What and why, Deviations, Review, How it was checked, AI involvement) for <code>make pr</code>.</span></div>
       <div><span>.git/pr/&lt;branch&gt;-ci-review.md</span><span>A failed CI review, saved by <code>make ci-review</code>, for the agent to work through.</span></div>
       <div><span>docs/ai-workflow.md · docs/adr/</span><span>Why each rule is enforced the way it is, and a changelog of prompt fixes, each tied to the failure that caused it.</span></div>

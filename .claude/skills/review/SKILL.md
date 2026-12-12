@@ -21,7 +21,7 @@ Read `docs/reviews/LEDGER.md` before any code. Anything under **Accepted risk**,
 
 Review `git diff main...HEAD` (locally, plus uncommitted changes), new dependencies and migrations. Don't re-audit the whole tree.
 
-**A re-review** is one where `.git/pr/<branch>-review.md` exists and names a commit that `HEAD` descends from. It reviews only `git diff <that commit>` (the change since then, uncommitted included) and the findings that file left open. Findings it ended stay ended, as the ledger's do. Raise something in the earlier code only if the new change makes it wrong.
+**A re-review** is one where `.git/pr/<branch>-review.md` exists and its `reviewed` line names a commit that `HEAD` descends from. It reviews only `git diff <that commit>` (the change since then, uncommitted included) and the findings that file left open. Findings it ended stay ended, as the ledger's do. Raise something in the earlier code only if the new change makes it wrong.
 
 Locally, `/review` runs once on a branch, after the build. Fixes after that, the builder's own and those for a failed CI review, go to the CI review on the next push, not back through a local review. A local re-review runs only when the person asks for one.
 
