@@ -1,6 +1,6 @@
 # Spec: whose turn it is, on every surface
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** In On the record (05) the app keeps the turn order, but every surface shows it as a plain bulleted list, and several labels differ from the prototype. This pass gives the round the prototype's turn furniture: a row of initials ("monograms") with done / now / next on the console and the owner's phone, a monogram on the speaker card everywhere, an "Up next" row on the shared screen, a turns-left count on waiting phones, and the prototype's labels for sharing, passing and the record. The round's rules don't change: every button calls an action that exists today. Eighteen of the slice's twenty-one lines of `gap-list.md` are built, and line 106 in part; three stay open below.
 
