@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from .demo import SCENARIO, Demo, Facilitator, Http, ballot, ensure_facilitator, wait_for_api
-from .models import Contributor, EditionItem, PressDay, Seat
+from .models import Contributor, EditionItem, Note, PressDay, Seat
 
 PASSWORD = "a demo passphrase"
 
@@ -125,6 +125,14 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
         "said_everything": {"average": "3.7", "yes": None, "of": 6},
     }
     assert state["metrics"]["notes"]["deleted_unshared"] == 1
+
+
+def test_dev_moves_the_note_they_share_first_to_the_top_before_05(room):
+    demo = room(to="10")
+    demo.run_until(lambda: demo.phase() == "05")
+    devs = Note.objects.filter(seat__contributor__name="Dev").order_by("position", "id")
+    assert [n.text for n in devs] == [SCENARIO.text("d2"), SCENARIO.text("d1")]
+    assert "Dev moved a note to the top" in demo.printed
 
 
 def test_paced_fast_forward_waits_for_the_cast(room, settings):

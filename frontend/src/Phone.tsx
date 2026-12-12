@@ -23,6 +23,7 @@ import {
   listEditions,
   makeCall,
   markAlreadySaid,
+  moveNote,
   passTurn,
   phoneState,
   primeCsrf,
@@ -157,6 +158,8 @@ function JoinForm({ onJoined, title }: { onJoined: OnJoined; title: string }) {
   );
 }
 
+export const ONE_REASON_PER_NOTE = "One reason per note. Keep going until time runs out.";
+export const NOTE_ONE_FIRST = "Note 1 is what you'll share first on the record.";
 export const STILL_OFF_THE_RECORD = "Still off the record. Only you can see these.";
 export const LISTEN = "Listen. Replies open after the round.";
 export const OWNER_HEARS = "Hear it, don't answer it.";
@@ -443,6 +446,15 @@ function NoteRow({ note, number, open, act }: NoteRowProps) {
       </span>
       {open && (
         <span className="actions">
+          {number > 1 && (
+            <Button
+              variant="secondary"
+              aria-label={`Move note ${number} up`}
+              onClick={() => void act(() => moveNote(note.id, number - 1))}
+            >
+              ↑
+            </Button>
+          )}
           <Button
             variant="secondary"
             aria-label={`Edit note ${number}`}
@@ -481,26 +493,29 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
       </Kicker>
       <PhaseTimer secondsLeft={secondsLeft} />
       <Title>{OFF_THE_RECORD}</Title>
+      <p className="hint">{ONE_REASON_PER_NOTE}</p>
       {open && secondsLeft <= state.prompt_at_seconds_left && <p className="prompt">{WRITING_PROMPT}</p>}
-      <ol className="rows notes" aria-label="Your notes">
+      <ol className="rows notes" aria-label="My notes, most important first">
         {state.notes.map((note, i) => (
           <NoteRow key={note.id} note={note} number={i + 1} open={open} act={act} />
         ))}
       </ol>
+      {state.notes.length > 0 && <p className="hint">{NOTE_ONE_FIRST}</p>}
       {!open && <p role="status">Writing time is over</p>}
       <form onSubmit={onAdd}>
         <Field
           className="field-wide"
-          label="One reason"
+          label={state.notes.length ? `Another reason · ${state.notes.length} so far` : "One reason"}
           id="new-note"
           multiline
           rows={4}
+          placeholder="It failed because…"
           value={text}
           disabled={!open}
           onChange={(e) => setText(e.target.value)}
         />
         <Button variant="primary" type="submit" disabled={!open}>
-          Add note
+          Add to my notes
         </Button>
       </form>
       {secondsLeft <= state.prompt_at_seconds_left && <p className="hint">{STILL_OFF_THE_RECORD}</p>}
@@ -547,7 +562,7 @@ function AlreadySaidPicker({ note, number, pieces, act }: { note: Note; number: 
 function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
   const round = state.round;
   if (!round) return null;
-  // Numbered as in 04, so a note keeps the number it was written with.
+  // Numbered as in 04, so a note keeps the number its author gave it there.
   const numbered = state.notes.map((note, i) => ({ note, number: i + 1 }));
   const available = numbered.filter(({ note }) => !note.shared && note.already_said === null);
   const marked = numbered.filter(({ note }) => note.already_said !== null);

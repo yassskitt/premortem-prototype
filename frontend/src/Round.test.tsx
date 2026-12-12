@@ -139,6 +139,30 @@ test("only the speaker's phone shows its notes to share and Pass", async () => {
   ).not.toBeInTheDocument();
 });
 
+test("the turn picker numbers notes in the order their author put them in 04", async () => {
+  useFakePolling();
+  // Written second, moved up to first in 04: the server sends the list in that order.
+  const notes = [
+    { id: 22, text: "Nobody owned it", shared: false, already_said: null },
+    { id: 21, text: "We hired late", shared: false, already_said: null },
+  ];
+  const calls = phoneApi(phoneOf(2, { notes }), {
+    "POST /api/phone/turn/": () =>
+      phoneOf(2, { round: round([B1], { chosen: true, piece: 20, turn: 5 }) }),
+  });
+  render(<Phone />);
+  await wait(0);
+
+  const first = await shown(() => screen.getByRole("button", { name: "Share note 1" }));
+  const second = screen.getByRole("button", { name: "Share note 2" });
+  expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(first.closest("li")).toHaveTextContent("1. Nobody owned it");
+  fireEvent.click(first);
+  await wait(0);
+
+  expect(calls.find((c) => c.url === "/api/phone/turn/")?.body).toEqual({ turn: 4, note: 22 });
+});
+
 test("the speaker can pass instead", async () => {
   useFakePolling();
   const notes = [

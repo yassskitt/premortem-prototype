@@ -14,20 +14,20 @@ Issue: none · Depends on: none · Builder: agent · Status: built
 
 ## Acceptance criteria
 
-- [ ] **New endpoint** `POST /api/phone/notes/<id>/position/` with body `{"position": n}`, behind the same `_phone_write` guard and CSRF check as the other note writes (no `csrf_exempt`). It moves that note to place `n` (1 is first) among the contributor's own notes and returns the phone state, `200`.
-- [ ] `400 {"error": "position must be a whole number from 1 to the number of your notes"}` when the body isn't an object, `position` isn't a JSON integer (`true`, `2.0`, `"2"` refused, as `_whole_number` does), or it is below 1 or above the contributor's note count.
-- [ ] `404` for a note that isn't this contributor's; `409 "Writing time is over"` once `_writing_closed` says so (outside 04 or time up); once printed, `_phone_write` and `_locked` give their existing `409 "The edition has printed."`. The writing check and the move run in one transaction under the press day's lock (`_locked`), so two moves at once, or a move racing the end of writing or a print, give one consistent answer.
-- [ ] `Note` gets a `position` field in a new, additive migration (the next free number: 0011 today, which `design-confidence-rating` also claims, so whichever lands second takes 0012) that numbers existing notes per seat by `created_at, id`. `Meta.ordering` stays `["created_at", "id"]`, because it also orders the `also_said` lists on the console, screen and board; the phone's own notes are ordered explicitly by `position, id`. A new note gets the seat's highest position plus one. A move renumbers that seat's notes 1..n.
-- [ ] The phone state's `notes` list comes in that order; `position` is not added to any response (the list's order is the order). Console and shared screen show nothing new.
-- [ ] **04 · phone:** under the title, "One reason per note. Keep going until time runs out." [line 79]
-- [ ] **04 · phone:** under the list, while there is at least one note, "Note 1 is what you'll share first on the record." [80]
-- [ ] **04 · phone:** the list's `aria-label` is "My notes, most important first" (05's lists keep theirs). [81]
-- [ ] **04 · phone:** each note but the first has a ↑ button (`aria-label` "Move note N up", 44px touch target, secondary variant) beside Edit and Delete, only while writing is open; it calls the endpoint with `position: N - 1`. [82]
-- [ ] **04 · phone:** the add field is labelled "Another reason · N so far" (N = notes in the list) and the button reads "Add to my notes". [83]
-- [ ] **04 · phone:** the add field's placeholder is "It failed because…". [84]
-- [ ] **05 · phone:** notes are numbered in the 04 order, so a note moved to first is "1." in the turn picker and listed first. (Already true of `OnTheRecord`, which numbers `state.notes` by index; tested after a move.)
-- [ ] **Demo:** one cast member moves a note up during 04 (the note it shares first in 05, so the demo does what the hint says); `test_demo.py` checks that seat's order before 05.
-- [ ] Lines 79–84 of `gap-list.md` are ticked `[x]`.
+- [x] **New endpoint** `POST /api/phone/notes/<id>/position/` with body `{"position": n}`, behind the same `_phone_write` guard and CSRF check as the other note writes (no `csrf_exempt`). It moves that note to place `n` (1 is first) among the contributor's own notes and returns the phone state, `200`.
+- [x] `400 {"error": "position must be a whole number from 1 to the number of your notes"}` when the body isn't an object, `position` isn't a JSON integer (`true`, `2.0`, `"2"` refused, as `_whole_number` does), or it is below 1 or above the contributor's note count.
+- [x] `404` for a note that isn't this contributor's; `409 "Writing time is over"` once `_writing_closed` says so (outside 04 or time up); once printed, `_phone_write` and `_locked` give their existing `409 "The edition has printed."`. The writing check and the move run in one transaction under the press day's lock (`_locked`), so two moves at once, or a move racing the end of writing or a print, give one consistent answer.
+- [x] `Note` gets a `position` field in a new, additive migration (the next free number: 0011 today, which `design-confidence-rating` also claims, so whichever lands second takes 0012) that numbers existing notes per seat by `created_at, id`. `Meta.ordering` stays `["created_at", "id"]`, because it also orders the `also_said` lists on the console, screen and board; the phone's own notes are ordered explicitly by `position, id`. A new note gets the seat's highest position plus one. A move renumbers that seat's notes 1..n.
+- [x] The phone state's `notes` list comes in that order; `position` is not added to any response (the list's order is the order). Console and shared screen show nothing new.
+- [x] **04 · phone:** under the title, "One reason per note. Keep going until time runs out." [line 79]
+- [x] **04 · phone:** under the list, while there is at least one note, "Note 1 is what you'll share first on the record." [80]
+- [x] **04 · phone:** the list's `aria-label` is "My notes, most important first" (05's lists keep theirs). [81]
+- [x] **04 · phone:** each note but the first has a ↑ button (`aria-label` "Move note N up", 44px touch target, secondary variant) beside Edit and Delete, only while writing is open; it calls the endpoint with `position: N - 1`. [82]
+- [x] **04 · phone:** the add field is labelled "Another reason · N so far" (N = notes in the list) and the button reads "Add to my notes". [83]
+- [x] **04 · phone:** the add field's placeholder is "It failed because…". [84]
+- [x] **05 · phone:** notes are numbered in the 04 order, so a note moved to first is "1." in the turn picker and listed first. (Already true of `OnTheRecord`, which numbers `state.notes` by index; tested after a move.)
+- [x] **Demo:** one cast member moves a note up during 04 (the note it shares first in 05, so the demo does what the hint says); `test_demo.py` checks that seat's order before 05.
+- [x] Lines 79–84 of `gap-list.md` are ticked `[x]`.
 
 ## Edge cases
 
@@ -53,4 +53,7 @@ Issue: none · Depends on: none · Builder: agent · Status: built
 
 ## Deviations
 
-- (none yet)
+- **Migration number.** The spec named 0011 or 0012; both were taken by the time this was built (0011 confidence, 0012 correction accepted, 0013 success), so the migration is `0014_note_position`.
+- **Lock and the writing check.** `_writing_closed` reads the contributor's press day; the move reattaches the press day `_locked` returns to the contributor before checking, so the check reads the session as it is under the lock.
+- **Demo.** Dev moves `d2` (the note they share) to the top. The scripted facilitator now also waits, in 04, until every cast member with a note to move has moved it, so a fast-forward can't leave 04 before the move.
+- **Wrapping at 360 px.** A note row and its buttons now wrap (`flex-wrap`), so three buttons fit. The walk at 360 px in both themes (`make demo`) needs the host and wasn't done here.

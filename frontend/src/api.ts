@@ -429,7 +429,7 @@ export interface JoinedPhoneState {
   vote: PhoneVote | null;
   correction: Correction | null;
   closing: PhoneClosing | null;
-  /** This contributor's own notes, oldest first. */
+  /** This contributor's own notes, in the order they put them: most important first. */
   notes: Note[];
 }
 
@@ -619,6 +619,10 @@ export function editNote(id: number, text: string): Promise<PhoneState> {
 
 export function deleteNote(id: number): Promise<PhoneState> {
   return send<PhoneState>("DELETE", `/api/phone/notes/${id}/`);
+}
+
+export function moveNote(id: number, position: number): Promise<PhoneState> {
+  return post<PhoneState>(`/api/phone/notes/${id}/position/`, { position });
 }
 
 export function shareNote(turn: number, note: number): Promise<PhoneState> {
