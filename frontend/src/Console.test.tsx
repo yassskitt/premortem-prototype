@@ -463,6 +463,7 @@ test("in 03 the sequence reminds to read aloud, then goes off the record", async
   ]);
   expect(steps[0]).toHaveClass("step-done");
   expect(steps[0]).toHaveTextContent("Phones and the shared screen switch together");
+  expect(within(steps[0] as HTMLElement).getByText("✓")).toHaveClass("ae-chip");
   expect(steps[1]).not.toHaveClass("step-done");
   expect(steps[1]).toHaveTextContent("Slowly. Pause where marked.");
   expect(steps[2]).toHaveTextContent("Phones open private notes");
@@ -472,7 +473,7 @@ test("in 03 the sequence reminds to read aloud, then goes off the record", async
   await userEvent.click(within(steps[1] as HTMLElement).getByRole("button", { name: "Done" }));
 
   expect(steps[1]).toHaveClass("step-done");
-  expect(steps[1]).toHaveTextContent("Read");
+  expect(within(steps[1] as HTMLElement).getByText("✓ Read")).toHaveClass("ae-chip");
   expect(within(steps[1] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
   expect(within(sequence).getByText("Ready. The clock starts on every phone at once.")).toBeInTheDocument();
   expect(screen.queryByText("You can start now, but read it aloud first.")).not.toBeInTheDocument();
