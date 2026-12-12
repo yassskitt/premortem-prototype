@@ -10,6 +10,7 @@ from .test_api import (
     advance_to,
     facilitator_client,
     join,
+    let_in,
     post,
     seal,
 )
@@ -682,6 +683,15 @@ def test_a_browser_without_a_contributor_cannot_take_a_turn(sharing):
     assert mark(Client(), note_id("A1"), 1).status_code == 404
 
 
+def test_the_round_leaves_out_whoever_is_still_waiting_to_be_let_in(room):
+    join(Client(), room.press_day["join_code"], "Dee")
+    join(Client(), room.press_day["join_code"], "Eve")
+    let_in(room.console, room.press_day, "Eve")
+    advance_to(room.console, room.press_day, "05")
+    order = console_state(room.console, room.press_day)["round"]["order"]
+    assert [o["name"] for o in order] == ["Ben", "Cy", "Eve", "Ana"]
+
+
 # Notes written, for looking back at 04
 
 
@@ -689,6 +699,7 @@ def test_notes_written_survive_the_end_of_05_and_are_null_for_later_joiners(room
     # Eve joins during 04, so she could write; Dee joins in 05, too late to.
     eve = Client()
     join(eve, room.press_day["join_code"], "Eve")
+    let_in(room.console, room.press_day, "Eve")
     add(eve, "E1")
     advance_to(room.console, room.press_day, "05")
     share(room.ben, note_id("B1"), 0)

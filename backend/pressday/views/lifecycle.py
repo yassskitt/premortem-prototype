@@ -57,6 +57,7 @@ from .common import (
     _optional_text,
     _seconds_left,
     _text,
+    _waiting,
     _whole_number,
 )
 from .phases.board import _build_board, _close_questions
@@ -179,6 +180,8 @@ def owner(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     contributor = _active(press_day).filter(pk=contributor_id).first()
     if contributor is None:
         return _error("not found", 404)
+    if _waiting(contributor):
+        return _error("Let them in first.", 409)
     # Conditional, so the owner can't change once an advance has started the sharing round.
     marked = PressDay.objects.filter(pk=press_day.pk, session__phase__in=OWNER_PHASES).update(
         owner=contributor

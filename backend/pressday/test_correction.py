@@ -94,7 +94,8 @@ class Closing(Correcting):
 
     def joins(self, name: str, confidence: int | None = None) -> Client:
         """A contributor who joined in 02 and answered `confidence` there or, if it is None, a
-        late joiner. Joining is closed in 10, so they join as if the room were still in 08."""
+        late joiner the facilitator has let in. Joining is closed in 10, so they join as if the
+        room were still in 08."""
         Session.objects.update(phase="08")
         phone = Client()
         assert join(phone, self.press_day["join_code"], name).status_code == 201
@@ -102,6 +103,8 @@ class Closing(Correcting):
         if confidence is not None:
             Contributor.objects.filter(name=name).update(joined_phase="02")
             Seat.objects.filter(contributor__name=name).update(confidence=confidence)
+        else:
+            Seat.objects.filter(contributor__name=name).update(late_acknowledged=True)
         return phone
 
     def closing(self) -> dict:
@@ -522,6 +525,12 @@ def test_the_console_counts_answers_and_never_shows_them(closing):
         "said_of": 4,
         "call_made": False,
     }
+
+
+def test_someone_waiting_to_be_let_in_owes_no_answers(closing):
+    closing.joins("Dee")
+    Seat.objects.filter(contributor__name="Dee").update(late_acknowledged=False)
+    assert closing.closing()["said_of"] == 3
 
 
 def test_an_answer_stays_counted_after_its_contributor_is_removed(closing):

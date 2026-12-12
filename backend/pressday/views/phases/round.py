@@ -2,7 +2,7 @@ from django.db.models import Count, QuerySet
 from django.http import JsonResponse
 
 from ...models import Contributor, Note, PressDay, Seat, Session
-from ..common import _active, _error, _seconds_left
+from ..common import _error, _in_room, _seconds_left
 
 
 def _available(notes: QuerySet[Note]) -> QuerySet[Note]:
@@ -61,9 +61,9 @@ def _move_on(session: Session, start: int) -> None:
 
 
 def _start_round(press_day: PressDay) -> None:
-    """Fixes the order: everyone here now, in join order, with the owner moved last."""
+    """Fixes the order: everyone in the room now, in join order, with the owner moved last."""
     session = press_day.session
-    ids = [c.id for c in _active(press_day) if c.id != press_day.owner_id]
+    ids = [c.id for c in _in_room(press_day) if c.id != press_day.owner_id]
     session.turn_order = [*ids, press_day.owner_id]
     session.pass_number = 1
     session.pass_shared = False

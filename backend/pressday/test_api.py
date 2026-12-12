@@ -64,6 +64,13 @@ def join(client: Client, code: str, name: str, **extra):
     return post(client, "/api/join/", payload)
 
 
+def let_in(console: Client, press_day: dict, name: str) -> None:
+    """The facilitator lets in `name`, who joined after 02."""
+    contributor = Contributor.objects.get(press_day_id=press_day["id"], name=name)
+    url = f"/api/press-days/{press_day['id']}/contributors/{contributor.id}/acknowledge/"
+    assert post(console, url).status_code == 200
+
+
 # Create and ownership
 
 
@@ -270,6 +277,8 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
     assert body == {
         "removed": False,
         "id": Contributor.objects.get().id,
+        "joined_late": False,
+        "waiting": False,
         "join_code": press_day["join_code"],
         "name": "Ana",
         "decision_name": "Launch in April",
@@ -358,9 +367,12 @@ def test_joining_again_from_the_same_browser_keeps_one_place(press_day):
     assert Contributor.objects.count() == 1
 
 
-def test_a_late_join_is_let_in_and_held_until_acknowledged(console, press_day):
+def test_a_late_joiner_waits_until_the_facilitator_lets_them_in(console, press_day):
     advance_to(console, press_day, "03")
-    assert join(Client(), press_day["join_code"], "Ben").status_code == 201
+    phone = Client()
+    joined = join(phone, press_day["join_code"], "Ben")
+    assert joined.status_code == 201
+    assert (joined.json()["joined_late"], joined.json()["waiting"]) == (True, True)
     base = f"/api/press-days/{press_day['id']}"
     ben = console.get(f"{base}/").json()["contributors"][0]
     assert ben["joined_late"] is True
@@ -369,6 +381,72 @@ def test_a_late_join_is_let_in_and_held_until_acknowledged(console, press_day):
     acknowledged = post(console, f"{base}/contributors/{ben['id']}/acknowledge/")
     assert acknowledged.status_code == 200
     assert acknowledged.json()["contributors"][0]["late_acknowledged"] is True
+    assert phone.get("/api/phone/").json()["waiting"] is False
+    # Letting someone in twice changes nothing.
+    again = post(console, f"{base}/contributors/{ben['id']}/acknowledge/")
+    assert again.status_code == 200
+    assert again.json()["contributors"][0]["late_acknowledged"] is True
+
+
+def test_an_on_time_contributor_is_never_waiting(press_day):
+    state = join(Client(), press_day["join_code"], "Ana").json()
+    assert (state["joined_late"], state["waiting"]) == (False, False)
+
+
+PHONE_WRITES = [
+    ("post", "/api/phone/confidence/"),
+    ("post", "/api/phone/notes/"),
+    ("patch", "/api/phone/notes/1/"),
+    ("delete", "/api/phone/notes/1/"),
+    ("post", "/api/phone/notes/1/already-said/"),
+    ("delete", "/api/phone/notes/1/already-said/"),
+    ("post", "/api/phone/turn/"),
+    ("post", "/api/phone/questions/1/answer/"),
+    ("post", "/api/phone/votes/"),
+    ("post", "/api/phone/closing/"),
+    ("post", "/api/phone/owners-call/"),
+]
+
+
+def test_every_phone_write_refuses_someone_waiting_to_be_let_in(console, press_day, clock):
+    join(Client(), press_day["join_code"], "Ana")
+    advance_to(console, press_day, "04")
+    cy = Client()
+    join(cy, press_day["join_code"], "Cy")
+    for method, url in PHONE_WRITES:
+        response = cy.generic(method.upper(), url, "{}", content_type="application/json")
+        assert response.status_code == 409, url
+        assert response.json() == {"error": "Wait for the facilitator to let you in."}, url
+    assert not Note.objects.exists()
+
+    let_in(console, press_day, "Cy")
+    assert add(cy, "Nobody told me").status_code == 201
+
+
+def test_someone_waiting_is_not_counted_here_until_let_in(console, press_day):
+    join(Client(), press_day["join_code"], "Ana")
+    advance_to(console, press_day, "03")
+    join(Client(), press_day["join_code"], "Ben")
+    base = f"/api/press-days/{press_day['id']}"
+    screen = f"/api{press_day['screen_url']}"
+    assert console.get(f"{base}/").json()["here"] == 1
+    assert Client().get(screen).json()["here"] == 1
+    let_in(console, press_day, "Ben")
+    assert console.get(f"{base}/").json()["here"] == 2
+    assert Client().get(screen).json()["here"] == 2
+
+
+def test_someone_waiting_cannot_be_marked_the_owner(console, press_day):
+    advance_to(console, press_day, "03")
+    join(Client(), press_day["join_code"], "Ben")
+    ben = Contributor.objects.get(name="Ben").id
+    url = f"/api/press-days/{press_day['id']}/owner/"
+    refused = post(console, url, {"contributor": ben})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Let them in first."}
+    assert PressDay.objects.get().owner is None
+    let_in(console, press_day, "Ben")
+    assert post(console, url, {"contributor": ben}).status_code == 200
 
 
 def test_an_on_time_join_has_nothing_to_acknowledge(console, press_day):
@@ -1302,9 +1380,10 @@ def test_a_note_body_must_be_an_object(writing, ana):
     assert post(ana, "/api/phone/notes/", ["No budget"]).status_code == 400
 
 
-def test_another_contributors_note_or_an_unknown_one_is_not_found(writing, ana):
+def test_another_contributors_note_or_an_unknown_one_is_not_found(console, writing, ana):
     ben = Client()
     join(ben, writing["join_code"], "Ben")
+    let_in(console, writing, "Ben")
     add(ben, "Ben's reason")
     bens = Note.objects.get().id
     assert patch(ana, bens, {"text": "Mine now"}).status_code == 404
@@ -1362,10 +1441,11 @@ def test_bad_input_is_refused_before_closed_time(writing, ana, clock):
     assert add(ana, "").status_code == 400
 
 
-def test_a_late_joiner_in_04_writes_until_time_is_up(writing, clock):
+def test_a_late_joiner_in_04_writes_until_time_is_up(console, writing, clock):
     clock.at(200)
     cy = Client()
     join(cy, writing["join_code"], "Cy")
+    let_in(console, writing, "Cy")
     assert add(cy, "Nobody told me").status_code == 201
     assert cy.get("/api/phone/").json()["seconds_left"] == 100
 
@@ -1382,6 +1462,7 @@ def test_two_tabs_on_one_phone_each_add_their_note(writing, ana):
 def test_the_console_counts_notes_per_contributor(console, writing, ana):
     ben = Client()
     join(ben, writing["join_code"], "Ben")
+    let_in(console, writing, "Ben")
     add(ana, "One")
     add(ana, "Two")
     add(ben, "Three")
@@ -1443,7 +1524,8 @@ STATE_FIELDS = {
     "screen": _ANY_STATE | {"writing_seconds"},
     "phone": _ANY_STATE | {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
-        "notes", "shared", "already_said", "confidence_count", "in", "of",
+        "notes", "shared", "already_said", "confidence_count", "in", "of", "joined_late",
+        "waiting",
     },
 }  # fmt: skip
 # And from 05, the sharing round, where names and shared pieces are on the record.
