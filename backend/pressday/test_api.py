@@ -142,6 +142,31 @@ def test_list_shows_only_your_own_newest_first(console):
     assert [p["id"] for p in listed] == [second["id"], first["id"]]
 
 
+
+def printed(press_day: dict) -> None:
+    """The press day as printing leaves it: printed, with its session deleted."""
+    PressDay.objects.filter(pk=press_day["id"]).update(printed_at=timezone.now())
+    Session.objects.filter(press_day_id=press_day["id"]).delete()
+
+
+def test_the_list_says_when_each_press_day_printed(console, clock):
+    live = post(console, "/api/press-days/", {**VALID, "decision_name": "Live"}).json()
+    done = post(console, "/api/press-days/", {**VALID, "decision_name": "Done"}).json()
+    printed(done)
+    listed = {p["id"]: p for p in console.get("/api/press-days/").json()["press_days"]}
+    assert listed[live["id"]]["printed_at"] is None
+    assert listed[live["id"]]["phase"]["code"] == "02"
+    assert listed[done["id"]]["printed_at"] == clock.now.isoformat()
+    assert listed[done["id"]]["phase"] == {"code": "10", "name": "Corrected edition"}
+
+
+def test_joining_a_printed_press_day_is_not_found(press_day):
+    printed(press_day)
+    response = join(Client(), press_day["join_code"], "Ana")
+    assert response.status_code == 404
+    assert response.json()["error"] == "No press day has that code."
+
+
 def facilitator_endpoints(press_day: dict, contributor_id: int) -> list[tuple[str, str]]:
     base = f"/api/press-days/{press_day['id']}"
     return [
@@ -1054,16 +1079,26 @@ def keys(value: object) -> set[str]:
     return set()
 
 
-# Every field a state endpoint may carry in 02-04. A new one has to be added here on purpose,
-# so a confidence number can't leak under another name.
+# Every field each surface's state may carry in 02-04. A new one has to be added here on
+# purpose, so a confidence number can't leak under another name.
+_ANY_STATE = {
+    "id", "decision_name", "edition_date", "story", "join_code", "phase", "code", "name",
+    "seconds_left", "here", "removed", "text", "owner", "round", "board", "vote", "correction",
+    "closing",
+}  # fmt: skip
 STATE_FIELDS = {
-    "press_days", "id", "decision_name", "edition_date", "story", "join_code", "screen_url",
-    "phase", "phases", "code", "name", "seconds_left", "here", "confidence_sealed",
-    "confidence_expected", "contributors", "joined_late", "late_acknowledged", "notes",
-    "notes_written",
-    "removed", "text", "public_url", "locked", "rejoin_code", "owner", "round", "over_time",
-    "owner_replies", "shared", "already_said", "prompt_at_seconds_left", "board", "question",
-    "vote", "correction", "closing",
+    "list": {"press_days", "id", "decision_name", "edition_date", "phase", "code", "name",
+             "printed_at"},
+    "console": _ANY_STATE | {
+        "screen_url", "public_url", "phases", "printed_at", "prompt_at_seconds_left",
+        "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
+        "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
+    },
+    "screen": _ANY_STATE,
+    "phone": _ANY_STATE | {
+        "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
+        "notes", "shared", "already_said",
+    },
 }  # fmt: skip
 # And from 05, the sharing round, where names and shared pieces are on the record.
 ROUND_FIELDS = {
@@ -1105,8 +1140,9 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
                 "/api/phone/turn/",
                 {"turn": turn, "note": Note.objects.get(seat__contributor__name="Ana").id},
             )
-        allowed = STATE_FIELDS | (ROUND_FIELDS if phase == "05" else set())
         for where, state in state_endpoints().items():
+            surface = "phone" if where.endswith("phone") else where
+            allowed = STATE_FIELDS[surface] | (ROUND_FIELDS if phase == "05" else set())
             # Nobody's number is carried, not even to its own phone, which shows only "Sealed".
             assert keys(state) <= allowed, (phase, where, keys(state) - allowed)
             text = json.dumps(state)

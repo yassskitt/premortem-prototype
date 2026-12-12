@@ -92,6 +92,13 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
 
     demo.run_until(lambda: demo.phase() == "10" and closing_answered(demo))
     assert "Over to you at 10" in demo.printed
+    # Every planned share and already-said mark made it onto the record; Ben's spare note didn't.
+    # Read before printing, which deletes the pieces and seats.
+    before = demo.console()
+    pieces = [p["text"] for item in before["correction"]["items"] for p in item["pieces"]]
+    assert SCENARIO.text("d2") in pieces
+    deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
+    assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
     status, state = demo.demo.console.post(demo.demo.base_path + "/close/")
     assert status == 200
 
@@ -106,11 +113,7 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     assert state["closing"]["call"] == "hold"
     totals = state["closing"]["totals"]
     assert totals and all(value is not None for value in totals.values())
-    # Every planned share and already-said mark made it onto the record; Ben's spare note didn't.
-    pieces = [p["text"] for item in state["correction"]["items"] for p in item["pieces"]]
-    assert SCENARIO.text("d2") in pieces
-    deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
-    assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
+    assert state["metrics"]["notes"]["deleted_unshared"] == 1
 
 
 def test_paced_fast_forward_waits_for_the_cast(room, settings):

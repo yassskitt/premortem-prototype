@@ -106,6 +106,8 @@ def _active(press_day: PressDay):
 
 def _seconds_left(press_day: PressDay) -> int | None:
     """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
+    if press_day.printed_at is not None:
+        return None
     session = press_day.session
     if session.phase != WRITING_PHASE:
         return None
@@ -119,18 +121,42 @@ def _whole_number(value: object) -> int | None:
 
 
 def _over_time(press_day: PressDay) -> dict | None:
-    """L3: the current phase's overrun in whole minutes, once it is at least one."""
+    """L3: the current phase's overrun in whole minutes, once it is at least one; none once
+    printed, when the press day is over."""
+    if press_day.printed_at is not None:
+        return None
     session = press_day.session
     elapsed = (timezone.now() - session.phase_started_at).total_seconds()
     minutes = int((elapsed - BUDGET_MINUTES[session.phase] * 60) // 60)
     return {"phase": _phase(session.phase), "minutes": minutes} if minutes >= 1 else None
 
 
-def _locked(press_day: PressDay) -> PressDay:
+PRINTED_ERROR = "The edition has printed."
+
+
+class Printed(Exception):
+    """The press day printed, so its session is gone; the write is refused with PRINTED_ERROR.
+    `_own_press_day` and `_phone_write` turn it into the reply."""
+
+
+def _printed_error() -> JsonResponse:
+    return _error(PRINTED_ERROR, 409)
+
+
+def _locked(press_day: PressDay, *, printed_ok: bool = False) -> PressDay:
     """Inside a transaction: takes the press day's write lock, then reads it and its session
-    afresh, so what follows sees every change committed before it and none made while it runs."""
-    PressDay.objects.filter(pk=press_day.pk).update(printed=F("printed"))
-    return PressDay.objects.select_related("session").get(pk=press_day.pk)
+    afresh, so what follows sees every change committed before it and none made while it runs.
+    Raises Printed if it has printed, unless `printed_ok`, as only printing itself may be."""
+    PressDay.objects.filter(pk=press_day.pk).update(printed_at=F("printed_at"))
+    press_day = PressDay.objects.select_related("session").get(pk=press_day.pk)
+    if press_day.printed_at is not None and not printed_ok:
+        raise Printed
+    return press_day
+
+
+def _phase_code(press_day: PressDay) -> str:
+    """The phase the press day is in: a printed one has no session and stays in the last."""
+    return LAST_PHASE if press_day.printed_at is not None else press_day.session.phase
 
 
 def _reached(press_day: PressDay, phase: str) -> bool:
