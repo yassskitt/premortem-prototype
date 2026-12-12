@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import timedelta
 from unittest import mock
 
@@ -53,8 +54,14 @@ def advance_to(console: Client, press_day: dict, phase: str) -> None:
         current = post(console, f"{base}/advance/", {"phase": current}).json()["phase"]["code"]
 
 
+def email_for(name: str) -> str:
+    """The email a test person joins with: one per name, as the room tells names apart."""
+    return (re.sub(r"[^a-z0-9]", "", name.casefold()) or "someone") + "@example.com"
+
+
 def join(client: Client, code: str, name: str, **extra):
-    return post(client, "/api/join/", {"code": code, "name": name, **extra})
+    payload = {"code": code, "name": name, "email": email_for(name), **extra}
+    return post(client, "/api/join/", payload)
 
 
 # Create and ownership
@@ -294,7 +301,8 @@ def test_a_removed_contributors_name_is_free_again(console, press_day):
     join(Client(), press_day["join_code"], "Ana")
     contributor_id = Contributor.objects.get().id
     post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
-    assert join(Client(), press_day["join_code"], "Ana").status_code == 201
+    other = join(Client(), press_day["join_code"], "Ana", email="another.ana@example.com")
+    assert other.status_code == 201
 
 
 def test_joining_at_the_last_phase_is_refused(console, press_day):
@@ -354,6 +362,258 @@ def test_removed_contributor_sees_it_and_cannot_rejoin_from_that_browser(console
 
 def test_phone_without_a_place_is_not_found():
     assert Client().get("/api/phone/").status_code == 404
+
+
+# Contributors by email
+
+
+@pytest.mark.parametrize(
+    "email",
+    [None, 7, ["ana@example.com"], "", "   ", "ana", "ana@", "@example.com", "ana @example.com"],
+)  # fmt: skip
+def test_join_refuses_a_missing_or_bad_email_before_looking_up_the_code(press_day, email):
+    payload = {"code": press_day["join_code"], "name": "Ana", "email": email}
+    refused = post(Client(), "/api/join/", payload)
+    assert refused.status_code == 400
+    assert refused.json() == {"error": "email must be an email address"}
+    unknown = post(Client(), "/api/join/", {**payload, "code": "ZZZZZZ"})
+    assert unknown.status_code == 400
+    assert Contributor.objects.count() == 0
+
+
+def test_join_refuses_an_email_over_254_characters_that_django_would_accept(press_day):
+    # 64 + 1 + 63 + 1 + 63 + 1 + 63 = 256 characters, each part within Django's own limits.
+    email = "a" * 64 + "@" + "b" * 63 + "." + "c" * 63 + "." + "d" * 63
+    assert len(email) == 256
+    assert join(Client(), press_day["join_code"], "Ana", email=email).status_code == 400
+    longest = "a" * 64 + "@" + "b" * 63 + "." + "c" * 63 + "." + "d" * 61
+    assert len(longest) == 254
+    assert join(Client(), press_day["join_code"], "Ana", email=longest).status_code == 201
+
+
+def test_join_keeps_the_email_trimmed_and_lower_cased(press_day):
+    joined = join(Client(), press_day["join_code"], "Ana", email="  Ana.Lima@Example.COM ")
+    assert joined.status_code == 201
+    assert Contributor.objects.get().email == "ana.lima@example.com"
+
+
+def test_the_email_takes_the_place_back_whatever_name_is_typed(press_day, ana_with_code):
+    old_phone, code = ana_with_code
+    new_phone = Client()
+    back = join(new_phone, press_day["join_code"], "Someone", email="ana@example.com",
+                rejoin_code=code)  # fmt: skip
+    assert back.status_code == 200
+    assert back.json()["name"] == "Ana"
+    assert Contributor.objects.count() == 1
+    assert old_phone.get("/api/phone/").json() == {"moved": True}
+
+
+def test_a_name_in_the_room_under_another_email_is_refused(press_day):
+    join(Client(), press_day["join_code"], "Ana")
+    refused = join(Client(), press_day["join_code"], "ANA", email="ana.lima@example.com")
+    assert refused.status_code == 400
+    assert refused.json() == {"error": "Someone here already has that name. Add an initial."}
+    assert Contributor.objects.count() == 1
+
+
+def test_a_removed_email_is_refused_from_any_browser(console, press_day):
+    join(Client(), press_day["join_code"], "Ana")
+    ana = Contributor.objects.get()
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{ana.id}/remove/")
+    refused = join(Client(), press_day["join_code"], "Ana Lima", email="ANA@example.com")
+    assert refused.status_code == 403
+    assert refused.json() == {"error": "The facilitator removed you from this press day."}
+    assert Contributor.objects.count() == 1
+
+
+def test_a_join_that_loses_the_race_for_its_email_is_asked_for_the_code(press_day, monkeypatch):
+    real_create = Contributor.objects.create
+
+    def other_browser_joins_first(**fields):
+        # The lookup found nobody; the same email joins from another browser meanwhile.
+        monkeypatch.setattr(Contributor.objects, "create", real_create)
+        assert join(Client(), press_day["join_code"], "Ana").status_code == 201
+        return real_create(**fields)
+
+    monkeypatch.setattr(Contributor.objects, "create", other_browser_joins_first)
+    lost = join(Client(), press_day["join_code"], "Ana Lima", email="ana@example.com")
+    assert lost.status_code == 400
+    assert lost.json()["needs_rejoin_code"] is True
+    # The other browser's join ran inside this request's transaction here, so it is rolled back
+    # with it; in the room it commits on its own.
+    assert not Contributor.objects.filter(name="Ana Lima").exists()
+
+
+def run_and_print(console: Client, clock, press_day: dict, at: float) -> None:
+    advance_to(console, press_day, "10")
+    clock.at(at)
+    assert post(console, f"/api/press-days/{press_day['id']}/close/").status_code == 200
+
+
+def new_press_day(console: Client, name: str) -> dict:
+    return post(console, "/api/press-days/", {**VALID, "decision_name": name}).json()
+
+
+def test_a_phone_lists_the_printed_editions_its_email_took_part_in(console, clock):
+    first, second, live, removed_from, others = (
+        new_press_day(console, name) for name in ["First", "Second", "Live", "Removed", "Others"]
+    )
+    phone = Client()
+    for press_day in [first, second, live, removed_from]:
+        # Each from a fresh browser, as the same person on another day.
+        join(Client(), press_day["join_code"], "Ana")
+    for press_day in [removed_from, others]:
+        join(Client(), press_day["join_code"], "Ben")
+    ana_removed = Contributor.objects.get(press_day_id=removed_from["id"], name="Ana")
+    remove = f"/api/press-days/{removed_from['id']}/contributors/{ana_removed.id}/remove/"
+    post(console, remove)
+    join(phone, live["join_code"], "Ana", rejoin_code=Seat.objects.get(
+        contributor__press_day_id=live["id"]).rejoin_code)  # fmt: skip
+    # Newest first, which is not the order they were made in.
+    for press_day, at in [(first, 100), (removed_from, 150), (second, 200), (others, 400)]:
+        run_and_print(console, clock, press_day, at)
+
+    listed = phone.get("/api/phone/editions/")
+    assert listed.status_code == 200
+    assert listed.json() == {
+        "editions": [
+            {"id": p["id"], "decision_name": p["decision_name"], "edition_date": "2027-04-01",
+             "printed_at": PressDay.objects.get(pk=p["id"]).printed_at.isoformat()}
+            for p in [second, first]
+        ]
+    }  # fmt: skip
+
+
+def test_the_editions_list_matches_by_email_not_by_name(console, clock):
+    by_email, by_name = new_press_day(console, "Same email"), new_press_day(console, "Same name")
+    join(Client(), by_email["join_code"], "Ana Lima", email="ana@example.com")
+    join(Client(), by_name["join_code"], "Ana", email="someone.else@example.com")
+    run_and_print(console, clock, by_email, 100)
+    run_and_print(console, clock, by_name, 200)
+    phone = Client()
+    join(phone, new_press_day(console, "Today")["join_code"], "Ana", email="ana@example.com")
+    listed = phone.get("/api/phone/editions/").json()["editions"]
+    assert [e["id"] for e in listed] == [by_email["id"]]
+
+
+def test_a_removed_browser_still_lists_its_other_editions(console, clock):
+    kept, removed_from = new_press_day(console, "Kept"), new_press_day(console, "Removed")
+    join(Client(), kept["join_code"], "Ana")
+    run_and_print(console, clock, kept, 100)
+    phone = Client()
+    join(phone, removed_from["join_code"], "Ana")
+    ana = Contributor.objects.get(press_day_id=removed_from["id"])
+    post(console, f"/api/press-days/{removed_from['id']}/contributors/{ana.id}/remove/")
+    assert phone.get("/api/phone/").json() == {"removed": True}
+    listed = phone.get("/api/phone/editions/").json()["editions"]
+    assert [e["id"] for e in listed] == [kept["id"]]
+
+
+def test_a_printed_phone_lists_its_editions_by_its_contributor_alone(console, clock, press_day):
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    run_and_print(console, clock, press_day, 100)
+    forget_the_rejoin_code(phone)
+    listed = phone.get("/api/phone/editions/").json()["editions"]
+    assert [e["id"] for e in listed] == [press_day["id"]]
+
+
+def test_the_editions_list_needs_a_contributor(press_day, ana_with_code):
+    assert Client().get("/api/phone/editions/").json() == {"error": "not joined"}
+    assert Client().get("/api/phone/editions/").status_code == 404
+    old_phone, code = ana_with_code
+    rejoin(Client(), press_day, "Ana", code)
+    moved = old_phone.get("/api/phone/editions/")
+    assert moved.status_code == 404
+    assert moved.json() == {"error": "not joined"}
+    assert old_phone.get(f"/api/phone/editions/{press_day['id']}/").status_code == 404
+
+
+def test_a_phone_reads_one_of_its_editions_without_votes(console, clock, press_day):
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    PressDay.objects.filter(pk=press_day["id"]).update(owners_call="go")
+    run_and_print(console, clock, press_day, 100)
+    printed = PressDay.objects.get(pk=press_day["id"])
+    printed.edition_items.create(
+        rank=1, title="Lead", fix="Fix it", sign="Watch it", owner_name="Ben", votes=4
+    )
+    reply = phone.get(f"/api/phone/editions/{press_day['id']}/")
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "decision_name": "Launch in April",
+        "edition_date": "2027-04-01",
+        "printed_at": printed.printed_at.isoformat(),
+        "call": "go",
+        "totals": printed.totals,
+        "items": [
+            {"id": printed.edition_items.get().id, "title": "Lead", "fix": "Fix it",
+             "owner": "Ben", "sign": "Watch it"},
+        ],
+    }  # fmt: skip
+
+
+def test_an_edition_not_in_the_phones_list_is_not_found(console, clock, press_day):
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    live = new_press_day(console, "Live")
+    join(Client(), live["join_code"], "Ana")
+    theirs = new_press_day(console, "Theirs")
+    join(Client(), theirs["join_code"], "Ben")
+    run_and_print(console, clock, theirs, 100)
+    for pk in [live["id"], theirs["id"], 999_999]:
+        assert phone.get(f"/api/phone/editions/{pk}/").status_code == 404, pk
+    removed_from = new_press_day(console, "Removed")
+    join(Client(), removed_from["join_code"], "Ana")
+    join(Client(), removed_from["join_code"], "Ben")
+    ana = Contributor.objects.get(press_day_id=removed_from["id"], name="Ana")
+    post(console, f"/api/press-days/{removed_from['id']}/contributors/{ana.id}/remove/")
+    run_and_print(console, clock, removed_from, 200)
+    assert phone.get(f"/api/phone/editions/{removed_from['id']}/").status_code == 404
+
+
+# What a phone's editions replies may carry; never an email, a vote or a name but the owner's.
+EDITIONS_FIELDS = {
+    "list": {"editions", "id", "decision_name", "edition_date", "printed_at"},
+    "one": {"decision_name", "edition_date", "printed_at", "call", "totals", "items", "id",
+            "title", "fix", "owner", "sign", "confidence", "before", "after", "said_everything",
+            "yes", "of"},
+}  # fmt: skip
+
+
+def test_the_editions_replies_carry_no_more_than_their_allow_list(console, clock, press_day):
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    run_and_print(console, clock, press_day, 100)
+    PressDay.objects.filter(pk=press_day["id"]).update(
+        totals={"confidence": {"before": "3.0", "after": "4.0"},
+                "said_everything": {"yes": 4, "of": 5}}
+    )  # fmt: skip
+    PressDay.objects.get(pk=press_day["id"]).edition_items.create(
+        rank=1, title="Lead", fix="F", sign="S", owner_name="Ben", votes=4
+    )
+    replies = {
+        "list": phone.get("/api/phone/editions/").json(),
+        "one": phone.get(f"/api/phone/editions/{press_day['id']}/").json(),
+    }
+    for which, reply in replies.items():
+        assert keys(reply) <= EDITIONS_FIELDS[which], (which, keys(reply) - EDITIONS_FIELDS[which])
+        assert "ana@example.com" not in json.dumps(reply)
+
+
+def test_only_the_console_carries_contributors_emails(console, clock, press_day):
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    base = f"/api/press-days/{press_day['id']}/"
+    assert [c["email"] for c in console.get(base).json()["contributors"]] == ["ana@example.com"]
+    others = [phone.get("/api/phone/"), Client().get(f"/api{press_day['screen_url']}"),
+              console.get("/api/press-days/")]  # fmt: skip
+    for reply in others:
+        assert "ana@example.com" not in reply.content.decode()
+    run_and_print(console, clock, press_day, 100)
+    assert [c["email"] for c in console.get(base).json()["contributors"]] == ["ana@example.com"]
+    for reply in [phone.get("/api/phone/"), Client().get(f"/api{press_day['screen_url']}")]:
+        assert "ana@example.com" not in reply.content.decode()
 
 
 # Advance
@@ -461,7 +721,7 @@ def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
         (f"{base}/contributors/{contributor_id}/remove/", None),
         (f"{base}/contributors/{contributor_id}/acknowledge/", None),
         (f"{base}/contributors/{contributor_id}/rejoin-code/", None),
-        ("/api/join/", {"code": press_day["join_code"], "name": "Ben"}),
+        ("/api/join/", {"code": press_day["join_code"], "name": "Ben", "email": "ben@example.com"}),
     ]
     for url, payload in writes:
         assert post(strict, url, payload).status_code == 403, url
@@ -511,11 +771,11 @@ def test_the_rejoin_code_is_only_in_the_contributors_own_phone_state(
     assert code not in Client().get(f"/api{press_day['screen_url']}").content.decode()
 
 
-def test_a_taken_name_without_a_code_asks_for_one(press_day, ana_with_code):
-    response = join(Client(), press_day["join_code"], "ANA")
+def test_a_taken_email_without_a_code_asks_for_one(press_day, ana_with_code):
+    response = join(Client(), press_day["join_code"], "Someone", email="  ANA@Example.com ")
     assert response.status_code == 400
     assert response.json() == {
-        "error": "That name is taken. If it's yours, enter your rejoin code.",
+        "error": "That email already has a place here. If it's yours, enter your rejoin code.",
         "needs_rejoin_code": True,
     }
     assert Contributor.objects.count() == 1
@@ -528,11 +788,11 @@ def test_a_wrong_code_is_refused_and_counted(press_day, ana_with_code):
     assert Seat.objects.get().wrong_rejoin_codes == 1
 
 
-def test_a_code_with_a_name_nobody_has_is_refused_rather_than_joining(press_day, ana_with_code):
+def test_a_code_with_an_email_nobody_has_is_refused_rather_than_joining(press_day, ana_with_code):
     _, code = ana_with_code
     response = rejoin(Client(), press_day, "Anna", code)
     assert response.status_code == 400
-    assert response.json() == {"error": "Nobody here has that name"}
+    assert response.json() == {"error": "Nobody here has that email"}
     assert Contributor.objects.count() == 1
 
 
@@ -609,8 +869,10 @@ def test_a_removed_browser_is_refused_before_its_code_is_checked(console, press_
     phone, _ = ana_with_code
     contributor_id = Contributor.objects.get().id
     post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
-    join(Client(), press_day["join_code"], "Ana")
-    assert rejoin(phone, press_day, "Ana", "ZZZZZZ").status_code == 403
+    other = "another.ana@example.com"
+    join(Client(), press_day["join_code"], "Ana", email=other)
+    refused = join(phone, press_day["join_code"], "Ana", email=other, rejoin_code="ZZZZZZ")
+    assert refused.status_code == 403
     assert Seat.objects.get(contributor__removed=False).wrong_rejoin_codes == 0
 
 
@@ -1092,6 +1354,7 @@ STATE_FIELDS = {
         "screen_url", "public_url", "phases", "printed_at", "prompt_at_seconds_left",
         "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
         "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
+        "email",
     },
     "screen": _ANY_STATE,
     "phone": _ANY_STATE | {

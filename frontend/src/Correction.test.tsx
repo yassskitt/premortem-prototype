@@ -23,8 +23,8 @@ afterEach(() => {
 });
 
 const ROOM = [
-  { id: 1, name: "Ana", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2 },
-  { id: 2, name: "Ben", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1 },
+  { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2 },
+  { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1 },
 ];
 
 function item(id: number, title: string, changes: Partial<ConsoleCorrectionItem> = {}): ConsoleCorrectionItem {

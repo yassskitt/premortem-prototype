@@ -87,8 +87,11 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     press_day = demo.demo.press_day
     assert f"/press-days/{press_day['id']}/" in demo.printed
     assert f"code {press_day['join_code']}" in demo.printed
+    width = max(len(m.email) for m in demo.demo.cast)
     for member in demo.demo.cast:
-        assert f"{member.name:<6}  {member.rejoin_code}" in demo.printed
+        seat = f"{member.name:<6}  {member.email:<{width}}  {member.rejoin_code}"
+        assert seat in demo.printed
+    assert "join with the name, email and rejoin code" in demo.printed
 
     demo.run_until(lambda: demo.phase() == "10" and closing_answered(demo))
     assert "Over to you at 10" in demo.printed
@@ -157,7 +160,12 @@ def test_a_taken_seat_and_a_removed_member_stop_acting(room):
     browser.get("/api/csrf/")
     taken = browser.post(
         "/api/join/",
-        {"code": demo.demo.press_day["join_code"], "name": "Ana", "rejoin_code": ana.rejoin_code},
+        {
+            "code": demo.demo.press_day["join_code"],
+            "name": "Ana",
+            "email": "ana@example.com",
+            "rejoin_code": ana.rejoin_code,
+        },
     )
     assert taken[0] == 200
     demo.demo.console.post(f"{demo.demo.base_path}/contributors/{_id('Ben')}/remove/")

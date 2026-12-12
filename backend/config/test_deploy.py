@@ -185,7 +185,11 @@ def test_public_smoke_posts_a_join_with_its_csrf_token_and_origin(
     posts = [r for r in sent if r.get_method() == "POST"]
     assert [r.full_url for r in posts] == [f"{server}/api/join/"]
     post = posts[0]
-    assert json.loads(post.data) == {"code": "000000", "name": "Smoke test"}
+    assert json.loads(post.data) == {
+        "code": "000000",
+        "name": "Smoke test",
+        "email": "smoke-test@example.com",
+    }
     assert post.get_header("Origin") == server
     assert post.get_header("Referer") == f"{server}/join/"
     token = post.get_header("X-csrftoken")

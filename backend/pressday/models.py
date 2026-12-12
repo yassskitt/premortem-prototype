@@ -124,12 +124,18 @@ class Contributor(models.Model):
 
     press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="contributors")
     name = models.CharField(max_length=40)
+    # Trimmed and lower-cased. Who the person is within this press day; never enough to take
+    # their place, which needs the rejoin code.
+    email = models.EmailField(max_length=254)
     joined_phase = models.CharField(max_length=3)
     removed = models.BooleanField(default=False)
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["joined_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["press_day", "email"], name="one_place_per_email")
+        ]
 
     def __str__(self) -> str:
         return self.name

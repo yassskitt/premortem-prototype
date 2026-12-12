@@ -586,6 +586,7 @@ export function PressDayConsole({ id }: { id: number }) {
               <li key={c.id}>
                 <span>
                   {c.name}
+                  <span className="hint"> · {c.email}</span>
                   {c.owner && <span className="hint"> · Owner</span>}
                   {c.removed && <span className="hint"> · Removed</span>}
                 </span>

@@ -3,7 +3,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    /** The join was refused because the name is taken; a rejoin code would take the place. */
+    /** The join was refused because the email has a place; a rejoin code would take it. */
     readonly needsRejoinCode = false,
   ) {
     super(message);
@@ -83,6 +83,8 @@ export interface PressDaySummary {
 export interface ConsoleContributor {
   id: number;
   name: string;
+  /** What they joined with; only the console ever carries it. */
+  email: string;
   joined_late: boolean;
   /** Only ever true once printed: before that the list holds active contributors only. */
   removed: boolean;
@@ -506,9 +508,39 @@ export function issueRejoinCode(id: number, contributorId: number): Promise<Issu
   return post<IssuedRejoinCode>(`/api/press-days/${id}/contributors/${contributorId}/rejoin-code/`);
 }
 
-/** Join, or with `rejoinCode` take back the place of whoever joined with that name. */
-export function join(code: string, name: string, rejoinCode?: string): Promise<PhoneState> {
-  return post<PhoneState>("/api/join/", rejoinCode ? { code, name, rejoin_code: rejoinCode } : { code, name });
+/** Join, or with `rejoinCode` take back the place of whoever joined with that email. */
+export function join(code: string, name: string, email: string, rejoinCode?: string): Promise<PhoneState> {
+  return post<PhoneState>(
+    "/api/join/",
+    rejoinCode ? { code, name, email, rejoin_code: rejoinCode } : { code, name, email },
+  );
+}
+
+/** A printed edition this phone's email took part in, as its list shows it. */
+export interface EditionSummary {
+  id: number;
+  decision_name: string;
+  edition_date: string;
+  printed_at: string;
+}
+
+/** A printed edition as a phone rereads it: no pieces, votes or emails. */
+export interface PastEdition {
+  decision_name: string;
+  edition_date: string;
+  printed_at: string;
+  call: OwnersCall | null;
+  totals: Totals | null;
+  items: { id: number; title: string; fix: string; owner: string; sign: string }[];
+}
+
+/** The printed editions this browser's email took part in, newest first. */
+export async function listEditions(): Promise<EditionSummary[]> {
+  return (await request<{ editions: EditionSummary[] }>("/api/phone/editions/")).editions;
+}
+
+export function getEdition(id: number): Promise<PastEdition> {
+  return request<PastEdition>(`/api/phone/editions/${id}/`);
 }
 
 /** This browser's place in a press day; a 404 means it hasn't joined one. */

@@ -5,8 +5,8 @@ import type { ConsoleState } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
-const BEN = { id: 2, name: "Ben", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
+const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
+const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -136,13 +136,15 @@ test("in the room, each person's actions are icon buttons named and titled for t
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Remove Ben" });
 
+  // The facilitator sees each email, to tell who took part.
+  expect(roomRow("Ben")).toHaveTextContent(/^Ben · ben@example.com$/);
   expectIconButton("Mark Ben as the owner");
   expectIconButton("New rejoin code for Ben");
   expectIconButton("Remove Ben");
   expectIconButton("New rejoin code for Ana");
   expectIconButton("Remove Ana");
   // The owner keeps the hint and has no Mark owner.
-  expect(roomRow("Ana")).toHaveTextContent(/^Ana · Owner$/);
+  expect(roomRow("Ana")).toHaveTextContent(/^Ana · ana@example.com · Owner$/);
   expect(within(roomRow("Ana")).getAllByRole("button")).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Mark Ana as the owner" })).not.toBeInTheDocument();
   // Other buttons keep their text.
@@ -748,9 +750,9 @@ function printedState(): Partial<ConsoleState> {
     confidence_sealed: null,
     confidence_expected: null,
     contributors: [
-      { id: 1, name: "Ana", joined_late: false, removed: false, owner: true, ...seatless },
-      { id: 2, name: "Ben", joined_late: false, removed: true, owner: false, ...seatless },
-      { id: 4, name: "Dee", joined_late: true, removed: false, owner: false, ...seatless },
+      { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, owner: true, ...seatless },
+      { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: true, owner: false, ...seatless },
+      { id: 4, name: "Dee", email: "dee@example.com", joined_late: true, removed: false, owner: false, ...seatless },
     ],
     correction: {
       working: null,
@@ -806,9 +808,9 @@ test("a printed console lists everyone who took part, marking who was removed", 
   expect(await screen.findByText("Who took part")).toBeInTheDocument();
   const people = screen.getByText("Who took part").nextElementSibling as HTMLElement;
   expect(within(people).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-    "Ana · Owner",
-    "Ben · Removed",
-    "Dee",
+    "Ana · ana@example.com · Owner",
+    "Ben · ben@example.com · Removed",
+    "Dee · dee@example.com",
   ]);
 });
 

@@ -72,7 +72,9 @@ def strict_client() -> tuple[Client, str]:
 
 def join_through_tunnel(press_day: dict, **headers):
     client, token = strict_client()
-    payload = json.dumps({"code": press_day["join_code"], "name": "Ana"})
+    payload = json.dumps(
+        {"code": press_day["join_code"], "name": "Ana", "email": "ana@example.com"}
+    )
     return client.post(
         "/api/join/",
         data=payload,
@@ -164,7 +166,9 @@ def test_contributors_and_the_screen_work_through_the_tunnel(frontend, press_day
 
 def test_a_phone_through_the_tunnel_reads_its_place(press_day):
     phone, token = strict_client()
-    payload = json.dumps({"code": press_day["join_code"], "name": "Ana"})
+    payload = json.dumps(
+        {"code": press_day["join_code"], "name": "Ana", "email": "ana@example.com"}
+    )
     phone.post(
         "/api/join/",
         data=payload,
