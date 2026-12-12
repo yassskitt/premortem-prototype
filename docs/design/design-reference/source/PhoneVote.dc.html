@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choosing the lead</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+button:disabled{cursor:not-allowed;opacity:.35}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.4; padding: 20px 22px 20px; display: flex; flex-direction: column; gap: 12px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid {{c.ink}}; padding-bottom: 8px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 17px">The Advance Edition</span>
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px; color: {{c.accent}}">1:20</span>
+  </div>
+
+  <sc-if value="{{editing}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+      <span style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Choosing the lead · Priya</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px; line-height: 1.08">Which sank it most?</h1>
+        <span style="font-size: 13px; color: {{c.dim}}">3 votes. Max 2 on any one.</span>
+      </span>
+      <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+        <span aria-hidden="true" style="display: flex; gap: 4px"><sc-for list="{{pips}}" as="p" hint-placeholder-count="3"><span style="{{p.style}}"></span></sc-for></span>
+        <span style="font-size: 12px; font-weight: 700; color: {{c.dim}}" role="status">{{left}} left</span>
+      </span>
+    </div>
+
+    <ol style="list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; border-top: 1px solid {{c.ink}}">
+      <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+        <li style="{{it.rowStyle}}">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 16px; line-height: 1.2">{{it.name}}</span><span style="font-size: 12px; color: {{c.dim}}">{{it.meta}}</span></span>
+          <span style="flex: none; display: flex; align-items: center; border: 1px solid {{c.ink}}; border-radius: 999px">
+            <button type="button" onClick="{{it.dec}}" disabled="{{it.cantDec}}" aria-label="{{it.decLabel}}" style="width: 40px; height: 44px; background: transparent; border: none; color: {{c.ink}}; font-size: 20px">−</button>
+            <span style="{{it.countStyle}}">{{it.n}}</span>
+            <button type="button" onClick="{{it.inc}}" disabled="{{it.cantInc}}" aria-label="{{it.incLabel}}" style="width: 40px; height: 44px; background: transparent; border: none; color: {{c.ink}}; font-size: 20px">+</button>
+          </span>
+        </li>
+      </sc-for>
+    </ol>
+
+    <button type="button" onClick="{{lock}}" disabled="{{cantLock}}" style="min-height: 54px; background: {{c.accent}}; color: {{c.onAccent}}; border: none; border-radius: 999px; font-weight: 700; font-size: 16px">{{lockLabel}}</button>
+    <span style="text-align: center; font-size: 12px; color: {{c.dim}}; margin-top: -4px">Your votes are private. Totals show once everyone's in.</span>
+  </sc-if>
+
+  <sc-if value="{{locked}}" hint-placeholder-val="{{ false }}">
+    <section role="status" style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 8px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">✓ Votes locked in</span>
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.05">Your picks for the lead.</h1>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid {{c.ink}}">
+        <sc-for list="{{chosen}}" as="ch" hint-placeholder-count="2">
+          <li style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}"><span style="font-family: 'Fraunces', serif; font-size: 17px">{{ch.name}}</span><span style="font-family: 'Fraunces', serif; font-weight: 800; color: {{c.accent}}">×{{ch.n}}</span></li>
+        </sc-for>
+      </ul>
+      <span style="color: {{c.ink2}}">Results appear on the shared screen when all 6 have voted.</span>
+      <span style="font-size: 14px; font-weight: 700">5 of 6 in</span>
+      <button type="button" onClick="{{unlock}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; border-radius: 999px">Change votes</button>
+    </section>
+  </sc-if>
+  <a href="PhoneFollow.dc.html" style="align-self: center; flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px dashed {{c.dim}}; border-radius: 999px; color: {{c.dim}}; font-size: 11px; text-decoration: none">Prototype · results in · the correction →</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { v: { C1: 2, C4: 0 }, locked: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const defs = [
+      { id: 'C1', name: 'Customers hit with bill shock', meta: '3 reasons · +5' },
+      { id: 'C2', name: 'Date held over pilot evidence', meta: '3 reasons · +4' },
+      { id: 'C3', name: 'Sales and pricing out of sync', meta: '3 reasons · +2' },
+      { id: 'C4', name: 'Metering we couldn’t trust', meta: '2 reasons · +2' },
+      { id: 'C5', name: 'Support not ready', meta: '2 reasons' },
+      { id: 'R12', name: 'No way to roll prices back', meta: '1 reason' }
+    ];
+    const used = defs.reduce((a, d) => a + (s.v[d.id] || 0), 0);
+    const left = 3 - used;
+    const setV = (id, n) => this.setState({ v: Object.assign({}, s.v, { [id]: n }) });
+    const items = defs.map(d => {
+      const n = s.v[d.id] || 0;
+      return {
+        name: d.name, meta: d.meta, n,
+        cantDec: n <= 0, cantInc: n >= 2 || left <= 0,
+        dec: () => setV(d.id, Math.max(0, n - 1)),
+        inc: () => { if (n < 2 && left > 0) setV(d.id, n + 1); },
+        decLabel: 'Remove a vote from ' + d.name,
+        incLabel: 'Add a vote to ' + d.name,
+        rowStyle: 'display: flex; align-items: center; gap: 10px; padding: 8px ' + (n ? '8px' : '0') + '; border-bottom: 1px solid ' + c.rule2 + '; background: ' + (n ? c.paper : 'transparent'),
+        countStyle: 'min-width: 26px; text-align: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 19px; color: ' + (n ? c.accent : c.dim)
+      };
+    });
+    return {
+      c, items, left,
+      pips: [0, 1, 2].map(i => ({ style: 'width: 22px; height: 10px; border-radius: 999px; background: ' + (i < left ? c.ink : 'transparent') + '; border: 1px solid ' + (i < left ? c.ink : c.rule) })),
+      editing: !s.locked, locked: s.locked,
+      cantLock: used === 0,
+      lockLabel: left > 0 ? 'Lock in · ' + left + ' unused' : 'Lock in my votes',
+      lock: () => this.setState({ locked: true }),
+      unlock: () => this.setState({ locked: false }),
+      chosen: defs.filter(d => s.v[d.id]).map(d => ({ name: d.name, n: s.v[d.id] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

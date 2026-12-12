@@ -1,6 +1,6 @@
 # Spec: backlog phase 3, the builder on a schedule
 
-Issue: none · Depends on: backlog-2-builder · Builder: person · Status: queued
+Issue: none · Depends on: backlog-2-builder · Builder: agent · Status: built
 
 **Summary.** A scheduled task starts a fresh Claude Code cloud session three times each weekday, and each session runs `/next`. The repository's `/next` stays the whole of what a run does.
 - **One build at a time.** A run claims its spec at once with a draft pull request labelled `agent-build`, so a later firing refuses while that build is open. The schedule is therefore the daily cap.
@@ -34,7 +34,7 @@ Hand-overs reach the person through GitHub only. See the [plan](../product/backl
   - **Approval:** the same rules as an added spec: a person's label, removed on push.
   - **The step's output:** the deny message names each spec and whether it was added or had its criteria changed.
   - **Behaviour that stays:** an added spec still needs the label. A pull request that only ticks boxes, edits other sections or changes the header line passes with no label.
-- [ ] **The Backlog issue (`scripts/backlog_status.py`).** It uses the standard library only, runs on Python 3.9, and imports `backlog.py`'s spec reading. Like `backlog.py`, it reads `origin/main` and needs a full clone.
+- [x] **The Backlog issue (`scripts/backlog_status.py`).** It uses the standard library only, runs on Python 3.9, and imports `backlog.py`'s spec reading. Like `backlog.py`, it reads `origin/main` and needs a full clone.
   - **Finding the issue:** the one open issue (not a pull request) labelled `backlog-status`. With none or several, it exits non-zero and names the problem.
   - **The body it writes**, with `PATCH issues/<n>` through `gh api`:
     - **Built:** the specs whose header says `Status: built`.
@@ -51,9 +51,9 @@ Hand-overs reach the person through GitHub only. See the [plan](../product/backl
   4. **The Backlog issue.** It runs `scripts/backlog_status.py` after it claims a spec, and just before it stops for any reason: a refusal, nothing buildable, a merge or a hand-over. If the update fails, it says so in its final message, and the build's outcome doesn't change.
   5. **Who starts it.** The intro says a person or a scheduled task starts the session. A push asks only in a permission mode that keeps `ask` rules; scheduled runs use Auto mode.
   6. **Never asking.** Every place `/build` or `/review` would ask, it hands over. This is the rule it follows today, now stated for runs that no one watches.
-- [ ] **`/build` (`.claude/skills/build/SKILL.md`).** In step 3, an unticked criterion's note goes under **Deviations**, naming the criterion, and not on the criterion's line.
-- [ ] **`CLAUDE.md`.** The cloud-session exception reads "a Claude Code cloud session that a person or their scheduled task starts".
-- [ ] **Docs.**
+- [x] **`/build` (`.claude/skills/build/SKILL.md`).** In step 3, an unticked criterion's note goes under **Deviations**, naming the criterion, and not on the criterion's line.
+- [x] **`CLAUDE.md`.** The cloud-session exception reads "a Claude Code cloud session that a person or their scheduled task starts".
+- [x] **Docs.**
   - **ADR 0006:** builds run on a schedule. It covers:
     - Auto mode, with the `ask` rule kept;
     - the schedule as the cap;
@@ -128,4 +128,16 @@ The script, its test and the docs are ordinary changes. The person also:
 
 ## Deviations
 
-- (none yet)
+- **Built in a session a person watched.** `/next` first handed this spec over (draft pull request #73), because the check against the code found three problems. The person chose to build it in the same session. The first two items below are how those problems were settled, and the third is the guarded-path patch.
+- **A hand-over always records its reason.** The old Hand-over step 1 recorded the reason under **Deviations** only when the branch had no commits beyond `origin/main`. After an early claim that never holds, so `/next`'s Hand-over now always adds the reason and commits it.
+- **The time-limit hand-over uses only some of Hand-over's steps.** "As **Hand-over** does" can't hold in full, because a later firing can't commit or push on another session's branch. It makes the pull request a draft (`ccr/convert_to_draft`, which also turns auto-merge off), then runs Hand-over's steps 3 to 5: labels, comments, the Backlog issue.
+- **Guarded paths came as a patch, which the person committed on the branch.** That covers the changes to `spec-gate.yml`, `.claude/skills/next/SKILL.md`, `.claude/skills/build/SKILL.md` and `CLAUDE.md`. Two criteria stay unticked, because what proves them runs outside `make check`:
+  - **Locking approved criteria:** the step was run against a stub `gh` backed by a local git repository, in 18 cases, all as expected. The cases were ticks (lower and capital `x`); edits outside the criteria; a header change; a reworded criterion with no label, with a person's label, with a bot's label (removed) and after a push (removed); a tick plus a reword; an added criterion; a removed spec; renames inside the folder, with ticks and with a reword; a rename out of the folder; `main` changing the spec after the branch was cut; an added spec, without and with the label; and a pull request with no spec. Not run on GitHub: the live `compare` and contents API calls.
+  - **`/next`:** the text is in the patch. The first scheduled runs prove it, as the test plan says.
+- **`/next`'s steps renamed.** Fetching is a new step 0, ahead of **Refuse**, and **Mark** became **Claim**, because it now commits, pushes and opens the draft.
+- **Plan wording.** "Turn and time limits" was in the plan's FAQ row "When does the builder stop and hand over?", not in the phase 3 row. The FAQ row is the one changed.
+- **README troubleshooting.** The `spec-gate red` row now names changed criteria as well as added specs. Without that change, it would have misstated what the check does.
+- **`spec-gate` counts a copied spec as added.** GitHub's `copied` status creates a new file under `docs/specs/`, as `added` does.
+- **`backlog_status.py` reuses `ci_review.py`'s `owner_and_repo`** to read the remote, as well as `backlog.py`'s spec reading. Its own `gh_api` and `all_pages` are near-copies of `ci_review.py`'s, and that is in the ledger.
+- **The Backlog issue update fetches first.** `/next` runs `git fetch origin main` before each update, so after a merge the merged spec shows as built, not buildable.
+- **A hand-over before the draft exists still opens one.** If the claim fails before its draft is open, Hand-over opens the draft itself, so the reason reaches GitHub.

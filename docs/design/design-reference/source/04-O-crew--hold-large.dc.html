@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hold: room too large</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 720px; height: 680px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; padding: 28px 36px; display: flex; flex-direction: column; gap: 16px">
+  <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Step 4 · state · C3 Hold</span>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 6px">
+    <span style="padding: 2px 12px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; font-size: 13px; font-weight: 700">Dana (you)</span>
+    <sc-for list="{{names}}" as="n" hint-placeholder-count="9">
+      <span style="padding: 2px 12px; border-radius: 999px; border: 1px solid {{c.rule}}; font-size: 13px">{{n.name}}</span>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+    <span style="display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span>
+      <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px">10 people won't fit in an hour.</span>
+    </span>
+    <span style="color: {{c.ink2}}">Going on the record alone takes about 25 minutes, and quieter people get less time. Estimated session: 71 minutes.</span>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button type="button" style="min-height: 90px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; background: {{c.bg}}; border: 2px solid {{c.ink}}; color: {{c.ink}}"><span style="font-weight: 700">Split into two sessions</span><span style="font-size: 13px; color: {{c.ink2}}">Two rooms of 5, same story. Results combine on your debrief.</span></button>
+      <button type="button" style="min-height: 90px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; background: transparent; border: 1px solid {{c.rule}}; color: {{c.ink}}"><span style="font-weight: 700">Keep 10, book 90 minutes</span><span style="font-size: 13px; color: {{c.ink2}}">Give a reason. Scheduling will require 90.</span></button>
+    </div>
+    <span style="display: flex; flex-direction: column; gap: 6px">
+      <label for="hl-reason" style="font-size: 14px; font-weight: 700">Why keep everyone?</label>
+      <input id="hl-reason" type="text" value="Every region lead has to hear this firsthand" style="min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit">
+    </span>
+    <button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-weight: 700; font-size: 14px">Acknowledge</button>
+  </div>
+  <span style="font-size: 13px; color: {{c.dim}}">At 7–8 people this is a Note (C2) suggesting 75 minutes. Splitting needs its own design; open question.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":720,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const names = ['Sam', 'Priya', 'Marcus', 'Jo', 'Ade', 'Lee', 'Rosa', 'Tomás', 'Mei'].map(name => ({ name }));
+    return { c: P[this.props.theme === 'dark' ? 'dark' : 'light'], names };
+  }
+}
+</script>
+</body>
+</html>

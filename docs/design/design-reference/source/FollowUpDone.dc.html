@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edition day saved</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Next editions · edition day saved</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; border-radius: 50%; border: 1px solid {{c.ink}}; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 800; font-size: 13px">DO</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span>Dana Ortiz</span><span style="font-size: 12px; color: {{c.dim}}; font-weight: 400">Owner</span></span></span>
+  </header>
+
+  <main style="width: 100%; max-width: 1120px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+
+    <div style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 14px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Edition day · Apr 1, 2027</span>
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 56px; line-height: 1; letter-spacing: -0.02em">Edition day saved. <span style="font-style: italic; font-weight: 400">The story is closed.</span></h1>
+      <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 19px; color: {{c.ink2}}; max-width: 56ch">Nothing has been sent. Everything you might want to share is below, ready to copy.</p>
+    </div>
+
+    <dl aria-label="Edition day results" style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border-top: 1px solid {{c.ink}}; border-bottom: 1px solid {{c.rule}}">
+      <div style="display: flex; flex-direction: column-reverse; gap: 2px; padding: 14px 16px 14px 0"><dt style="font-size: 14px; color: {{c.ink2}}">happened</dt><dd style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 48px; line-height: 1; color: {{c.accent}}">2</dd></div>
+      <div style="display: flex; flex-direction: column-reverse; gap: 2px; padding: 14px 16px; border-left: 1px solid {{c.rule2}}"><dt style="font-size: 14px; color: {{c.ink2}}">partly</dt><dd style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 48px; line-height: 1">1</dd></div>
+      <div style="display: flex; flex-direction: column-reverse; gap: 2px; padding: 14px 16px; border-left: 1px solid {{c.rule2}}"><dt style="font-size: 14px; color: {{c.ink2}}">not seen</dt><dd style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 48px; line-height: 1; color: {{c.dim}}">1</dd></div>
+      <div style="display: flex; flex-direction: column-reverse; gap: 2px; padding: 14px 16px; border-left: 1px solid {{c.rule2}}"><dt style="font-size: 14px; color: {{c.ink2}}">still open</dt><dd style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 48px; line-height: 1; color: {{c.dim}}">3</dd></div>
+    </dl>
+
+    <section aria-labelledby="fd-notes" style="display: flex; flex-direction: column; gap: 4px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 8px">
+        <h2 id="fd-notes" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Notes to the people who said it <span style="font-family: 'Public Sans', sans-serif; font-weight: 400; font-size: 14px; color: {{c.dim}}">· {{copiedCount}} of 5 copied</span></h2>
+        <button type="button" onClick="{{copyAll}}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 14px">Copy all as one document</button>
+      </div>
+      <sc-for list="{{notes}}" as="n" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid {{c.rule2}}">
+          <span style="width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px solid {{c.ink}}; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 800; font-size: 13px">{{n.initials}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span style="font-weight: 700">{{n.name}}</span>
+            <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 15px; color: {{c.ink2}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.preview}}</span>
+          </span>
+          <button type="button" onClick="{{n.copy}}" style="{{n.btnStyle}}">{{n.btnLabel}}</button>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 32px">
+      <section aria-labelledby="fd-team" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="fd-team" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">For your team update</h2>
+        <p style="margin: 0; padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-family: 'Fraunces', serif; font-size: 16px; line-height: 1.55">A thank-you from the pricing launch: in December’s pre-mortem, Priya, Marcus and Ade raised pieces that showed up after launch, including bill shock for our biggest accounts and the date going out before our check. Because they said it early, we had an invoice preview and a check in place. Keep raising these.</p>
+        <button type="button" onClick="{{copyTeam}}" style="{{teamStyle}}">{{teamLabel}}</button>
+      </section>
+
+      <section aria-labelledby="fd-record" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="fd-record" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">For the project record</h2>
+        <div style="padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; font-size: 14px">
+          <span style="font-weight: 700; padding-bottom: 6px">Pre-mortem edition day · Apr 1, 2027</span>
+          <span style="display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid {{c.rule2}}"><span>1 · Date announced before the check</span><span style="font-weight: 700; color: {{c.accent}}">Happened</span></span>
+          <span style="display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid {{c.rule2}}"><span>1 · Pilot churn above 3%</span><span style="color: {{c.dim}}">Not seen</span></span>
+          <span style="display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid {{c.rule2}}"><span>2 · Top-20 invoice above 120%</span><span style="font-weight: 700">Partly · 4 of 20</span></span>
+          <span style="display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid {{c.rule2}}"><span>3 · Flat-plan quote after Jan 15</span><span style="font-weight: 700; color: {{c.accent}}">Happened · 2</span></span>
+          <span style="padding: 5px 0; border-top: 1px solid {{c.rule2}}; color: {{c.ink2}}">Still open: billing tickets, credits, reversals</span>
+          <span style="padding: 5px 0; border-top: 1px solid {{c.rule2}}; font-weight: 700">Pre-mortem closed</span>
+        </div>
+        <button type="button" onClick="{{copyRecord}}" style="{{recordStyle}}">{{recordLabel}}</button>
+      </section>
+    </div>
+
+    <section style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; border-top: 3px solid {{c.ink}}; padding-top: 16px">
+      <span style="display: flex; flex-direction: column; gap: 4px; max-width: 56ch">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">That was the last edition.</span>
+        <span style="color: {{c.ink2}}">Open signs stay on your record. The next big decision gets its own pre-mortem.</span>
+      </span>
+      <span style="display: flex; flex-wrap: wrap; gap: 10px">
+        <a href="OwnerDebrief.dc.html" style="min-height: 48px; box-sizing: border-box; padding: 0 22px; border-radius: 999px; border: 1px solid {{c.ink}}; color: {{c.ink}}; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center">Back to your debrief</a>
+        <a href="02-O-decision.dc.html" style="min-height: 48px; box-sizing: border-box; padding: 0 22px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px">Start a new pre-mortem <span aria-hidden="true">→</span></a>
+      </span>
+    </section>
+
+    <span style="font-size: 13px; color: {{c.dim}}">Saved in this team’s workspace only. Notes aren’t stored after you copy them; the edition day answers are.</span>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1460}}'>
+class Component extends DCLogic {
+  state = { copied: {}, team: false, record: false };
+  renderVals() {
+    const PAL = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = PAL[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const btn = on => 'flex: none; min-height: 44px; min-width: 112px; padding: 0 18px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (on ? 'background: transparent; color: ' + c.dim + '; border: 1px solid ' + c.rule : 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink);
+    const people = [
+      ['PR', 'Priya Raman', 'Hi Priya, in December’s pre-mortem you said: “We launched before finance could forecast invoices…”'],
+      ['MB', 'Marcus Bell', 'Hi Marcus, in December’s pre-mortem you said: “We never modeled what our top 20 accounts would pay.”'],
+      ['SL', 'Sam Lee', 'Hi Sam, in December’s pre-mortem you said: “Sales kept quoting the old flat plans…”'],
+      ['AO', 'Ade Okafor', 'Hi Ade, in December’s pre-mortem you backed: “No metric that would pause the rollout…”'],
+      ['JT', 'Jo Tanaka', 'Hi Jo, in December’s pre-mortem you backed: “No way to estimate a bill before checkout.”']
+    ];
+    const notes = people.map(([id, name, preview]) => {
+      const on = !!s.copied[id];
+      return {
+        initials: id, name, preview,
+        copy: () => this.setState({ copied: Object.assign({}, s.copied, { [id]: true }) }),
+        btnLabel: on ? '✓ Copied' : 'Copy note',
+        btnStyle: btn(on)
+      };
+    });
+    const all = {}; people.forEach(p => { all[p[0]] = true; });
+    return {
+      c, notes,
+      copiedCount: people.filter(p => s.copied[p[0]]).length,
+      copyAll: () => this.setState({ copied: all }),
+      copyTeam: () => this.setState({ team: true }),
+      teamLabel: s.team ? '✓ Copied' : 'Copy for team update',
+      teamStyle: btn(s.team).replace('flex: none; ', 'align-self: flex-start; '),
+      copyRecord: () => this.setState({ record: true }),
+      recordLabel: s.record ? '✓ Copied' : 'Copy summary',
+      recordStyle: btn(s.record).replace('flex: none; ', 'align-self: flex-start; ')
+    };
+  }
+}
+</script>
+</body>
+</html>

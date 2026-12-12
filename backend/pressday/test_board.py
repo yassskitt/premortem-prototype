@@ -5,13 +5,14 @@ import json
 import pytest
 from django.test import Client
 
-from . import views
 from .conftest import Clock
-from .models import BoardItem, PressDay, Question
+from .models import BoardItem, Question, Session
 from .test_api import PASSWORD, add, advance_to, facilitator_client, join, post
 from .test_round import Room, base, console_state, mark, note_id, pass_turn, person, share
+from .views import actions, lifecycle
+from .views.phases.board import _cut_title
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 
 class Board(Room):
@@ -124,7 +125,7 @@ def test_there_is_no_board_before_06b(console, press_day, clock):
     ],
 )
 def test_a_title_is_the_piece_cut_to_120_at_a_word_boundary(text, title):
-    cut = views._cut_title(text)
+    cut = _cut_title(text)
     assert cut == title
     assert len(cut) <= 120
 
@@ -149,7 +150,7 @@ def test_with_nothing_shared_the_board_is_empty_and_advancing_works(console, pre
     advance_to(console, press_day, "06b")
     assert console_state(console, press_day)["board"] == {"version": 0, "items": []}
     advance_to(console, press_day, "07")
-    assert PressDay.objects.get().phase == "07"
+    assert Session.objects.get().phase == "07"
 
 
 # Merge
@@ -319,13 +320,13 @@ def test_a_stale_version_is_refused_and_changes_nothing(board):
 def test_a_write_that_loses_a_race_with_another_tab_is_refused(board, monkeypatch):
     """The other tab's retitle lands after this split has found its piece."""
     board.merge("B1", "A1")
-    real_pieces = views._pieces
+    real_pieces = actions._pieces
 
     def other_tab_writes_first(press_day):
-        PressDay.objects.filter(pk=press_day.pk).update(board_version=2)
+        Session.objects.filter(press_day_id=press_day.pk).update(board_version=2)
         return real_pieces(press_day)
 
-    monkeypatch.setattr(views, "_pieces", other_tab_writes_first)
+    monkeypatch.setattr(actions, "_pieces", other_tab_writes_first)
     assert board.split("A1", version=1).status_code == 409
     monkeypatch.undo()
     assert board.grouping() == [["B1", "A1"], ["A2"]]
@@ -392,13 +393,13 @@ def test_asking_about_an_unknown_or_unshared_piece_is_not_found(board):
 
 def test_a_question_that_loses_a_race_with_the_advance_is_refused(board, monkeypatch):
     """The advance lands after this question has found its piece."""
-    real_pieces = views._pieces
+    real_pieces = actions._pieces
 
     def advance_lands_first(press_day):
-        PressDay.objects.filter(pk=press_day.pk).update(phase="07")
+        Session.objects.filter(press_day_id=press_day.pk).update(phase="07")
         return real_pieces(press_day)
 
-    monkeypatch.setattr(views, "_pieces", advance_lands_first)
+    monkeypatch.setattr(actions, "_pieces", advance_lands_first)
     assert board.ask(note_id("B1"), "Why?").status_code == 409
     assert not Question.objects.exists()
 
@@ -536,10 +537,10 @@ def test_closing_questions_is_in_the_same_transaction_as_the_advance(board, monk
     def fail(_questions):
         raise RuntimeError("closing failed")
 
-    monkeypatch.setattr(views, "_close_questions", fail)
+    monkeypatch.setattr(lifecycle, "_close_questions", fail)
     with pytest.raises(RuntimeError):
         post(board.console, f"{base(board.press_day)}/advance/", {"phase": "06b"})
-    assert PressDay.objects.get().phase == "06b"
+    assert Session.objects.get().phase == "06b"
 
 
 def test_board_writes_before_06b_are_refused(console, press_day, clock):

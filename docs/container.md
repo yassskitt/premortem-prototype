@@ -22,21 +22,13 @@ The first run builds the image, which takes a minute or two. On first use Claude
 
 Inside the container, `make check` works the same as on your machine, and the Stop hook runs it the same way.
 
-## How it's configured
+## What it isolates
 
-| Piece | Setting | Why |
-| --- | --- | --- |
-| Image | `node:22-trixie-slim` plus `git`, `jq`, `make`, `python3` (3.13), `ripgrep` and Claude Code (`Containerfile`) | Claude plus the toolchain `make check` needs |
-| User | Non-root `node` (uid 1000), mapped to your user with `--userns=keep-id:uid=1000,gid=1000` | Files Claude creates in your project belong to you |
-| Project folder | Mounted read-write at `/workspace` | The only host folder the container can see |
-| Dependencies | `backend/.venv` and `frontend/node_modules` are per-project named volumes | An environment built on your machine doesn't work in the Linux container, and the reverse |
-| Secret files | `.env`, `.env.local`, `.env.production` and `.dev.vars` are masked with empty files | Claude can't read secrets sitting in the project folder |
-| Home folder | A named volume, `claude-home`, mounted at `/home/node` | Keeps your login and settings without touching your real home folder |
-| Filesystem | `--read-only`, with a writable `/tmp` | The container can't modify itself |
-| Privileges | `--cap-drop=all` and `--security-opt no-new-privileges` | No extra Linux capabilities |
-| Lifetime | `--rm` | The container is deleted when you exit; only the project folder and the volumes persist |
-| Updates | Auto-update is off | Update by rebuilding the image |
-| Safety check | The script refuses to mount `/` or your home folder | Guards against mounting too much by accident |
+- Only the project folder is mounted, read-write at `/workspace`; the rest of your computer isn't visible.
+- Secret files in the project folder (`.env` and its variants) are masked with empty files.
+- The root filesystem is read-only, and the container runs without Linux capabilities or new privileges.
+
+The exact settings are in `scripts/run-claude.sh` and `Containerfile`.
 
 ## Common tasks
 

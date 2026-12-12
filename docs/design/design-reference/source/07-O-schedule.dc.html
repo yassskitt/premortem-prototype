@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedule press day</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· The contributors · Step 7 of 11</span></span>
+    <span style="display: flex; align-items: center; gap: 16px"><a href="03-O-home.dc.html" style="color: {{c.ink}}">Home</a><span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span>Dana Ortiz</span></span>
+  </header>
+
+  <nav aria-label="Your journey" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 980px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Schedule · CTA 3</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.025em">When is <span style="font-style: italic; font-weight: 400">press day?</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 48ch">Agree a time with Kitt, then lock it here. Leave at least two weeks before Jan 15.</p>
+      </div>
+
+      <section aria-labelledby="sc-when" style="display: flex; flex-direction: column; gap: 20px; border-top: 3px solid {{c.ink}}; padding-top: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+          <h2 id="sc-when" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Date and length</h2>
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span style="{{avatarSm}}">K</span>Kitt · <span style="color: {{c.dim}}">✓ confirmed, practice done</span></span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+          <span style="display: flex; flex-direction: column; gap: 6px">
+            <label for="sc-date" style="font-weight: 700">Date</label>
+            <input id="sc-date" type="date" value="{{date}}" onChange="{{onDate}}" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 17px; color-scheme: {{c.scheme}}">
+            <span style="font-size: 13px; color: {{c.dim}}">{{dateHint}}</span>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 6px">
+            <label for="sc-time" style="font-weight: 700">Start time</label>
+            <input id="sc-time" type="time" value="{{time}}" onChange="{{onTime}}" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 17px; color-scheme: {{c.scheme}}">
+            <span style="font-size: 13px; color: {{c.dim}}">Pacific time</span>
+          </span>
+        </div>
+        <span style="display: flex; flex-direction: column; gap: 8px">
+          <span id="sc-len" style="font-weight: 700">Length</span>
+          <span role="radiogroup" aria-labelledby="sc-len" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{lengths}}" as="o" hint-placeholder-count="4">
+              <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px; line-height: 1.1">{{o.label}}</span><span style="{{o.subStyle}}">{{o.sub}}</span></button>
+            </sc-for>
+          </span>
+          <span style="font-size: 13px; color: {{c.dim}}">55 min for 6 people: headline 5 · off the record 5 · on the record 13 · putting it together 8 · the lead 3 · the correction 18 · close 4.</span>
+        </span>
+      </section>
+
+      <section aria-labelledby="sc-out" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 14px">
+        <h2 id="sc-out" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Tell the room</h2>
+        <p style="margin: 0; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}; white-space: pre-line; font-family: 'Fraunces', serif; font-size: 17px; line-height: 1.5">{{invite}}</p>
+        <span style="display: flex; gap: 10px; flex-wrap: wrap">
+          <button type="button" onClick="{{copy}}" style="{{copyStyle}}">{{copyLabel}}</button>
+          <button type="button" onClick="{{ics}}" style="{{icsStyle}}">{{icsLabel}}</button>
+        </span>
+        <span style="font-size: 13px; color: {{c.dim}}">Nothing is sent. The join code appears on the shared screen on the day.</span>
+      </section>
+    </div>
+
+    <aside aria-label="Before we go to print" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Before we go to print</h2>
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.dim}}">Criteria 3 + 4</span>
+      </div>
+      <sc-for list="{{checks}}" as="k" hint-placeholder-count="4">
+        <div style="{{k.row}}">
+          <span style="{{k.chip}}">{{k.label}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.35">
+            <span style="{{k.titleStyle}}">{{k.title}}</span>
+            <span style="{{k.hintStyle}}">{{k.hint}}</span>
+            <sc-if value="{{k.canAck}}" hint-placeholder-val="{{ false }}">
+              <span style="display: flex; gap: 8px; align-items: flex-end">
+                <input type="text" aria-label="{{k.ackLabel}}" value="{{k.reason}}" onChange="{{k.onReason}}" placeholder="Why this works anyway" style="flex: 1; min-width: 0; min-height: 40px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 14px">
+                <button type="button" onClick="{{k.ack}}" style="min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-size: 13px; font-weight: 700">Acknowledge</button>
+              </span>
+            </sc-if>
+          </span>
+          <span style="font-size: 12px; color: {{c.dim}}; flex: none">{{k.id}}</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px">
+        <sc-if value="{{gateClosed}}" hint-placeholder-val="{{ false }}">
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Lock press day</button>
+        </sc-if>
+        <sc-if value="{{gateOpen}}" hint-placeholder-val="{{ true }}">
+          <a href="07-F-home.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Lock press day <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{gateColor}}">{{gateText}}</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 20px; border-top: 1px solid {{c.rule}}; padding-top: 12px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Then · next editions</span>
+        <span style="font-size: 14px; color: {{c.ink2}}">Set from press day: follow-ups by +1 day, a follow-up edition at +14 days, go/no-go on Jan 1, and edition day on Apr 1.</span>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  state = { date: '2026-12-03', time: '10:00', len: 60, ack: {}, reasons: {}, copied: false, ics: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA', scheme: 'light' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F', scheme: 'dark' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const COMMIT = '2027-01-15', TODAY = '2026-10-16', BUDGET = 55;
+    const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+    const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const fmt = d => { if (!d) return '[date]'; const [y, m, dd] = d.split('-').map(Number); const wd = new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); return W[wd] + ', ' + M[m - 1] + ' ' + dd; };
+    const gap = s.date ? days(s.date, COMMIT) : null;
+    const B = 'B', H = 'H', C = 'C', K = 'K', WT = 'W';
+    const hs = key => s.ack[key] ? K : H;
+    const list = [
+      ['S1', !s.date ? WT : (s.date >= COMMIT ? B : C), !s.date ? 'Pick a date' : (s.date >= COMMIT ? 'Press day is after you commit' : 'Before the commitment date'), s.date >= COMMIT ? 'After Jan 15 it can’t change the decision.' : '', null],
+      ['S2', !s.date || s.date >= COMMIT ? WT : (gap < 14 ? hs('gap') : C), s.date && s.date < COMMIT && gap < 14 ? 'Only ' + gap + ' days before commitment' : 'Time for fixes to land', s.date && s.date < COMMIT ? (gap < 14 ? (s.ack.gap ? 'Your reason: ' + (s.reasons.gap || '') : 'Fixes may not happen in time.') : gap + ' days before Jan 15.') : '', gap !== null && gap < 14 && s.date < COMMIT ? 'gap' : null],
+      ['S3', s.len < BUDGET ? hs('len') : C, s.len < BUDGET ? s.len + ' min is short for 6 people' : 'Slot fits the budget', s.len < BUDGET ? (s.ack.len ? 'Your reason: ' + (s.reasons.len || '') : 'Budget is 55. The correction gets squeezed first.') : s.len + ' min booked, 55 needed.', s.len < BUDGET ? 'len' : null],
+      ['F2', C, 'Facilitator practice done', '', null]
+    ];
+    const pill = 'flex: none; min-width: 60px; text-align: center; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; box-sizing: border-box; ';
+    const chipFor = l => pill + (l === B ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent :
+      l === H ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent :
+      l === K ? 'border: 1px dashed ' + c.dim + '; color: ' + c.ink2 : 'border: 1px solid transparent; color: ' + c.dim);
+    const checks = list.map(([id, l, title, hint, key]) => {
+      const open = l === B || l === H;
+      return {
+        id, title, hint, label: ({ B: 'Needed', H: 'Hold', C: '✓', K: 'Ack’d', W: '—' })[l], chip: chipFor(l),
+        titleStyle: 'font-size: 14px; font-weight: ' + (open ? '700' : '400') + '; color: ' + (open ? c.ink : c.ink2),
+        hintStyle: hint ? 'font-size: 12px; color: ' + c.dim : 'display: none',
+        canAck: l === H && !!key, ackLabel: 'Reason for ' + id, reason: key ? (s.reasons[key] || '') : '',
+        onReason: e => this.setState({ reasons: Object.assign({}, s.reasons, { [key]: e.target.value }) }),
+        ack: () => { if ((s.reasons[key] || '').trim().length > 2) this.setState({ ack: Object.assign({}, s.ack, { [key]: true }) }); },
+        row: 'display: flex; align-items: flex-start; gap: 12px; ' + (open ? 'margin: 4px 0; padding: 10px 12px; background: ' + c.paper + '; border: 1px solid ' + c.rule : 'padding: 10px 0; border-bottom: 1px solid ' + c.rule2)
+      };
+    });
+    const blocks = list.filter(x => x[1] === B || x[1] === WT).length, holds = list.filter(x => x[1] === H).length;
+    const open = blocks === 0 && holds === 0;
+    const lengths = [[45, 'Tight'], [60, 'Recommended'], [75, 'Room for top 5'], [90, 'Room to breathe']].map(([v, sub]) => {
+      const on = s.len === v, short = v < BUDGET;
+      return {
+        label: v + ' min', sub, on: on ? 'true' : 'false', pick: () => this.setState({ len: v }),
+        subStyle: 'font-size: 12px; color: ' + (on && short ? c.accent : on ? c.ink2 : c.dim),
+        style: 'min-height: 64px; padding: 8px 12px; text-align: left; display: flex; flex-direction: column; color: ' + c.ink + '; background: ' + (on ? c.paper : 'transparent') + '; border: ' + (on ? '2px solid ' + (short ? c.accent : c.ink) : '1px solid ' + c.rule)
+      };
+    });
+    const [hh, mm] = (s.time || '10:00').split(':').map(Number);
+    const end = new Date(Date.UTC(2000, 0, 1, hh, mm + s.len));
+    const t12 = (h, m) => ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? 'am' : 'pm');
+    const when = fmt(s.date) + ', ' + t12(hh, mm) + '–' + t12(end.getUTCHours(), end.getUTCMinutes());
+    const invite = 'Pre-mortem: usage-based pricing launch\n' + when + ' (' + s.len + ' min) · Kitt is facilitating\nWe’ll imagine it’s April and the launch failed, then put the pieces together before we commit on Jan 15. Bring your phone. No account or prep needed.';
+    const btn = (on, solid) => 'min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (on ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : solid ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink);
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 6;
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur;
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim)
+      };
+    });
+    const av = size => 'width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 12px';
+    return {
+      c, track, checks, lengths, invite,
+      avatar: av(32), avatarSm: av(26),
+      date: s.date, time: s.time,
+      onDate: e => this.setState({ date: e.target.value }),
+      onTime: e => this.setState({ time: e.target.value }),
+      dateHint: s.date ? (gap > 0 ? gap + ' days before you commit · ' + days(TODAY, s.date) + ' days from today' : 'After your commitment date') : 'Pick a day',
+      copy: () => this.setState({ copied: true }), copyLabel: s.copied ? '✓ Copied' : 'Copy for the room', copyStyle: btn(s.copied, true),
+      ics: () => this.setState({ ics: true }), icsLabel: s.ics ? '✓ Downloaded' : 'Download .ics', icsStyle: btn(s.ics, false),
+      gateOpen: open, gateClosed: !open,
+      gateText: open ? 'Locks the date for you and Kitt. You can move it later.' : 'Resolve the checks above to lock it.',
+      gateColor: open ? c.ink2 : c.accent
+    };
+  }
+}
+</script>
+</body>
+</html>

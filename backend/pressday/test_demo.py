@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from .demo import SCENARIO, Demo, Facilitator, Http, ballot, ensure_facilitator, wait_for_api
-from .models import Contributor, PressDay
+from .models import Contributor, PressDay, Seat
 
 PASSWORD = "a demo passphrase"
 
@@ -87,11 +87,21 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     press_day = demo.demo.press_day
     assert f"/press-days/{press_day['id']}/" in demo.printed
     assert f"code {press_day['join_code']}" in demo.printed
+    width = max(len(m.email) for m in demo.demo.cast)
     for member in demo.demo.cast:
-        assert f"{member.name:<6}  {member.rejoin_code}" in demo.printed
+        seat = f"{member.name:<6}  {member.email:<{width}}  {member.rejoin_code}"
+        assert seat in demo.printed
+    assert "join with the name, email and rejoin code" in demo.printed
 
     demo.run_until(lambda: demo.phase() == "10" and closing_answered(demo))
     assert "Over to you at 10" in demo.printed
+    # Every planned share and already-said mark made it onto the record; Ben's spare note didn't.
+    # Read before printing, which deletes the pieces and seats.
+    before = demo.console()
+    pieces = [p["text"] for item in before["correction"]["items"] for p in item["pieces"]]
+    assert SCENARIO.text("d2") in pieces
+    deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
+    assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
     status, state = demo.demo.console.post(demo.demo.base_path + "/close/")
     assert status == 200
 
@@ -106,11 +116,7 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     assert state["closing"]["call"] == "hold"
     totals = state["closing"]["totals"]
     assert totals and all(value is not None for value in totals.values())
-    # Every planned share and already-said mark made it onto the record; Ben's spare note didn't.
-    pieces = [p["text"] for item in state["correction"]["items"] for p in item["pieces"]]
-    assert SCENARIO.text("d2") in pieces
-    deleted = dict(Contributor.objects.values_list("name", "deleted_notes"))
-    assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
+    assert state["metrics"]["notes"]["deleted_unshared"] == 1
 
 
 def test_paced_fast_forward_waits_for_the_cast(room, settings):
@@ -119,7 +125,7 @@ def test_paced_fast_forward_waits_for_the_cast(room, settings):
     demo.run_until(lambda: demo.phase() == "06b", steps=3000)
     pieces = [p["text"] for item in demo.console()["board"]["items"] for p in item["pieces"]]
     assert len(pieces) == 9
-    deleted = dict(Contributor.objects.values_list("name", "deleted_notes"))
+    deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
     assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
 
 
@@ -154,7 +160,12 @@ def test_a_taken_seat_and_a_removed_member_stop_acting(room):
     browser.get("/api/csrf/")
     taken = browser.post(
         "/api/join/",
-        {"code": demo.demo.press_day["join_code"], "name": "Ana", "rejoin_code": ana.rejoin_code},
+        {
+            "code": demo.demo.press_day["join_code"],
+            "name": "Ana",
+            "email": "ana@example.com",
+            "rejoin_code": ana.rejoin_code,
+        },
     )
     assert taken[0] == 200
     demo.demo.console.post(f"{demo.demo.base_path}/contributors/{_id('Ben')}/remove/")
@@ -162,8 +173,8 @@ def test_a_taken_seat_and_a_removed_member_stop_acting(room):
         demo.demo.step()
     assert "Ana's seat was taken from a browser" in demo.printed
     assert "Ben was removed" in demo.printed
-    assert Contributor.objects.get(name="Ana").confidence is None
-    assert Contributor.objects.get(name="Chloe").confidence is not None
+    assert Seat.objects.get(contributor__name="Ana").confidence is None
+    assert Seat.objects.get(contributor__name="Chloe").confidence is not None
 
 
 def _id(name: str) -> int:
@@ -185,7 +196,7 @@ def test_a_refused_write_is_reported_and_the_cast_carries_on(room):
     demo.demo.step()
     assert "Ana: Your confidence is already sealed." in demo.printed
     ana.http.get = real_get
-    demo.run_until(lambda: Contributor.objects.filter(confidence__isnull=False).count() == 6)
+    demo.run_until(lambda: Seat.objects.filter(confidence__isnull=False).count() == 6)
 
 
 def _unreachable(http: Http, times: int) -> None:
@@ -208,14 +219,14 @@ def test_a_failed_read_is_reported_and_tried_again(room):
     _unreachable(ana.http, 1)
     demo.demo.step()
     assert "Ana: the API didn't answer" in demo.printed
-    assert Contributor.objects.get(name="Ana").confidence is None
+    assert Seat.objects.get(contributor__name="Ana").confidence is None
     real_get = ana.http.get
     ana.http.get = lambda path: (500, {"error": "Server Error"})
     demo.demo.step()
     assert "Ana: Server Error; trying again" in demo.printed
     ana.http.get = real_get
     demo.demo.step()
-    assert Contributor.objects.get(name="Ana").confidence == 3
+    assert Seat.objects.get(contributor__name="Ana").confidence == 3
 
 
 def test_a_failed_write_is_reported_and_tried_again(room):
@@ -232,9 +243,9 @@ def test_a_failed_write_is_reported_and_tried_again(room):
     ana.http.get = read_then_drop
     demo.demo.step()
     assert "Ana: the API didn't answer" in demo.printed
-    assert Contributor.objects.get(name="Ana").confidence is None
+    assert Seat.objects.get(contributor__name="Ana").confidence is None
     demo.demo.step()
-    assert Contributor.objects.get(name="Ana").confidence == 3
+    assert Seat.objects.get(contributor__name="Ana").confidence == 3
 
 
 def test_a_failed_screen_read_skips_the_vote_until_the_next_step(room):
@@ -253,11 +264,11 @@ def test_paced_the_cast_waits_between_actions_and_spreads_its_notes(room):
     seconds = [0.0]
     demo = room(pace=1.0, now=lambda: seconds[0])
     demo.demo.step()
-    assert not Contributor.objects.filter(confidence__isnull=False).exists()
+    assert not Seat.objects.filter(confidence__isnull=False).exists()
 
     seconds[0] = 3.01
     demo.demo.step()
-    assert Contributor.objects.filter(confidence__isnull=False).count() == 6
+    assert Seat.objects.filter(confidence__isnull=False).count() == 6
 
     base = demo.demo.base_path
     morgan = _id("Morgan")
@@ -269,14 +280,14 @@ def test_paced_the_cast_waits_between_actions_and_spreads_its_notes(room):
     seconds[0] = 9.03
     demo.demo.step()
     # Writing has only just started, so each has written its first note and waits for the rest.
-    assert all(c.notes.count() == 1 for c in Contributor.objects.all())
+    assert all(c.seat.notes.count() == 1 for c in Contributor.objects.all())
 
     demo.clock.at(demo.demo.console.get(base + "/")[1]["prompt_at_seconds_left"])
     for _ in range(3):
         seconds[0] += 3.01
         demo.demo.step()
     assert all(
-        c.notes.count() == len(p.notes)
+        c.seat.notes.count() == len(p.notes)
         for c, p in zip(Contributor.objects.order_by("id"), SCENARIO.cast, strict=True)
     )
 

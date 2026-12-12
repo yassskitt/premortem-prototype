@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner pledge</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Step 3 of 11 · Owner pledge</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span><span>Dana Ortiz</span></span>
+  </header>
+
+  <main style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 44px clamp(16px, 4vw, 56px) 64px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-start">
+
+    <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Before the room</span>
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.02em">Two promises, <span style="font-style: italic; font-weight: 400">because you own the plan.</span></h1>
+      <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 48ch">The tool holds you to both. Agreeing now means no surprises on press day.</p>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 14px">
+        <sc-for list="{{promises}}" as="p" hint-placeholder-count="2">
+          <label style="{{p.cardStyle}}">
+            <input type="checkbox" checked="{{p.on}}" onChange="{{p.toggle}}" style="width: 24px; height: 24px; margin: 6px 0 0; accent-color: {{c.ink}}; flex: none">
+            <span style="display: flex; flex-direction: column; gap: 4px">
+              <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 28px; line-height: 1.1">{{p.title}}</span>
+              <span style="font-size: 16px">{{p.body}}</span>
+              <span style="font-size: 13px; color: {{c.dim}}">{{p.why}}</span>
+            </span>
+          </label>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px">
+        <sc-if value="{{blocked}}" hint-placeholder-val="{{ true }}">
+          <button type="button" disabled="disabled" style="min-height: 60px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 17px">Go to your pre-mortem</button>
+          <span style="display: flex; align-items: center; gap: 10px">
+            <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; background: {{c.accent}}; color: {{c.onAccent}}">Needed</span>
+            <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{c.accent}}">{{blockText}}</span>
+            <span style="font-size: 12px; color: {{c.dim}}">A1</span>
+          </span>
+        </sc-if>
+        <sc-if value="{{agreed}}" hint-placeholder-val="{{ false }}">
+          <a href="03-O-home.dc.html" style="min-height: 60px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 17px; display: flex; justify-content: center; align-items: center; gap: 12px">Go to your pre-mortem <span aria-hidden="true">→</span></a>
+        </sc-if>
+      </div>
+    </div>
+
+    <aside aria-labelledby="pl-room" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="pl-room" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Contributors will see this</h2>
+      <div style="align-self: center; width: 300px; border-radius: 28px; border: 1px solid {{c.ink}}; background: {{c.bg}}; padding: 18px 16px 22px; display: flex; flex-direction: column; gap: 12px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 15px; border-bottom: 1px solid {{c.ink}}; padding-bottom: 6px">The Advance Edition</span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 24px; line-height: 1; letter-spacing: -0.02em">Usage-based pricing launch fails</span>
+        <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; background: {{phoneBg}}; border: {{phoneBorder}}">
+          <span style="display: flex; align-items: center; gap: 8px">
+            <span style="{{avatarSm}}">DO</span>
+            <span style="font-weight: 700; font-size: 13px">Dana Ortiz · owner</span>
+          </span>
+          <span style="font-size: 13px; color: {{phoneText}}">{{phoneLine}}</span>
+        </div>
+        <span style="font-size: 12px; color: {{c.dim}}">On every phone, before the headline.</span>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: {{c.dim}}">People tend to speak up more when they know the owner agreed to hear them out.</p>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  state = { last: false, rebut: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const card = on => 'display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; cursor: pointer; background: ' + (on ? c.paper : 'transparent') + '; border: ' + (on ? '2px solid ' + c.ink : '1px solid ' + c.rule);
+    const promises = [
+      { key: 'last', title: 'I’ll go last.', body: 'I hear everyone else’s pieces before I give mine.', why: 'When the senior voice goes first, everyone anchors to it.' },
+      { key: 'rebut', title: 'I won’t rebut.', body: 'While others are on the record, I listen. No defending, no “actually…”.', why: 'One rebuttal shows the room what happens to disagreement.' }
+    ].map(p => ({ ...p, on: !!s[p.key], cardStyle: card(!!s[p.key]), toggle: () => this.setState({ [p.key]: !s[p.key] }) }));
+    const n = (s.last ? 1 : 0) + (s.rebut ? 1 : 0);
+    const agreed = n === 2;
+    const av = size => 'width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: ' + (size > 30 ? 13 : 11) + 'px';
+    return {
+      c, promises, agreed, blocked: !agreed,
+      avatar: av(32), avatarSm: av(26),
+      blockText: n === 0 ? 'Agree to both to continue.' : 'One promise left.',
+      phoneLine: agreed ? 'Has agreed to go last and not to rebut.' : 'Hasn’t agreed yet.',
+      phoneBg: agreed ? c.paper : 'transparent',
+      phoneBorder: agreed ? '2px solid ' + c.ink : '1px solid ' + c.rule,
+      phoneText: agreed ? c.ink : c.dim
+    };
+  }
+}
+</script>
+</body>
+</html>

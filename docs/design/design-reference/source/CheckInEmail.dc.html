@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edition day due</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 680px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.55; display: flex; flex-direction: column">
+
+  <div style="padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Usage-based pricing launch</span></span>
+    <span style="font-size: 12px; font-weight: 400; color: {{c.dim}}">Dana Ortiz · owner</span>
+  </div>
+
+  <div style="margin: 0 28px; border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 10px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 30px; line-height: 1; letter-spacing: -0.02em">The Advance Edition</span>
+    <span style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Edition day · Thursday, April 1, 2027</span>
+  </div>
+
+  <div style="padding: 24px 28px 8px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Next editions · 3 of 3 · edition day</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 36px; line-height: 1.05; letter-spacing: -0.02em">It's April 1, Dana. <span style="font-style: italic; font-weight: 400">How does the story compare?</span></h1>
+    <figure style="margin: 4px 0 0; background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Printed in advance, December 3</span>
+      <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 26px; line-height: 1; letter-spacing: -0.02em">Usage-based pricing launch fails</span>
+      <figcaption style="font-size: 13px; color: {{c.ink2}}">Today is the date it was written for. Compare it with what actually happened.</figcaption>
+    </figure>
+    <p style="margin: 0; color: {{c.ink2}}">In December the room set 7 signs to watch; five could only show after launch. Mark which showed up. About 3 minutes. At the end you'll see who raised each one, with notes to copy.</p>
+  </div>
+
+  <div aria-label="Next editions" style="margin: 14px 28px 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+    <div style="padding: 8px 12px 0 0; border-top: 3px solid {{c.ink}}; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">✓ Dec 17</span><span style="font-size: 12px; color: {{c.dim}}">Follow-up edition</span></div>
+    <div style="padding: 8px 12px 0; border-top: 3px solid {{c.ink}}; border-left: 1px solid {{c.rule2}}; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">✓ Jan 1</span><span style="font-size: 12px; color: {{c.dim}}">Go/no-go</span></div>
+    <div style="padding: 8px 12px 0; border-top: 3px solid {{c.accent}}; border-left: 1px solid {{c.rule2}}; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700; color: {{c.accent}}">Apr 1 · due</span><span style="font-size: 12px; color: {{c.dim}}">Edition day</span></div>
+  </div>
+
+  <section aria-labelledby="ce-signs" style="padding: 22px 28px; display: flex; flex-direction: column; gap: 0">
+    <h2 id="ce-signs" style="margin: 0 0 4px; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px; border-top: 1px solid {{c.ink}}; padding-top: 10px">7 signs to watch</h2>
+    <sc-for list="{{signs}}" as="s" hint-placeholder-count="7">
+      <div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}">
+        <span style="font-size: 12px; color: {{c.dim}}">{{s.item}}</span>
+        <span style="font-family: 'Fraunces', serif; font-size: 17px">{{s.text}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="padding: 4px 28px 28px; display: flex; flex-direction: column; gap: 10px">
+    <a href="CheckIn.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 26px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; font-weight: 700; font-size: 16px; text-decoration: none">Start edition day <span aria-hidden="true">→</span></a>
+    <span style="font-size: 13px; color: {{c.dim}}">Want Marcus and Sam to answer for 2 and 3? <a href="#" style="color: {{c.ink}}; font-weight: 700">Copy a link for them</a>.</span>
+  </div>
+
+  <div style="padding: 16px 28px 26px; border-top: 1px solid {{c.rule}}; font-size: 12px; color: {{c.dim}}; display: flex; flex-direction: column; gap: 6px">
+    <span>Nothing is emailed. Your calendar file sets the dates; this page shows whichever one is due.</span>
+    <span>Not ready? <a href="#" style="color: {{c.ink}}; font-weight: 700">Remind me in a week (.ics)</a></span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":680,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    return {
+      c: P[this.props.theme === 'dark' ? 'dark' : 'light'],
+      signs: [
+        { item: '1 · Date held over pilot evidence · you', text: 'Pilot churn above 3% by week 6' },
+        { item: '1 · Date held over pilot evidence · you', text: 'Launch date announced externally before the check' },
+        { item: '2 · Customers hit with bill shock · Marcus', text: 'Any top-20 account’s first invoice above 120% of today' },
+        { item: '2 · Customers hit with bill shock · Marcus', text: 'Billing tickets above 2× normal in launch week' },
+        { item: '3 · Sales and pricing out of sync · Sam', text: 'Any flat-plan quote sent after Jan 15' },
+        { item: 'Watching · metering accuracy', text: 'Credit requests above 2% of invoices' },
+        { item: 'Watching · no rollback', text: 'Any invoice needing a manual reversal' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

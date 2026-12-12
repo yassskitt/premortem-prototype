@@ -72,7 +72,7 @@ claude:
 container-install:
 	RUN_COMMAND="make install" ./scripts/run-claude.sh
 
-# Push the branch and open the pull request Claude prepared with /pr. Run on the host.
+# Push the branch to a draft pull request; once Claude has run /pr, mark it ready. Run on the host.
 pr:
 	./scripts/open-pr.sh
 

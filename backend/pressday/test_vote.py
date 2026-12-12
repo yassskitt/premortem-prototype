@@ -5,14 +5,14 @@ import json
 import pytest
 from django.test import Client
 
-from . import views
 from .conftest import Clock
-from .models import Ballot, BoardItem, Contributor, PressDay, Vote
+from .models import Ballot, BoardItem, Contributor, PressDay, Seat, Session, Vote
 from .test_api import PASSWORD, advance_to, facilitator_client, join, post
 from .test_board import Board
 from .test_round import Room, base, console_state, person
+from .views import actions
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 
 class Voting(Board):
@@ -85,7 +85,7 @@ def test_a_ballot_is_sealed_and_the_phone_shows_its_own_votes(voting):
         {"id": voting.item(text), "title": text} for text in ["B1", "A1", "A2"]
     ]
     assert vote["due"] == 3
-    rows = Vote.objects.filter(ballot__contributor=person("Ana"))
+    rows = Vote.objects.filter(ballot__seat__contributor=person("Ana"))
     assert sorted((v.item.title, v.count) for v in rows) == [("A1", 1), ("B1", 2)]
 
 
@@ -130,7 +130,9 @@ def test_an_item_on_another_press_days_board_is_refused(voting):
     elsewhere = post(other, "/api/press-days/", {
         "decision_name": "Other", "edition_date": "2027-04-01", "story": "Other.",
     }).json()  # fmt: skip
-    theirs = BoardItem.objects.create(press_day_id=elsewhere["id"], title="Theirs")
+    theirs = BoardItem.objects.create(
+        session=Session.objects.get(press_day_id=elsewhere["id"]), title="Theirs"
+    )
     assert cast(voting.ana, voting.ballot(B1=2) | {str(theirs.id): 1}).status_code == 400
     assert not Ballot.objects.exists()
 
@@ -185,13 +187,13 @@ def test_voting_on_an_empty_board_is_refused(empty):
 
 
 def test_of_two_ballots_at_once_one_is_refused(voting, monkeypatch):
-    real = views._ballot
+    real = actions._ballot
 
     def the_other_lands_first(*args):
-        Ballot.objects.create(contributor=person("Ana"))
+        Ballot.objects.create(seat=person("Ana").seat)
         return real(*args)
 
-    monkeypatch.setattr(views, "_ballot", the_other_lands_first)
+    monkeypatch.setattr(actions, "_ballot", the_other_lands_first)
     response = voting.vote(voting.ana, B1=2, A1=1)
     assert response.status_code == 409
     assert Ballot.objects.count() == 1
@@ -202,13 +204,13 @@ def test_of_two_ballots_at_once_one_is_refused(voting, monkeypatch):
 def test_a_ballot_cannot_land_after_a_reveal_or_advance_that_counted_the_rest(
     voting, monkeypatch, change
 ):
-    real = views._ballot
+    real = actions._ballot
 
     def closed_meanwhile(*args):
-        PressDay.objects.update(**change)
+        Session.objects.update(**change)
         return real(*args)
 
-    monkeypatch.setattr(views, "_ballot", closed_meanwhile)
+    monkeypatch.setattr(actions, "_ballot", closed_meanwhile)
     assert voting.vote(voting.ana, B1=2, A1=1).status_code == 409
     assert not Ballot.objects.exists()
 
@@ -262,14 +264,14 @@ def test_the_reveal_waits_for_everyone_and_happens_once(voting):
     voting.vote(voting.cy, B1=1, A1=2)
     assert voting.reveal().status_code == 200
     assert voting.reveal().status_code == 409
-    assert PressDay.objects.get().revealed
+    assert Session.objects.get().revealed
 
 
 def test_the_reveal_is_refused_outside_07(board):
     response = post(board.console, f"{base(board.press_day)}/reveal/")
     assert response.status_code == 409
     assert response.json()["error"] == "Votes are revealed only while choosing the lead."
-    assert not PressDay.objects.get().revealed
+    assert not Session.objects.get().revealed
 
 
 def test_after_the_reveal_every_state_endpoint_carries_the_totals(voting):
@@ -378,7 +380,7 @@ def test_advancing_from_07_waits_for_the_reveal(voting):
     assert refused.json()["error"] == "Reveal the votes first."
     voting.reveal()
     assert voting.advance().status_code == 200
-    assert PressDay.objects.get().phase == "08"
+    assert Session.objects.get().phase == "08"
 
 
 # Top items and ties
@@ -391,18 +393,19 @@ class Tally:
     def __init__(self, console: Client, press_day: dict, totals: list[int]) -> None:
         self.console = console
         self.press_day = press_day
-        day = PressDay.objects.get(pk=press_day["id"])
+        session = Session.objects.get(press_day_id=press_day["id"])
         voter = Contributor.objects.create(
-            press_day=day, name="Voter", joined_phase="02", rejoin_code="VOTE23"
+            press_day_id=press_day["id"], name="Voter", joined_phase="02"
         )
-        ballot = Ballot.objects.create(contributor=voter)
+        seat = Seat.objects.create(contributor=voter, session=session, rejoin_code="VOTE23")
+        ballot = Ballot.objects.create(seat=seat)
         self.ids = {}
         for name, total in zip("abcdefgh", totals, strict=False):
-            item = BoardItem.objects.create(press_day=day, title=name)
+            item = BoardItem.objects.create(session=session, title=name)
             self.ids[name] = item.id
             if total:
                 Vote.objects.create(ballot=ballot, item=item, count=total)
-        PressDay.objects.filter(pk=day.pk).update(phase="07")
+        Session.objects.filter(pk=session.pk).update(phase="07")
 
     def reveal(self) -> dict:
         response = post(self.console, f"{base(self.press_day)}/reveal/")
@@ -473,7 +476,7 @@ def test_a_tie_break_sets_the_top_items_in_order(tally):
     assert [r["title"] for r in vote["results"]] == list("badc")
     assert not any(r["tied"] for r in vote["results"])
     assert "places" not in vote
-    assert PressDay.objects.get().top_items == room.top("bad")
+    assert Session.objects.get().top_items == room.top("bad")
 
 
 def test_a_tie_break_picks_three_from_all_when_every_item_is_tied(tally):
@@ -494,14 +497,14 @@ def test_a_tie_break_that_is_not_one_choice_per_tied_group_is_refused(tally, top
         top = "abc" if top == "abc!" else room.top(top)
     response = room.tie_break(top)
     assert response.status_code == 400
-    assert PressDay.objects.get().top_items is None
+    assert Session.objects.get().top_items is None
 
 
 def test_a_tie_break_sent_as_floats_is_refused(tally):
     room = tally([5, 5, 3])
     room.reveal()
     assert room.tie_break([float(i) for i in room.top("bac")]).status_code == 400
-    assert PressDay.objects.get().top_items is None
+    assert Session.objects.get().top_items is None
 
 
 def test_a_tie_break_with_no_tie_is_refused_whatever_the_list(tally):
@@ -518,32 +521,32 @@ def test_a_tie_is_broken_once(tally):
     assert room.tie_break(room.top("bac")).status_code == 200
     again = room.tie_break(room.top("abc"))
     assert again.status_code == 409
-    assert PressDay.objects.get().top_items == room.top("bac")
+    assert Session.objects.get().top_items == room.top("bac")
 
 
 def test_a_tie_break_before_the_reveal_or_outside_07_is_refused(tally):
     room = tally([5, 5, 3])
     assert room.tie_break(room.top("abc")).status_code == 409
     room.reveal()
-    PressDay.objects.update(phase="08")
+    Session.objects.update(phase="08")
     response = room.tie_break(room.top("ab"))
     assert response.status_code == 409
     assert response.json()["error"] == "Ties are broken only while choosing the lead."
-    assert PressDay.objects.get().top_items is None
+    assert Session.objects.get().top_items is None
 
 
 def test_of_two_tie_breaks_at_once_only_the_first_is_kept(tally, monkeypatch):
     room = tally([5, 5, 3])
     room.reveal()
-    real = views._standing
+    real = actions._standing
 
     def the_other_lands_first(press_day):
-        PressDay.objects.update(top_items=room.top("bac"))
+        Session.objects.update(top_items=room.top("bac"))
         return real(press_day)
 
-    monkeypatch.setattr(views, "_standing", the_other_lands_first)
+    monkeypatch.setattr(actions, "_standing", the_other_lands_first)
     assert room.tie_break(room.top("abc")).status_code == 409
-    assert PressDay.objects.get().top_items == room.top("bac")
+    assert Session.objects.get().top_items == room.top("bac")
 
 
 def test_advancing_from_07_waits_for_the_tie_to_be_broken(tally):
@@ -570,7 +573,7 @@ def test_only_the_press_days_facilitator_can_reveal_or_break_a_tie(voting):
     for url in vote_endpoints(voting.press_day):
         assert post(other, url, {"top": [1, 2, 3]}).status_code == 404, url
         assert post(Client(), url, {"top": [1, 2, 3]}).status_code == 401, url
-    assert not PressDay.objects.get().revealed
+    assert not Session.objects.get().revealed
 
 
 def test_reveal_tie_break_and_votes_need_a_csrf_token(voting):

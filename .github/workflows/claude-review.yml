@@ -1,13 +1,21 @@
 name: Claude review
 
-# Reviews every pull request in a fresh context, with the same /review skill used locally,
+# Reviews every ready pull request in a fresh context, with the same /review skill used locally,
 # and fails when any finding must be fixed before merging. Make the "review" job a required
 # status check so its result gates auto-merge. A PR runs its own copy of this file, so it
 # could edit this check away: guardrails.yml, which a PR can't change, stops that.
 # See docs/security.md for the threat model.
+#
+# Dependabot's runs get only Dependabot secrets, so they have no review token and fail. A
+# person adds the review-deps label instead: that run is theirs, gets the repository's
+# secrets, and reviews the same head commit. The label comes off again, so it can be re-added
+# after Dependabot rebases. On a pull request that changes .github/workflows/, review-deps
+# counts only once guardrails-approved is on it, because the run uses the pull request's own
+# workflows with the review token. Any other label changes nothing: a commit that already
+# passed stays passed, and one that didn't stays failed, without running the reviewer.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     # Only main is protected. A review against another base reads a different diff, and its
     # verdict on a shared head commit must never stand in for the review into main.
     branches: [main]
@@ -16,7 +24,10 @@ permissions: {}
 
 concurrency:
   group: claude-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Another label waits for a review in progress instead of cancelling it, then reports the
+  # commit's verdict; a newer event replaces a run still waiting. Everything else, review-deps
+  # included, cancels what is running.
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'review-deps' }}
 
 jobs:
   review:
@@ -32,6 +43,14 @@ jobs:
     outputs:
       fix_now: ${{ steps.gate.outputs.fix_now }}
     steps:
+      # A skipped job counts as a passing required check, so a draft fails instead: it can't
+      # merge anyway, and ready_for_review runs this again.
+      - name: Refuse draft pull requests
+        if: github.event.pull_request.draft
+        run: |
+          echo "Draft pull request: the review runs when it is marked ready for review." >&2
+          exit 1
+
       # The action skips fork pull requests and still succeeds, which would clear a required
       # check with no review. Fail instead: a person reviews outside contributions.
       - name: Refuse pull requests from forks
@@ -60,13 +79,66 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # Another label only repeats the head's verdict and never runs the reviewer, so a
+          # verdict from the pull request's own copy of this workflow counts: such a pull request
+          # runs its own copy anyway, and guardrails.yml holds it for a person.
+          ANY_COPY: >-
+            ${{ github.event.action == 'labeled' && github.event.label.name != 'review-deps'
+            && '--any-workflow-copy' || '' }}
         run: |
           if [ -f scripts/review_scope.py ] \
             && out="$(python3 scripts/review_scope.py --repo "$REPO" --pr "$PR" \
-                       --head "$HEAD_SHA" --base "$BASE_SHA" --base-ref "$BASE_REF")"; then
+                       --head "$HEAD_SHA" --base "$BASE_SHA" --base-ref "$BASE_REF" $ANY_COPY)"; then
             printf '%s\n' "$out" | tee -a "$GITHUB_OUTPUT"
           else
             printf 'mode=full\nbase=\ndocs_only=false\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      # A skipped job would count as passing, so other labels run this job but never review:
+      # the commit's verdict (skip, above) or a failure stands in for the last review's result.
+      - name: Leave the result as it was for other labels
+        if: >-
+          github.event.action == 'labeled' && github.event.label.name != 'review-deps'
+          && steps.scope.outputs.mode != 'skip'
+        run: |
+          echo "This commit hasn't passed the review. Adding review-deps runs it." >&2
+          exit 1
+
+      - name: Refuse Dependabot's own runs
+        if: github.actor == 'dependabot[bot]' && steps.scope.outputs.mode != 'skip'
+        run: |
+          echo "Dependabot's runs get no review token. A maintainer adds review-deps to run it." >&2
+          exit 1
+
+      # As with spec-approved, only a person's label counts. Taking it off lets it be re-added.
+      # The run uses the pull request's own workflows, so one that changes them gets the review
+      # token only after a person has read them and added guardrails-approved. A commit that
+      # already passed (skip) runs no reviewer, so it stays passed whoever adds the label.
+      - name: Take the review-deps label off
+        if: github.event.action == 'labeled' && github.event.label.name == 'review-deps'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          MODE: ${{ steps.scope.outputs.mode }}
+        run: |
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/review-deps" > /dev/null \
+            || echo "Couldn't take review-deps off; remove it by hand before adding it again."
+          [ "$MODE" = skip ] && exit 0
+          if [ "$SENDER_TYPE" != User ]; then
+            echo "review-deps counts only when a person adds it." >&2
+            exit 1
+          fi
+          # Fail closed: a failed call counts as changing workflows. GitHub lists at most 3000
+          # files; the ledger tracks that limit for guardrails.yml too.
+          changed="$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+                       --jq '.[] | .filename, (.previous_filename // empty)')" || changed=.github/workflows/
+          approved="$(gh api "repos/$REPO/issues/$PR/labels" \
+                        --jq 'any(.[]; .name == "guardrails-approved")')" || approved=false
+          if printf '%s\n' "$changed" | grep -q '^\.github/workflows/' && [ "$approved" != true ]; then
+            echo "This pull request changes workflows. Read them, add guardrails-approved, then add review-deps." >&2
+            exit 1
           fi
 
       # The reviewer reads the change since the last verdict from this file. If GitHub won't
@@ -93,7 +165,7 @@ jobs:
 
       - id: review
         if: steps.mode.outputs.mode != 'skip'
-        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
