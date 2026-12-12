@@ -17,13 +17,13 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 ## Acceptance criteria
 
 - [ ] **Validation.** `POST /api/phone/confidence/` takes `confidence`, a whole number 0–100, else `400 {"error": "confidence must be a whole number from 0 to 100"}`.
-- [ ] **One closing seal.** `POST /api/phone/closing/` takes `{"said_everything": 1–5}`, plus `confidence` (0–100) exactly when the phone's `closing.ask_confidence` is true and its `confidence_sealed` false; any other key set or value is `400` with one message naming both. One conditional update seals both or neither; a second seal is `409 "Your answers are already sealed."`; the print race and outside-10 refusals stay as they are.
-- [ ] **Migration `0011`** (no applied migration edited):
-  - `Seat.said_everything` is removed and re-added as a nullable `PositiveSmallIntegerField`: a live yes/no answer has no 1–5 value, so those few people are asked again.
+- [ ] **One closing seal.** `POST /api/phone/closing/` takes `{"said_everything": 1–5}`, plus `confidence` (0–100) exactly when the phone's `closing.ask_confidence` is true and its `confidence_sealed` false; a seat whose `said_everything` is already set gets `409 "Your answers are already sealed."` whatever the body, checked before the key set so a repeated request is a `409`, not a `400`; otherwise any other key set or value is `400` with one message naming both. One conditional update seals both or neither, so of two seals at once the second is the same `409`; the print race and outside-10 refusals stay as they are.
+- [ ] **One new migration**, numbered after whatever has landed (`design-notes-order` and `design-join-and-brief` also add one; `test_migrations.py`'s `LATEST` moves to it; no applied migration edited):
+  - `Seat.said_everything` is removed and re-added as a nullable `PositiveSmallIntegerField`: a live yes/no answer has no 1–5 value, so those few people are asked again. The migration says so in a comment (`destructive-migrations-state-their-reason`).
   - Live `Seat.confidence` and `closing_confidence` move to the new scale as `(n − 1) × 25`, so 1 is 0% and 5 is 100%.
-  - Each printed `PressDay.totals` keeps its numbers and gains the new keys: `confidence` gets `"scale": 5`; `said_everything` gets `"average": null`.
+  - Each printed `PressDay.totals` keeps its numbers and gains the new keys: a non-null `confidence` gets `"scale": 5`; a non-null `said_everything` gets `"average": null`. A null total stays null.
 - [ ] **Totals at print** (`_totals`, `MIN_FOR_TOTAL` still 4): `confidence` is `{"before", "after", "scale": 100}` over those who answered both, whole-number text; `said_everything` is `{"average": "3.8", "yes": null, "of": n}`. Either is null under four answers. Old records: `{"average": null, "yes": y, "of": n}`. Every record has the same keys.
-- [ ] **Phone count.** The phone state gains `confidence_count: {"in", "of"}`, the console's on-time active numbers, in 02 before print; null otherwise. It is added to the phone allow-list in `test_api.py`.
+- [ ] **Phone count.** The phone state gains `confidence_count: {"in", "of"}`, the console's on-time active numbers, in 02 before print; null otherwise. `confidence_count` and `in` are added to the phone's `STATE_FIELDS` in `test_api.py`; `scale` and `average` to `_EDITION` in `test_correction.py`.
 - [ ] **02 phone** (line 36): a range input 0–100, step 5, labelled "How confident are you that this plan will succeed?", a large "N%" readout with the word for it (≤20 "Very unlikely", ≤40 "Doubtful", ≤60 "Toss-up", ≤80 "Likely", else "Near certain"), `aria-valuetext` "N percent, <word>", and the endpoint labels "Very unlikely", "Toss-up", "Near certain".
 - [ ] **02 phone** (line 37): the button is "Save my rating". No "Change rating".
 - [ ] **02 phone, saved** (line 38): "✓ Rating saved, off the record.", the privacy line, "N of M saved" from `confidence_count`, and "Next: the facilitator reads the headline."
@@ -37,7 +37,7 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 ## Edge cases
 
-- **Bad input:** 101, -5, 3.5, `"70"`, `true`, said 0 or 6, `confidence` sent when not asked or already sealed: `400`, nothing sealed.
+- **Bad input:** 101, -5, 3.5, `"70"`, `true`, said 0 or 6, `confidence` sent when not asked or already sealed (said not yet sealed): `400`, nothing sealed.
 - **Late joiners** (no 02 answer): one question, "One private question.", `said_everything` only.
 - **After the migration**, a seat with its closing confidence sealed but its said answer cleared sees only the said question.
 - **Two seals at once:** the conditional update keeps the first; the second gets `409`.
@@ -54,7 +54,7 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 ## Test plan
 
-- **Backend:** `test_correction.py` for the closing seal (both, said only, refusals, race, second seal) and the totals' new and old shapes under `MIN_FOR_TOTAL`; `test_api.py` for 02 validation, `confidence_count` and the allow-list; `test_migrations.py` for `0011` on a live seat and a printed record; `test_demo.py`.
+- **Backend:** `test_correction.py` for the closing seal (both, said only, refusals, race, second seal) and the totals' new and old shapes under `MIN_FOR_TOTAL`; `test_api.py` for 02 validation, `confidence_count` and the allow-list; `test_migrations.py` for the new migration on a live seat and on printed records with and without null totals; `test_demo.py`.
 - **Frontend:** `Phone.test.tsx` for each phone criterion, both titles, the disabled seal and the absence of "Change rating"; `Correction.test.tsx` for both totals shapes.
 - **Outside `make check`:** `make demo` at 360 px in both themes, dragging the slider by touch and keyboard.
 

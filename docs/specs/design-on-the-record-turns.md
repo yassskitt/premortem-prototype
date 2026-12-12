@@ -2,7 +2,7 @@
 
 Issue: none · Depends on: none · Builder: agent · Status: queued
 
-**Summary.** In On the record (05) the app keeps the turn order, but every surface shows it as a plain bulleted list, and several labels differ from the prototype. This pass gives the round the prototype's turn furniture: a row of initials ("monograms") with done / now / next on the console and the owner's phone, a monogram on the speaker card everywhere, an "Up next" row on the shared screen, a turns-left count on waiting phones, and the prototype's labels for sharing, passing and the record. The round's rules don't change: every button calls an action that exists today. Twenty of the slice's twenty-three lines of `gap-list.md` are built; three are cut below.
+**Summary.** In On the record (05) the app keeps the turn order, but every surface shows it as a plain bulleted list, and several labels differ from the prototype. This pass gives the round the prototype's turn furniture: a row of initials ("monograms") with done / now / next on the console and the owner's phone, a monogram on the speaker card everywhere, an "Up next" row on the shared screen, a turns-left count on waiting phones, and the prototype's labels for sharing, passing and the record. The round's rules don't change: every button calls an action that exists today. Eighteen of the slice's twenty-one lines of `gap-list.md` are built, and line 106 in part; three stay open below.
 
 **Goal.** Anyone in the room can see at a glance who is speaking, who is next, and how far the pass has to go, on their own screen.
 
@@ -29,7 +29,8 @@ The number in brackets is the line in `gap-list.md`. Strings are word for word; 
 - [ ] **Phone, my turn [107, 108, 110, 111]:** the title is "Your turn." with the line "Share your most important piece that hasn't been said." under it; the notes are a radio group with legend "Your notes · pick one"; one primary "Share this one" shares the picked note; the secondary pass button reads "Pass this turn". One accent-filled button on the screen.
 - [ ] **Phone, waiting, not the owner [113, 115]:** "Now: name" and the plain list are replaced by a TurnCard: the speaker's monogram, kicker "On the record", "<name> is speaking", the existing "Listen. Replies open after the round." line, the piece once shared, and a count "N turns left" ("1 turn left"): turns still to go in this pass, the current one included, counted from the order.
 - [ ] **Phone, waiting [116]:** the already-said picker's kicker reads "Heard yours? Tap “Said”." and its button reads "Said" (accessible name unchanged: "Mark note N already said"). Picking which piece stays.
-- [ ] **Phone, the owner, not their turn [118, 119]:** the plain list and "You go last" hint are replaced by the title "You go last.", the line "N turns until yours." ("1 turn until yours."), N counting from the speaker up to the owner, and the rail as on the console, with the owner marked "you" instead of "last". The existing "Hear it, don't answer it." block stays. The count shows only while the round is on and the owner still has a note to share; otherwise only the title shows.
+- [ ] **Phone, the owner, not their turn [118, 119]:** "Now: name", the plain list and the "You go last" hint are replaced by the title "You go last.", the line "N turns until yours." ("1 turn until yours."), N being the places in the order from the speaker's, included, to the owner's, excluded, and the speaker's piece once shared, as now, and the rail as on the console, with the owner marked "you" instead of "last". The existing "Hear it, don't answer it." block stays. The count shows only while the round is on and the owner still has a note to share; otherwise only the title shows.
+- [ ] The phone's plain turn-order list is gone in every 05 state; the speaker after choosing ("You shared" / "You passed") and the round-over screen show no order.
 - [ ] Lines 91, 93, 99–105, 107, 108, 110, 111, 113, 115, 116, 118 and 119 are ticked `[x]` in `gap-list.md`. Lines 92, 106 and 121 stay open, each with a note of what's left.
 
 ## Edge cases
@@ -38,7 +39,7 @@ The number in brackets is the line in `gap-list.md`. Strings are word for word; 
 - **Facilitator passes while the speaker taps Share:** the existing turn-number check refuses the later one ("The turn has moved on."); the console shows the error, as today.
 - **Look-back at 05:** the rail and record show read-only, with no Pass, Next speaker or advance button.
 - **Round over:** no TurnCard, no counts, no chip; "Everyone has passed" stays (the complete block is line 98, later).
-- **Long names, 360 px, both themes:** rail items shrink and names truncate with the full name as the accessible name; monograms keep 2 letters; buttons stay 44 px high.
+- **Long names, 360 px, both themes:** rail items shrink and names truncate with the full name as the accessible name; monograms stay whole; buttons stay 44 px high.
 
 ## Out of scope
 
@@ -53,6 +54,7 @@ The number in brackets is the line in `gap-list.md`. Strings are word for word; 
 
 - **Frontend (Vitest):** in `Round.test.tsx` (and `ui/TurnCard.test.tsx` for the monogram), one test per criterion, rendering 05 from the existing test state: rail states before, during and after a speaker; Pass present before choosing and absent after, both calling the next-turn endpoint; newest-first order and "+n"; the advance label; screen kicker, Up next (including speaker last and round over), count and "+N"; phone title, radio pick with Share disabled until picked, labels; turns-left and turns-until-yours counts, including the owner with nothing left. A unit test for the initials rule (one word, three words, accented initial). Existing tests that pin the old labels change with them.
 - **Backend:** none; no API change.
+- **Demo:** no change; the cast already shares, passes and marks already said in 05 through the same endpoints.
 - **Outside `make check`:** a walk through `make demo` at 360 px and in both themes, checking the rail and Up next wrap or truncate cleanly and each screen has one accent-filled action.
 
 ## Deviations

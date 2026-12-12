@@ -17,9 +17,9 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 The number in brackets is the line in `gap-list.md`.
 
-- [ ] **API, console.** Each entry of `contributors` gains `notes_since_prompt`: in live 04, how many of the person's current notes were created at or after the prompt moment (`writing_started_at + WRITING_SECONDS − prompt_at_seconds_left`), 0 before the prompt arrives; `null` in every other phase and once printed. The state gains `writing_seconds` (an integer, every phase).
+- [ ] **API, console.** Each entry of `contributors` gains `notes_since_prompt`: in live 04, how many of the person's current notes were created at or after the prompt moment (`writing_started_at + WRITING_SECONDS − prompt_at_seconds_left`), 0 before the prompt arrives; `null` in every other phase and once printed. The state gains `writing_seconds` (an integer, every phase and once printed); `design-headline-phase` adds the same key with the same meaning to console and screen, so whichever lands second reuses it.
 - [ ] **API, screen.** The screen state gains `writing_seconds` and `prompt_at_seconds_left` (integers, every phase) and `notes_so_far`: the room's current note count in live 04, `null` otherwise. No names or note text are added.
-- [ ] **API, phone.** Each of the contributor's own notes gains `since_prompt`, a boolean by the same moment. The prompt moment is worked out in one helper in `projections.py`, read from `timezone.now()`.
+- [ ] **API, phone.** Each of the contributor's own notes gains `since_prompt`, a boolean by the same moment. The prompt moment is worked out in one helper in `projections.py`, beside `_prompt_at_seconds_left`, from `writing_started_at` (notes' `created_at` already comes from `timezone.now()`).
 - [ ] **Console 04, from the prompt on:** a "Prompt live" chip by the phase heading [60]; a paper box with the kicker "On phones now" and the prompt [62, 63].
 - [ ] **Console 04, timeline:** under the timer, "left · <elapsed> of <total>"; a two-part bar labelled "Open · <m:ss>" and "Prompt · <m:ss>", filled in ink as time passes, with "0:00", "<m:ss> prompt sent ✓" (once sent) and "<total>" under it [61].
 - [ ] **Console 04, notes panel:** headed "Contributors · notes so far" [65]; each person's count, one pip per note (before / since), and from the prompt on "+n since prompt", or "none since prompt" for 0; a legend "Before the prompt" / "Since “what did we do”" [64]. "Counts only…" stays.
@@ -28,7 +28,7 @@ The number in brackets is the line in `gap-list.md`.
 - [ ] **Screen 04, from the prompt on:** a second column with the kicker "New prompt", the prompt and its standfirst [74]. In 04 the timer has "Time left" and the same two-part bar, the finished part marked "✓" [75]; "<n> notes written so far" sits in the footer [76]; the masthead's line reads "Off the record · <decision name> fails" in place of the date [78].
 - [ ] **Phone 04, from the prompt until time ends:** a kicker row "New prompt" and the prompt's length ("2 minutes" when whole, else m:ss) [87]; the prompt as the title, in place of the off-the-record instruction, as the prototype has it [86].
 - [ ] **Phone 04, from the prompt on:** the notes under "Since the prompt" then "Earlier" (a group with no notes is not shown), each keeping its number in the whole list [88]; the add field labelled "What did we do, or not do?" [89]. "Still off the record…" and the off-the-record card stay.
-- [ ] `make demo` (paced) shows the feature: each cast member's last note lands after the prompt; `test_demo.py` asserts a non-zero since-prompt count.
+- [ ] `make demo` (paced) shows the feature: each cast member's last note lands after the prompt (today the pacing spreads all notes over the first half, so it changes); the paced test in `test_demo.py` (`test_paced_the_cast_waits_between_actions_and_spreads_its_notes`) asserts a non-zero since-prompt count. Unpaced runs write every note at once and may show none.
 - [ ] Lines 60–65, 67, 72–76, 78 and 86–89 are ticked `[x]` in `gap-list.md`.
 
 ## Edge cases
