@@ -12,14 +12,14 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 - The prototype's L2 note ("Logged as a count only, never who or what was said.") isn't true: the app logs the time and whose turn it was, and keeps no count at print. The banner says what it does log.
 - The prototype's L3 time sentences ("The correction has 18 of the 23 minutes left…", "Extending takes time from the correction first.") assume a fixed session length and an extend control; the app has neither, so they're left out.
 - L3's action is the live phase's own move-on, "Move on", shown only when Advance would be enabled. "Close round" isn't used: the app can't leave 05 while the round runs, so the button could never close one.
-- "Go to N" moves focus on the console only (no write): N is the item's place among the top items, the lead being 1.
+- "Go to N" moves focus on the console only (no write), since today every top item's fields show: N is the item's place among the top items, the lead being 1.
 - "Mark the owner" (Needed) and "Wrong rejoin codes" (Hold) are live checks too and move into the banner.
 
 ## Acceptance criteria
 
 - [ ] `ui/CheckRow.tsx` ports the design system's CheckRow (`level`, `title`, `hint`, `action`, `checkId`) with new `ae-check` classes in `ui/ui.css` from tokens (the design system ships no CheckRow CSS). Open rows (Needed, Hold) sit in a paper box; a `banner` prop puts every level in one, and Needed adds a 3px accent top rule, as the design's banner does. It's exported from `ui/index.ts`.
 - [ ] The console shows a region named "Live checks" directly under the phase track, above the columns, holding one banner CheckRow: the most urgent open check. With none open, the region isn't rendered. The sidebar's "Live checks" kicker, list and "None." are gone. [lines 196, 197]
-- [ ] Order, first shown first: Mark the owner (Needed), L4 (Needed), wrong rejoin codes (Hold, roster order), L1 not yet acknowledged (Hold, roster order), L2 not yet acknowledged, only while the live phase is 05 (Note, oldest first), L3 (Note). Acknowledged checks never show. With more than one open, a hint reads "1 more after this" / "N more after this". [197]
+- [ ] Order, first shown first: Mark the owner (Needed), L4 (Needed), wrong rejoin codes (Hold, roster order), L1 not yet acknowledged (Hold, roster order), L2 not yet acknowledged, only while the live phase is 05 (Note, oldest first), L3 (Note). Acknowledged checks never show. With more than one open, a line under the row reads "1 more after this" / "N more after this" (the row's own hint slot holds the check's hint). [197]
 - [ ] **L1:** "{name} joined late" with the existing Acknowledge button, `checkId` "L1". The row takes any action node, so `design-late-join-catch-up` can swap the buttons in. [198, for that spec]
 - [ ] **L2:** title "{owner} is responding to {speaker}'s reason", or "{owner} replied between turns" with no speaker; hint "Cue: “{owner}, hold that until the round ends.”", plus " Next up, {name}." when the round's order has someone after the current speaker who isn't the owner. A `solid` button "Cue {owner}" acknowledges the reply (same call as today's Acknowledge). Under the row: "Logs the time and whose turn it was, never what was said." [199]
 - [ ] **L3:** title "{phase name} is N minute(s) over" (singular at 1). When Advance would be enabled, a `solid` button "Move on" posts the same advance as the Advance button. When Advance is blocked, the row shows the existing reason hint ("The sharing round isn't over", …) and no button. In 10, no button. [200]
@@ -32,6 +32,7 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 - **Looking back:** the banner follows the live phase and its actions work, as the sidebar's do (`console-look-back`).
 - **Owner removed or not marked when a reply is logged:** "The owner" stands in for the name; the button reads "Cue the owner".
+- **`design-correction-workflow` landed first:** only the working item's editor shows, so "Go to N" first makes N the working item through the existing `PUT …/correction/working/`, and L4's hint takes that spec's wording ("…a fix or an accepted risk, an owner and a sign to watch."), as it says.
 - **Several items incomplete:** only the first shows; the "N more" hint doesn't count items (one check).
 - **Action refused** (e.g. the phase moved on elsewhere): the existing error alert shows it; the next poll refreshes the banner.
 - **360 px, both themes:** title, hint and buttons wrap; buttons keep 44 px.
