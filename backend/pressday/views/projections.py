@@ -291,6 +291,7 @@ def _printed_contributors(press_day: PressDay) -> list[dict]:
         {
             "id": c.id,
             "name": c.name,
+            "email": c.email,
             "joined_late": c.joined_late,
             "removed": c.removed,
             "late_acknowledged": None,
@@ -324,6 +325,7 @@ def _live_console(press_day: PressDay) -> dict:
             {
                 "id": c.id,
                 "name": c.name,
+                "email": c.email,
                 "joined_late": c.joined_late,
                 "removed": False,
                 "late_acknowledged": c.seat.late_acknowledged,
@@ -439,4 +441,35 @@ def _screen_state(press_day: PressDay) -> dict:
         "vote": _vote(press_day, "screen"),
         "correction": _correction(press_day, "screen"),
         "closing": _closing(press_day, "screen"),
+    }
+
+
+def _past_edition_summary(press_day: PressDay) -> dict:
+    """A printed edition as a phone's list of its editions shows it."""
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "printed_at": _printed_at(press_day),
+    }
+
+
+def _past_edition(press_day: PressDay) -> dict:
+    """A printed edition as a phone rereads it: the record, without votes or anyone's email."""
+    return {
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "printed_at": _printed_at(press_day),
+        "call": press_day.owners_call or None,
+        "totals": press_day.totals,
+        "items": [
+            {
+                "id": i.id,
+                "title": i.title,
+                "fix": i.fix,
+                "owner": i.owner_name,
+                "sign": i.sign,
+            }
+            for i in press_day.edition_items.all()
+        ],
     }

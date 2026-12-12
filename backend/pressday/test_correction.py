@@ -29,6 +29,7 @@ from .test_api import (
     STATE_FIELDS,
     VALID,
     advance_to,
+    email_for,
     facilitator_client,
     join,
     keys,
@@ -848,7 +849,8 @@ def test_after_printing_every_surface_reads_the_record(closing):
     }  # fmt: skip
     seatless = {"late_acknowledged": None, "locked": None, "notes": None, "notes_written": None}
     assert console["contributors"] == [
-        {"id": person(name).id, "name": name, "joined_late": name == "Dee",
+        {"id": person(name).id, "name": name, "email": email_for(name),
+         "joined_late": name == "Dee",
          "removed": name == "Dee", "owner": name == "Ana", **seatless}
         for name in ["Ana", "Ben", "Cy", "Dee"]
     ]  # fmt: skip

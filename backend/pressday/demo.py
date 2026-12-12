@@ -301,9 +301,14 @@ class Member:
     def name(self) -> str:
         return self.person.name
 
+    @property
+    def email(self) -> str:
+        return f"{self.name.lower()}@example.com"
+
     def join(self, code: str) -> None:
         self.http.get("/api/csrf/")
-        status, state = self.http.post("/api/join/", {"code": code, "name": self.name})
+        body = {"code": code, "name": self.name, "email": self.email}
+        status, state = self.http.post("/api/join/", body)
         if status != 201:
             raise RuntimeError(f"{self.name} couldn't join: {state.get('error')}")
         self.rejoin_code = state["rejoin_code"]
@@ -654,7 +659,7 @@ class Demo:
         self._print_ready(code)
 
     def _print_ready(self, code: str) -> None:
-        width = max(len(m.name) for m in self.cast)
+        width = max(len(m.email) for m in self.cast)
         lines = [
             "",
             "Demo ready",
@@ -663,11 +668,13 @@ class Demo:
             f"  Screen:   {self.web}{self.press_day['screen_url']}",
             f"  Join:     {self.web}/join/?code={code}  (code {code})",
             "",
-            "  The cast (take a seat: join with the name and rejoin code, one private window each)",
+            "  The cast (take a seat: join with the name, email and rejoin code, one private window"
+            " each)",
         ]
         for member in self.cast:
             role = "owner" if member.person.owner else ""
-            lines.append(f"    {member.name:<{width}}  {member.rejoin_code}  {role}".rstrip())
+            seat = f"{member.name:<6}  {member.email:<{width}}  {member.rejoin_code}  {role}"
+            lines.append(f"    {seat}".rstrip())
         if self.to is None:
             lines.append(f"  Mark {self.scenario.owner.name} as the owner, then run the room.")
         else:

@@ -4,7 +4,9 @@ from datetime import datetime
 from pathlib import Path
 
 from django.conf import settings
-from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.utils import timezone
@@ -41,6 +43,7 @@ from .common import (
     CORRECTION_PHASE,
     MAX_CONTRIBUTOR_NAME,
     MAX_DECISION_NAME,
+    MAX_EMAIL,
     MAX_STORY,
     OWNER_PHASES,
     SHARING_PHASE,
@@ -60,6 +63,8 @@ from .phases.correction import _missing, _top_items
 from .phases.round import ROUND_FIELDS, _delete_unshared, _move_on, _speaker_id, _start_round
 from .projections import (
     _console_state,
+    _past_edition,
+    _past_edition_summary,
     _phone_state,
     _screen_state,
     _summary,
@@ -293,10 +298,13 @@ def join(request: HttpRequest) -> JsonResponse:
     name = _text(data.get("name"), MAX_CONTRIBUTOR_NAME)
     if name is None:
         return _error("name must be 1-40 characters", 400)
+    email = _email(data.get("email"))
+    if email is None:
+        return _error("email must be an email address", 400)
     given_rejoin_code = data.get("rejoin_code")
     if given_rejoin_code is not None and not isinstance(given_rejoin_code, str):
         return _error("rejoin_code must be text", 400)
-    # A blank code field counts as no code, so a new name can still join.
+    # A blank code field counts as no code, so a new email can still join.
     given_rejoin_code = (given_rejoin_code or "").strip().upper() or None
 
     press_day = (
@@ -314,36 +322,66 @@ def join(request: HttpRequest) -> JsonResponse:
     if current is not None and current.removed:
         removed_from.add(current.press_day_id)
     if press_day.id in removed_from:
-        return _error("The facilitator removed you from this press day.", 403)
+        return _error(REMOVED_ERROR, 403)
     if current is not None and current.press_day_id == press_day.id:
         return JsonResponse(_phone_state(current))
 
-    active = _active(press_day).select_related("seat")
-    holder = next((c for c in active if c.name.casefold() == name.casefold()), None)
+    everyone = list(press_day.contributors.select_related("seat"))
+    holder = next((c for c in everyone if c.email == email), None)
+    # From any browser: the email is who the facilitator removed.
+    if holder is not None and holder.removed:
+        return _error(REMOVED_ERROR, 403)
     if given_rejoin_code is not None and holder is None:
-        return _error("Nobody here has that name", 400)
+        return _error("Nobody here has that email", 400)
     if holder is not None and given_rejoin_code is None:
-        return _error(
-            "That name is taken. If it's yours, enter your rejoin code.",
-            400,
-            needs_rejoin_code=True,
-        )
+        return _needs_rejoin_code()
     # Remembered even after this browser joins another press day, so it can't come back here.
     request.session[REMOVED_KEY] = sorted(removed_from)
     if holder is not None:
         return _rejoin(request, holder, given_rejoin_code)
 
+    if any(not c.removed and c.name.casefold() == name.casefold() for c in everyone):
+        return _error("Someone here already has that name. Add an initial.", 400)
     if press_day.session.phase == LAST_PHASE:
         return _error("This press day has finished.", 409)
-    with transaction.atomic():
-        contributor = Contributor.objects.create(
-            press_day=press_day, name=name, joined_phase=press_day.session.phase
-        )
-        Seat.objects.create(
-            contributor=contributor, session=press_day.session, rejoin_code=new_rejoin_code()
-        )
+    try:
+        with transaction.atomic():
+            contributor = Contributor.objects.create(
+                press_day=press_day, name=name, email=email, joined_phase=press_day.session.phase
+            )
+            Seat.objects.create(
+                contributor=contributor, session=press_day.session, rejoin_code=new_rejoin_code()
+            )
+    except IntegrityError:
+        # Another browser joined with the same email after the lookup above.
+        return _needs_rejoin_code()
     _hold(request, contributor)
     return JsonResponse(_phone_state(contributor), status=201)
+
+
+REMOVED_ERROR = "The facilitator removed you from this press day."
+
+
+def _needs_rejoin_code() -> JsonResponse:
+    return _error(
+        "That email already has a place here. If it's yours, enter your rejoin code.",
+        400,
+        needs_rejoin_code=True,
+    )
+
+
+def _email(value: object) -> str | None:
+    """The email trimmed and lower-cased, or None if it isn't one."""
+    if not isinstance(value, str):
+        return None
+    email = value.strip().lower()
+    if len(email) > MAX_EMAIL:
+        return None
+    try:
+        validate_email(email)
+    except ValidationError:
+        return None
+    return email
 
 
 @require_http_methods(["GET"])
@@ -354,6 +392,36 @@ def phone(request: HttpRequest) -> JsonResponse:
     if contributor is None:
         return _error("not joined", 404)
     return JsonResponse(_phone_state(contributor))
+
+
+def _editions_of(request: HttpRequest):
+    """The printed press days this browser's person took part in and wasn't removed from,
+    newest first; None for a browser that holds no contributor."""
+    contributor = _this_browsers_contributor(request)
+    if not isinstance(contributor, Contributor):
+        return None
+    return PressDay.objects.filter(
+        printed_at__isnull=False,
+        contributors__email=contributor.email,
+        contributors__removed=False,
+    ).order_by("-printed_at", "-id")
+
+
+@require_http_methods(["GET"])
+def editions(request: HttpRequest) -> JsonResponse:
+    press_days = _editions_of(request)
+    if press_days is None:
+        return _error("not joined", 404)
+    return JsonResponse({"editions": [_past_edition_summary(p) for p in press_days]})
+
+
+@require_http_methods(["GET"])
+def edition(request: HttpRequest, pk: int) -> JsonResponse:
+    press_days = _editions_of(request)
+    press_day = None if press_days is None else press_days.filter(pk=pk).first()
+    if press_day is None:
+        return _error("not found", 404)
+    return JsonResponse(_past_edition(press_day))
 
 
 @require_http_methods(["GET"])
