@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session as BrowserSession
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
+from django.utils import timezone
 
 from .models import PressDay
 from .test_api import PASSWORD, VALID, post
@@ -16,7 +17,8 @@ RECORD = [("pressday", "0009_record_at_print")]
 EMAIL = [("pressday", "0010_contributor_email")]
 PERCENT = [("pressday", "0011_confidence_percent")]
 ACCEPTED = [("pressday", "0012_correction_accepted")]
-LATEST = [("pressday", "0013_press_day_success")]
+SUCCESS = [("pressday", "0013_press_day_success")]
+LATEST = [("pressday", "0014_note_position")]
 
 
 def migrate(targets):
@@ -245,6 +247,47 @@ def test_the_accepted_migration_keeps_every_item_as_a_fix(transactional_db):
     assert list(EditionItem.objects.values_list("pk", "fix", "accepted")) == [
         (printed.pk, "F", False)
     ]
+
+
+def test_the_position_migration_numbers_each_seats_notes_in_writing_order(transactional_db):
+    apps = migrate(SUCCESS)
+    OldPressDay = apps.get_model("pressday", "PressDay")
+    OldSession = apps.get_model("pressday", "Session")
+    OldContributor = apps.get_model("pressday", "Contributor")
+    OldSeat = apps.get_model("pressday", "Seat")
+    OldNote = apps.get_model("pressday", "Note")
+    facilitator = get_user_model().objects.create_user("editor", password=PASSWORD)
+    press_day = OldPressDay.objects.create(
+        facilitator_id=facilitator.id,
+        decision_name="Launch in April",
+        edition_date=date(2027, 4, 1),
+        story="We ship.",
+        screen_token="token",
+    )
+    session = OldSession.objects.create(press_day=press_day, join_code="ABC234", phase="04")
+    seats = []
+    for name, code in (("Ana", "XYZ789"), ("Ben", "XYZ788")):
+        contributor = OldContributor.objects.create(
+            press_day=press_day, name=name, email=f"{name}@example.com", joined_phase="02"
+        )
+        seats.append(
+            OldSeat.objects.create(session=session, contributor=contributor, rejoin_code=code)
+        )
+    ana, ben = seats
+    early = timezone.now()
+    a2 = OldNote.objects.create(seat=ana, text="A2")
+    OldNote.objects.create(seat=ben, text="B1")
+    a1 = OldNote.objects.create(seat=ana, text="A1")
+    a3 = OldNote.objects.create(seat=ana, text="A3")
+    # A1 was written first; A2 and A3 share a moment and fall back to their ids.
+    OldNote.objects.filter(pk=a1.pk).update(created_at=early - timedelta(minutes=1))
+    OldNote.objects.filter(pk__in=[a2.pk, a3.pk]).update(created_at=early)
+
+    apps = migrate(LATEST)
+
+    Note = apps.get_model("pressday", "Note")
+    positions = dict(Note.objects.values_list("text", "position"))
+    assert positions == {"A1": 1, "A2": 2, "A3": 3, "B1": 1}
 
 
 def test_the_success_migration_leaves_an_existing_press_day_without_one(transactional_db):

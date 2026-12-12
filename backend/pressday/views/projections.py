@@ -455,7 +455,7 @@ def _phone_state(contributor: Contributor) -> dict:
                 "shared": n.shared_at is not None,
                 "already_said": n.already_said_id,
             }
-            for n in seat.notes.all()
+            for n in seat.notes.order_by("position", "id")
         ],
     }
 

@@ -1059,7 +1059,8 @@ def facilitator_write_routes(press_day: dict) -> list[str]:
 
 PHONE_WRITE_ROUTES = [
     "/api/phone/confidence/", "/api/phone/notes/", "/api/phone/notes/1/",
-    "/api/phone/notes/1/already-said/", "/api/phone/turn/", "/api/phone/questions/1/answer/",
+    "/api/phone/notes/1/already-said/", "/api/phone/notes/1/position/", "/api/phone/turn/",
+    "/api/phone/questions/1/answer/",
     "/api/phone/votes/", "/api/phone/closing/", "/api/phone/owners-call/",
 ]  # fmt: skip
 

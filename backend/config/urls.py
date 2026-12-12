@@ -49,6 +49,7 @@ urlpatterns = [
     path("api/phone/notes/", pressday.notes),
     path("api/phone/notes/<int:note_id>/", pressday.note),
     path("api/phone/notes/<int:note_id>/already-said/", pressday.already_said),
+    path("api/phone/notes/<int:note_id>/position/", pressday.note_position),
     path("api/phone/turn/", pressday.turn),
     path("api/phone/questions/<int:question_id>/answer/", pressday.answer),
     path("api/phone/votes/", pressday.votes),

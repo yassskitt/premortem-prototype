@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -396,7 +397,8 @@ def notes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     refused = _writing_closed(contributor)
     if refused is not None:
         return refused
-    Note.objects.create(seat=contributor.seat, text=text)
+    last = contributor.seat.notes.aggregate(last=Max("position"))["last"] or 0
+    Note.objects.create(seat=contributor.seat, text=text, position=last + 1)
     return JsonResponse(_phone_state(contributor), status=201)
 
 
@@ -421,6 +423,36 @@ def note(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonRe
         return refused
     found.text = text
     found.save(update_fields=["text"])
+    return JsonResponse(_phone_state(contributor))
+
+
+POSITION_ERROR = "position must be a whole number from 1 to the number of your notes"
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def note_position(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonResponse:
+    data = json_object(request)
+    position = _whole_number(data.get("position")) if data is not None else None
+    if position is None:
+        return _error(POSITION_ERROR, 400)
+    with transaction.atomic():
+        # Locked, so the move and the writing check see one state of the session.
+        contributor.press_day = _locked(contributor.press_day)
+        mine = list(contributor.seat.notes.order_by("position", "id"))
+        moved = next((n for n in mine if n.pk == note_id), None)
+        if moved is None:
+            return _error("not found", 404)
+        if not 1 <= position <= len(mine):
+            return _error(POSITION_ERROR, 400)
+        refused = _writing_closed(contributor)
+        if refused is not None:
+            return refused
+        mine.remove(moved)
+        mine.insert(position - 1, moved)
+        for place, n in enumerate(mine, start=1):
+            n.position = place
+        Note.objects.bulk_update(mine, ["position"])
     return JsonResponse(_phone_state(contributor))
 
 

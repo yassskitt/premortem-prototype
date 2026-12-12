@@ -208,6 +208,8 @@ class Note(models.Model):
     seat = models.ForeignKey(Seat, on_delete=models.CASCADE, related_name="notes")
     text = models.CharField(max_length=280)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Its place in its author's list, 1 first; only the phone orders by it.
+    position = models.PositiveIntegerField(default=0)
     # Set when its author shares it on their turn: it is then a piece.
     shared_at = models.DateTimeField(null=True, blank=True)
     # The piece someone else shared that this note says already.
