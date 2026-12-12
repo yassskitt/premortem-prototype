@@ -1,6 +1,6 @@
 # Spec: the console runs Before we start
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** In Before we start (02) the console shows the join code, the story and a generic "Advance to 03 The headline" button. The prototype gives the facilitator what they need to run the phase: the words to read aloud, a clock against the phase's 3-minute budget, the room's arrivals and sealed answers as compact counts, a Hold that names who will miss the first confidence answer if the facilitator moves on, and one accent next step, "Show the headline". The shared screen and the phones show the same clock as time left. No rule changes; what people can do stays the same.
 
