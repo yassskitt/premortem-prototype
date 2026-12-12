@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner journey</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 3200px; height: 1180px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.5; padding: 40px 56px; display: flex; flex-direction: column; gap: 26px">
+
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 16px 0 18px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Pre-Mortem · Owner journey</span>
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 56px; line-height: 1; letter-spacing: -0.025em">Eleven steps, <span style="font-style: italic; font-weight: 400">from draft to edition day.</span></h1>
+      <p style="margin: 0; font-size: 17px; color: {{c.ink2}}; max-width: 72ch">Each step hands the next something concrete. Each check runs at the first step that has the information. By session day, only live problems are left.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; flex: none">
+      <span style="display: flex; align-items: center; gap: 10px"><span style="{{key.block}}">Needed</span><span style="color: {{c.ink2}}">Fix before continuing</span></span>
+      <span style="display: flex; align-items: center; gap: 10px"><span style="{{key.hold}}">Hold</span><span style="color: {{c.ink2}}">Continue once acknowledged, with a reason</span></span>
+      <span style="display: flex; align-items: center; gap: 10px"><span style="{{key.alert}}">Note</span><span style="color: {{c.ink2}}">Advice; nothing stops</span></span>
+    </div>
+  </header>
+
+  <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); column-gap: 0">
+    <sc-for list="{{bands}}" as="b" hint-placeholder-count="5">
+      <div style="{{b.style}}">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">{{b.name}}</span>
+        <span style="font-size: 12px; color: {{c.dim}}">{{b.page}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); flex: 1; min-height: 0">
+    <sc-for list="{{steps}}" as="s" hint-placeholder-count="11">
+      <li style="{{s.colStyle}}">
+        <span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 44px; line-height: 1; color: {{s.numColor}}">{{s.n}}</span>
+          <sc-if value="{{s.hasCta}}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.accent}}; white-space: nowrap">{{s.ctaTag}}</span>
+          </sc-if>
+        </span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 21px; line-height: 1.15">{{s.name}}</span>
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: {{c.dim}}">{{s.who}}</span>
+        <sc-if value="{{s.hasCta}}" hint-placeholder-val="{{ false }}">
+          <span style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; font-size: 13px; font-weight: 700">{{s.cta}} →</span>
+        </sc-if>
+
+        <span style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid {{c.rule}}; padding-top: 10px">
+          <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Produces</span>
+          <span style="font-size: 13px; color: {{c.ink2}}">{{s.out}}</span>
+        </span>
+
+        <span style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Checks</span>
+          <sc-if value="{{s.noChecks}}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 13px; color: {{c.dim}}">None</span>
+          </sc-if>
+          <sc-for list="{{s.checks}}" as="k" hint-placeholder-count="3">
+            <span style="display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.35">
+              <span style="{{k.chipStyle}}">{{k.id}}</span>
+              <span style="color: {{c.ink2}}">{{k.text}}</span>
+            </span>
+          </sc-for>
+        </span>
+
+        <span style="margin-top: auto; font-size: 12px; color: {{c.dim}}; border-top: 1px solid {{c.rule2}}; padding-top: 8px">From v1: {{s.v1}}</span>
+      </li>
+    </sc-for>
+  </ol>
+
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}; padding-top: 14px">
+    <div style="padding-right: 24px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Owner · account</span><span style="font-size: 13px; color: {{c.ink2}}">Owns the pre-mortem. Passkey sign-in, recovery codes. Steps 2–7, 10–11; a contributor in 9.</span></div>
+    <div style="padding: 0 24px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Facilitator · account</span><span style="font-size: 13px; color: {{c.ink2}}">Invited collaborator, by a link the owner copies. Steps 6–9.</span></div>
+    <div style="padding: 0 24px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Contributors · no account</span><span style="font-size: 13px; color: {{c.ink2}}">The room. Join step 9 with a code on their phones.</span></div>
+    <div style="padding-left: 24px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Shared screen · no account</span><span style="font-size: 13px; color: {{c.ink2}}">A read-only session link the facilitator opens on the projector.</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":3200,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const pill = 'flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 0 8px; border-radius: 999px; line-height: 18px; font-variant-numeric: tabular-nums; ';
+    const chip = lvl => pill + (lvl === 'B' ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent :
+      lvl === 'H' ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent : 'border: 1px solid ' + c.ink2 + '; color: ' + c.ink2);
+    const keyChip = lvl => chip(lvl) + '; width: 64px; text-align: center; font-size: 12px; line-height: 22px';
+    const k = (id, lvl, text) => ({ id, text, chipStyle: chip(lvl) });
+    const raw = [
+      { n: '01', name: 'Pitch', who: 'Prospective owner', out: 'Knows the six criteria a decision is tested against', checks: [], v1: 'Alpha pitch deck' },
+      { n: '02', name: 'Test your decision', who: 'Owner · no account yet', cta: 'Test your decision', ctaTag: 'CTA 1', out: 'Draft: name, decision sentence, success, edition date, commitment date, status', checks: [k('D0–5', 'B', 'Missing or inconsistent fields'), k('D6', 'H', 'Already committed'), k('D7', 'A', 'Commitment under 14 days away'), k('D8', 'A', 'Decision reads generic')], v1: 'F1 Setup, top half' },
+      { n: '03', name: 'Create account', who: 'Owner', out: 'Account, saved draft, owner pledge', checks: [k('A1', 'B', 'Pledge to go last and not rebut')], v1: '—' },
+      { n: '04', name: 'Test the room', who: 'Owner', cta: 'Test the room', ctaTag: 'CTA 2', out: 'Contributors, with roles and functions', checks: [k('C1', 'B', 'Fewer than 4 people'), k('C2', 'A', '7–8 people'), k('C3', 'H', '9 or more'), k('C4', 'A', 'Mostly the owner’s reports')], v1: 'F1 crew list' },
+      { n: '05', name: 'Assign roles', who: 'Owner', out: 'Facilitator, skeptic and outsider named; invite link to copy', checks: [k('R1', 'B', 'Facilitator is the owner'), k('R2', 'B', 'Facilitator is a contributor'), k('R3', 'H', 'No skeptic'), k('R4', 'H', 'No outsider')], v1: 'F1 checks, V3' },
+      { n: '06', name: 'Onboard facilitator', who: 'Facilitator', out: 'Facilitator account, draft confirmed, practice run', checks: [k('F1', 'B', 'Invite not accepted'), k('F2', 'A', 'No practice run')], v1: '—' },
+      { n: '07', name: 'Schedule', who: 'Owner + facilitator', cta: 'Schedule session', ctaTag: 'CTA 3', out: 'Date, length from room size, .ics, invite text to copy', checks: [k('S1', 'B', 'After the commitment date'), k('S2', 'H', 'Under 14 days before it'), k('S3', 'H', 'Slot shorter than time budget')], v1: 'F1 timings' },
+      { n: '08', name: 'Run session', who: 'Facilitator', cta: 'Run session', ctaTag: 'CTA 4', out: 'Proofs: every check clear or acknowledged', checks: [k('P1', 'B', 'Anything still needed'), k('P2', 'H', 'Any hold not acknowledged')], v1: 'F2 Lobby' },
+      { n: '09', name: 'Press day', who: 'Everyone', out: 'Shared reasons, top 3 with owners, the owner’s call, totals only', checks: [k('L1', 'H', 'Late join'), k('L2', 'A', 'Owner replying'), k('L3', 'A', 'Phase over budget'), k('L4', 'B', 'Not ready to print')], v1: 'Phases 02–10, all surfaces' },
+      { n: '10', name: 'Send follow-ups', who: 'Owner', cta: 'Send follow-ups', ctaTag: 'CTA 5', out: 'Private debrief; follow-ups copied by +1 day', checks: [], v1: 'F11 Close, E1, E5' },
+      { n: '11', name: 'Next editions', who: 'Owner', out: 'Follow-up edition at +14 days, go/no-go at commitment −14, edition day review', checks: [k('K1', 'A', 'Next edition overdue')], v1: 'E2–E4' }
+    ];
+    const steps = raw.map((s, i) => ({
+      n: s.n, name: s.name, who: s.who, out: s.out, checks: s.checks, v1: s.v1,
+      hasCta: !!s.cta, cta: s.cta || '', ctaTag: s.ctaTag || '',
+      noChecks: s.checks.length === 0,
+      numColor: s.cta ? c.accent : c.dim,
+      colStyle: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 0; border-top: ' + (s.cta ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule : '')
+    }));
+    const band = (name, page, from, span) => ({
+      name, page,
+      style: 'grid-column: ' + from + ' / span ' + span + '; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 18px; ' + (from > 1 ? 'border-left: 1px solid ' + c.rule : '')
+    });
+    const bands = [
+      band('Pitch', 'page 1', 1, 1),
+      band('The story', 'page 2', 2, 2),
+      band('The contributors', 'page 3', 4, 4),
+      band('Press day', 'page 4', 8, 2),
+      band('Next editions', 'page 5', 10, 2)
+    ];
+    const key = { block: keyChip('B'), hold: keyChip('H'), alert: keyChip('A') };
+    return { c, steps, bands, key };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test the room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· The contributors · Step 4 of 11</span></span>
+    <span style="display: flex; align-items: center; gap: 16px"><a href="03-O-home.dc.html" style="color: {{c.ink}}">Home</a><span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span>Dana Ortiz</span></span>
+  </header>
+
+  <nav aria-label="Your journey" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 980px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Test the room · CTA 2</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.025em">Who holds <span style="font-style: italic; font-weight: 400">a piece of this?</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 48ch">People who know the plan well enough to see how it fails. 4–6 works best. They join with a code on the day; no accounts, no email.</p>
+      </div>
+
+      <section aria-labelledby="cr-list" style="display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; flex-wrap: wrap">
+          <h2 id="cr-list" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Contributors · {{count}}</h2>
+          <span style="font-size: 13px; color: {{c.dim}}">Relationship only feeds the checks. Nobody else sees it.</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+          <span style="{{avatarLg}}">DO</span>
+          <span style="flex: 1; display: flex; flex-direction: column; line-height: 1.25"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px">Dana Ortiz (you)</span><span style="font-size: 13px; color: {{c.dim}}">Head of Pricing</span></span>
+          <span style="{{ownerTag}}">Owner · goes last</span>
+        </div>
+
+        <sc-for list="{{crew}}" as="p" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}; flex-wrap: wrap">
+            <span style="{{p.avatar}}">{{p.initials}}</span>
+            <span style="flex: 1 1 160px; display: flex; flex-direction: column; line-height: 1.25"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px">{{p.name}}</span><span style="font-size: 13px; color: {{c.dim}}">{{p.role}}</span></span>
+            <span role="radiogroup" aria-label="{{p.relLabel}}" style="display: flex; gap: 4px">
+              <sc-for list="{{p.rels}}" as="r" hint-placeholder-count="3">
+                <button type="button" role="radio" aria-checked="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}">{{r.label}}</button>
+              </sc-for>
+            </span>
+            <button type="button" onClick="{{p.remove}}" aria-label="{{p.removeLabel}}" style="width: 44px; height: 44px; flex: none; border-radius: 999px; background: transparent; border: 1px solid {{c.rule}}; color: {{c.dim}}; font-size: 18px; line-height: 1">×</button>
+          </div>
+        </sc-for>
+
+        <div style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; padding-top: 16px">
+          <span style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px">
+            <label for="cr-name" style="font-size: 14px; font-weight: 700">Name</label>
+            <input id="cr-name" type="text" value="{{draftName}}" onChange="{{onName}}" style="min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 17px">
+          </span>
+          <span style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px">
+            <label for="cr-role" style="font-size: 14px; font-weight: 700">Role or team</label>
+            <input id="cr-role" type="text" value="{{draftRole}}" onChange="{{onRole}}" style="min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 17px">
+          </span>
+          <button type="button" onClick="{{add}}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; background: {{c.ink}}; border: none; color: {{c.bg}}; font-weight: 700">+ Add</button>
+        </div>
+      </section>
+    </div>
+
+    <aside aria-label="Before we go to print" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Before we go to print</h2>
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.dim}}">Criterion 4</span>
+      </div>
+      <sc-for list="{{checks}}" as="k" hint-placeholder-count="4">
+        <div style="{{k.row}}">
+          <span style="{{k.chip}}">{{k.label}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35"><span style="{{k.titleStyle}}">{{k.title}}</span><span style="{{k.hintStyle}}">{{k.hint}}</span></span>
+          <span style="font-size: 12px; color: {{c.dim}}; flex: none">{{k.id}}</span>
+        </div>
+      </sc-for>
+
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid {{c.rule2}}">
+        <span style="display: flex; flex-direction: column"><span style="font-weight: 700">Estimated session</span><span style="font-size: 12px; color: {{c.dim}}">Each contributor adds a turn on the record</span></span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 36px; line-height: 1; color: {{estColor}}">{{est}}<span style="font-size: 15px; color: {{c.dim}}"> min</span></span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px">
+        <sc-if value="{{gateClosed}}" hint-placeholder-val="{{ true }}">
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Continue to roles</button>
+        </sc-if>
+        <sc-if value="{{gateOpen}}" hint-placeholder-val="{{ false }}">
+          <a href="05-O-roles.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Continue to roles <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{gateColor}}">{{gateText}}</span>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  state = {
+    crew: [
+      { id: 'sam', name: 'Sam Lee', role: 'Sales Ops', rel: 'reports' },
+      { id: 'priya', name: 'Priya Raman', role: 'Billing Eng', rel: 'reports' }
+    ],
+    draftName: 'Marcus Bell', draftRole: 'Finance', n: 0
+  };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const av = size => 'width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px';
+    const pill = 'flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; box-sizing: border-box; ';
+    const ini = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const relDefs = [['reports', 'Reports to me'], ['peer', 'Peer'], ['other', 'Other team']];
+    const setRel = (id, rel) => this.setState({ crew: s.crew.map(p => p.id === id ? Object.assign({}, p, { rel }) : p) });
+    const crew = s.crew.map(p => ({
+      name: p.name, role: p.role, initials: ini(p.name), avatar: av(36),
+      relLabel: 'Relationship to you: ' + p.name, removeLabel: 'Remove ' + p.name,
+      remove: () => this.setState({ crew: s.crew.filter(x => x.id !== p.id) }),
+      rels: relDefs.map(([id, label]) => ({
+        label, on: p.rel === id ? 'true' : 'false', pick: () => setRel(p.id, id),
+        style: 'min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 13px; ' + (p.rel === id ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink + '; font-weight: 700' : 'background: transparent; color: ' + c.ink2 + '; border: 1px solid ' + c.rule)
+      }))
+    }));
+    const n = s.crew.length + 1;
+    const reports = s.crew.filter(p => p.rel === 'reports').length;
+    const mostlyReports = s.crew.length > 0 && reports / s.crew.length > 0.5;
+    const B = 'B', H = 'H', N = 'N', C = 'C';
+    const list = [
+      ['C1', n < 4 ? B : C, n < 4 ? 'Only ' + n + ' people' : 'At least 4 people', n < 4 ? 'Totals need 4 or more answers. Add ' + (4 - n) + ' more.' : ''],
+      ['C2', n >= 7 && n <= 8 ? N : C, n >= 7 && n <= 8 ? n + ' people' : 'Fits in an hour', n >= 7 && n <= 8 ? 'Likely past 60 minutes. Book 75.' : ''],
+      ['C3', n >= 9 ? H : C, n >= 9 ? n + ' people is too many' : 'Not too big', n >= 9 ? 'Split into two sessions, or book 90 and acknowledge.' : ''],
+      ['C4', mostlyReports ? N : C, mostlyReports ? 'Mostly your reports' : 'A mix of people', mostlyReports ? reports + ' of ' + s.crew.length + ' report to you. Add a peer or someone from another team.' : '']
+    ];
+    const chipFor = l => pill + 'min-width: 60px; text-align: center; ' + (l === B ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent :
+      l === H ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent :
+      l === N ? 'border: 1px solid ' + c.ink2 + '; color: ' + c.ink2 : 'border: 1px solid transparent; color: ' + c.dim);
+    const checks = list.map(([id, l, title, hint]) => {
+      const open = l === B || l === H;
+      return {
+        id, title, hint, label: ({ B: 'Needed', H: 'Hold', N: 'Note', C: '✓' })[l], chip: chipFor(l),
+        titleStyle: 'font-size: 14px; font-weight: ' + (l === C ? '400' : '700') + '; color: ' + (l === C ? c.ink2 : c.ink),
+        hintStyle: hint ? 'font-size: 12px; color: ' + c.dim : 'display: none',
+        row: 'display: flex; align-items: flex-start; gap: 12px; ' + (open ? 'margin: 4px 0; padding: 10px 12px; background: ' + c.paper + '; border: 1px solid ' + c.rule : 'padding: 10px 0; border-bottom: 1px solid ' + c.rule2)
+      };
+    });
+    const blocks = list.filter(x => x[1] === B).length, holds = list.filter(x => x[1] === H).length;
+    const open = blocks === 0 && holds === 0;
+    const est = 31 + 4 * n;
+    const add = () => {
+      const name = s.draftName.trim(); if (!name) return;
+      this.setState({ crew: s.crew.concat([{ id: 'p' + (s.n + 1), name, role: s.draftRole.trim(), rel: 'other' }]), draftName: '', draftRole: '', n: s.n + 1 });
+    };
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 3;
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur;
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim)
+      };
+    });
+    return {
+      c, track, crew, checks, count: n,
+      avatar: av(32), avatarLg: av(36),
+      ownerTag: pill + 'background: ' + c.ink + '; color: ' + c.bg,
+      draftName: s.draftName, draftRole: s.draftRole,
+      onName: e => this.setState({ draftName: e.target.value }),
+      onRole: e => this.setState({ draftRole: e.target.value }),
+      add,
+      est, estColor: est > 60 ? c.accent : c.ink,
+      gateOpen: open, gateClosed: !open,
+      gateText: open ? 'The room looks right. Next, name the facilitator, skeptic and outsider.' : (blocks ? 'Add what’s needed' : 'Acknowledge the hold') + ' to continue.',
+      gateColor: open ? c.ink2 : c.accent
+    };
+  }
+}
+</script>
+</body>
+</html>

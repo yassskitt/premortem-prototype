@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared screen — the correction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<a href="ShareSuccess.dc.html" aria-label="Advance shared screen to if it had gone well" style="display: block; color: inherit; text-decoration: none; cursor: pointer">
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; padding: 36px 72px 32px; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 4px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 12px 0 10px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 44px; line-height: 1; letter-spacing: -0.02em">The Advance Edition</span>
+    <span style="display: flex; gap: 18px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}"><span>The correction</span><span>·</span><span>2 of 3</span></span>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0">
+    <div style="padding-right: 44px; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">No. 2 · 5 votes</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 60px; line-height: 1; letter-spacing: -0.02em">Customers hit with <span style="font-style: italic; font-weight: 400">bill shock</span></h1>
+      </div>
+
+      <section aria-label="What we'll do differently" style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 16px">
+        <span style="font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">What we'll do differently</span>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 32px; line-height: 1.25">Send every account a projected first invoice 30 days before launch, and cap the first bill at 120% of today's price.</p>
+      </section>
+
+      <div style="display: grid; grid-template-columns: 300px minmax(0, 1fr); border-top: 1px solid {{c.rule}}; margin-top: auto">
+        <section aria-label="Owner" style="padding: 16px 24px 0 0; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Owner</span>
+          <span style="display: flex; align-items: center; gap: 14px"><span style="width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 900; font-size: 20px; border: 2px solid {{c.ink}}">MB</span><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 28px">Marcus Bell</span></span>
+        </section>
+        <section aria-label="Early signs" style="padding: 16px 0 0 24px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 10px">
+          <span style="display: flex; align-items: center; gap: 12px"><span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Early signs</span><span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 22px; border: 1px solid {{c.accent}}; color: {{c.accent}}">None yet</span></span>
+          <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 24px; line-height: 1.3; color: {{c.ink2}}">What would tell us early that this is happening anyway?</span>
+        </section>
+      </div>
+    </div>
+
+    <aside aria-label="Corrections in order" style="padding-left: 32px; border-left: 1px solid {{c.ink}}; display: flex; flex-direction: column; gap: 0">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}; padding-bottom: 8px">The lead and two more</span>
+      <sc-for list="{{top}}" as="t" hint-placeholder-count="3">
+        <div style="{{t.row}}">
+          <span style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase"><span style="color: {{c.dim}}">{{t.n}}</span><span style="{{t.chipStyle}}">{{t.state}}</span></span>
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 21px; line-height: 1.2">{{t.name}}</span>
+          <span style="font-size: 15px; color: {{c.dim}}">{{t.owner}}</span>
+        </div>
+      </sc-for>
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}; padding-top: 20px">Watch list</span>
+      <span style="font-family: 'Fraunces', serif; font-size: 18px; line-height: 1.5; color: {{c.dim}}">Metering we couldn't trust<br>No way to roll prices back</span>
+    </aside>
+  </div>
+</div>
+</a>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const pill = 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 22px; letter-spacing: 0; text-transform: none; ';
+    const data = [
+      ['Lead', 'Date held over pilot evidence', 'Owner · Dana Ortiz', 'done'],
+      ['No. 2', 'Customers hit with bill shock', 'Owner · Marcus Bell', 'now'],
+      ['No. 3', 'Sales and pricing out of sync', '', 'next']
+    ];
+    const top = data.map(([n, name, owner, kind]) => ({
+      n, name, owner,
+      state: kind === 'done' ? 'Done' : kind === 'now' ? 'Now' : 'Next',
+      chipStyle: pill + (kind === 'done' ? 'background: ' + c.ink + '; color: ' + c.bg : kind === 'now' ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent : 'border: 1px solid ' + c.rule + '; color: ' + c.dim),
+      row: 'display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-bottom: 1px solid ' + c.rule2 + (kind === 'now' ? '; background: ' + c.paper + '; padding-left: 14px; padding-right: 14px; border-top: 1px solid ' + c.ink : '') + (kind === 'next' ? '; opacity: 0.75' : '')
+    }));
+    return { c, top };
+  }
+}
+</script>
+</body>
+</html>

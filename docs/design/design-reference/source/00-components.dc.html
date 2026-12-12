@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Components</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 2100px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; padding: 40px 56px; display: flex; flex-direction: column; gap: 32px">
+
+  <header style="display: flex; flex-direction: column; gap: 8px; border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 16px 0 18px">
+    <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Pre-Mortem · Components</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.025em">The pieces <span style="font-style: italic; font-weight: 400">every flow is built from.</span></h1>
+    <p style="margin: 0; font-size: 17px; color: {{c.ink2}}">Try the checks: add what’s needed, then acknowledge the hold.</p>
+  </header>
+
+  <section aria-labelledby="k-ready" style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+    <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Before we go to print</span>
+      <h2 id="k-ready" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.1">Every prep step ends the same way.</h2>
+      <p style="margin: 0; color: {{c.ink2}}; max-width: 46ch">The checks for that step, then its button. While it’s closed, it says what’s left.</p>
+      <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 14px; color: {{c.ink2}}">
+        <span><b style="color: {{c.ink}}">Needed</b> · add it here, with the button on the row.</span>
+        <span><b style="color: {{c.ink}}">Hold</b> · continue with a reason; it's saved and shown to the facilitator.</span>
+        <span><b style="color: {{c.ink}}">Note</b> · advice only.</span>
+        <span><b style="color: {{c.ink}}">Clear</b> · a ✓ and the check's name, nothing more.</span>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Before we go to print</span>
+        <span style="font-family: 'Fraunces', serif; font-size: 20px; color: {{c.dim}}">{{clearText}}</span>
+      </div>
+
+      <div style="{{blk.row}}">
+        <span style="{{blk.chip}}">{{blk.label}}</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35">
+          <span style="font-weight: 700">{{blk.title}}</span>
+          <span style="{{blk.hintStyle}}">Needed to call it a failure.</span>
+        </span>
+        <sc-if value="{{blk.open}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{fixBlock}}" style="flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-weight: 700; font-size: 14px">Add it</button>
+        </sc-if>
+        <span style="font-size: 12px; color: {{c.dim}}; flex: none; font-variant-numeric: tabular-nums">D2</span>
+      </div>
+
+      <div style="{{hold.row}}">
+        <span style="{{hold.chip}}">{{hold.label}}</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.35">
+          <span style="font-weight: 700">Already committed</span>
+          <span style="font-size: 13px; color: {{c.dim}}">People defend announced decisions. You can still test how you'll carry it out.</span>
+          <sc-if value="{{hold.asking}}" hint-placeholder-val="{{ false }}">
+            <span style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px">
+              <label for="k-reason" style="font-size: 13px; font-weight: 700">Why go ahead?</label>
+              <span style="display: flex; gap: 10px; align-items: flex-end">
+                <input id="k-reason" type="text" value="{{reason}}" onChange="{{onReason}}" placeholder="e.g. Testing the rollout, not the decision" style="flex: 1; min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit">
+                <button type="button" onClick="{{confirmHold}}" disabled="{{hold.cantConfirm}}" style="{{hold.confirmStyle}}">Acknowledge</button>
+              </span>
+            </span>
+          </sc-if>
+          <sc-if value="{{hold.acked}}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 13px; color: {{c.ink2}}">Your reason: “{{reason}}” · <button type="button" onClick="{{undoHold}}" style="background: none; border: none; padding: 0; color: {{c.ink}}; text-decoration: underline; font-size: 13px">Change</button></span>
+          </sc-if>
+        </span>
+        <sc-if value="{{hold.showAsk}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{askHold}}" style="flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}; font-size: 14px">Go ahead anyway</button>
+        </sc-if>
+        <span style="font-size: 12px; color: {{c.dim}}; flex: none; font-variant-numeric: tabular-nums">D6</span>
+      </div>
+
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid {{c.rule2}}">
+        <span style="{{chips.alert}}; min-width: 56px">Note</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35">
+          <span style="font-weight: 700">Commitment in 12 days</span>
+          <span style="font-size: 13px; color: {{c.dim}}">Tight. Schedule this week.</span>
+        </span>
+        <span style="font-size: 12px; color: {{c.dim}}; flex: none">D7</span>
+      </div>
+
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid {{c.rule2}}">
+        <span style="{{chips.clear}}">✓</span>
+        <span style="flex: 1; min-width: 0; color: {{c.ink2}}">Edition after commitment</span>
+        <span style="font-size: 12px; color: {{c.dim}}; flex: none">D5</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px">
+        <sc-if value="{{gateClosed}}" hint-placeholder-val="{{ true }}">
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Save and continue</button>
+        </sc-if>
+        <sc-if value="{{gateOpen}}" hint-placeholder-val="{{ false }}">
+          <a href="#k-ready" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Save and continue <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{gateColor}}">{{gateText}}</span>
+      </div>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}">
+    <section aria-labelledby="k-chips" style="padding: 18px 32px 22px 0; display: flex; flex-direction: column; gap: 14px">
+      <h2 id="k-chips" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Status chips</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <span style="{{chips.block}}">Needed</span>
+        <span style="{{chips.hold}}">Hold</span>
+        <span style="{{chips.ack}}">Hold · acknowledged</span>
+        <span style="{{chips.alert}}">Note</span>
+        <span style="{{chips.clear}}">✓ Clear</span>
+        <span style="{{chips.ai}}">Suggested edit · AI</span>
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.accent}}">CTA 2</span>
+      </div>
+      <span style="font-size: 13px; color: {{c.dim}}">Chips always carry a word, never color alone. Role tags use the same shape in ink.</span>
+    </section>
+
+    <section aria-labelledby="k-btn" style="padding: 18px 0 22px 32px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 14px">
+      <h2 id="k-btn" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Buttons</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <button type="button" style="min-height: 48px; padding: 0 22px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; border: none; font-weight: 700; font-size: 15px">Primary →</button>
+        <button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700; font-size: 15px">Solid</button>
+        <button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 15px">Secondary</button>
+        <button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 999px; background: transparent; color: {{c.accent}}; border: 1px solid {{c.accent}}; font-weight: 700; font-size: 15px">Fix this</button>
+        <button type="button" disabled="disabled" style="min-height: 48px; padding: 0 20px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-size: 15px">Disabled</button>
+        <a href="#k-btn" style="font-size: 15px; color: {{c.ink}}">Text link</a>
+      </div>
+      <span style="font-size: 13px; color: {{c.dim}}">One accent button per screen: the next action. Solid ink for in-place actions (Add, Copy). A disabled button always has a line saying why.</span>
+    </section>
+  </div>
+
+  <section aria-labelledby="k-track" style="display: flex; flex-direction: column; gap: 14px; border-top: 1px solid {{c.ink}}; padding-top: 18px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+      <h2 id="k-track" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Journey track · owner home</h2>
+      <span style="font-size: 13px; color: {{c.dim}}">Open checks show under their step.</span>
+    </div>
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr))">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+        <li style="{{t.style}}">
+          <span style="{{t.numStyle}}">{{t.glyph}}</span>
+          <span style="{{t.labelStyle}}">{{t.label}}</span>
+          <span style="{{t.badgeStyle}}">{{t.badge}}</span>
+        </li>
+      </sc-for>
+    </ol>
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}">
+    <section aria-labelledby="k-field" style="padding: 18px 32px 22px 0; display: flex; flex-direction: column; gap: 18px">
+      <h2 id="k-field" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Fields</h2>
+      <span style="display: flex; flex-direction: column; gap: 6px">
+        <label for="k-name" style="font-weight: 700">What does your team call it?</label>
+        <input id="k-name" type="text" maxlength="40" value="Usage-based pricing launch" style="min-height: 52px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">
+        <span style="display: flex; justify-content: space-between; font-size: 13px; color: {{c.dim}}"><span>Short. Used in headlines.</span><span style="font-variant-numeric: tabular-nums">26 / 40</span></span>
+      </span>
+      <span style="display: flex; flex-direction: column; gap: 6px">
+        <label for="k-stmt" style="font-weight: 700">The decision, in one sentence</label>
+        <textarea id="k-stmt" rows="2" style="padding: 8px 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-size: 19px; resize: none">Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.</textarea>
+        <span style="font-size: 13px; color: {{c.dim}}">What changes, for whom, and when.</span>
+      </span>
+      <span style="display: flex; flex-direction: column; gap: 8px">
+        <span id="k-status" style="font-weight: 700">Where is the decision now?</span>
+        <span role="radiogroup" aria-labelledby="k-status" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{statuses}}" as="o" hint-placeholder-count="4">
+            <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}"><span style="font-weight: 700">{{o.label}}</span><span style="{{o.subStyle}}">{{o.sub}}</span></button>
+          </sc-for>
+        </span>
+      </span>
+    </section>
+
+    <section aria-labelledby="k-copy" style="padding: 18px 0 22px 32px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="k-copy" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Copy block</h2>
+      <span style="font-size: 13px; color: {{c.dim}}">Nothing is sent. Copy it and paste it where your team talks.</span>
+      <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 18px; line-height: 1.45; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}">Hi Kitt, I'd like you to facilitate a pre-mortem on our usage-based pricing launch. Accept here: premortem.app/i/7KQ2-M4</p>
+      <button type="button" onClick="{{copy}}" style="{{copyStyle}}">{{copyLabel}}</button>
+
+      <span style="margin-top: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Off the record</span>
+      <div style="padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 17px">Off the record.</span>
+        <span style="font-size: 14px; color: {{c.ink2}}">Only you can see these notes. On your turn, choose what to share.</span>
+        <span style="display: flex; gap: 8px; align-items: baseline; font-size: 14px"><span aria-hidden="true" style="color: {{c.accent}}; font-weight: 700">✕</span><span>Unshared notes are deleted after the sharing round. Only the count is kept.</span></span>
+      </div>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}">
+    <section aria-labelledby="k-people" style="padding: 18px 32px 0 0; display: flex; flex-direction: column; gap: 0">
+      <h2 id="k-people" style="margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Person row + role tags</h2>
+      <sc-for list="{{people}}" as="p" hint-placeholder-count="4">
+        <div style="display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}">
+          <span style="{{p.avatar}}">{{p.initials}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px">{{p.name}}</span><span style="font-size: 13px; color: {{c.dim}}">{{p.role}}</span></span>
+          <span style="{{p.tagStyle}}">{{p.tag}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section aria-labelledby="k-stat" style="padding: 18px 0 0 32px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="k-stat" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">Stat · totals only</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+        <div style="padding-right: 20px; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1">71 → 52</span>
+          <span style="font-size: 14px; color: {{c.ink2}}">Confidence, before and after</span>
+          <span style="font-size: 12px; color: {{c.dim}}">5 people</span>
+        </div>
+        <div style="padding-left: 20px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1; color: {{c.dim}}">—</span>
+          <span style="font-size: 14px; color: {{c.ink2}}">“Did you say everything you wanted to?”</span>
+          <span style="font-size: 12px; color: {{c.dim}}">Needs 4 answers; 3 so far.</span>
+        </div>
+      </div>
+      <span style="font-size: 13px; color: {{c.dim}}">Under 4 answers, show a dash and why, never the number.</span>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+  state = { fixed: false, asking: false, acked: false, reason: '', copied: false, status: 'committed' };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const pill = 'flex: none; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 10px; border-radius: 999px; line-height: 20px; text-align: center; ';
+    const chips = {
+      block: pill + 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent,
+      hold: pill + 'border: 1px solid ' + c.accent + '; color: ' + c.accent,
+      ack: pill + 'border: 1px dashed ' + c.dim + '; color: ' + c.ink2,
+      alert: pill + 'border: 1px solid ' + c.ink2 + '; color: ' + c.ink2,
+      clear: pill + 'border: 1px solid transparent; color: ' + c.dim + '; padding-left: 0; padding-right: 0',
+      ai: pill + 'border: 1px dashed ' + c.dim + '; color: ' + c.dim
+    };
+    const rowOpen = 'display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; margin: 4px 0; background: ' + c.paper + '; border: 1px solid ' + c.rule;
+    const rowDone = 'display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid ' + c.rule2;
+    const w = ' min-width: 56px';
+
+    const blk = s.fixed
+      ? { open: false, label: '✓', title: 'What success looks like', chip: chips.clear + ';' + w, row: rowDone, hintStyle: 'display: none' }
+      : { open: true, label: 'Needed', title: 'What success looks like', chip: chips.block + ';' + w, row: rowOpen, hintStyle: 'font-size: 13px; color: ' + c.dim };
+
+    const canConfirm = s.reason.trim().length > 2;
+    const hold = {
+      asking: s.asking && !s.acked,
+      acked: s.acked,
+      showAsk: !s.asking && !s.acked,
+      cantConfirm: !canConfirm,
+      label: s.acked ? 'Ack’d' : 'Hold',
+      chip: (s.acked ? chips.ack : chips.hold) + ';' + w,
+      row: s.acked ? rowDone : rowOpen,
+      confirmStyle: 'flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (canConfirm ? 'background: transparent; color: ' + c.accent + '; border: 1px solid ' + c.accent : 'background: ' + c.rule2 + '; color: ' + c.dim + '; border: none')
+    };
+
+    const blocks = s.fixed ? 0 : 1, holds = s.acked ? 0 : 1;
+    const open = blocks === 0 && holds === 0;
+    const parts = [];
+    if (blocks) parts.push('Add 1 needed item');
+    if (holds) parts.push('acknowledge 1 hold');
+    const joined = parts.join(' and ');
+    const gateText = open ? 'Ready. Your reason is saved with the draft.' : joined.charAt(0).toUpperCase() + joined.slice(1) + ' to continue.';
+    const clearText = (2 + (s.fixed ? 1 : 0) + (s.acked ? 1 : 0)) + ' of 4';
+
+    const steps = ['Pitch', 'Decision', 'Account', 'Crew', 'Roles', 'Facilitator', 'Schedule', 'Run', 'Session', 'Send', 'Follow-ups'];
+    const cur = 4;
+    const badges = { 4: '1 Hold', 6: '1 Needed' };
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur, b = badges[i];
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 0; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 26px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 13px; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim),
+        badge: b || '',
+        badgeStyle: b ? (b.indexOf('Needed') > -1 ? chips.block : chips.hold) + '; align-self: flex-start; font-size: 11px; line-height: 18px' : 'display: none'
+      };
+    });
+
+    const statusDefs = [['exploring', 'Exploring', 'Options open'], ['drafted', 'Drafted', 'Not approved'], ['approved', 'Approved', 'Not started'], ['committed', 'Committed', 'Announced']];
+    const statuses = statusDefs.map(([id, label, sub]) => {
+      const on = s.status === id, warn = id === 'committed';
+      return {
+        label, sub, on: on ? 'true' : 'false',
+        pick: () => this.setState({ status: id }),
+        subStyle: 'font-size: 12px; color: ' + (on ? (warn ? c.accent : c.ink2) : c.dim),
+        style: 'min-height: 56px; padding: 8px 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; background: ' + (on ? c.paper : 'transparent') + '; color: ' + c.ink + '; border: ' + (on ? '2px solid ' + (warn ? c.accent : c.ink) : '1px solid ' + c.rule)
+      };
+    });
+
+    const tag = kind => pill + (kind === 'owner' ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : kind === 'fac' ? 'border: 1px solid ' + c.ink + '; color: ' + c.ink : 'border: 1px solid ' + c.rule + '; color: ' + c.ink2);
+    const av = 'width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 14px';
+    const people = [
+      { initials: 'DO', name: 'Dana Ortiz', role: 'Head of Pricing', tag: 'Owner · goes last', tagStyle: tag('owner'), avatar: av },
+      { initials: 'K', name: 'Kitt', role: 'Not a contributor', tag: 'Facilitator', tagStyle: tag('fac'), avatar: av },
+      { initials: 'MB', name: 'Marcus Bell', role: 'Finance', tag: 'Skeptic', tagStyle: tag(), avatar: av },
+      { initials: 'AO', name: 'Ade Okafor', role: 'Support Lead', tag: 'Outsider', tagStyle: tag(), avatar: av }
+    ];
+
+    return {
+      c, chips, blk, hold, reason: s.reason, clearText,
+      fixBlock: () => this.setState({ fixed: true }),
+      askHold: () => this.setState({ asking: true }),
+      onReason: e => this.setState({ reason: e.target.value }),
+      confirmHold: () => { if (canConfirm) this.setState({ acked: true, asking: false }); },
+      undoHold: () => this.setState({ acked: false, asking: true }),
+      gateOpen: open, gateClosed: !open, gateText, gateColor: open ? c.ink2 : c.accent,
+      track, statuses, people,
+      copy: () => this.setState({ copied: true }),
+      copyLabel: s.copied ? '✓ Copied' : 'Copy invite',
+      copyStyle: 'align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (s.copied ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: none')
+    };
+  }
+}
+</script>
+</body>
+</html>

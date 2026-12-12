@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test your decision</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <a href="01-O-pitch--short.dc.html" style="color: {{c.ink}}; text-decoration: none">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· The story · Step 2 of 11</span></a>
+    <span style="display: flex; align-items: center; gap: 16px; font-weight: 400; color: {{c.dim}}"><span>No account yet</span><a href="03-O-signin.dc.html" style="color: {{c.ink}}; font-weight: 700">Sign in</a></span>
+  </header>
+
+  <nav aria-label="Your journey" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 980px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Test your decision · CTA 1</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.025em">Which story do you want to <span style="font-style: italic; font-weight: 400">prevent?</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 48ch">Start with what your team calls it. We check the first three criteria as you type.</p>
+      </div>
+
+      <div aria-label="Criteria" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid {{c.ink}}">
+        <sc-for list="{{criteria}}" as="k" hint-placeholder-count="6">
+          <span style="{{k.style}}"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 18px; color: {{k.numColor}}">{{k.n}}</span><span style="font-size: 13px; font-weight: 700; line-height: 1.25">{{k.name}}</span><span style="font-size: 11px; color: {{c.dim}}">{{k.when}}</span></span>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 24px">
+        <span style="display: flex; flex-direction: column; gap: 6px">
+          <label for="dz-name" style="font-weight: 700">What does your team call it?</label>
+          <input id="dz-name" type="text" maxlength="40" value="{{name}}" onChange="{{onName}}" placeholder="e.g. Usage-based pricing launch" style="min-height: 56px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-weight: 800; font-size: 28px">
+          <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: {{c.dim}}"><span>Short. Used in headlines.</span><span style="font-variant-numeric: tabular-nums">{{nameCount}} / 40</span></span>
+        </span>
+
+        <figure aria-label="The front page contributors will see" style="margin: 0; background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px">
+          <span style="display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid {{c.ink}}; padding-bottom: 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}"><span>The Advance Edition</span><span>{{horizonText}}</span></span>
+          <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 40px; line-height: 1; letter-spacing: -0.025em">{{nameText}} fails</span>
+          <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 17px; color: {{c.ink2}}">{{stmtText}}</span>
+          <figcaption style="font-size: 13px; color: {{c.dim}}; border-top: 1px solid {{c.rule2}}; padding-top: 6px; margin-top: 4px">Contributors see this before they write. Locked once the session starts.</figcaption>
+        </figure>
+
+        <span style="display: flex; flex-direction: column; gap: 6px">
+          <label for="dz-stmt" style="font-weight: 700">The decision, in one sentence</label>
+          <input id="dz-stmt" type="text" value="{{stmt}}" onChange="{{onStmt}}" placeholder="One sentence a stranger could picture" style="min-height: 52px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-size: 20px">
+          <span style="font-size: 13px; color: {{c.dim}}">What changes, for whom, and when.</span>
+          <sc-if value="{{showAi}}" hint-placeholder-val="{{ true }}">
+            <span style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding: 14px 16px; background: {{c.paper}}; border: 1px dashed {{c.dim}}">
+              <span style="align-self: flex-start; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px dashed {{c.dim}}; color: {{c.dim}}">Suggested edit · AI</span>
+              <span style="font-family: 'Fraunces', serif; font-size: 18px">Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.</span>
+              <span style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button type="button" onClick="{{useAi}}" style="min-height: 44px; padding: 0 18px; border-radius: 999px; background: {{c.ink}}; border: none; color: {{c.bg}}; font-weight: 700; font-size: 14px">Use this wording</button>
+                <button type="button" onClick="{{keepMine}}" style="min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}; font-size: 14px">Keep mine</button>
+              </span>
+            </span>
+          </sc-if>
+        </span>
+
+        <span style="display: flex; flex-direction: column; gap: 6px">
+          <label for="dz-success" style="font-weight: 700">What does success look like?</label>
+          <textarea id="dz-success" rows="2" value="{{success}}" onChange="{{onSuccess}}" placeholder="On the edition date, if it worked, what would be true?" style="{{successStyle}}"></textarea>
+          <span style="font-size: 13px; color: {{c.dim}}">A number helps.</span>
+        </span>
+
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+          <span style="display: flex; flex-direction: column; gap: 6px">
+            <label for="dz-commit" style="font-weight: 700">Commitment date</label>
+            <input id="dz-commit" type="date" value="{{commit}}" onChange="{{onCommit}}" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 17px; color-scheme: {{c.scheme}}">
+            <span style="font-size: 13px; color: {{c.dim}}">When it becomes hard to undo. {{commitHint}}</span>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 6px">
+            <label for="dz-horizon" style="font-weight: 700">The edition date</label>
+            <input id="dz-horizon" type="date" value="{{horizon}}" onChange="{{onHorizon}}" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 17px; color-scheme: {{c.scheme}}">
+            <span style="font-size: 13px; color: {{c.dim}}">The date the story is printed for. <button type="button" onClick="{{suggestHorizon}}" style="background: none; border: none; padding: 0; color: {{c.ink}}; text-decoration: underline; font-size: 13px; font-weight: 700">Use +3 months</button></span>
+          </span>
+        </div>
+
+        <span style="display: flex; flex-direction: column; gap: 8px">
+          <span id="dz-status" style="font-weight: 700">Where is the decision now?</span>
+          <span role="radiogroup" aria-labelledby="dz-status" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{statuses}}" as="o" hint-placeholder-count="4">
+              <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}"><span style="font-weight: 700">{{o.label}}</span><span style="{{o.subStyle}}">{{o.sub}}</span></button>
+            </sc-for>
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <aside aria-label="Before we go to print" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px">
+        <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Before we go to print</h2>
+        <span style="font-family: 'Fraunces', serif; font-size: 20px; color: {{c.dim}}">{{clearCount}} of 9</span>
+      </div>
+      <sc-for list="{{checks}}" as="k" hint-placeholder-count="9">
+        <div style="{{k.row}}">
+          <span style="{{k.chip}}">{{k.label}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35">
+            <span style="{{k.titleStyle}}">{{k.title}}</span>
+            <span style="{{k.hintStyle}}">{{k.hint}}</span>
+          </span>
+          <span style="font-size: 12px; color: {{c.dim}}; flex: none; font-variant-numeric: tabular-nums">{{k.id}}</span>
+        </div>
+      </sc-for>
+
+      <sc-if value="{{holdOpen}}" hint-placeholder-val="{{ false }}">
+        <span style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 14px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+          <label for="dz-reason" style="font-size: 14px; font-weight: 700">Already committed. Why go ahead?</label>
+          <input id="dz-reason" type="text" value="{{reason}}" onChange="{{onReason}}" placeholder="e.g. Testing the rollout, not the decision" style="min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit">
+          <button type="button" onClick="{{ackHold}}" disabled="{{cantAck}}" style="{{ackStyle}}">Acknowledge</button>
+          <span style="font-size: 12px; color: {{c.dim}}">Saved with the draft and shown to your facilitator.</span>
+        </span>
+      </sc-if>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px">
+        <sc-if value="{{gateClosed}}" hint-placeholder-val="{{ true }}">
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Save the story</button>
+        </sc-if>
+        <sc-if value="{{gateOpen}}" hint-placeholder-val="{{ false }}">
+          <a href="03-O-account.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Save the story <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{gateColor}}">{{gateText}}</span>
+        <span style="font-size: 12px; color: {{c.dim}}">Your answers stay in this browser until you save.</span>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  state = { name: 'Usage-based pricing launch', stmt: 'Launch usage-based pricing', success: '', commit: '2027-01-15', horizon: '', status: 'approved', aiDone: false, reason: '', acked: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA', scheme: 'light' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F', scheme: 'dark' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const TODAY = '2026-10-16';
+    const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+    const M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const fmt = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return M[m - 1] + ' ' + dd + ', ' + y; };
+
+    const name = s.name.trim(), stmt = s.stmt.trim(), success = s.success.trim();
+    const commitOk = !!s.commit && s.commit > TODAY;
+    const toCommit = s.commit ? days(TODAY, s.commit) : null;
+    const committed = s.status === 'committed';
+    const generic = stmt.length > 0 && stmt.length < 40 && !s.aiDone;
+
+    const B = 'B', H = 'H', N = 'N', C = 'C', W = 'W', K = 'K';
+    const list = [
+      ['D0', name ? C : B, name ? 'Name fits the headline' : 'No name', name ? '' : 'What does your team call it?'],
+      ['D1', stmt ? C : B, stmt ? 'Decision stated' : 'No decision sentence', stmt ? '' : 'Say what you’re deciding in one sentence.'],
+      ['D2', success ? C : B, 'What success looks like', success ? '' : 'Needed to call it a failure.'],
+      ['D3', s.horizon ? C : B, s.horizon ? 'Edition date set' : 'No edition date', s.horizon ? '' : 'The headline needs a date.'],
+      ['D4', commitOk ? C : B, commitOk ? 'Commitment date ahead' : (s.commit ? 'Commitment date has passed' : 'No commitment date'), commitOk ? '' : 'Set when it becomes hard to undo.'],
+      ['D5', !(s.horizon && s.commit) ? W : (s.horizon > s.commit ? C : B), s.horizon && s.commit && s.horizon <= s.commit ? 'Edition date is before commitment' : 'Edition after commitment', s.horizon && s.commit ? (s.horizon <= s.commit ? 'It can’t fail before you commit.' : '') : 'Needs both dates.'],
+      ['D6', committed ? (s.acked ? K : H) : C, committed ? 'Already committed' : 'Not committed yet', committed ? (s.acked ? 'Your reason: ' + s.reason : 'People defend announced decisions.') : ''],
+      ['D7', commitOk && toCommit < 14 ? N : (commitOk ? C : W), commitOk && toCommit < 14 ? 'Commitment in ' + toCommit + ' days' : (commitOk ? toCommit + ' days to act' : 'Time to act'), commitOk ? (toCommit < 14 ? 'Tight. Schedule this week.' : '') : 'Needs a commitment date.'],
+      ['D8', generic ? N : C, generic ? 'Decision reads a bit generic' : 'Decision is specific', generic ? 'See the suggested edit under it.' : '']
+    ];
+    const pill = 'flex: none; min-width: 60px; text-align: center; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; box-sizing: border-box; ';
+    const chipFor = l => pill + (l === B ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent :
+      l === H ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent :
+      l === N ? 'border: 1px solid ' + c.ink2 + '; color: ' + c.ink2 :
+      l === K ? 'border: 1px dashed ' + c.dim + '; color: ' + c.ink2 :
+      'border: 1px solid transparent; color: ' + c.dim);
+    const labelFor = l => ({ B: 'Needed', H: 'Hold', N: 'Note', C: '✓', W: '—', K: 'Ack’d' })[l];
+    const checks = list.map(([id, l, title, hint]) => {
+      const open = l === B || l === H;
+      return {
+        id, title, hint, label: labelFor(l), chip: chipFor(l),
+        titleStyle: 'font-size: 14px; font-weight: ' + (open || l === N ? '700' : '400') + '; color: ' + (l === C ? c.ink2 : c.ink),
+        hintStyle: hint ? 'font-size: 12px; color: ' + c.dim : 'display: none',
+        row: 'display: flex; align-items: flex-start; gap: 12px; ' + (open ? 'margin: 4px 0; padding: 10px 12px; background: ' + c.paper + '; border: 1px solid ' + c.rule : 'padding: 10px 0; border-bottom: 1px solid ' + c.rule2)
+      };
+    });
+    const blocks = list.filter(x => x[1] === B).length, holds = list.filter(x => x[1] === H).length;
+    const open = blocks === 0 && holds === 0;
+    const parts = [];
+    if (blocks) parts.push('Add ' + blocks + (blocks === 1 ? ' needed item' : ' needed items'));
+    if (holds) parts.push((blocks ? 'acknowledge' : 'Acknowledge') + ' 1 hold');
+    const canAck = s.reason.trim().length > 2;
+
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 1;
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur;
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim)
+      };
+    });
+
+    const crit = [['1', 'Not committed', true], ['2', 'Concrete', true], ['3', 'Time to act', true], ['4', 'Right room', false], ['5', 'Neutral facilitator', false], ['6', 'Owner goes last', false]];
+    const criteria = crit.map(([n, cname, here], i) => ({
+      n, name: cname, when: here ? 'Checked here' : 'Later',
+      numColor: here ? c.accent : c.dim,
+      style: 'display: flex; flex-direction: column; gap: 1px; padding: 10px 12px 0; ' + (i ? 'border-left: 1px solid ' + c.rule2 + '; ' : 'padding-left: 0; ') + (here ? '' : 'opacity: 0.7')
+    }));
+
+    const statusDefs = [['exploring', 'Exploring', 'Options still open'], ['drafted', 'Drafted', 'Written, not approved'], ['approved', 'Approved', 'Not started'], ['committed', 'Committed', 'Announced or underway']];
+    const statuses = statusDefs.map(([id, label, sub]) => {
+      const on = s.status === id, warn = id === 'committed';
+      return {
+        label, sub, on: on ? 'true' : 'false',
+        pick: () => this.setState({ status: id, acked: id === 'committed' ? s.acked : false }),
+        subStyle: 'font-size: 12px; color: ' + (on ? (warn ? c.accent : c.ink2) : c.dim),
+        style: 'min-height: 60px; padding: 8px 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; color: ' + c.ink + '; background: ' + (on ? c.paper : 'transparent') + '; border: ' + (on ? '2px solid ' + (warn ? c.accent : c.ink) : '1px solid ' + c.rule)
+      };
+    });
+
+    const addMonths = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, dd)); return t.toISOString().slice(0, 10); };
+
+    return {
+      c, track, criteria, statuses, checks,
+      name: s.name, nameCount: s.name.length, nameText: name || '[name]',
+      onName: e => this.setState({ name: e.target.value }),
+      stmt: s.stmt, success: s.success, commit: s.commit, horizon: s.horizon, reason: s.reason,
+      successStyle: 'padding: 10px 2px; background: transparent; border: none; border-bottom: 2px solid ' + (success ? c.ink : c.accent) + '; color: ' + c.ink + '; font-family: \'Fraunces\', serif; font-size: 19px; resize: vertical',
+      onStmt: e => this.setState({ stmt: e.target.value, aiDone: false }),
+      onSuccess: e => this.setState({ success: e.target.value }),
+      onCommit: e => this.setState({ commit: e.target.value }),
+      onHorizon: e => this.setState({ horizon: e.target.value }),
+      onReason: e => this.setState({ reason: e.target.value }),
+      suggestHorizon: () => { if (s.commit) this.setState({ horizon: addMonths(s.commit, 3) }); },
+      showAi: generic,
+      useAi: () => this.setState({ stmt: 'Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.', aiDone: true }),
+      keepMine: () => this.setState({ aiDone: true }),
+      commitHint: commitOk ? toCommit + ' days from today.' : '',
+      horizonText: s.horizon ? fmt(s.horizon) : '[edition date]',
+      stmtText: stmt ? stmt.replace(/\.$/, '') + '.' : '[the decision, in one sentence]',
+      clearCount: list.filter(x => x[1] === C || x[1] === K || x[1] === N).length,
+      holdOpen: committed && !s.acked,
+      cantAck: !canAck,
+      ackHold: () => { if (canAck) this.setState({ acked: true }); },
+      ackStyle: 'align-self: flex-start; min-height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (canAck ? 'background: transparent; color: ' + c.accent + '; border: 1px solid ' + c.accent : 'background: ' + c.rule2 + '; color: ' + c.dim + '; border: none'),
+      gateOpen: open, gateClosed: !open,
+      gateText: open ? 'Ready. Next, save it to an account.' : parts.join(' and ') + ' to continue.',
+      gateColor: open ? c.ink2 : c.accent
+    };
+  }
+}
+</script>
+</body>
+</html>
