@@ -1,6 +1,6 @@
 # Spec: draft as you go, the full review at Ready
 
-Issue: none · Depends on: none · Builder: person · Status: queued
+Issue: none · Depends on: none · Builder: person · Status: built
 
 **Summary.** Work goes up to a draft pull request while it is being built, and the full CI review runs when the draft is marked ready. Locally, `/review` runs once. The builder fixes what it finds and commits, without sending the fixes back to the reviewer. The CI review checks them, and later CI fixes go straight back to CI. A draft gets the app's tests (`check`) on every push, instead of a red mark that means nothing. The CI review still refuses drafts. `/next` keeps fact-checking a spec again before building it.
 
@@ -24,15 +24,15 @@ Issue: none · Depends on: none · Builder: person · Status: queued
 - [ ] **`/pr` gate (`.claude/skills/pr/SKILL.md`).**
   - **Step 1** passes when the review file's `settled` line names `HEAD` and `fix-now-open` is 0. "An older commit means `/review` runs again first" becomes: an older `settled` commit means the builder records what the new commits fixed, or the person asks for a re-review.
   - **Step 3** says that `make pr` marks the draft ready, and that marking it ready starts the full CI review.
-- [ ] **`make pr` with no body file opens a draft (`scripts/open-pr.sh`).** When `.git/pr/<branch>.md` doesn't exist, `make pr` pushes and stops there, without turning on auto-merge. If no pull request is open, it first opens a draft: `gh pr create --draft`, titled with the branch name, with an empty body. If one is open, it only pushes. It finds an open pull request and whether it is a draft with `gh pr list --json number,isDraft`.
-- [ ] **`make pr` with a body file marks a draft ready.** `make pr` pushes and edits the open pull request's title and body, as today. If the pull request is a draft, it then runs `gh pr ready`, and only after that turns on auto-merge. If no pull request is open, it opens one ready, as today.
+- [x] **`make pr` with no body file opens a draft (`scripts/open-pr.sh`).** When `.git/pr/<branch>.md` doesn't exist, `make pr` pushes and stops there, without turning on auto-merge. If no pull request is open, it first opens a draft: `gh pr create --draft`, titled with the branch name, with an empty body. If one is open, it only pushes. It finds an open pull request and whether it is a draft with `gh pr list --json number,isDraft`.
+- [x] **`make pr` with a body file marks a draft ready.** `make pr` pushes and edits the open pull request's title and body, as today. If the pull request is a draft, it then runs `gh pr ready`, and only after that turns on auto-merge. If no pull request is open, it opens one ready, as today.
 - [ ] **`/next` (`.claude/skills/next/SKILL.md`).**
   - Step 4 (the fact-check) is unchanged.
   - Step 5 runs `/review`'s single round as above. It pushes after each commit it makes while building, so the draft shows progress. It hands over on a Fix now the builder won't fix.
   - Step 7 follows `/build`'s new "When the CI review fails", with no local re-review. Its limit of two CI fix rounds is unchanged.
 - [ ] **`check` runs on drafts (`.github/workflows/ci.yml`).** The "Refuse draft pull requests" step goes. A draft runs the same scope step and `make check` as a ready pull request. `ready_for_review` stays in the triggers.
 - [ ] **The CI review still refuses drafts (`.github/workflows/claude-review.yml`, unchanged).** A refused draft run records no `review-verdict`. A draft that has never been reviewed therefore gets a `full` review when it is marked ready, and an `incremental` one on each later push.
-- [ ] **Docs.** `docs/ai-workflow.md` gets:
+- [x] **Docs.** `docs/ai-workflow.md` gets:
   - matching rule rows for the local review, `make pr` and `check`;
   - a Changes line giving the reason (this spec).
 
@@ -79,4 +79,8 @@ Issue: none · Depends on: none · Builder: person · Status: queued
 
 ## Deviations
 
-- (none yet)
+- **Branch.** Built on the session's branch, `fix/next-no-refactcheck`, which also holds the revert of `/next` skipping its fact-check. It isn't on a branch named after the slug, because a cloud session can push only to its own branch.
+- **Unticked: the four skill criteria** (one local review, no local re-review after a failed CI review, `/build` putting work on a draft, the `/pr` gate) **and `/next`.** They are prose that a model follows, so no test in `make check` can prove them. The live trial in the test plan proves them.
+- **Unticked: `check` runs on drafts.** `.github/workflows/ci.yml` is delivered as a patch in the pull request, because the edit hook blocks Claude from changing it. Proven by the person applying it, actionlint, and a draft push showing a green `check`.
+- **Unticked: the CI review still refuses drafts.** Nothing changes in `claude-review.yml`. The claim rests on its `verdict` job running only when the gate read a number, and `review_mode` returning `full` with no trusted verdict. The live trial proves it.
+- **`README.md` and the `Makefile` comment** also describe `make pr`, so they say the same as `docs/ai-workflow.md`. The docs criterion named only the two workflow docs.
