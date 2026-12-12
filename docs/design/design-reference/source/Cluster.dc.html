@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-mortem — putting it together</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input{font:inherit;box-sizing:border-box}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.5}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 14px clamp(16px, 4vw, 56px); border-bottom: 1px solid {{c.rule}}; font-size: 14px">
+    <span style="font-weight: 600">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <div style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap">
+      <span style="font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">● Live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <span style="color: {{c.ink}}; font-weight: 700">00:28:15</span> · 32 min left of 60</span>
+      <span style="display: flex; align-items: center; gap: 10px">
+        <span style="{{avatar}}">K</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span>
+      </span>
+    </div>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1100px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 11px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1400px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <section aria-labelledby="cl-board" style="flex: 999 1 680px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">06b · Putting it together</span>
+          <h2 id="cl-board" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1.02; letter-spacing: -0.02em">Group the pieces.</h2>
+          <span style="font-size: 14px; color: {{c.ink2}}">Accept suggested groups, or build your own. Counts carry over.</span>
+        </div>
+        <button type="button" onClick="{{toggleSelecting}}" aria-pressed="{{selectingStr}}" style="{{newBtnStyle}}">{{newBtnLabel}}</button>
+      </div>
+
+      <sc-if value="{{selecting}}" hint-placeholder-val="{{ false }}">
+        <div role="region" aria-label="New group" style="display: flex; align-items: flex-end; gap: 10px 16px; flex-wrap: wrap; padding: 14px 16px; background: {{c.paper}}; border: 2px solid {{c.ink}}">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase">New group · {{selCount}} selected</span>
+          <label style="flex: 1 1 240px; display: flex">
+            <span class="sr">Name for the new group</span>
+            <input type="text" value="{{draftName}}" onChange="{{onDraftName}}" placeholder="Name it, e.g. “No one owned the launch”" style="flex: 1; min-width: 0; height: 44px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; padding: 0 2px; color: {{c.ink}}; font-family: 'Fraunces', serif; font-size: 18px">
+          </label>
+          <button type="button" onClick="{{createCluster}}" disabled="{{cantCreate}}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700; font-size: 14px">Create group</button>
+          <span style="flex-basis: 100%; font-size: 12px; color: {{c.dim}}">Tick reasons below. They move in with their authors and +1s. Pick at least 2.</span>
+        </div>
+      </sc-if>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 20px 24px; align-items: start; border-top: 3px solid {{c.ink}}; padding-top: 14px">
+        <sc-for list="{{clusters}}" as="g" hint-placeholder-count="5">
+          <article style="{{g.cardStyle}}">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+              <span style="{{g.tagStyle}}">{{g.tag}}</span>
+              <span style="font-size: 12px; color: {{c.dim}}; font-variant-numeric: tabular-nums">{{g.count}} reasons · +{{g.plus}}</span>
+            </div>
+            <label style="display: flex; flex-direction: column; gap: 4px">
+              <span class="sr">Group name</span>
+              <input type="text" value="{{g.name}}" onChange="{{g.rename}}" style="background: transparent; border: none; border-bottom: 1px solid {{c.rule}}; padding: 4px 0; color: {{c.ink}}; font-family: 'Fraunces', serif; font-weight: 800; font-size: 21px">
+            </label>
+            <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+              <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+                <li style="{{it.style}}">
+                  <sc-if value="{{it.selecting}}" hint-placeholder-val="{{ false }}">
+                    <button type="button" role="checkbox" aria-checked="{{it.checked}}" aria-label="{{it.selLabel}}" onClick="{{it.toggleSel}}" style="{{it.boxStyle}}">{{it.mark}}</button>
+                  </sc-if>
+                  <span style="font-size: 11px; font-weight: 700; color: {{c.dim}}; width: 28px; flex: none; font-variant-numeric: tabular-nums">{{it.id}}</span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px">{{it.text}}</span><span style="font-size: 12px; color: {{c.dim}}">{{it.who}}</span></span>
+                  <span style="font-weight: 700; font-size: 13px">{{it.plus}}</span>
+                </li>
+              </sc-for>
+            </ul>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <sc-if value="{{g.pending}}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{g.accept}}" style="flex: 2; min-height: 44px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700; font-size: 14px">Accept group</button>
+                <button type="button" onClick="{{g.reject}}" style="flex: 1; min-height: 44px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 14px">Keep separate</button>
+              </sc-if>
+              <sc-if value="{{g.decided}}" hint-placeholder-val="{{ false }}">
+                <span style="{{g.doneStyle}}">{{g.doneLabel}}</span>
+                <button type="button" onClick="{{g.undo}}" style="min-height: 36px; padding: 0 14px; border-radius: 999px; background: transparent; color: {{c.dim}}; border: 1px solid {{c.rule}}; font-size: 13px">{{g.undoLabel}}</button>
+              </sc-if>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+
+      <sc-if value="{{hasLoose}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 6px; border-top: 1px solid {{c.ink}}; padding-top: 10px">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">On their own · {{looseCount}} · each goes into choosing the lead alone</span>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+            <sc-for list="{{loose}}" as="it" hint-placeholder-count="1">
+              <li style="{{it.style}}">
+                <sc-if value="{{it.selecting}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" role="checkbox" aria-checked="{{it.checked}}" aria-label="{{it.selLabel}}" onClick="{{it.toggleSel}}" style="{{it.boxStyle}}">{{it.mark}}</button>
+                </sc-if>
+                <span style="font-size: 11px; font-weight: 700; color: {{c.dim}}; width: 28px; flex: none">{{it.id}}</span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px">{{it.text}}</span><span style="font-size: 12px; color: {{c.dim}}">{{it.who}}</span></span>
+                <span style="font-weight: 700; font-size: 13px">{{it.plus}}</span>
+              </li>
+            </sc-for>
+          </ul>
+        </div>
+      </sc-if>
+    </section>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px" aria-label="Status">
+      <section aria-labelledby="cl-progress" style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h2 id="cl-progress" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Review</h2>
+          <span style="font-size: 13px; color: {{c.dim}}; font-variant-numeric: tabular-nums">3:10 / 5:00</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 52px; line-height: 1">{{reviewed}}</span><span style="color: {{c.ink2}}">of {{aiTotal}} suggested groups reviewed</span></div>
+        <div aria-hidden="true" style="display: flex; gap: 4px">
+          <sc-for list="{{pips}}" as="p" hint-placeholder-count="5"><span style="{{p.style}}"></span></sc-for>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; padding: 8px 0; border-bottom: 1px solid {{c.rule2}}"><span>Your own groups</span><span style="font-weight: 700">{{customCount}}</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; padding-bottom: 8px; border-bottom: 1px solid {{c.rule2}}"><span>Items going into choosing the lead</span><span style="font-weight: 700">{{toVote}}</span></div>
+      </section>
+
+      <section aria-labelledby="cl-qa" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <h2 id="cl-qa" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">Clarifying questions</h2>
+          <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.ink}}">Open</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+          <span style="font-size: 12px; color: {{c.dim}}">To Jo · on R04</span>
+          <span style="font-family: 'Fraunces', serif; font-size: 17px">“Which two teams had different definitions?”</span>
+          <span style="font-size: 12px; color: {{c.accent}}; font-weight: 700">Waiting for Jo…</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+          <span style="font-size: 12px; color: {{c.dim}}">To Ade · on R10</span>
+          <span style="font-family: 'Fraunces', serif; font-size: 17px">“Told late by whom?”</span>
+          <span style="font-size: 12px; color: {{c.ink2}}">✓ “Product marketing, in the launch email.”</span>
+        </div>
+        <button type="button" style="min-height: 44px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 14px">+ Ask an author</button>
+        <span style="font-size: 12px; color: {{c.dim}}">Questions clarify. They don't debate whether a reason counts.</span>
+      </section>
+
+      <section aria-labelledby="cl-next" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="cl-next" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Next · 07 Choosing the lead</h2>
+        <sc-if value="{{hasPending}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-size: 14px"><span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span><span>{{pendingText}}</span></div>
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Start choosing the lead</button>
+        </sc-if>
+        <sc-if value="{{ready}}" hint-placeholder-val="{{ false }}">
+          <a href="Vote.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Start choosing the lead <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-size: 12px; color: {{c.dim}}">3 votes each · max 2 on one group · results hidden until everyone votes</span>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 12px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.rule}}; font-size: 12px; color: {{c.dim}}">
+    <span>● Synced · 6 phones · 1 shared screen · 1 remote</span>
+    <span>N new group · A accept · S keep separate · ⌘ Enter start choosing the lead</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  state = {
+    decision: { C1: 'accepted', C3: 'accepted' },
+    names: {},
+    selecting: false,
+    selected: {},
+    draftName: '',
+    custom: []
+  };
+
+  data() {
+    return {
+      items: {
+        R02: { text: 'Launched before finance could forecast invoices; big accounts got bill shock.', who: 'Priya', plus: 3 },
+        R03: { text: 'Never modeled what our top 20 accounts would pay.', who: 'Marcus', plus: 1 },
+        A1: { text: 'No way to estimate a bill before checkout.', who: 'Suggested edit · accepted by Jo', plus: 1, ai: true },
+        R06: { text: 'Picked the launch date before the pilot finished.', who: 'Dana', plus: 2 },
+        R11: { text: 'Kept the January date when pilot data came back ambiguous.', who: 'Dana', plus: 0 },
+        A2: { text: 'No metric that would pause the rollout; nobody could stop it.', who: 'Suggested edit · accepted by Ade', plus: 2, ai: true },
+        R01: { text: 'Sales kept quoting old flat plans; comp never changed.', who: 'Sam', plus: 2 },
+        R07: { text: 'Upgrade page showed old prices for weeks.', who: 'Sam', plus: 0 },
+        R09: { text: 'Renewal pricing not decided until December.', who: 'Marcus', plus: 0 },
+        R08: { text: 'Metering undercounted early; credits issued.', who: 'Priya', plus: 1 },
+        R04: { text: 'Two teams shipped two definitions of “usage”.', who: 'Jo', plus: 1 },
+        R05: { text: 'No billing macros or extra staffing.', who: 'Ade', plus: 0 },
+        R10: { text: 'Support told the launch date a week before.', who: 'Ade', plus: 0 },
+        R12: { text: 'No way to roll prices back once invoices went out.', who: 'Priya', plus: 0 }
+      },
+      ai: [
+        { id: 'C1', name: 'Customers hit with bill shock', ids: ['R02', 'R03', 'A1'] },
+        { id: 'C2', name: 'Date held over pilot evidence', ids: ['R06', 'R11', 'A2'] },
+        { id: 'C3', name: 'Sales and pricing out of sync', ids: ['R01', 'R07', 'R09'] },
+        { id: 'C4', name: 'Metering we couldn’t trust', ids: ['R08', 'R04'] },
+        { id: 'C5', name: 'Support not ready', ids: ['R05', 'R10'] }
+      ],
+      loose: ['R12']
+    };
+  }
+
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state, data = this.data();
+    const pill = 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; ';
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'The story', 'done'], ['03', 'Headline', 'done'], ['04', 'Off the record', 'done'],
+      ['05', 'On the record', 'done'], ['06', 'Putting it together', '8m'], ['07', 'The lead', '3m'],
+      ['08', 'The correction', '18m'], ['09', 'Success', 'off'], ['10', 'Corrected edition', '4m']
+    ];
+    const curIdx = 5;
+    const track = phases.map((p, i) => {
+      const done = i < curIdx, now = i === curIdx, off = p[0] === '09';
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : off ? '1px dashed ' + c.rule : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim) + (off ? '; text-decoration: line-through' : '')
+      };
+    });
+
+    const taken = {};
+    s.custom.forEach(g => g.ids.forEach(id => { taken[id] = g.id; }));
+
+    const itemView = id => {
+      const it = data.items[id];
+      const checked = !!s.selected[id];
+      return {
+        id, text: it.text, who: it.who, plus: it.plus ? '+' + it.plus : '',
+        selecting: s.selecting,
+        checked: checked ? 'true' : 'false',
+        mark: checked ? '✓' : '',
+        selLabel: 'Select ' + id + ' for new group',
+        toggleSel: () => this.setState({ selected: Object.assign({}, s.selected, { [id]: !checked }) }),
+        boxStyle: 'flex: none; width: 24px; height: 24px; margin-top: 1px; padding: 0; border-radius: 4px; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: ' + c.bg + '; background: ' + (checked ? c.ink : 'transparent') + '; border: 2px solid ' + c.ink,
+        style: 'display: flex; gap: 10px; align-items: flex-start; padding: 8px ' + (checked || it.ai ? '10px' : '0') + '; border-bottom: 1px solid ' + c.rule2 + '; ' + (checked ? 'background: ' + c.paper + '; outline: 2px solid ' + c.ink + '; outline-offset: -2px' : it.ai ? 'border: 1px dashed ' + c.dim + '; margin: 2px 0' : '')
+      };
+    };
+    const sumPlus = ids => ids.reduce((a, id) => a + data.items[id].plus, 0);
+    const setDec = (id, v) => this.setState({ decision: Object.assign({}, s.decision, { [id]: v }) });
+
+    const customCards = s.custom.map(g => ({
+      name: g.name,
+      rename: e => this.setState({ custom: s.custom.map(x => x.id === g.id ? Object.assign({}, x, { name: e.target.value }) : x) }),
+      count: g.ids.length, plus: sumPlus(g.ids),
+      tag: 'By facilitator',
+      tagStyle: pill + 'background: ' + c.ink + '; color: ' + c.bg,
+      items: g.ids.map(itemView),
+      pending: false, decided: true,
+      doneLabel: '✓ Your group · counts kept',
+      doneStyle: 'flex: 1; font-size: 14px; font-weight: 700',
+      undoLabel: 'Ungroup',
+      undo: () => this.setState({ custom: s.custom.filter(x => x.id !== g.id) }),
+      cardStyle: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: ' + c.paper + '; border: 2px solid ' + c.ink
+    }));
+
+    let reviewed = 0, aiTotal = 0, toVote = 0;
+    const aiCards = [];
+    data.ai.forEach(d => {
+      const ids = d.ids.filter(id => !taken[id]);
+      if (!ids.length) return;
+      aiTotal++;
+      const dec = s.decision[d.id] || 'pending';
+      if (dec !== 'pending') reviewed++;
+      const accepted = dec === 'accepted', rejected = dec === 'rejected';
+      toVote += rejected ? ids.length : 1;
+      aiCards.push({
+        name: s.names[d.id] !== undefined ? s.names[d.id] : d.name,
+        rename: e => this.setState({ names: Object.assign({}, s.names, { [d.id]: e.target.value }) }),
+        count: ids.length, plus: sumPlus(ids),
+        tag: accepted ? 'Grouped' : rejected ? 'Kept separate' : 'Suggested edit · AI',
+        tagStyle: pill + (accepted ? 'border: 1px solid ' + c.ink + '; color: ' + c.ink : rejected ? 'border: 1px solid ' + c.rule + '; color: ' + c.dim : 'border: 1px dashed ' + c.dim + '; color: ' + c.dim),
+        items: ids.map(itemView),
+        pending: dec === 'pending', decided: dec !== 'pending',
+        doneLabel: accepted ? '✓ Grouped · counts kept' : 'Kept as ' + ids.length + ' separate items',
+        doneStyle: 'flex: 1; font-size: 14px; font-weight: 700; color: ' + (accepted ? c.ink : c.dim),
+        undoLabel: 'Undo',
+        accept: () => setDec(d.id, 'accepted'),
+        reject: () => setDec(d.id, 'rejected'),
+        undo: () => setDec(d.id, 'pending'),
+        cardStyle: 'display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: ' + (dec === 'pending' ? 'transparent' : c.paper) + '; border: 1px ' + (dec === 'pending' ? 'dashed ' + c.dim : 'solid ' + c.rule)
+      });
+    });
+
+    const looseIds = data.loose.filter(id => !taken[id]);
+    toVote += looseIds.length + s.custom.length;
+    const selIds = Object.keys(s.selected).filter(k => s.selected[k]);
+    const pendingN = aiTotal - reviewed;
+
+    return {
+      c,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      track,
+      clusters: customCards.concat(aiCards),
+      loose: looseIds.map(itemView),
+      hasLoose: looseIds.length > 0,
+      looseCount: looseIds.length,
+      selecting: s.selecting,
+      selectingStr: s.selecting ? 'true' : 'false',
+      toggleSelecting: () => this.setState({ selecting: !s.selecting, selected: {}, draftName: '' }),
+      newBtnLabel: s.selecting ? 'Cancel' : '+ New group',
+      newBtnStyle: 'min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (s.selecting ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink),
+      selCount: selIds.length,
+      draftName: s.draftName,
+      onDraftName: e => this.setState({ draftName: e.target.value }),
+      cantCreate: selIds.length < 2,
+      createCluster: () => {
+        if (selIds.length < 2) return;
+        const id = 'F' + (s.custom.length + 1) + '-' + Date.now();
+        const name = (s.draftName || '').trim() || 'Untitled group';
+        const custom = s.custom.map(g => Object.assign({}, g, { ids: g.ids.filter(x => selIds.indexOf(x) < 0) })).filter(g => g.ids.length > 0);
+        this.setState({ custom: [{ id, name, ids: selIds }].concat(custom), selecting: false, selected: {}, draftName: '' });
+      },
+      reviewed, aiTotal,
+      pips: data.ai.map((d, i) => ({ style: 'flex: 1; height: 6px; background: ' + (i < reviewed ? c.ink : c.rule2) })).slice(0, Math.max(aiTotal, 1)),
+      customCount: String(s.custom.length),
+      toVote: toVote + ' items',
+      hasPending: pendingN > 0,
+      pendingText: pendingN + (pendingN > 1 ? ' suggested groups' : ' suggested group') + ' still to review. Nothing groups automatically.',
+      ready: pendingN === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

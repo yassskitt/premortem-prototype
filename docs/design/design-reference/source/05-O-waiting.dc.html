@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waiting for your facilitator</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Home</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span>Dana Ortiz</span>
+  </header>
+
+  <main style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 48px; line-height: 1; letter-spacing: -0.025em">Usage-based pricing launch</h1>
+      <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 19px; color: {{c.ink2}}">Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.</span>
+    </div>
+
+    <nav aria-label="Journey" style="overflow-x: auto">
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); min-width: 980px">
+        <sc-for list="{{track}}" as="t" hint-placeholder-count="11">
+          <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="{{t.badgeStyle}}">{{t.badge}}</span></li>
+        </sc-for>
+      </ol>
+    </nav>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); border-top: 3px solid {{c.ink}}">
+      <section aria-labelledby="wt-h" style="padding: 18px 32px 8px 0; display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Step 6 · waiting</span>
+        <h2 id="wt-h" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 32px; line-height: 1.1">Waiting for Kitt to accept.</h2>
+        <span style="color: {{c.ink2}}">Invite created Oct 16 · expires Oct 30. Scheduling opens once Kitt accepts and confirms the story.</span>
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+          <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; background: {{c.accent}}; color: {{c.onAccent}}">Needed</span>
+          <span style="flex: 1; font-weight: 700">Facilitator hasn't accepted yet</span>
+          <span style="font-size: 12px; color: {{c.dim}}">F1</span>
+        </span>
+        <span style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px">
+          <button type="button" onClick="{{copy}}" style="{{copyStyle}}">{{copyLabel}}</button>
+          <a href="05-O-roles.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid {{c.ink}}; color: {{c.ink}}; text-decoration: none; font-size: 14px">Choose someone else</a>
+        </span>
+      </section>
+
+      <section aria-labelledby="wt-sched" style="padding: 18px 0 8px 32px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Then · CTA 3 · Step 7</span>
+        <h2 id="wt-sched" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 32px; line-height: 1.1; color: {{c.dim}}">Schedule press day</h2>
+        <span style="color: {{c.ink2}}">Pick a date with Kitt, before Jan 1: at least 14 days before you commit.</span>
+        <button type="button" disabled="disabled" style="align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700">Schedule press day</button>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 15px; color: {{c.accent}}">Opens when Kitt accepts.</span>
+      </section>
+    </div>
+
+    <section aria-labelledby="wt-roles" style="display: flex; flex-direction: column; gap: 0; border-top: 1px solid {{c.ink}}; padding-top: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px"><h2 id="wt-roles" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">The room · 6 contributors + facilitator</h2><a href="04-O-crew.dc.html" style="font-size: 14px; font-weight: 700; color: {{c.ink}}">Edit the room</a></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); column-gap: 24px">
+        <sc-for list="{{people}}" as="p" hint-placeholder-count="7">
+          <span style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}">
+            <span style="{{p.av}}">{{p.ini}}</span>
+            <span style="display: flex; flex-direction: column; line-height: 1.2; min-width: 0"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px">{{p.name}}</span><span style="{{p.tagStyle}}">{{p.tag}}</span></span>
+          </span>
+        </sc-for>
+      </div>
+      <span style="font-size: 13px; color: {{c.dim}}; padding-top: 10px">Acknowledged holds: none.</span>
+    </section>
+
+    <a href="06-F-invite.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px dashed {{c.dim}}; border-radius: 999px; font-size: 12px; color: {{c.dim}}; text-decoration: none">Prototype · switch to Kitt's view of the invite →</a>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+  state = { copied: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const pill = 'align-self: flex-start; font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 999px; line-height: 18px; margin-top: 2px; ';
+    const steps = ['Pitch', 'Decision', 'Account', 'Room', 'Roles', 'Facilitator', 'Schedule', 'Proofs', 'Press day', 'Send', 'Next editions'];
+    const cur = 5;
+    const badges = { 5: 'Waiting', 6: '1 Needed' };
+    const track = steps.map((label, i) => {
+      const done = i < cur, now = i === cur, b = badges[i];
+      return {
+        label, glyph: done ? '✓' : String(i + 1).padStart(2, '0'),
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim),
+        badge: b || '',
+        badgeStyle: b ? pill + (b === '1 Needed' ? 'background: ' + c.accent + '; color: ' + c.onAccent : 'border: 1px solid ' + c.accent + '; color: ' + c.accent) : 'display: none'
+      };
+    });
+    const av = owner => 'width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 12px; ' + (owner ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'border: 1px solid ' + c.ink);
+    const tagS = t => 'font-size: 12px; font-weight: 700; color: ' + (t === 'Facilitator · pending' ? c.accent : t ? c.ink2 : c.dim);
+    const people = [
+      ['DO', 'Dana Ortiz', 'Owner · goes last', true], ['K', 'Kitt', 'Facilitator · pending', false], ['MB', 'Marcus Bell', 'Skeptic', false], ['AO', 'Ade Okafor', 'Outsider', false],
+      ['SL', 'Sam Lee', 'Sales Ops', false], ['PR', 'Priya Raman', 'Billing Eng', false], ['JT', 'Jo Tanaka', 'Product', false]
+    ].map(([ini, name, tag, owner]) => ({ ini, name, tag, av: av(owner), tagStyle: tagS(['Sales Ops', 'Billing Eng', 'Product'].indexOf(tag) > -1 ? '' : tag) }));
+    return {
+      c, track, people,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      copy: () => this.setState({ copied: true }),
+      copyLabel: s.copied ? '✓ Copied' : 'Copy invite again',
+      copyStyle: 'min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (s.copied ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: none')
+    };
+  }
+}
+</script>
+</body>
+</html>

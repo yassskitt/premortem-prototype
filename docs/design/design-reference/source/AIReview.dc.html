@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Suggested edits · AI · console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <span style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; font-weight: 400">
+      <span style="padding: 2px 12px; border-radius: 999px; border: 1px solid {{c.ink}}; font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <b style="color: {{c.ink}}">00:24:40</b> · 35 min left of 60</span>
+      <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">K</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span></span>
+    </span>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1040px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 12px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <section aria-labelledby="ai-list" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">06 · Putting it together · Suggested edits · AI</span>
+          <span style="font-size: 13px; color: {{c.dim}}">Read from the story + 12 shared reasons · 3 near-duplicates dropped</span>
+        </div>
+        <h2 id="ai-list" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1.1; border-top: 3px solid {{c.ink}}; padding-top: 14px">{{shownCount}} suggested edits on phones.</h2>
+
+        <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: {{c.paper}}; border: 1px dashed {{c.ink2}}; font-size: 14px; color: {{c.ink2}}">
+          <span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px dashed {{c.ink}}; color: {{c.ink}}">Suggested edit · AI</span>
+          <span>Asked for plan-specific causes the team controls. An AI reason only enters the list when a contributor adopts it; their name goes on it. You can hide one from the room, but not edit it.</span>
+        </div>
+
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{ai}}" as="a" hint-placeholder-count="5">
+            <li style="{{a.rowStyle}}">
+              <span style="flex: none; width: 36px; padding-top: 4px; font-family: 'Fraunces', serif; font-weight: 800; font-size: 16px; color: {{c.dim}}">{{a.id}}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+                <span style="font-size: 12px; font-weight: 700; align-self: flex-start; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px dashed {{c.ink2}}; color: {{c.ink2}}">Suggested edit · AI</span>
+                <span style="{{a.textStyle}}">{{a.text}}</span>
+                <span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+                  <span style="{{a.statusStyle}}">{{a.status}}</span>
+                  <span style="font-size: 12px; color: {{c.dim}}">{{a.meta}}</span>
+                </span>
+              </span>
+              <button type="button" onClick="{{a.toggle}}" aria-pressed="{{a.hiddenStr}}" style="flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}; font-size: 14px; font-weight: 600">{{a.btn}}</button>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 24px" aria-label="Suggested edits status">
+      <section aria-labelledby="ai-adopt" style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h2 id="ai-adopt" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Adoption</h2>
+          <span style="font-size: 13px; color: {{c.dim}}; font-variant-numeric: tabular-nums">1:40 / 3:00</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 12px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 72px; line-height: 1; color: {{c.accent}}">2</span><span style="color: {{c.dim}}">of {{shownCount}} adopted</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; border-top: 1px solid {{c.rule2}}; padding-top: 10px"><span>Phones still reviewing</span><span style="font-variant-numeric: tabular-nums"><b style="color: {{c.accent}}">3</b>/6</span></div>
+      </section>
+
+      <section aria-labelledby="ai-ratio" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="ai-ratio" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">The room vs AI</h2>
+        <div aria-hidden="true" style="display: flex; height: 26px; gap: 3px">
+          <div style="flex: 12; background: {{c.ink}}; display: flex; align-items: center; padding-left: 10px; font-size: 12px; font-weight: 700; color: {{c.bg}}">12 from the room</div>
+          <div style="flex: 2; border: 1px dashed {{c.ink}}; display: grid; place-items: center; font-size: 12px; font-weight: 700">2</div>
+        </div>
+        <span style="font-size: 14px; color: {{c.ink2}}">Watch for the AI saying the uncomfortable thing so people don't have to. You'll see this ratio again in the lead stories.</span>
+      </section>
+
+      <section aria-labelledby="ai-next" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="ai-next" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Next · 06 Putting it together</h2>
+        <span style="font-size: 14px; color: {{c.ink2}}">Unadopted suggestions are dropped. They're not exported.</span>
+        <a href="Cluster.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Close suggested edits <span aria-hidden="true">→</span></a>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 10px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.ink}}; font-size: 12px; color: {{c.dim}}">
+    <span>Synced · 6 phones · 1 shared screen · 1 remote</span>
+    <span>H hide selected · ⌘ Enter close suggested edits</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  state = { hidden: {} };
+  renderVals() {
+    const PAL = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = PAL[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'Before we start', 'done'], ['03', 'The headline', 'done'], ['04', 'Off the record', 'done'],
+      ['05', 'On the record', 'done'], ['06', 'Putting it together', '8m'], ['07', 'Choosing the lead', '3m'],
+      ['08', 'The correction', '18m'], ['09', 'Success', 'off'], ['10', 'Corrected edition', '4m']
+    ];
+    const CUR = 5;
+    const track = phases.map((p, i) => {
+      const done = i < CUR, now = i === CUR, off = p[2] === 'off';
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : off ? '1px dashed ' + c.rule : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; line-height: 1.25; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim) + (off ? '; text-decoration: line-through' : '')
+      };
+    });
+
+    const defs = [
+      { id: 'A1', text: 'Customers had no way to estimate their bill before checkout, so self-serve upgrades stalled.', adopter: 'Jo Tanaka', plus: 1 },
+      { id: 'A2', text: 'We never set a metric that would pause the rollout, so nobody had the authority to stop it when churn rose.', adopter: 'Ade Okafor', plus: 2 },
+      { id: 'A3', text: 'Legacy customers learned about the change from their first new invoice, not from us.', seen: 4 },
+      { id: 'A4', text: 'Usage from the mobile app wasn’t metered, so heavy mobile users paid less than light web users.', seen: 5 },
+      { id: 'A5', text: 'The pricing page and the invoice rounded usage differently, which created disputes.', seen: 3 }
+    ];
+    const h = this.state.hidden;
+    const ai = defs.map(d => {
+      const hidden = !!h[d.id], adopted = !!d.adopter;
+      return {
+        id: d.id, text: d.text,
+        hiddenStr: hidden ? 'true' : 'false',
+        status: hidden ? 'Hidden from the room' : adopted ? 'Adopted by ' + d.adopter : 'Not adopted',
+        meta: hidden ? '' : adopted ? (d.plus ? '+' + d.plus + ' others had it too' : '') : 'Seen by ' + d.seen + '/6',
+        btn: hidden ? 'Show' : 'Hide',
+        toggle: () => this.setState({ hidden: Object.assign({}, h, { [d.id]: !hidden }) }),
+        rowStyle: 'display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px dashed ' + (adopted && !hidden ? c.ink : c.rule) + '; background: ' + (adopted && !hidden ? c.paper : 'transparent') + '; opacity: ' + (hidden ? '0.55' : '1'),
+        textStyle: 'font-family: \'Fraunces\', serif; font-size: 19px; line-height: 1.35' + (hidden ? '; text-decoration: line-through; color: ' + c.dim : ''),
+        statusStyle: 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; ' + (hidden ? 'color: ' + c.dim + '; border: 1px dashed ' + c.rule : adopted ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'color: ' + c.ink2 + '; border: 1px solid ' + c.ink2)
+      };
+    });
+    const shownCount = defs.filter(d => !h[d.id]).length;
+    return {
+      c, track, ai, shownCount,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px'
+    };
+  }
+}
+</script>
+</body>
+</html>

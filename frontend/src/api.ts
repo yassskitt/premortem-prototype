@@ -3,7 +3,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    /** The join was refused because the name is taken; a rejoin code would take the place. */
+    /** The join was refused because the email has a place; a rejoin code would take it. */
     readonly needsRejoinCode = false,
   ) {
     super(message);
@@ -76,21 +76,28 @@ export interface PressDaySummary {
   decision_name: string;
   edition_date: string;
   phase: Phase;
+  /** When the corrected edition printed, as an ISO time; null until then. */
+  printed_at: string | null;
 }
 
 export interface ConsoleContributor {
   id: number;
   name: string;
+  /** What they joined with; only the console ever carries it. */
+  email: string;
   joined_late: boolean;
-  late_acknowledged: boolean;
+  /** Only ever true once printed: before that the list holds active contributors only. */
+  removed: boolean;
+  /** Null once printed, as are the other keys that came from the contributor's seat. */
+  late_acknowledged: boolean | null;
   /** Too many wrong rejoin codes: nobody can take the place until the facilitator issues a new one. */
-  locked: boolean;
+  locked: boolean | null;
   /** Marked by the facilitator as the decision's owner, who goes last in the sharing round. */
   owner: boolean;
   /** How many notes they have written off the record; never the text. */
-  notes: number;
+  notes: number | null;
   /** How many they wrote in 04, counting those deleted unshared at the end of 05; null for
-   * someone who joined after 04. */
+   * someone who joined after 04, and once printed. */
   notes_written: number | null;
 }
 
@@ -234,13 +241,16 @@ export interface CorrectionItem {
 }
 
 export interface ConsoleCorrectionItem extends CorrectionItem {
-  /** The fix owner's contributor id; null for someone not in the room, or no owner yet. */
+  /** The fix owner's contributor id; null for someone not in the room, no owner yet, or once
+   * printed. */
   owner_id: number | null;
+  /** The item's total votes. */
+  votes: number;
 }
 
-/** The correction (08 on); null before 08. */
+/** The correction (08 on); null before 08. Once printed, the edition's items, with no pieces. */
 export interface Correction<Item extends CorrectionItem = CorrectionItem> {
-  /** The top item the screen and phones show; null when there are none. */
+  /** The top item the screen and phones show; null when there are none, and once printed. */
   working: number | null;
   /** The top items, the lead first. */
   items: Item[];
@@ -264,22 +274,40 @@ export interface Closing {
   totals: Totals | null;
 }
 
-/** How many have answered each question, never what. */
+/** How many have answered each question, never what; all null once printed. */
 export interface ConsoleClosing extends Closing {
-  confidence_in: number;
-  confidence_of: number;
-  said_in: number;
-  said_of: number;
-  call_made: boolean;
+  confidence_in: number | null;
+  confidence_of: number | null;
+  said_in: number | null;
+  said_of: number | null;
+  call_made: boolean | null;
 }
 
+/** All null once printed: the seat they came from is gone. */
 export interface PhoneClosing extends Closing {
   /** This contributor answered the opening confidence, so is asked the closing one. */
-  ask_confidence: boolean;
-  confidence_sealed: boolean;
-  said_sealed: boolean;
+  ask_confidence: boolean | null;
+  confidence_sealed: boolean | null;
+  said_sealed: boolean | null;
   /** Whether the owner has made the call; null on any phone but the owner's. */
   call_made: boolean | null;
+}
+
+/** How one phase ran: from its start to the next one's, and the last until printing. */
+export interface PhaseTaken {
+  phase: string;
+  name: string;
+  budget_minutes: number;
+  seconds: number;
+}
+
+/** How the session went, kept at print: counts and durations only. */
+export interface Metrics {
+  people: { joined: number; joined_late: number; removed: number };
+  notes: { shared: number; deleted_unshared: number; already_said: number };
+  board: { items: number; questions_asked: number; questions_answered: number };
+  ballots: { cast: number };
+  phases: PhaseTaken[];
 }
 
 /** L2: the facilitator recorded that the owner replied. */
@@ -293,7 +321,8 @@ export interface OwnerReply {
 
 export interface ConsoleState extends PressDaySummary {
   story: string;
-  join_code: string;
+  /** Null once printed, as are the other keys only a running press day has. */
+  join_code: string | null;
   screen_url: string;
   /** The tunnel's https:// address, or null when no tunnel is running. */
   public_url: string | null;
@@ -303,8 +332,8 @@ export interface ConsoleState extends PressDaySummary {
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
   here: number;
-  confidence_sealed: number;
-  confidence_expected: number;
+  confidence_sealed: number | null;
+  confidence_expected: number | null;
   /** L3: the current phase is this many whole minutes past its budget; null within it. */
   over_time: { phase: Phase; minutes: number } | null;
   round: Round<ConsolePiece> | null;
@@ -312,7 +341,10 @@ export interface ConsoleState extends PressDaySummary {
   vote: ConsoleVote | null;
   correction: Correction<ConsoleCorrectionItem> | null;
   closing: ConsoleClosing | null;
+  /** Null until printed. */
+  metrics: Metrics | null;
   owner_replies: OwnerReply[];
+  /** Active contributors; once printed, everyone who took part. */
   contributors: ConsoleContributor[];
 }
 
@@ -336,9 +368,10 @@ export interface JoinedPhoneState {
   moved?: undefined;
   /** This contributor's id, as the round's order and speaker give it. */
   id: number;
-  join_code: string;
+  /** Null once printed, with the rejoin code and the other keys only a running press day has. */
+  join_code: string | null;
   name: string;
-  rejoin_code: string;
+  rejoin_code: string | null;
   decision_name: string;
   edition_date: string;
   story: string;
@@ -346,7 +379,7 @@ export interface JoinedPhoneState {
   seconds_left: number | null;
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
-  confidence_sealed: boolean;
+  confidence_sealed: boolean | null;
   owner: boolean;
   round: Round<PhonePiece> | null;
   /** The oldest question to this contributor still waiting for an answer. */
@@ -373,7 +406,8 @@ export interface ScreenState {
   decision_name: string;
   edition_date: string;
   story: string;
-  join_code: string;
+  /** Null once printed. */
+  join_code: string | null;
   phase: Phase;
   seconds_left: number | null;
   here: number;
@@ -474,9 +508,39 @@ export function issueRejoinCode(id: number, contributorId: number): Promise<Issu
   return post<IssuedRejoinCode>(`/api/press-days/${id}/contributors/${contributorId}/rejoin-code/`);
 }
 
-/** Join, or with `rejoinCode` take back the place of whoever joined with that name. */
-export function join(code: string, name: string, rejoinCode?: string): Promise<PhoneState> {
-  return post<PhoneState>("/api/join/", rejoinCode ? { code, name, rejoin_code: rejoinCode } : { code, name });
+/** Join, or with `rejoinCode` take back the place of whoever joined with that email. */
+export function join(code: string, name: string, email: string, rejoinCode?: string): Promise<PhoneState> {
+  return post<PhoneState>(
+    "/api/join/",
+    rejoinCode ? { code, name, email, rejoin_code: rejoinCode } : { code, name, email },
+  );
+}
+
+/** A printed edition this phone's email took part in, as its list shows it. */
+export interface EditionSummary {
+  id: number;
+  decision_name: string;
+  edition_date: string;
+  printed_at: string;
+}
+
+/** A printed edition as a phone rereads it: no pieces, votes or emails. */
+export interface PastEdition {
+  decision_name: string;
+  edition_date: string;
+  printed_at: string;
+  call: OwnersCall | null;
+  totals: Totals | null;
+  items: { id: number; title: string; fix: string; owner: string; sign: string }[];
+}
+
+/** The printed editions this browser's email took part in, newest first. */
+export async function listEditions(): Promise<EditionSummary[]> {
+  return (await request<{ editions: EditionSummary[] }>("/api/phone/editions/")).editions;
+}
+
+export function getEdition(id: number): Promise<PastEdition> {
+  return request<PastEdition>(`/api/phone/editions/${id}/`);
 }
 
 /** This browser's place in a press day; a 404 means it hasn't joined one. */

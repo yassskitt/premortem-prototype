@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { JoinedPhoneState, PhoneState } from "./api";
+import type { JoinedPhoneState, PastEdition, PhoneState } from "./api";
 import { Phone } from "./Phone";
 import { phase, stubApi, useFakePolling, visit, wait } from "./testApi";
 
@@ -27,10 +27,22 @@ const JOINED: JoinedPhoneState = {
   notes: [],
 };
 
-/** A server where this browser has joined as `state`, or not at all when it is null. */
-function phoneApi(state: PhoneState | null) {
-  const server = { state };
+/** A server where this browser has joined as `state`, or not at all when it is null, and whose
+ * email took part in `editions`. */
+function phoneApi(state: PhoneState | null, editions: PastEdition[] = []) {
+  const server = { state, editions };
+  const summaries = () =>
+    server.editions.map((e, i) => ({
+      id: 100 + i,
+      decision_name: e.decision_name,
+      edition_date: e.edition_date,
+      printed_at: e.printed_at,
+    }));
   const calls = stubApi({
+    "GET /api/phone/editions/": () => Response.json({ editions: summaries() }),
+    ...Object.fromEntries(
+      editions.map((e, i) => [`GET /api/phone/editions/${100 + i}/`, () => Response.json(e)]),
+    ),
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () =>
       server.state ? Response.json(server.state) : Response.json({ error: "not joined" }, { status: 404 }),
@@ -46,7 +58,10 @@ function phoneApi(state: PhoneState | null) {
   return { server, calls };
 }
 
-beforeEach(() => visit("/join/"));
+beforeEach(() => {
+  visit("/join/");
+  document.title = "Premortem Panel";
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -60,13 +75,19 @@ test("a new phone joins with the code from its link and sees the story", async (
 
   expect(await screen.findByLabelText("Join code")).toHaveValue("ABC234");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  expect(screen.getByLabelText("Your email")).toHaveAttribute("type", "email");
+  await userEvent.type(screen.getByLabelText("Your email"), "ana@example.com");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
 
   expect(await screen.findByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("Waiting for the facilitator.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Join a different press day" })).toBeInTheDocument();
-  expect(calls.find((c) => c.url === "/api/join/")?.body).toEqual({ code: "ABC234", name: "Ana" });
+  expect(calls.find((c) => c.url === "/api/join/")?.body).toEqual({
+    code: "ABC234",
+    name: "Ana",
+    email: "ana@example.com",
+  });
 });
 
 test("a refused join shows why and keeps the form", async () => {
@@ -192,7 +213,7 @@ test("after 5 seconds of failed requests the phone says how to rejoin, until one
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await wait(1500);
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Lost connection. Scan the new code on the shared screen, then rejoin with your name and code K7M4QZ.",
+    "Lost connection. Scan the new code on the shared screen, then rejoin with your email and code K7M4QZ.",
   );
   expect(down.length).toBeGreaterThan(5);
 
@@ -202,7 +223,7 @@ test("after 5 seconds of failed requests the phone says how to rejoin, until one
   expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
 });
 
-test("a taken name asks for the rejoin code, and the code takes the place back", async () => {
+test("a taken email asks for the rejoin code, and the email and code take the place back", async () => {
   const calls = stubApi({
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () => Response.json({ error: "not joined" }, { status: 404 }),
@@ -210,7 +231,7 @@ test("a taken name asks for the rejoin code, and the code takes the place back",
       const { rejoin_code } = body as { rejoin_code?: string };
       if (rejoin_code === "K7M4QZ") return Response.json({ ...JOINED, rejoin_code: "N3W2CD", phase: phase("04") });
       return Response.json(
-        { error: "That name is taken. If it's yours, enter your rejoin code.", needs_rejoin_code: true },
+        { error: "That email already has a place here. If it's yours, enter your rejoin code.", needs_rejoin_code: true },
         { status: 400 },
       );
     },
@@ -219,9 +240,11 @@ test("a taken name asks for the rejoin code, and the code takes the place back",
   render(<Phone />);
 
   await userEvent.type(await screen.findByLabelText("Your name"), "Ana");
+  await userEvent.type(screen.getByLabelText("Your email"), "ana@example.com");
   expect(screen.queryByLabelText("Rejoin code")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("That name is taken.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("That email already has a place here.");
+  expect(screen.getByLabelText("Your email")).toHaveValue("ana@example.com");
 
   await userEvent.type(screen.getByLabelText("Rejoin code"), "K7M4QZ");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
@@ -230,8 +253,8 @@ test("a taken name asks for the rejoin code, and the code takes the place back",
   expect(screen.getByText("Rejoin code: N3W2CD")).toBeInTheDocument();
   const joins = calls.filter((c) => c.url === "/api/join/").map((c) => c.body);
   expect(joins).toEqual([
-    { code: "ABC234", name: "Ana" },
-    { code: "ABC234", name: "Ana", rejoin_code: "K7M4QZ" },
+    { code: "ABC234", name: "Ana", email: "ana@example.com" },
+    { code: "ABC234", name: "Ana", email: "ana@example.com", rejoin_code: "K7M4QZ" },
   ]);
 });
 
@@ -466,4 +489,180 @@ test("an edit refused because time ran out stays in its field", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Writing time is over");
   expect(screen.getByLabelText("Note 1")).toHaveValue("Rewritten too late");
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+// The tab title
+
+test("a joined phone's tab names the decision, and the join form keeps the tab's own title", async () => {
+  phoneApi(null);
+  render(<Phone />);
+
+  await userEvent.type(await screen.findByLabelText("Join code"), "ABC234");
+  expect(document.title).toBe("Premortem Panel");
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  await screen.findByRole("heading", { name: "You're in, Ana" });
+  await waitFor(() => expect(document.title).toBe("Launch in April"));
+});
+
+test("a phone removed while open gets the tab's own title back", async () => {
+  useFakePolling();
+  const { server } = phoneApi({ ...JOINED, decision_name: "Q3 pricing", seconds_left: 300 });
+  render(<Phone />);
+  await wait(0);
+  expect(document.title).toBe("Q3 pricing");
+
+  server.state = { ...JOINED, decision_name: "Q3 pricing", seconds_left: 200, phase: phase("04") };
+  await wait(1000);
+  expect(document.title).toBe("Q3 pricing");
+
+  server.state = { removed: true };
+  await wait(1000);
+  expect(screen.getByText("The facilitator removed you from this press day.")).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
+});
+
+test("a phone moved to another device gets the tab's own title back", async () => {
+  useFakePolling();
+  const { server } = phoneApi(JOINED);
+  render(<Phone />);
+  await wait(0);
+  expect(document.title).toBe("Launch in April");
+
+  server.state = { moved: true };
+  await wait(1000);
+  expect(screen.getByRole("status")).toHaveTextContent("You rejoined on another device");
+  expect(document.title).toBe("Premortem Panel");
+});
+
+test("a phone that loads removed keeps the tab's own title", async () => {
+  phoneApi({ removed: true });
+  render(<Phone />);
+
+  expect(await screen.findByText("The facilitator removed you from this press day.")).toBeInTheDocument();
+  expect(document.title).toBe("Premortem Panel");
+});
+
+/** Ana's phone once the edition has printed: the codes and her answers are gone. */
+const PRINTED: JoinedPhoneState = {
+  ...JOINED,
+  join_code: null,
+  rejoin_code: null,
+  phase: phase("10"),
+  confidence_sealed: null,
+  correction: {
+    working: null,
+    items: [{ id: 31, title: "Hiring", pieces: [], fix: "Hire in January", owner: "Ben", sign: "No offers", missing: [] }],
+  },
+  closing: {
+    printed: true,
+    call: "hold",
+    totals: { confidence: null, said_everything: null },
+    ask_confidence: null,
+    confidence_sealed: null,
+    said_sealed: null,
+    call_made: null,
+  },
+};
+
+test("a printed phone shows the edition and no rejoin code, whatever code its link holds", async () => {
+  visit("/join/?code=XYZ789");
+  phoneApi(PRINTED);
+  render(<Phone />);
+
+  const edition = await screen.findByRole("article", { name: "Corrected edition" });
+  expect(within(edition).getByText("Hiring")).toBeInTheDocument();
+  expect(screen.queryByText(/Rejoin code/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: /code/i })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("link", { name: "Join another press day" }));
+  expect(await screen.findByRole("heading", { name: "Join the press day" })).toBeInTheDocument();
+});
+
+test("a printed phone that loses its connection doesn't quote a rejoin code", async () => {
+  useFakePolling();
+  phoneApi(PRINTED);
+  render(<Phone />);
+  await wait(0);
+  stubApi({ "GET /api/phone/": () => Response.json({ error: "Bad gateway" }, { status: 502 }) });
+  await wait(6000);
+  expect(screen.queryByText(/Lost connection/)).not.toBeInTheDocument();
+  expect(screen.getByRole("article", { name: "Corrected edition" })).toBeInTheDocument();
+});
+
+const HIRING: PastEdition = {
+  decision_name: "Hire in spring",
+  edition_date: "2026-11-02",
+  printed_at: "2026-11-02T11:00:00+00:00",
+  call: "go",
+  totals: { confidence: { before: "2.5", after: "3.5" }, said_everything: { yes: 4, of: 5 } },
+  items: [{ id: 41, title: "Nobody owned onboarding", fix: "Name an owner", owner: "Cy", sign: "No plan by May" }],
+};
+
+const OFFICE: PastEdition = {
+  ...HIRING,
+  decision_name: "Move office",
+  edition_date: "2026-10-05",
+  printed_at: "2026-10-05T11:00:00+00:00",
+  call: "rethink",
+  items: [{ id: 42, title: "The lease ran late", fix: "Sign by June", owner: "Dev", sign: "No lease" }],
+};
+
+const editionsCalls = (calls: { method: string; url: string }[]) =>
+  calls.filter((c) => c.url === "/api/phone/editions/").length;
+
+test("a live phone with no past editions has no editions button", async () => {
+  const { calls } = phoneApi(JOINED);
+  render(<Phone />);
+  await screen.findByRole("heading", { name: "You're in, Ana" });
+  await waitFor(() => expect(editionsCalls(calls)).toBe(1));
+  expect(screen.queryByRole("button", { name: /Your editions/ })).not.toBeInTheDocument();
+});
+
+test("a live phone lists its past editions, opens one and goes back, without votes", async () => {
+  const { calls } = phoneApi(JOINED, [HIRING, OFFICE]);
+  render(<Phone />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Your editions (2)" }));
+  const list = screen.getByRole("list", { name: "Your editions" });
+  expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Hire in spring · Monday, November 2, 2026",
+    "Move office · Monday, October 5, 2026",
+  ]);
+
+  await userEvent.click(within(list).getByRole("button", { name: /Move office/ }));
+  const edition = await screen.findByRole("article", { name: "Corrected edition" });
+  expect(within(edition).getByText("The lease ran late")).toBeInTheDocument();
+  expect(within(edition).getByText("Sign by June")).toBeInTheDocument();
+  expect(within(edition).queryByText(/vote/i)).not.toBeInTheDocument();
+  expect(calls.some((c) => c.url === "/api/phone/editions/101/")).toBe(true);
+
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  await userEvent.click(within(screen.getByRole("list", { name: "Your editions" })).getByRole("button", { name: /Hire in spring/ }));
+  expect(await screen.findByText("Nobody owned onboarding")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+});
+
+test("the editions list is fetched on load and when the press day prints, not polled", async () => {
+  useFakePolling();
+  const { server, calls } = phoneApi(JOINED);
+  render(<Phone />);
+  await wait(0);
+  await wait(3000);
+  expect(editionsCalls(calls)).toBe(1);
+  expect(screen.queryByRole("button", { name: /Your editions/ })).not.toBeInTheDocument();
+
+  server.state = PRINTED;
+  server.editions = [HIRING];
+  await wait(1000);
+  expect(editionsCalls(calls)).toBe(2);
+  expect(screen.getByRole("article", { name: "Corrected edition" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Your editions (1)" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Join another press day" })).toBeInTheDocument();
+  await wait(3000);
+  expect(editionsCalls(calls)).toBe(2);
 });

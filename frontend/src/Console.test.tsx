@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ConsoleState } from "./api";
-import { PressDayConsole } from "./Console";
+import { PressDayConsole, PressDayList } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", joined_late: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
-const BEN = { id: 2, name: "Ben", joined_late: true, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
+const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
+const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -29,6 +29,12 @@ function consoleApi(initial: Partial<ConsoleState> = {}) {
       server.state = { ...server.state, contributors };
       return Response.json({ ...server.state, issued_rejoin_code: { name: "Ana", code: "N3W2CD" } });
     },
+    "POST /api/press-days/7/owner/": (body) => {
+      const owner = (body as { contributor: number }).contributor;
+      const contributors = server.state.contributors.map((c) => ({ ...c, owner: c.id === owner }));
+      server.state = { ...server.state, contributors };
+      return Response.json(server.state);
+    },
     "POST /api/press-days/7/contributors/2/acknowledge/": () => {
       const contributors = server.state.contributors.map((c) => (c.id === 2 ? { ...c, late_acknowledged: true } : c));
       server.state = { ...server.state, contributors };
@@ -37,6 +43,10 @@ function consoleApi(initial: Partial<ConsoleState> = {}) {
   });
   return { server, calls };
 }
+
+beforeEach(() => {
+  document.title = "Premortem Panel";
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -101,6 +111,67 @@ test("removing someone takes them out of the room", async () => {
 
   expect(await screen.findByText("1 here")).toBeInTheDocument();
   expect(screen.queryByText("Ana")).not.toBeInTheDocument();
+});
+
+function roomRow(name: string): HTMLElement {
+  const room = screen.getByRole("button", { name: `Remove ${name}` }).closest("li");
+  if (!room) throw new Error(`no room row for ${name}`);
+  return room;
+}
+
+function expectIconButton(name: string): HTMLElement {
+  const button = screen.getByRole("button", { name });
+  expect(button).toHaveAttribute("title", name);
+  expect(button).toHaveClass("ae-btn-icon");
+  expect(button).toHaveTextContent(/^$/);
+  const icon = button.querySelector("svg");
+  expect(icon).not.toBeNull();
+  expect(icon).toHaveAttribute("aria-hidden", "true");
+  expect(icon).toHaveAttribute("focusable", "false");
+  return button;
+}
+
+test("in the room, each person's actions are icon buttons named and titled for that person", async () => {
+  consoleApi({ phase: phase("03"), here: 2, contributors: [{ ...ANA, owner: true }, BEN] });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Remove Ben" });
+
+  // The facilitator sees each email, to tell who took part.
+  expect(roomRow("Ben")).toHaveTextContent(/^Ben · ben@example.com$/);
+  expectIconButton("Mark Ben as the owner");
+  expectIconButton("New rejoin code for Ben");
+  expectIconButton("Remove Ben");
+  expectIconButton("New rejoin code for Ana");
+  expectIconButton("Remove Ana");
+  // The owner keeps the hint and has no Mark owner.
+  expect(roomRow("Ana")).toHaveTextContent(/^Ana · ana@example.com · Owner$/);
+  expect(within(roomRow("Ana")).getAllByRole("button")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Mark Ana as the owner" })).not.toBeInTheDocument();
+  // Other buttons keep their text.
+  expect(screen.getByRole("button", { name: "Acknowledge" })).toHaveTextContent("Acknowledge");
+  expect(screen.getByRole("button", { name: "Acknowledge" })).not.toHaveClass("ae-btn-icon");
+});
+
+test("the Mark owner icon marks that person as the owner", async () => {
+  const { calls } = consoleApi({ phase: phase("03"), here: 2, contributors: [ANA, BEN] });
+  render(<PressDayConsole id={7} />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Mark Ben as the owner" }));
+
+  expect(await within(roomRow("Ben")).findByText("· Owner")).toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/api/press-days/7/owner/")?.body).toEqual({ contributor: 2 });
+});
+
+test("outside the owner phases a row has only the rejoin code and Remove icons", async () => {
+  consoleApi({ phase: phase("05"), here: 2, contributors: [ANA, BEN] });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Remove Ben" });
+
+  expect(screen.queryByRole("button", { name: /as the owner/ })).not.toBeInTheDocument();
+  expect(within(roomRow("Ben")).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    "New rejoin code for Ben",
+    "Remove Ben",
+  ]);
 });
 
 test("a late join is a Hold until acknowledged, then Ack'd", async () => {
@@ -360,6 +431,7 @@ function inEight(): Partial<ConsoleState> {
           fix: "Hire in January",
           owner: "Ana",
           owner_id: 1,
+          votes: 2,
           sign: "No offers out by February",
           missing: [],
         },
@@ -542,4 +614,250 @@ test("Advance's hints stay with Advance, on the live phase only", async () => {
   expect(within(mainColumn()).queryByText("Not ready to print")).not.toBeInTheDocument();
   // The live check in the sidebar still says what 08 needs.
   expect(screen.getByText(/L4 · Not ready to print: Hiring needs a sign to watch/)).toBeInTheDocument();
+});
+
+// The tab title
+
+test("the tab names the console, the live phase and the decision, and follows an advance", async () => {
+  consoleApi();
+  render(<PressDayConsole id={7} />);
+  await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
+
+  await userEvent.click(screen.getByRole("button", { name: "Advance to 03 The headline" }));
+
+  await waitFor(() => expect(document.title).toBe("Console · The headline · Launch in April"));
+});
+
+test("the tab follows another tab's advance, and nothing else that changes", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ phase: phase("02") });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  expect(document.title).toBe("Console · Before we start · Launch in April");
+
+  server.state = { ...server.state, here: 3, join_code: "XYZ789", contributors: [ANA] };
+  await wait(1000);
+  expect(screen.getByText("3 here")).toBeInTheDocument();
+  expect(document.title).toBe("Console · Before we start · Launch in April");
+
+  server.state = { ...server.state, phase: phase("05") };
+  await wait(1000);
+  expect(document.title).toBe("Console · On the record · Launch in April");
+});
+
+test("while the clock runs, the tab leads with the time left and counts down with the page's timer", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ phase: phase("04"), seconds_left: 272 });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
+
+  server.state = { ...server.state, seconds_left: 61 };
+  await wait(1000);
+  expect(document.title).toBe("1:01 · Console · Off the record · Launch in April");
+  expect(document.title.split(" · ")[0]).toBe(screen.getByRole("timer", { name: "Time left" }).textContent);
+});
+
+test("when the time runs out, the tab says so", async () => {
+  consoleApi({ phase: phase("04"), seconds_left: 0 });
+  render(<PressDayConsole id={7} />);
+
+  await waitFor(() => expect(document.title).toBe("Time's up · Console · Off the record · Launch in April"));
+});
+
+test("advancing out of the clock's phase takes the time off the tab", async () => {
+  useFakePolling();
+  let state = consoleData({ phase: phase("04"), seconds_left: 0, contributors: [{ ...ANA, owner: true }] });
+  stubApi({
+    "GET /api/press-days/7/": () => Response.json(state),
+    "POST /api/press-days/7/advance/": () => {
+      state = { ...state, phase: phase("05"), seconds_left: null };
+      return Response.json(state);
+    },
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  expect(document.title).toBe("Time's up · Console · Off the record · Launch in April");
+
+  fireEvent.click(screen.getByRole("button", { name: "Advance to 05 On the record" }));
+  await wait(0);
+
+  expect(document.title).toBe("Console · On the record · Launch in April");
+});
+
+test("looking back while the clock runs keeps the time in the tab", async () => {
+  consoleApi({ phase: phase("04"), seconds_left: 272 });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("timer", { name: "Time left" });
+
+  lookBack("02 Before we start");
+
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
+});
+
+test("the time in the tab needs no timer of its own", async () => {
+  useFakePolling();
+  const setInterval = vi.spyOn(window, "setInterval");
+  consoleApi({ phase: phase("04"), seconds_left: 272 });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
+  // The next poll, and nothing else.
+  expect(vi.getTimerCount()).toBe(1);
+  expect(setInterval).not.toHaveBeenCalled();
+});
+
+test("looking back leaves the tab on the live phase", async () => {
+  consoleApi(inEight());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
+
+  lookBack("04 Off the record");
+
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Off the record");
+  expect(document.title).toBe("Console · The correction · Launch in April");
+});
+
+test("a blank decision name is left out of the tab rather than shown empty", async () => {
+  consoleApi({ decision_name: "" });
+  render(<PressDayConsole id={7} />);
+
+  await waitFor(() => expect(document.title).toBe("Console · Before we start"));
+});
+
+test("the tab keeps its own title until the press day loads, and gets it back on leaving", async () => {
+  consoleApi();
+  const { unmount } = render(<PressDayConsole id={7} />);
+  expect(document.title).toBe("Premortem Panel");
+  await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
+
+  unmount();
+
+  expect(document.title).toBe("Premortem Panel");
+});
+
+/** A press day printed at the end of the demo: Ben removed, Dee joined late, 05 ran over. */
+function printedState(): Partial<ConsoleState> {
+  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null };
+  return {
+    phase: phase("10"),
+    printed_at: "2027-04-01T12:00:00+00:00",
+    join_code: null,
+    public_url: "https://room.example",
+    here: 2,
+    confidence_sealed: null,
+    confidence_expected: null,
+    contributors: [
+      { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, owner: true, ...seatless },
+      { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: true, owner: false, ...seatless },
+      { id: 4, name: "Dee", email: "dee@example.com", joined_late: true, removed: false, owner: false, ...seatless },
+    ],
+    correction: {
+      working: null,
+      items: [
+        { id: 31, title: "Hiring", pieces: [], fix: "Hire in January", owner: "Ana", owner_id: null, sign: "No offers", missing: [], votes: 5 },
+        { id: 32, title: "Testing", pieces: [], fix: "Test in March", owner: "Dee", owner_id: null, sign: "No plan", missing: [], votes: 1 },
+      ],
+    },
+    closing: {
+      printed: true,
+      call: "go",
+      totals: { confidence: null, said_everything: null },
+      confidence_in: null,
+      confidence_of: null,
+      said_in: null,
+      said_of: null,
+      call_made: null,
+    },
+    metrics: {
+      people: { joined: 3, joined_late: 1, removed: 1 },
+      notes: { shared: 7, deleted_unshared: 2, already_said: 1 },
+      board: { items: 4, questions_asked: 2, questions_answered: 1 },
+      ballots: { cast: 3 },
+      phases: [
+        { phase: "02", name: "Before we start", budget_minutes: 3, seconds: 179 },
+        { phase: "05", name: "On the record", budget_minutes: 15, seconds: 1020 },
+        { phase: "10", name: "Corrected edition", budget_minutes: 5, seconds: 359 },
+      ],
+    },
+  };
+}
+
+test("a printed console has no look back, no phone link and nobody to act on", async () => {
+  consoleApi(printedState());
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("article", { name: "Corrected edition" });
+
+  const track = screen.getByRole("list", { name: "Phases" });
+  expect(within(track).queryAllByRole("button")).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Previous phase" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Phone link/)).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open the shared screen" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Remove / })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^New rejoin code/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Acknowledge" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Wrong rejoin codes/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/L1 · .* · Joined late/)).not.toBeInTheDocument();
+});
+
+test("a printed console lists everyone who took part, marking who was removed", async () => {
+  consoleApi(printedState());
+  render(<PressDayConsole id={7} />);
+  expect(await screen.findByText("Who took part")).toBeInTheDocument();
+  const people = screen.getByText("Who took part").nextElementSibling as HTMLElement;
+  expect(within(people).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "Ana · ana@example.com · Owner",
+    "Ben · ben@example.com · Removed",
+    "Dee · dee@example.com",
+  ]);
+});
+
+test("a printed console shows how it went beside the edition, with each item's votes", async () => {
+  consoleApi(printedState());
+  render(<PressDayConsole id={7} />);
+  const went = await screen.findByRole("region", { name: "How it went" });
+  const counts = Object.fromEntries(
+    within(went)
+      .getAllByRole("listitem")
+      .map((li) => [li.firstChild?.textContent, li.lastChild?.textContent]),
+  );
+  expect(counts).toEqual({
+    Joined: "3",
+    "Joined late": "1",
+    Removed: "1",
+    "Pieces shared": "7",
+    "Notes deleted unshared": "2",
+    "Marked already said": "1",
+    "Board items": "4",
+    "Questions asked": "2",
+    "Questions answered": "1",
+    "Ballots cast": "3",
+  });
+  const times = within(within(went).getByRole("table", { name: "Time taken" })).getAllByRole("row");
+  expect(times.slice(1).map((row) => row.textContent)).toEqual([
+    "02 Before we start2 of 3 min",
+    "05 On the record17 of 15 min +2 min",
+    "10 Corrected edition5 of 5 min",
+  ]);
+  const edition = screen.getByRole("article", { name: "Corrected edition" });
+  expect(within(edition).getByText("5 votes")).toBeInTheDocument();
+  expect(within(edition).getByText("1 vote")).toBeInTheDocument();
+});
+
+test("the list says when a press day printed, and the phase of one still running", async () => {
+  stubApi({
+    "GET /api/press-days/": () =>
+      Response.json({
+        press_days: [
+          { id: 7, decision_name: "Launch in April", edition_date: "2027-04-01", phase: phase("10"), printed_at: "2027-04-01T12:00:00+00:00" },
+          { id: 8, decision_name: "Move offices", edition_date: "2027-05-01", phase: phase("05"), printed_at: null },
+        ],
+      }),
+  });
+  render(<PressDayList onOpen={() => undefined} />);
+  expect(await screen.findByText(/Printed Apr 1, 2027/)).toBeInTheDocument();
+  expect(screen.getByText(/05 On the record/)).toBeInTheDocument();
+  expect(screen.queryByText(/10 Corrected edition/)).not.toBeInTheDocument();
 });

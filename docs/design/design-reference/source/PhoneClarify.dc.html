@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clarifying question</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45; padding: 20px 22px 20px; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid {{c.ink}}; padding-bottom: 8px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 17px">The Advance Edition</span>
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.accent}}">Putting it together</span>
+  </div>
+
+  <section role="status" aria-labelledby="pc-q" style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 10px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.accent}}">Kitt has a question · Jo</span>
+    <span style="font-size: 13px; color: {{c.dim}}; padding: 8px 10px; background: {{c.paper}}; border: 1px solid {{c.rule}}">Your reason · R04<br><span style="font-family: 'Fraunces', serif; font-size: 15px; color: {{c.ink}}">Two teams shipped two different definitions of “usage”.</span></span>
+    <h1 id="pc-q" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px; line-height: 1.1; letter-spacing: -0.01em">Which two teams had different definitions?</h1>
+    <label for="pc-a" style="font-size: 13px; font-weight: 700">Answer here, or out loud</label>
+    <textarea id="pc-a" rows="3" style="padding: 8px 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font-family: 'Fraunces', serif; font-size: 17px; resize: none">Product counted API calls. Billing counted active seats.</textarea>
+    <div style="display: flex; gap: 8px">
+      <button type="button" style="flex: 2; min-height: 48px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; border: none; font-weight: 700">Send</button>
+      <button type="button" style="flex: 1; min-height: 48px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 14px">I'll say it</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="pc-mine" style="display: flex; flex-direction: column; gap: 0; border-top: 1px solid {{c.ink}}; padding-top: 8px">
+    <h2 id="pc-mine" style="margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Where your pieces landed</h2>
+    <div style="display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-bottom: 1px solid {{c.rule2}}">
+      <span style="font-family: 'Fraunces', serif; font-size: 16px">Two definitions of “usage”</span>
+      <span style="font-size: 12px; color: {{c.dim}}">→ <span style="color: {{c.ink}}; font-weight: 700">Metering we couldn't trust</span> · suggested · +1</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; margin-top: 6px; border: 1px dashed {{c.dim}}">
+      <span style="font-family: 'Fraunces', serif; font-size: 16px">No way to estimate a bill before checkout</span>
+      <span style="align-self: flex-start; font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 999px; line-height: 18px; border: 1px dashed {{c.dim}}; color: {{c.dim}}">Suggested edit · AI</span>
+      <span style="font-size: 12px; color: {{c.dim}}">Accepted by you → <span style="color: {{c.ink}}; font-weight: 700">Customers hit with bill shock</span> · merged</span>
+    </div>
+  </section>
+
+  <span style="margin-top: auto; text-align: center; font-size: 12px; color: {{c.dim}}">Merged reasons keep your name and their +1s. Choosing the lead is next.</span>
+  <a href="PhoneVote.dc.html" style="align-self: center; flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px dashed {{c.dim}}; border-radius: 999px; color: {{c.dim}}; font-size: 11px; text-decoration: none">Prototype · choosing the lead opens →</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    return { c: P[this.props.theme === 'dark' ? 'dark' : 'light'] };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,29 +1,56 @@
 name: Claude review
 
-# Reviews every pull request in a fresh context, with the same /review skill used locally,
+# Reviews every ready pull request in a fresh context, with the same /review skill used locally,
 # and fails when any finding must be fixed before merging. Make the "review" job a required
 # status check so its result gates auto-merge. A PR runs its own copy of this file, so it
 # could edit this check away: guardrails.yml, which a PR can't change, stops that.
 # See docs/security.md for the threat model.
+#
+# Dependabot's runs get only Dependabot secrets, so they have no review token and fail. A
+# person adds the review-deps label instead: that run is theirs, gets the repository's
+# secrets, and reviews the same head commit. The label comes off again, so it can be re-added
+# after Dependabot rebases. On a pull request that changes .github/workflows/, review-deps
+# counts only once guardrails-approved is on it, because the run uses the pull request's own
+# workflows with the review token. Any other label changes nothing: a commit that already
+# passed stays passed, and one that didn't stays failed, without running the reviewer.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    # Only main is protected. A review against another base reads a different diff, and its
+    # verdict on a shared head commit must never stand in for the review into main.
+    branches: [main]
 
 permissions: {}
 
 concurrency:
   group: claude-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Another label waits for a review in progress instead of cancelling it, then reports the
+  # commit's verdict; a newer event replaces a run still waiting. Everything else, review-deps
+  # included, cancels what is running.
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'review-deps' }}
 
 jobs:
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Read the code, comment on the pull request; nothing else. No id-token, as in claude.yml.
+    # actions and statuses are read-only: review_scope.py reads earlier verdicts and their runs.
     permissions:
       contents: read
       pull-requests: write
+      actions: read
+      statuses: read
+    outputs:
+      fix_now: ${{ steps.gate.outputs.fix_now }}
     steps:
+      # A skipped job counts as a passing required check, so a draft fails instead: it can't
+      # merge anyway, and ready_for_review runs this again.
+      - name: Refuse draft pull requests
+        if: github.event.pull_request.draft
+        run: |
+          echo "Draft pull request: the review runs when it is marked ready for review." >&2
+          exit 1
+
       # The action skips fork pull requests and still succeeds, which would clear a required
       # check with no review. Fail instead: a person reviews outside contributions.
       - name: Refuse pull requests from forks
@@ -40,11 +67,111 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
+      # skip: this commit already passed. incremental: only the change since the last trusted
+      # verdict. full: everything. The script comes from the base branch, never from the change;
+      # before it exists there, and whenever it fails, the review is full.
+      - id: scope
+        name: Work out how much to review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # Another label only repeats the head's verdict and never runs the reviewer, so a
+          # verdict from the pull request's own copy of this workflow counts: such a pull request
+          # runs its own copy anyway, and guardrails.yml holds it for a person.
+          ANY_COPY: >-
+            ${{ github.event.action == 'labeled' && github.event.label.name != 'review-deps'
+            && '--any-workflow-copy' || '' }}
+        run: |
+          if [ -f scripts/review_scope.py ] \
+            && out="$(python3 scripts/review_scope.py --repo "$REPO" --pr "$PR" \
+                       --head "$HEAD_SHA" --base "$BASE_SHA" --base-ref "$BASE_REF" $ANY_COPY)"; then
+            printf '%s\n' "$out" | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'mode=full\nbase=\ndocs_only=false\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      # A skipped job would count as passing, so other labels run this job but never review:
+      # the commit's verdict (skip, above) or a failure stands in for the last review's result.
+      - name: Leave the result as it was for other labels
+        if: >-
+          github.event.action == 'labeled' && github.event.label.name != 'review-deps'
+          && steps.scope.outputs.mode != 'skip'
+        run: |
+          echo "This commit hasn't passed the review. Adding review-deps runs it." >&2
+          exit 1
+
+      - name: Refuse Dependabot's own runs
+        if: github.actor == 'dependabot[bot]' && steps.scope.outputs.mode != 'skip'
+        run: |
+          echo "Dependabot's runs get no review token. A maintainer adds review-deps to run it." >&2
+          exit 1
+
+      # As with spec-approved, only a person's label counts. Taking it off lets it be re-added.
+      # The run uses the pull request's own workflows, so one that changes them gets the review
+      # token only after a person has read them and added guardrails-approved. A commit that
+      # already passed (skip) runs no reviewer, so it stays passed whoever adds the label.
+      - name: Take the review-deps label off
+        if: github.event.action == 'labeled' && github.event.label.name == 'review-deps'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          MODE: ${{ steps.scope.outputs.mode }}
+        run: |
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/review-deps" > /dev/null \
+            || echo "Couldn't take review-deps off; remove it by hand before adding it again."
+          [ "$MODE" = skip ] && exit 0
+          if [ "$SENDER_TYPE" != User ]; then
+            echo "review-deps counts only when a person adds it." >&2
+            exit 1
+          fi
+          # Fail closed: a failed call counts as changing workflows. GitHub lists at most 3000
+          # files; the ledger tracks that limit for guardrails.yml too.
+          changed="$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+                       --jq '.[] | .filename, (.previous_filename // empty)')" || changed=.github/workflows/
+          approved="$(gh api "repos/$REPO/issues/$PR/labels" \
+                        --jq 'any(.[]; .name == "guardrails-approved")')" || approved=false
+          if printf '%s\n' "$changed" | grep -q '^\.github/workflows/' && [ "$approved" != true ]; then
+            echo "This pull request changes workflows. Read them, add guardrails-approved, then add review-deps." >&2
+            exit 1
+          fi
+
+      # The reviewer reads the change since the last verdict from this file. If GitHub won't
+      # produce the diff (too large, say), the review is full instead.
+      - id: mode
+        name: Fetch the change since the last review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MODE: ${{ steps.scope.outputs.mode }}
+          SINCE: ${{ steps.scope.outputs.base }}
+        run: |
+          if [ "$MODE" = incremental ]; then
+            mkdir -p .review
+            if ! gh api -H "Accept: application/vnd.github.diff" \
+                 "repos/$REPO/compare/$SINCE...$HEAD_SHA" > .review/incremental.diff; then
+              echo "Couldn't fetch the change since $SINCE; reviewing the whole pull request."
+              MODE=full
+            fi
+          fi
+          [ "$MODE" = skip ] && echo "This commit already passed the review; nothing to do."
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
       - id: review
-        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1
+        if: steps.mode.outputs.mode != 'skip'
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
+          # Spec pull requests are opened and updated by the GitHub App, and the action refuses
+          # bot actors not listed here. Empty (the variable unset) allows no bots.
+          allowed_bots: ${{ vars.BACKLOG_APP_SLUG }}
           prompt: |
             Review pull request #${{ github.event.pull_request.number }} by following
             .claude/skills/review/SKILL.md, including its "In CI" section. The change is
@@ -53,18 +180,22 @@ jobs:
             hunk. A file the change adds exists only in the diff. What the branch already
             settled is in the diff's ledger and the pull request body: read both, as the
             "In CI" section says, before reviewing.
+            ${{ steps.mode.outputs.mode == 'incremental' && format('This is a CI re-review. The last trusted review was of {0}; the change since then is in .review/incremental.diff. Review that file, plus the Fix now findings the newest earlier review comment (`gh pr view {1} --comments`) left open, as the "In CI" section says for a re-review.', steps.scope.outputs.base, github.event.pull_request.number) || '' }}
+            ${{ steps.scope.outputs.docs_only == 'true' && 'Every file this change touches is documentation that no test reads: judge it by the docs bar in `bar-matches-stage`.' || '' }}
             Post the report as one comment with `gh pr comment`, then return the number of
             open Fix now findings as fix_now.
           # Read-only tools plus one comment. --permission-mode default keeps this allowlist
           # strict instead of letting auto mode approve other commands.
           claude_args: |
-            --max-turns 30
+            --max-turns ${{ steps.scope.outputs.docs_only == 'true' && '15' || '30' }}
             --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
             --json-schema '{"type":"object","properties":{"fix_now":{"type":"integer","minimum":0}},"required":["fix_now"]}'
 
       # Fail closed: no result counts as not cleared, never as passed.
-      - name: Gate on the review
+      - id: gate
+        name: Gate on the review
+        if: steps.mode.outputs.mode != 'skip'
         env:
           RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
@@ -73,8 +204,36 @@ jobs:
             echo "The review returned no result, so this pull request is not cleared." >&2
             exit 1
           fi
+          echo "fix_now=$fix_now" >> "$GITHUB_OUTPUT"
           if [ "$fix_now" -gt 0 ]; then
             echo "$fix_now finding(s) must be fixed before merging. See the review comment." >&2
             exit 1
           fi
           echo "Review passed: no Fix now findings."
+
+  # Records the verdict on the head commit, so the next run can skip or review only what
+  # changed. A job of its own, so the token handed to the reviewer never holds statuses: write.
+  # review_scope.py trusts the status only if this run is claude-review.yml on that commit,
+  # ended the same way, with the base branch's copy of this file.
+  verdict:
+    needs: review
+    if: always() && needs.review.outputs.fix_now != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Record the review's verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FIX_NOW: ${{ needs.review.outputs.fix_now }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          state=success
+          [ "$FIX_NOW" -eq 0 ] || state=failure
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" \
+            -f state="$state" -f context=review-verdict \
+            -f description="fix_now=$FIX_NOW" -f target_url="$RUN_URL" > /dev/null
+          echo "Recorded review-verdict $state (fix_now=$FIX_NOW) on $HEAD_SHA."

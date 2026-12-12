@@ -38,7 +38,7 @@ def next_phase(phase: str) -> str | None:
 def new_join_code() -> str:
     while True:
         code = "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(JOIN_CODE_LENGTH))
-        if not PressDay.objects.filter(join_code=code).exists():
+        if not Session.objects.filter(join_code=code).exists():
             return code
 
 
@@ -51,20 +51,47 @@ def new_screen_token() -> str:
 
 
 class PressDay(models.Model):
+    """What a press day keeps for its printed record. Everything that matters only while it
+    runs is on its Session."""
+
     facilitator = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="press_days"
     )
     decision_name = models.CharField(max_length=120)
     edition_date = models.DateField()
     story = models.TextField()
-    join_code = models.CharField(max_length=JOIN_CODE_LENGTH, unique=True)
     screen_token = models.CharField(max_length=64, unique=True)
-    phase = models.CharField(max_length=3, default=FIRST_PHASE)
-    writing_started_at = models.DateTimeField(null=True, blank=True)
-    phase_started_at = models.DateTimeField(default=timezone.now)
     owner = models.ForeignKey(
         "Contributor", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # Corrected edition (10). The owner's call stands if the owner is removed after making it.
+    owners_call = models.CharField(max_length=7, blank=True)
+    # Set once, at print, when the session and everything under it is deleted.
+    printed_at = models.DateTimeField(null=True, blank=True)
+    # The room totals, computed once at print; a total over too few people is null.
+    totals = models.JSONField(null=True, blank=True)
+    # Each phase entered, as {"phase": code, "started_at": ISO time}, oldest first.
+    phase_log = models.JSONField(default=list)
+    # Counts and durations of how the session went, computed once at print; never a name, a
+    # text or one person's answer.
+    metrics = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return self.decision_name
+
+
+class Session(models.Model):
+    """A press day while it runs: everything the room types or chooses hangs off this row."""
+
+    press_day = models.OneToOneField(PressDay, on_delete=models.CASCADE, related_name="session")
+    join_code = models.CharField(max_length=JOIN_CODE_LENGTH, unique=True)
+    phase = models.CharField(max_length=3, default=FIRST_PHASE)
+    writing_started_at = models.DateTimeField(null=True, blank=True)
+    phase_started_at = models.DateTimeField(default=timezone.now)
     # On the record (05). The order is contributor ids, fixed on entering 05, the owner last.
     turn_order = models.JSONField(default=list)
     # Index into turn_order of the current speaker; None before 05 and once the round is over.
@@ -90,32 +117,43 @@ class PressDay(models.Model):
     working_item = models.ForeignKey(
         "BoardItem", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
-    # Corrected edition (10). The owner's call stands if the owner is removed after making it.
-    owners_call = models.CharField(max_length=7, blank=True)
-    printed = models.BooleanField(default=False)
-    # The room totals, computed once at print; a total over too few people is null.
-    totals = models.JSONField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created_at", "-id"]
-
-    def __str__(self) -> str:
-        return self.decision_name
 
 
 class Contributor(models.Model):
+    """Someone who took part in a press day, as its printed record will name them."""
+
     press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="contributors")
     name = models.CharField(max_length=40)
+    # Trimmed and lower-cased. Who the person is within this press day; never enough to take
+    # their place, which needs the rejoin code.
+    email = models.EmailField(max_length=254)
     joined_phase = models.CharField(max_length=3)
     removed = models.BooleanField(default=False)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["joined_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["press_day", "email"], name="one_place_per_email")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def joined_late(self) -> bool:
+        return self.joined_phase != FIRST_PHASE
+
+
+class Seat(models.Model):
+    """A contributor's private, live answers in a session."""
+
+    contributor = models.OneToOneField(Contributor, on_delete=models.CASCADE, related_name="seat")
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="seats")
     late_acknowledged = models.BooleanField(default=False)
     # Shown only on this contributor's own phone; another browser needs it to take the place.
     rejoin_code = models.CharField(max_length=REJOIN_CODE_LENGTH)
     wrong_rejoin_codes = models.PositiveSmallIntegerField(default=0)
-    # True while the code is the one given to a contributor who joined before rejoin codes
-    # existed, whose browser's session holds no code yet.
-    code_from_migration = models.BooleanField(default=False)
     # Private: only this contributor's own phone learns even whether it is set.
     confidence = models.PositiveSmallIntegerField(null=True, blank=True)
     # Private, like confidence: asked in 10 only of those who answered confidence in 02.
@@ -124,27 +162,16 @@ class Contributor(models.Model):
     said_everything = models.BooleanField(null=True, blank=True)
     # Notes deleted unshared at the end of the sharing round; only the count is kept.
     deleted_notes = models.PositiveSmallIntegerField(default=0)
-    joined_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["joined_at", "id"]
-
-    def __str__(self) -> str:
-        return self.name
 
     @property
     def locked(self) -> bool:
         return self.wrong_rejoin_codes >= MAX_WRONG_REJOIN_CODES
 
-    @property
-    def joined_late(self) -> bool:
-        return self.joined_phase != FIRST_PHASE
-
 
 class OwnerReply(models.Model):
     """L2: the facilitator recorded that the owner replied during the sharing round."""
 
-    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="owner_replies")
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="owner_replies")
     # Who had the turn; blank between turns.
     speaker_name = models.CharField(max_length=40, blank=True)
     at = models.DateTimeField(default=timezone.now)
@@ -157,7 +184,7 @@ class OwnerReply(models.Model):
 class BoardItem(models.Model):
     """One item on the group board: one or more pieces that say the same thing."""
 
-    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="board_items")
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="board_items")
     title = models.CharField(max_length=120)
     # The correction (08), for a top item: its fix, its owner and its sign to watch.
     fix = models.CharField(max_length=280, blank=True)
@@ -174,7 +201,7 @@ class Note(models.Model):
     """A reason written off the record; only its author sees the text until it goes on the
     record, by being shared as a piece or marked already said against one."""
 
-    contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="notes")
+    seat = models.ForeignKey(Seat, on_delete=models.CASCADE, related_name="notes")
     text = models.CharField(max_length=280)
     created_at = models.DateTimeField(auto_now_add=True)
     # Set when its author shares it on their turn: it is then a piece.
@@ -211,9 +238,9 @@ class Question(models.Model):
 
 
 class Ballot(models.Model):
-    """A contributor's votes in 07, sealed once cast. One each: a second is refused."""
+    """A seat's votes in 07, sealed once cast. One each: a second is refused."""
 
-    contributor = models.OneToOneField(Contributor, on_delete=models.CASCADE, related_name="ballot")
+    seat = models.OneToOneField(Seat, on_delete=models.CASCADE, related_name="ballot")
     cast_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -226,3 +253,19 @@ class Vote(models.Model):
     ballot = models.ForeignKey(Ballot, on_delete=models.CASCADE, related_name="votes")
     item = models.ForeignKey(BoardItem, on_delete=models.CASCADE, related_name="votes")
     count = models.PositiveSmallIntegerField()
+
+
+class EditionItem(models.Model):
+    """A top item as the corrected edition printed it, copied from the board at print."""
+
+    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="edition_items")
+    # 1 is the lead.
+    rank = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=120)
+    fix = models.CharField(max_length=280)
+    sign = models.CharField(max_length=280)
+    owner_name = models.CharField(max_length=40)
+    votes = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["rank"]

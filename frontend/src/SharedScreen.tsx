@@ -6,6 +6,7 @@ import { formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, WorkingItem } from "./Correction";
+import { tabTitle, useTabTitle } from "./title";
 import { ScreenVote } from "./Vote";
 import { Headline, Kicker, Masthead, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
@@ -84,6 +85,8 @@ export function SharedScreen({ token }: { token: string }) {
     </p>
   );
 
+  useTabTitle(state && tabTitle("Screen", state.decision_name));
+
   if (!state) {
     return (
       <main className="page page-screen">
@@ -107,7 +110,7 @@ export function SharedScreen({ token }: { token: string }) {
           <PhaseTimer secondsLeft={state.seconds_left ?? 0} size="lg" />
         </>
       )}
-      {state.phase.code === "02" && (
+      {state.phase.code === "02" && state.join_code && (
         <div className="columns">
           <section>
             <Kicker>{state.decision_name}</Kicker>
@@ -175,7 +178,7 @@ export function SharedScreen({ token }: { token: string }) {
       ) : (
         <div className="with-join">
           <div>{content}</div>
-          <JoinCorner code={state.join_code} />
+          {state.join_code && <JoinCorner code={state.join_code} />}
         </div>
       )}
     </main>

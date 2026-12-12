@@ -33,6 +33,13 @@
   font-weight: 400;
 }
 
+/* An icon-only button: a circle as tall and wide as the touch minimum. */
+.ae-btn-icon {
+  width: var(--touch-min);
+  padding: 0;
+  flex-shrink: 0;
+}
+
 .ae-btn-primary {
   min-height: var(--touch-primary);
   padding: 0 var(--space-6);

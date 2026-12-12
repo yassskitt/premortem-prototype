@@ -54,6 +54,8 @@ urlpatterns = [
     path("api/phone/votes/", pressday.votes),
     path("api/phone/closing/", pressday.closing),
     path("api/phone/owners-call/", pressday.owners_call),
+    path("api/phone/editions/", pressday.editions),
+    path("api/phone/editions/<int:pk>/", pressday.edition),
     path("api/screen/<str:token>/", pressday.screen),
     # Pages the browser can load directly; the app routes them itself.
     path("join/", pressday.app_page),

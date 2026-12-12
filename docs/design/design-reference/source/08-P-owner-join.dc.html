@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner joins on phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 16px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid {{c.ink}}; padding-bottom: 8px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 17px">The Advance Edition</span>
+    <span style="font-size: 12px; font-weight: 700; color: {{c.accent}}">PM-4F2K · joined</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">You're in · owner</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.08; letter-spacing: -0.015em">Hi Dana. <span style="font-style: italic; font-weight: 400">Today you go last.</span></h1>
+    <span style="color: {{c.ink2}}">Same screens as everyone else. In every round, your turn comes after all contributors.</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px; border-top: 3px solid {{c.ink}}; padding-top: 10px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.accent}}">Your pledge</span>
+    <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px; line-height: 1.3">I'll go last. I won't rebut until the round ends.</span>
+    <span style="font-size: 13px; color: {{c.ink2}}">Contributors see you've agreed. Replies stay locked while others are on the record.</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 0">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}; padding-bottom: 6px">Order on the record</span>
+    <sc-for list="{{order}}" as="o" hint-placeholder-count="6">
+      <span style="{{o.style}}"><span style="{{o.numStyle}}">{{o.n}}</span><span>{{o.name}}</span></span>
+    </sc-for>
+  </div>
+
+  <div style="padding: 12px 14px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px">
+    <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px">Your ratings are private too.</span>
+    <span style="font-size: 13px; color: {{c.ink2}}">Even on your own plan, they count only in room totals.</span>
+  </div>
+
+  <a href="PhoneBrief.dc.html" style="margin-top: auto; min-height: 52px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Read the story <span aria-hidden="true">→</span></a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const names = ['Sam', 'Priya', 'Marcus', 'Jo', 'Ade', 'You'];
+    const order = names.map((name, i) => {
+      const me = i === names.length - 1;
+      return {
+        n: String(i + 1), name,
+        style: 'display: flex; gap: 12px; padding: 5px 0; border-bottom: 1px solid ' + c.rule2 + '; font-size: 15px; ' + (me ? 'font-weight: 700' : ''),
+        numStyle: 'width: 14px; font-family: \'Fraunces\', serif; font-weight: 800; color: ' + (me ? c.accent : c.dim)
+      };
+    });
+    return { c, order };
+  }
+}
+</script>
+</body>
+</html>

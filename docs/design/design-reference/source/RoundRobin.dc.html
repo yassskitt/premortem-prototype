@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On the record · console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@keyframes pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <span style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; font-weight: 400">
+      <span style="padding: 2px 12px; border-radius: 999px; border: 1px solid {{c.ink}}; font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <b style="color: {{c.ink}}">00:16:05</b> · 44 min left of 60</span>
+      <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">K</span><span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span></span>
+    </span>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1040px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 12px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+
+      <section aria-labelledby="rr-turn" style="display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 id="rr-turn" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">05 · On the record · pass {{pass}}</h2>
+          <span style="{{lockStyle}}"><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="9" width="13" height="9" rx="1.5"></rect><path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3"></path></svg>{{lockLabel}}</span>
+        </div>
+
+        <ol aria-label="Turn order this pass" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 3px solid {{c.ink}}">
+          <sc-for list="{{order}}" as="o" hint-placeholder-count="6">
+            <li style="{{o.style}}">
+              <span style="{{o.avatarStyle}}">{{o.initials}}</span>
+              <span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%">{{o.first}}</span>
+              <span style="{{o.stateStyle}}">{{o.state}}</span>
+            </li>
+          </sc-for>
+        </ol>
+
+        <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 14px; border-top: 1px solid {{c.ink}}; padding-top: 16px">
+            <div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap">
+              <span style="width: 60px; height: 60px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px; border: 2px solid {{c.accent}}; color: {{c.accent}}">{{cur.initials}}</span>
+              <span style="display: flex; flex-direction: column; line-height: 1.15; flex: 1 1 200px">
+                <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">The turn</span>
+                <span style="font-family: 'Fraunces', serif; font-style: italic; font-weight: 600; font-size: 40px">{{cur.name}}</span>
+                <span style="font-size: 13px; color: {{c.dim}}">{{cur.role}}</span>
+              </span>
+              <span style="font-size: 13px; color: {{c.dim}}; font-variant-numeric: tabular-nums">on turn <b style="color: {{c.ink}}">0:24</b></span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+              <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">{{pendingLabel}}</span>
+              <span style="{{pendingStyle}}">{{pendingText}}</span>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button type="button" onClick="{{post}}" disabled="{{noPost}}" style="{{postStyle}}">Record reason · next</button>
+              <button type="button" onClick="{{doPass}}" style="flex: 1 1 140px; min-height: 52px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-weight: 700; font-size: 15px">Pass</button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ended}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="display: flex; flex-direction: column; gap: 4px; border-top: 3px solid {{c.accent}}; padding-top: 14px; animation: pop .4s ease-out both">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 32px; line-height: 1.1">The round is complete.</span>
+            <span style="color: {{c.ink2}}">Everyone passed in a row. Discussion and clarifying questions are now unlocked.</span>
+          </div>
+        </sc-if>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Passes in a row</span><span style="font-variant-numeric: tabular-nums"><b style="color: {{c.accent}}">{{streak}}</b>/6 · round ends at 6</span></div>
+          <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px">
+            <sc-for list="{{streakPips}}" as="p" hint-placeholder-count="6"><span style="{{p.style}}"></span></sc-for>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="rr-log" style="display: flex; flex-direction: column; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 6px">
+          <h2 id="rr-log" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">On the record · {{logCount}}</h2>
+          <span style="font-size: 13px; color: {{c.dim}}">Newest first · “+n” = others had it too</span>
+        </div>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+          <sc-for list="{{log}}" as="r" hint-placeholder-count="8">
+            <li style="{{r.rowStyle}}">
+              <span style="font-size: 12px; color: {{c.dim}}; width: 36px; flex: none; font-variant-numeric: tabular-nums; padding-top: 3px">{{r.id}}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-family: 'Fraunces', serif; font-size: 18px; line-height: 1.35">{{r.text}}</span>
+                <span style="font-size: 12px; color: {{c.dim}}">{{r.who}} · pass {{r.pass}}</span>
+              </span>
+              <span style="{{r.plusStyle}}">{{r.plus}}</span>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+    </div>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px" aria-label="Round status">
+      <section aria-labelledby="rr-stats" style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="rr-stats" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Round status</h2>
+        <div style="display: flex; align-items: baseline; gap: 12px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 64px; line-height: 1">{{turns}}</span><span style="color: {{c.dim}}">turns taken · est. 24–27</span></div>
+        <div aria-hidden="true" style="height: 6px; border: 1px solid {{c.ink}}; box-sizing: border-box"><div style="height: 100%; background: {{c.accent}}; width: {{turnPct}}"></div></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; border-top: 1px solid {{c.rule2}}; padding-top: 10px"><span>Time in round</span><span style="font-variant-numeric: tabular-nums">4:10 <span style="color: {{c.dim}}">/ 12–15</span></span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><span>New reasons beyond owner's</span><span style="font-variant-numeric: tabular-nums"><b style="color: {{c.accent}}">5</b>/5 contributors</span></div>
+      </section>
+
+      <section aria-labelledby="rr-guard" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="rr-guard" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Live checks</h2>
+        <span style="font-size: 14px; color: {{c.ink2}}">No replies or rebuttals until the round ends, including from the owner.</span>
+        <button type="button" style="min-height: 44px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-weight: 700">Flag cross-talk on shared screen</button>
+        <button type="button" style="min-height: 40px; border-radius: 999px; background: transparent; border: 1px solid {{c.ink}}; color: {{c.ink}}; font-size: 14px">Edit a recorded reason's wording</button>
+      </section>
+
+      <section aria-labelledby="rr-next" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="rr-next" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Next · 06 Putting it together</h2>
+        <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-size: 13px">
+            <span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span>
+            <span style="color: {{c.ink2}}">The round is still open. It ends when all six pass in a row.</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: transparent; color: {{c.dim}}; border: 1px dashed {{c.rule}}; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Put it together <span aria-hidden="true">→</span></button>
+        </sc-if>
+        <sc-if value="{{ended}}" hint-placeholder-val="{{ false }}">
+          <a href="AIReview.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Put it together <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <span style="font-size: 12px; color: {{c.dim}}">Opens Suggested edits · AI on the shared screen.</span>
+        <button type="button" onClick="{{reset}}" style="align-self: flex-start; min-height: 32px; padding: 0 14px; border-radius: 999px; background: transparent; border: 1px dashed {{c.rule}}; color: {{c.dim}}; font-size: 12px">Reset demo</button>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 10px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.ink}}; font-size: 12px; color: {{c.dim}}">
+    <span>Synced · 6 phones · 1 shared screen · 1 remote</span>
+    <span>Enter record · P pass · X flag cross-talk</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  state = { step: 0, streak: 0, added: [] };
+
+  people() {
+    return [
+      { name: 'Sam Lee', first: 'Sam', initials: 'SL', role: 'Sales Ops' },
+      { name: 'Priya Raman', first: 'Priya', initials: 'PR', role: 'Billing Eng' },
+      { name: 'Marcus Bell', first: 'Marcus', initials: 'MB', role: 'Finance · skeptic' },
+      { name: 'Jo Tanaka', first: 'Jo', initials: 'JT', role: 'Product' },
+      { name: 'Ade Okafor', first: 'Ade', initials: 'AO', role: 'Support Lead · outsider' },
+      { name: 'Dana Ortiz', first: 'Dana', initials: 'DO', role: 'Head of Pricing · owner, always last' }
+    ];
+  }
+
+  script() {
+    return [
+      'Renewal pricing for annual customers wasn’t decided until December, so sales improvised.',
+      null,
+      'Nobody told support the launch date until the week before.',
+      'I kept the January date when the pilot data came back ambiguous.',
+      null, 'We had no way to roll prices back once invoices went out.', null, null, null, null, null, null
+    ];
+  }
+
+  advance(posted) {
+    const s = this.state, P = this.people();
+    const pos = (2 + s.step) % 6, pass = 2 + Math.floor((2 + s.step) / 6);
+    const added = posted ? s.added.concat([{ who: P[pos].name, text: posted, pass: pass }]) : s.added;
+    this.setState({ step: s.step + 1, streak: posted ? 0 : s.streak + 1, added });
+  }
+
+  renderVals() {
+    const PAL = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = PAL[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state, P = this.people(), sc = this.script();
+    const ended = s.streak >= 6;
+    const open = !ended;
+    const absolute = 2 + s.step;
+    const pos = absolute % 6, pass = 2 + Math.floor(absolute / 6);
+    const cur = P[pos];
+    const pending = sc[s.step] !== undefined ? sc[s.step] : null;
+
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'Before we start', 'done'], ['03', 'The headline', 'done'], ['04', 'Off the record', 'done'],
+      ['05', 'On the record', '12–15m'], ['06', 'Putting it together', '8m'], ['07', 'Choosing the lead', '3m'],
+      ['08', 'The correction', '18m'], ['09', 'Success', 'off'], ['10', 'Corrected edition', '4m']
+    ];
+    const CUR = 4;
+    const track = phases.map((p, i) => {
+      const done = i < CUR, now = i === CUR, off = p[2] === 'off';
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : off ? '1px dashed ' + c.rule : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; line-height: 1.25; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim) + (off ? '; text-decoration: line-through' : '')
+      };
+    });
+
+    const order = P.map((p, i) => {
+      const done = open && i < pos, isCur = open && i === pos, owner = i === 5;
+      const state = ended ? 'passed' : isCur ? 'speaking' : done ? 'done' : (owner ? 'last' : 'next');
+      return Object.assign({}, p, {
+        state,
+        style: 'display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; min-width: 0; border-bottom: 1px solid ' + c.rule2 + (i ? '; border-left: 1px solid ' + c.rule2 : '') + (isCur ? '; box-shadow: inset 0 3px 0 ' + c.accent : '') + '; opacity: ' + (done ? '0.55' : '1'),
+        avatarStyle: 'width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px; ' +
+          (isCur ? 'border: 2px solid ' + c.accent + '; color: ' + c.accent : owner ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'border: 1px solid ' + c.ink),
+        stateStyle: 'font-size: 11px; font-weight: ' + (isCur ? '700' : '500') + '; color: ' + (isCur ? c.accent : owner ? c.ink : c.dim) + (isCur ? '; font-family: \'Fraunces\', serif; font-style: italic; font-size: 13px' : '')
+      });
+    });
+
+    const base = [
+      { who: 'Sam Lee', pass: 1, text: 'Sales kept quoting the old flat plans; comp plans never changed.', plus: 2 },
+      { who: 'Priya Raman', pass: 1, text: 'We launched before finance could forecast invoices; big accounts got bill shock.', plus: 3 },
+      { who: 'Marcus Bell', pass: 1, text: 'We never modeled what our top 20 accounts would pay under the new plan.', plus: 1 },
+      { who: 'Jo Tanaka', pass: 1, text: 'Two teams shipped two different definitions of “usage”.', plus: 1 },
+      { who: 'Ade Okafor', pass: 1, text: 'Support had no billing macros or extra staffing for the ticket spike.', plus: 0 },
+      { who: 'Dana Ortiz', pass: 1, text: 'We picked the launch date before the pilot finished.', plus: 2 },
+      { who: 'Sam Lee', pass: 2, text: 'The self-serve upgrade page showed old prices for weeks.', plus: 0 },
+      { who: 'Priya Raman', pass: 2, text: 'Metering undercounted usage early; we issued credits and lost trust.', plus: 1 }
+    ];
+    const all = base.concat(s.added.map(a => Object.assign({ plus: 0, fresh: true }, a)));
+    const log = all.map((r, i) => Object.assign({}, r, {
+      id: 'R' + String(i + 1).padStart(2, '0'),
+      plus: r.plus ? '+' + r.plus : '—',
+      rowStyle: 'display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid ' + c.rule2 + (r.fresh ? '; animation: pop .4s ease-out both' : ''),
+      plusStyle: 'flex: none; min-width: 36px; text-align: center; font-size: 12px; font-weight: 700; line-height: 20px; padding: 0 8px; border-radius: 999px; box-sizing: border-box; ' + (r.plus ? 'border: 1px solid ' + c.ink + '; color: ' + c.ink : 'color: ' + c.dim)
+    })).reverse();
+
+    const streakPips = [0, 1, 2, 3, 4, 5].map(i => ({ style: 'height: 10px; box-sizing: border-box; ' + (i < s.streak ? 'background: ' + c.accent : 'border: 1px solid ' + c.rule) }));
+    const turns = 8 + s.step;
+
+    return {
+      c, track, order, log, streakPips,
+      pass, open, ended,
+      cur,
+      pendingLabel: pending ? 'Selected on ' + cur.first + '’s phone' : cur.first + ' has nothing left that hasn’t been said',
+      pendingText: pending ? '“' + pending + '”' : 'Likely to pass',
+      pendingStyle: 'font-family: \'Fraunces\', serif; font-size: 22px; line-height: 1.35; color: ' + (pending ? c.ink : c.dim) + (pending ? '' : '; font-style: italic'),
+      noPost: !pending,
+      postStyle: 'flex: 2 1 200px; min-height: 52px; border-radius: 999px; font-weight: 700; font-size: 15px; ' + (pending ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'background: transparent; color: ' + c.dim + '; border: 1px dashed ' + c.rule),
+      post: () => this.advance(pending),
+      doPass: () => this.advance(null),
+      streak: Math.min(s.streak, 6),
+      logCount: all.length,
+      turns,
+      turnPct: Math.min(100, Math.round(turns / 26 * 100)) + '%',
+      lockLabel: ended ? 'Discussion open' : 'Discussion locked',
+      lockStyle: 'display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 0 12px; border-radius: 999px; line-height: 22px; ' + (ended ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent : 'border: 1px solid ' + c.accent + '; color: ' + c.accent),
+      reset: () => this.setState({ step: 0, streak: 0, added: [] }),
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px'
+    };
+  }
+}
+</script>
+</body>
+</html>

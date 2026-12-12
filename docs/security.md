@@ -8,18 +8,26 @@ An agent that reads issues, PR descriptions and comments is reading text written
 
 | Threat | Control |
 | --- | --- |
-| A stranger triggers the agent by opening an issue | `claude.yml` runs only for actors listed in the `CLAUDE_ALLOWED_ACTORS` repository variable, in addition to requiring an `@claude` mention |
-| Injected text steals credentials | The agent job's environment holds only the Claude token and the job's `GITHUB_TOKEN`. No cloud or deploy credentials exist in that job |
-| Injected text steals an OIDC token | `claude.yml` doesn't grant `id-token`. It is a permission the job doesn't hold |
-| A hijacked run runs arbitrary commands | The CI agent's allowed tools are read-only `gh` commands. No shell, no network tools, no installs |
-| The agent weakens its own rules | `guard_paths.py` blocks Edit and Write tool changes to `.claude/settings.json`, hooks and workflow files. It doesn't see shell commands: a Bash `sed` or redirect gets past it. So the hard control is on GitHub: `guardrails.yml` fails any PR touching `.claude/`, `.github/workflows/` or `CLAUDE.md` until a person adds `guardrails-approved`, and a new push removes that label |
-| Over-broad token permissions | Workflow-level `permissions: {}` with the job granting only what it needs; `ci.yml` is read-only |
+| A stranger triggers the agent by opening an issue | `claude.yml` runs only on an `@claude` mention from an actor listed in the `CLAUDE_ALLOWED_ACTORS` repository variable |
+| Injected text steals credentials | The agent job holds only the Claude token and the job's `GITHUB_TOKEN`; no cloud or deploy credentials exist there |
+| Injected text steals an OIDC token | `claude.yml` doesn't grant `id-token` |
+| A hijacked run runs arbitrary commands | The CI agent's allowed tools are read-only `gh` commands: no shell, network tools or installs |
+| The agent weakens its own rules | `guard_paths.py` blocks Edit and Write changes to `.claude/settings.json`, `.claude/hooks/` and workflows, but not shell commands. The hard control is `guardrails.yml`, which fails any pull request touching `.claude/`, `.github/workflows/` or `CLAUDE.md` until a person adds `guardrails-approved` |
+| Text in a feature issue steers the spec writer | `claude-spec.yml` runs only when an allowed actor adds `needs-spec`, gives Claude no shell or web tools, and pushes only a single new spec, which a person approves through `spec-gate` |
+| A spec merges without a person | `spec-gate.yml` runs from `main`, checks out nothing, and passes a new spec only once a person (not a bot) adds `spec-approved`; a new push removes the label. `guardrails.yml` does the same for `guardrails-approved` |
+| The GitHub App token | It writes contents, pull requests and issues in this repository only, and expires after an hour. In `claude-spec.yml` it is created after Claude's step; in `claude.yml` it is in the agent's reach, with about the same scope as the job's own token |
+| The builder session acts as the person on GitHub | `/next` runs with the person's GitHub access, one spec per session, and refuses while an `agent-build` pull request is open. Its pull requests merge only through the four required checks, guardrail changes are handed over, and production stays behind `make promote` ([ADR 0005](adr/0005-builds-in-a-cloud-session.md), [ADR 0006](adr/0006-builds-on-a-schedule.md)) |
+| A builder rewrites what was agreed | `spec-gate.yml` fails a pull request that changes an approved spec's acceptance criteria, beyond ticking a box, until a person adds `spec-approved`. It reads both versions through the API and runs nothing from the pull request |
+| A merged pull request mislabels an issue | `backlog-labels.yml` runs from `main` only for a merged pull request, checks out nothing, and can at most move labels on the issue a merged spec names |
+| A pull request forges a review verdict to skip review | `scripts/review_scope.py`, run from the base branch, trusts a `review-verdict` status only when it comes from `main`'s `claude-review.yml` run for this pull request on that commit; otherwise the review covers everything. It reads the pull request from the run's `pull_requests` field, verified on the first live pull requests only |
+| The verdict writer | Only the `verdict` job in `claude-review.yml` holds `statuses: write`, so the reviewer's token can't write a status |
+| Over-broad token permissions | Workflow-level `permissions: {}`, with each job granting only what it needs |
 | A runaway run | `timeout-minutes` and `--max-turns` |
-| A malicious change slips into a PR | Only collaborators can open same-repo PRs, and fork PRs fail the review check. `make check` and the CI review must pass before auto-merge. No person reads every diff by default: the person's checkpoints are the spec, any change to guardrails (`guardrails.yml`), and `make promote`, which lists every commit before production changes. Require an approving review in branch protection to put a person back on every merge |
-| Injected text in a PR talks the CI reviewer into passing it | `claude-review.yml` has read-only tools plus one PR comment, no shell and no write access to code. A run that returns no result fails the check. The reviewer reads the pull request body's Review section, which the agent writes, but treats a finding there as closed only when the diff shows the fix or a reviewer or the person ended it; a builder's own decline stays a Fix now. Who ended each finding is the agent's own record, though, so a false attribution would close a finding: this narrows what a re-run raises again, and isn't a control against an agent that misreports A false pass still has to get through `make check`, and reaches production only through a person's `make promote` |
-| Secrets in the repo | `.env` files are git-ignored, denied to the agent, and blocked from editing; settings fail closed without a real secret key |
-| Writes without CSRF protection | A test asserts that a write without a token returns 403 |
-| A local session reads files outside the project | Optional: `make claude` runs Claude in a Podman container that mounts only the project folder, masks `.env` files, drops capabilities and uses a read-only root ([`container.md`](container.md)) |
+| A malicious change slips into a PR | Only collaborators open same-repo pull requests and fork pull requests fail the review check; `make check` and the CI review gate the merge. A person checks the spec, guardrail changes and `make promote`, not every diff, unless branch protection requires an approving review |
+| Injected text in a PR talks the CI reviewer into passing it | `claude-review.yml` has read-only tools and one comment, and fails when it returns nothing. It trusts the pull request body's record of who ended a finding, which the agent writes, so a false attribution closes a finding; the ledger tracks this as deferred. A false pass still has to get through `make check`, and reaches production only through `make promote` |
+| Secrets in the repo | `.env` files are git-ignored and blocked from editing, and the deny rules stop reading the root `.env`, `.env.local`, `.env.production` and `.dev.vars`. Settings fail closed without a real secret key |
+| Writes without CSRF protection | Tests assert that a write without a token is refused, such as `test_every_write_refuses_a_request_without_a_csrf_token` and `test_phone_writes_need_a_csrf_token`; each phase's tests have their own |
+| A local session reads files outside the project | Optional: `make claude` runs Claude in a Podman container that sees only the project folder ([`container.md`](container.md)) |
 
 ## Residual risks
 
@@ -30,7 +38,7 @@ An agent that reads issues, PR descriptions and comments is reading text written
 - **A long-lived Claude token.** Rotate it if it may have been exposed. It is the one credential the job holds.
 - **Agent-written code.** The agent can write a vulnerability that passes every test. The review step and the human approver are the control; nothing here replaces them.
 - **The container limits files, not network.** A hijacked local session can still reach the internet, and it can modify anything in the mounted project folder. Commit before long sessions. An egress allow-list is the next step if that matters.
-- **Partly tested.** On live pull requests: `guardrails.yml` in all its scenarios, `make pr` and auto-merge on the passing path, and a failing `check` or a Fix now review blocking a merge. On the host: every `make verify-deploy` scenario. The rest is listed in [the ledger](reviews/LEDGER.md) under "Open: Before public release". Verify those on a throwaway branch before relying on them.
+- **Partly tested.** What is still unverified is in [the ledger](reviews/LEDGER.md) under "Open: Before public release".
 
 ## Reporting
 

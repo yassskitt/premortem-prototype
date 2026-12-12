@@ -1,0 +1,185 @@
+name: Spec gate
+
+# A spec is approved when a person adds the spec-approved label to the pull request that adds
+# it. Its acceptance criteria are then locked: a pull request that changes them (rewording,
+# adding or removing a criterion, removing the spec or moving it out of docs/specs/) needs the
+# same label. Ticking a box ("- [ ]" to "- [x]") needs none. This check fails such a pull
+# request until a person adds the label, and a new push removes the label, so the approval
+# always covers the specs as they will merge. Make the "spec-gate" job a required status
+# check. See docs/adr/0004-spec-and-build-streams.md and docs/adr/0006-builds-on-a-schedule.md.
+#
+# As in guardrails.yml: pull_request_target runs this file as it is on the base branch, and it
+# checks out no code from the pull request and runs nothing from it. It reads the file list,
+# and reads specs as text through the contents API.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions: {}
+
+# No concurrency group: cancelling a run could skip the step that removes a stale label.
+
+jobs:
+  spec-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read a spec at the merge base and at the head
+      pull-requests: write # read the file list; remove a stale approval label
+    steps:
+      - name: New specs and changed criteria need a person's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'spec-approved') }}
+        run: |
+          # Lists each spec that needs approval with why, one per line. A spec is added when a
+          # file appears under docs/specs/: status "added" or "copied", or a rename from outside
+          # the folder. A spec that existed at the merge base needs approval when its acceptance
+          # criteria (from the "## Acceptance criteria" line to the next "## " heading) differ
+          # by more than ticked boxes, or when it is removed or moved out of the folder. The
+          # merge base is the one `compare` reports, so a change main made after the branch was
+          # cut isn't counted. A failed API call fails the step (bash -e, pipefail).
+          needs="$(python3 - <<'PY'
+          import json, os, re, subprocess
+
+          REPO = os.environ["GITHUB_REPOSITORY"]
+          HEAD = os.environ["EVENT_HEAD"]
+          SPECS = "docs/specs/"
+          TICK = re.compile(r"^(\s*- )\[([ xX])\](.*)$")
+
+
+          def gh(*args):
+              return subprocess.run(
+                  ["gh", "api", *args], check=True, capture_output=True, text=True
+              ).stdout
+
+
+          def in_specs(path):
+              return (path or "").startswith(SPECS)
+
+
+          def criteria(path, ref):
+              raw = "Accept: application/vnd.github.raw+json"
+              text = gh("-H", raw, f"repos/{REPO}/contents/{path}?ref={ref}")
+              lines, inside = [], False
+              for line in text.splitlines():
+                  if line.startswith("## "):
+                      if inside:
+                          break
+                      inside = line.rstrip() == "## Acceptance criteria"
+                  elif inside:
+                      lines.append(line)
+              return lines
+
+
+          def only_ticked(old, new):
+              """True when the only differences are boxes going from "[ ]" to "[x]"."""
+              if len(old) != len(new):
+                  return False
+              for a, b in zip(old, new):
+                  if a == b:
+                      continue
+                  ma, mb = TICK.match(a), TICK.match(b)
+                  if not (ma and mb and ma[2] == " " and mb[2] in "xX"):
+                      return False
+                  if (ma[1], ma[3]) != (mb[1], mb[3]):
+                      return False
+              return True
+
+
+          files, page = [], 1
+          while True:
+              pr = os.environ["PR"]
+              batch = json.loads(gh(f"repos/{REPO}/pulls/{pr}/files?per_page=100&page={page}"))
+              files += batch
+              if len(batch) < 100:
+                  break
+              page += 1
+
+          added = []
+          existing = []  # (path at the merge base, path at the head or None)
+          for f in files:
+              new, old, status = f["filename"], f.get("previous_filename"), f["status"]
+              if status == "renamed" and in_specs(old):
+                  existing.append((old, new if in_specs(new) else None))
+              elif not in_specs(new):
+                  continue
+              elif status in ("added", "copied", "renamed"):
+                  added.append(new)
+              elif status == "removed":
+                  existing.append((new, None))
+              else:
+                  existing.append((new, new))
+
+          for path in added:
+              print(f"{path}: added")
+          if existing:
+              compare = f"repos/{REPO}/compare/{os.environ['BASE_REF']}...{HEAD}"
+              base = gh("--jq", ".merge_base_commit.sha", compare).strip()
+              for old, new in existing:
+                  if new is None:
+                      print(f"{old}: acceptance criteria changed (removed or moved out of {SPECS})")
+                  elif not only_ticked(criteria(old, base), criteria(new, HEAD)):
+                      print(f"{new}: acceptance criteria changed")
+          PY
+          )"
+          if [ -z "$needs" ]; then
+            echo "No new spec and no changed acceptance criteria in this pull request."
+            exit 0
+          fi
+
+          deny() {
+            echo "This pull request needs a person's approval for these specs:" >&2
+            echo "$needs" >&2
+            echo "Read them, then add the spec-approved label." >&2
+            exit 1
+          }
+
+          case "$ACTION" in
+            labeled|unlabeled)
+              if [ "$EVENT_LABEL" = spec-approved ]; then
+                # Only the act of approving passes. Removing the label withdraws it.
+                [ "$ACTION" = labeled ] || deny
+                # A person's act. The GitHub App's token can add labels and its events start
+                # runs, unlike the job's own token, so a label a bot adds approves nothing, and
+                # it is removed so that no later run can count it.
+                if [ "$SENDER_TYPE" != User ]; then
+                  gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label spec-approved
+                  deny
+                fi
+                echo "Specs approved by label:"
+                echo "$needs"
+                exit 0
+              fi
+              # Another label: keep the result as it was. The approval still holds only if the
+              # label is on the pull request now and the head is the one this event saw; after
+              # a push, that push's own run removes the label and fails.
+              now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+                --jq '"\(.head.sha) \([.labels[].name] | index("spec-approved") != null)"')"
+              # And the label on it now was added by a person: the newest event that added
+              # it (events are listed oldest first) must have a user as its actor.
+              added_by="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+                --jq '.[] | select(.event == "labeled" and .label.name == "spec-approved") | .actor.type' \
+                | tail -n 1)"
+              if [ "$now" = "$EVENT_HEAD true" ] && [ "$added_by" = User ]; then
+                echo "Spec approval unchanged by another label:"
+                echo "$needs"
+                exit 0
+              fi
+              deny
+              ;;
+            *)
+              # A push, a reopen or any other change: the payload can't prove the label covers
+              # the current code, so the person approves again after reading.
+              if [ "$LABELED" = true ]; then
+                gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label spec-approved
+              fi
+              deny
+              ;;
+          esac

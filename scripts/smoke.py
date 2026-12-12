@@ -136,8 +136,8 @@ def check_join_passes_csrf(base: str) -> None:
         "/api/join/",
         "join",
         method="POST",
-        # A valid name, since the view checks the name before it looks the code up.
-        body={"code": NO_SUCH_JOIN_CODE, "name": "Smoke test"},
+        # A valid name and email, since the view checks them before it looks the code up.
+        body={"code": NO_SUCH_JOIN_CODE, "name": "Smoke test", "email": "smoke-test@example.com"},
         headers={**_csrf_headers(base), "Origin": origin, "Referer": f"{origin}/join/"},
     )
 

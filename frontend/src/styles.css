@@ -221,6 +221,16 @@ body {
   border-bottom: var(--border-hair) solid var(--rule2);
 }
 
+/* In the room: a long name wraps; the action icons keep their size. */
+.room li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.room .actions {
+  flex-shrink: 0;
+}
+
 .paper {
   margin: 0 0 var(--space-5);
   padding: var(--space-4) 20px;

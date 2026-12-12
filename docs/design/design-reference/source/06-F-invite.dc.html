@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Facilitator invite</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Facilitator invite</span></span>
+    <span style="font-weight: 400; color: {{c.dim}}">For Kitt · expires Oct 30</span>
+  </header>
+
+  <main style="width: 100%; max-width: 1280px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-start">
+    <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Dana Ortiz · Head of Pricing</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1.02; letter-spacing: -0.02em">asked you to <span style="font-style: italic; font-weight: 400">facilitate a pre-mortem.</span></h1>
+      </div>
+
+      <figure aria-labelledby="fi-brief" style="margin: 0; background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px">
+        <span id="fi-brief" style="display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid {{c.ink}}; padding-bottom: 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}"><span>The Advance Edition · the story</span><span>Thursday, April 1, 2027</span></span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 34px; line-height: 1; letter-spacing: -0.025em">Usage-based pricing launch fails</span>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 18px; color: {{c.ink2}}">Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.</span>
+        <span><span style="color: {{c.dim}}">Success:</span> live for all new and renewing accounts, with churn and billing disputes at or below today's levels.</span>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid {{c.rule2}}; padding-top: 10px">
+          <span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{c.dim}}">Commitment</span><span style="font-weight: 700">Jan 15, 2027</span></span>
+          <span style="display: flex; flex-direction: column; padding-left: 14px; border-left: 1px solid {{c.rule2}}"><span style="font-size: 12px; color: {{c.dim}}">Edition date</span><span style="font-weight: 700">Apr 1, 2027</span></span>
+          <span style="display: flex; flex-direction: column; padding-left: 14px; border-left: 1px solid {{c.rule2}}"><span style="font-size: 12px; color: {{c.dim}}">The room</span><span style="font-weight: 700">6 people · ~55 min</span></span>
+        </div>
+        <span style="display: flex; flex-wrap: wrap; gap: 6px">
+          <span style="{{tagOwner}}">Dana · owner</span>
+          <span style="{{tag}}">Marcus · skeptic</span>
+          <span style="{{tag}}">Ade · outsider</span>
+          <span style="{{tag}}">Sam · Priya · Jo</span>
+        </span>
+        <span style="font-size: 13px; color: {{c.dim}}">No acknowledged holds. Dana has agreed to go last and not rebut.</span>
+      </figure>
+
+      <section aria-labelledby="fi-role" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 3px solid {{c.ink}}">
+        <h2 id="fi-role" style="grid-column: 1 / -1; margin: 0; padding: 12px 0 6px; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Your job</h2>
+        <div style="padding: 6px 24px 0 0; display: flex; flex-direction: column; gap: 0">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}; padding-bottom: 4px">You do</span>
+          <sc-for list="{{doList}}" as="d" hint-placeholder-count="5"><span style="padding: 7px 0; border-bottom: 1px solid {{c.rule2}}">{{d.t}}</span></sc-for>
+        </div>
+        <div style="padding: 6px 0 0 24px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 0">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}; padding-bottom: 4px">You don't</span>
+          <sc-for list="{{dontList}}" as="d" hint-placeholder-count="4"><span style="padding: 7px 0; border-bottom: 1px solid {{c.rule2}}; color: {{c.ink2}}">{{d.t}}</span></sc-for>
+        </div>
+      </section>
+    </div>
+
+    <section aria-labelledby="fi-accept" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 20px; border-top: 3px solid {{c.ink}}; padding-top: 16px">
+      <h2 id="fi-accept" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.1">Accept and create your account</h2>
+      <span style="color: {{c.dim}}; font-size: 14px">You'll only see pre-mortems you're invited to.</span>
+      <span style="display: flex; flex-direction: column; gap: 6px">
+        <label for="fi-name" style="font-weight: 700">Your name</label>
+        <input id="fi-name" type="text" value="Kitt" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 18px">
+      </span>
+      <span style="display: flex; flex-direction: column; gap: 6px">
+        <label for="fi-email" style="font-weight: 700">Sign-in email</label>
+        <input id="fi-email" type="email" value="kitt@example.com" readonly="readonly" style="min-height: 48px; padding: 0 2px; background: transparent; border: none; border-bottom: 1px dashed {{c.rule}}; color: {{c.ink2}}; font: inherit; font-size: 18px">
+        <span style="font-size: 13px; color: {{c.dim}}">Set by Dana's invite. We never send email.</span>
+      </span>
+      <a href="06-F-practice.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v3M21 12v2"></path></svg>Create passkey and accept <span aria-hidden="true">→</span></a>
+      <span style="font-size: 13px; color: {{c.dim}}; border-top: 1px solid {{c.rule2}}; padding-top: 12px">Already have an account? <a href="03-O-signin.dc.html" style="color: {{c.ink}}; font-weight: 700">Sign in to accept</a>. Can't do it? <button type="button" style="background: none; border: none; padding: 0; color: {{c.ink}}; text-decoration: underline; font-size: 13px; font-weight: 700">Decline</button>; Dana sees it on her home.</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const pill = 'font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 22px; ';
+    const t = x => ({ t: x });
+    return {
+      c,
+      tagOwner: pill + 'background: ' + c.ink + '; color: ' + c.bg,
+      tag: pill + 'border: 1px solid ' + c.rule + '; color: ' + c.ink2,
+      doList: ['Pick the date with Dana', 'Keep time through each phase', 'Hold the rules when it gets uncomfortable', 'Put the pieces together', 'Make sure each top risk gets an owner'].map(t),
+      dontList: ['Write reasons or take a turn', 'Vote or rate confidence', 'See anyone’s private answers', 'Count in any result'].map(t)
+    };
+  }
+}
+</script>
+</body>
+</html>

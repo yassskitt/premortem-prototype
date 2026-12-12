@@ -1,0 +1,25 @@
+name: Feature request
+description: Something someone should be able to do. Add the needs-spec label to have Claude write the spec.
+title: "Feature: "
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What can someone do afterward?
+      description: In the app's terms. Who does it, and what changes for them.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem this solves, or what it makes possible.
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Known to be out of scope
+      description: Anything this request should not include, if you know already.
+    validations:
+      required: false
