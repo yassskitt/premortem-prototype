@@ -376,13 +376,53 @@ test("a phone whose confidence is saved shows it saved after a reload, not the q
   expect(screen.queryByRole("button", { name: "Save my rating" })).not.toBeInTheDocument();
 });
 
-test("in 03 the phone shows the headline, then asks the room to listen", async () => {
+const STANDBY = "Your notes open when the facilitator starts the clock. Only you can see them.";
+
+test("in 03 the phone shows the date, the headline, the standby card and what makes a useful piece", async () => {
   phoneApi({ ...JOINED, phase: phase("03") });
   render(<Phone />);
 
   const headline = await screen.findByRole("heading", { name: "Launch in April fails" });
   expect(headline).toHaveClass("ae-headline-text");
-  expect(screen.getByText("Listen to the facilitator")).toBeInTheDocument();
+  const main = screen.getByRole("main");
+  const lines = Array.from(main.querySelectorAll("p, h1, li")).map((e) => e.textContent);
+  expect(lines.slice(0, 11)).toEqual([
+    "Thursday, April 1, 2027",
+    "03 · The headline",
+    "Launch in April fails",
+    "It's April. It failed. Each of you may hold a piece of why.",
+    "Standby · off the record next",
+    STANDBY,
+    "Useful pieces are",
+    "Specific.",
+    "About what we did. Or didn't do. Not just bad luck.",
+    "Candid. Including decisions and how we made them.",
+    "Joined as Ana",
+  ]);
+  expect(screen.getByText(STANDBY).closest(".paper")).not.toBeNull();
+  expect(within(screen.getByRole("list", { name: "Useful pieces are" })).getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.queryByText("Listen to the facilitator")).not.toBeInTheDocument();
+  expect(main.querySelector(".ae-btn-primary")).toBeNull();
+});
+
+test("the phone's 03 shows the edition's own month and day, even on the 1st west of UTC", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  phoneApi({ ...JOINED, phase: phase("03"), edition_date: "2027-05-01" });
+  render(<Phone />);
+
+  expect(await screen.findByText("Saturday, May 1, 2027")).toBeInTheDocument();
+  expect(screen.getByText("It's May. It failed. Each of you may hold a piece of why.")).toBeInTheDocument();
+});
+
+test.each(["02", "04"])("in %s the phone has none of 03's lines", async (code) => {
+  phoneApi({ ...JOINED, phase: phase(code), seconds_left: 300 });
+  render(<Phone />);
+
+  expect(await screen.findByText(/Joined as Ana|You're in, Ana/)).toBeInTheDocument();
+  expect(screen.queryByText("Thursday, April 1, 2027")).not.toBeInTheDocument();
+  expect(screen.queryByText("03 · The headline")).not.toBeInTheDocument();
+  expect(screen.queryByText(STANDBY)).not.toBeInTheDocument();
+  expect(screen.queryByText("Useful pieces are")).not.toBeInTheDocument();
 });
 
 const WRITING: JoinedPhoneState = {

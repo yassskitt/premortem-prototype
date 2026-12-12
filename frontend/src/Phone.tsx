@@ -32,7 +32,7 @@ import {
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PhoneCorrection } from "./Correction";
-import { WRITING_PROMPT, formatEditionDate } from "./headline";
+import { OFF_THE_RECORD, WRITING_PROMPT, formatEditionDate, headlineLine } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
 import { PhoneVote } from "./Vote";
@@ -434,7 +434,7 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
         Phase {state.phase.code} · {state.phase.name}
       </Kicker>
       <PhaseTimer secondsLeft={secondsLeft} />
-      <Title>Alone, in silence, write every reason it failed.</Title>
+      <Title>{OFF_THE_RECORD}</Title>
       {open && secondsLeft <= state.prompt_at_seconds_left && <p className="prompt">{WRITING_PROMPT}</p>}
       <ol className="rows notes" aria-label="Your notes">
         {state.notes.map((note, i) => (
@@ -835,9 +835,28 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
   if (state.phase.code === "03") {
     return (
       <>
+        <p className="dateline">{formatEditionDate(state.edition_date)}</p>
         {lostConnection}
-        <Headline name={state.decision_name} />
-        <p className="hint">Listen to the facilitator</p>
+        <Kicker>
+          {state.phase.code} · {state.phase.name}
+        </Kicker>
+        <Headline name={state.decision_name} line={headlineLine(state.edition_date)} />
+        <div className="paper standby">
+          <Kicker tone="dim">Standby · off the record next</Kicker>
+          <p>Your notes open when the facilitator starts the clock. Only you can see them.</p>
+        </div>
+        <Kicker tone="dim">Useful pieces are</Kicker>
+        <ol className="useful-pieces" aria-label="Useful pieces are">
+          <li>
+            <strong>Specific.</strong>
+          </li>
+          <li>
+            <strong>About what we did.</strong> Or didn't do. Not just bad luck.
+          </li>
+          <li>
+            <strong>Candid.</strong> Including decisions and how we made them.
+          </li>
+        </ol>
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
       </>

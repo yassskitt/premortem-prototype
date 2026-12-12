@@ -13,10 +13,18 @@ const MONTHS = [
   "December",
 ];
 
-/** "Friday, April 2, 2027" for an ISO date, the same wherever the browser is. */
+/** "Thursday, April 1, 2027" for an ISO date, the same wherever the browser is. */
 export function formatEditionDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { dateStyle: "full", timeZone: "UTC" });
 }
+
+/** "April 1, 2027" for an ISO date: the edition date without its weekday. */
+export function formatEditionDay(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+}
+
+/** 04's instruction, as the headline phase announces it and the phone heads its notes. */
+export const OFF_THE_RECORD = "Alone, in silence, write every reason it failed.";
 
 export const WRITING_PROMPT = "Now: what did we do, or not do, that let it fail?";
 

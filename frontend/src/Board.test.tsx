@@ -305,6 +305,7 @@ test("the screen shows the items as columns under their titles, with speakers an
     phase: phase("06b"),
     seconds_left: null,
     phase_clock: null,
+    writing_seconds: 300,
     here: 3,
     round: null,
     vote: null,

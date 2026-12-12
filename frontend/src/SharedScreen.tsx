@@ -2,7 +2,7 @@ import { useCallback } from "react";
 
 import { ApiError, type Round, type ScreenPiece, screenState, timeLeft } from "./api";
 import { ScreenBoard } from "./Board";
-import { formatEditionDate } from "./headline";
+import { OFF_THE_RECORD, formatCountdown, formatEditionDate, headlineLine } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, ScreenCorrection } from "./Correction";
@@ -107,8 +107,30 @@ export function SharedScreen({ token }: { token: string }) {
     <>
       {state.phase.code === "03" && (
         <>
-          <Headline name={state.decision_name} size="lg" />
-          <p className="hint">{NOTES_DELETED}</p>
+          <Headline
+            name={state.decision_name}
+            size="lg"
+            line={
+              <>
+                {headlineLine(state.edition_date)} <strong className="accent">Put them together today.</strong>
+              </>
+            }
+          />
+          <div className="now-then">
+            <section>
+              <Kicker>Now · off the record</Kicker>
+              <p className="now-then-now">{OFF_THE_RECORD}</p>
+            </section>
+            <section>
+              <Kicker tone="dim">Then · on the record</Kicker>
+              <p>Notes stay on your phone. On your turn, you choose what to share. {NOTES_DELETED}</p>
+            </section>
+            <section aria-label="Time">
+              <Kicker tone="dim">Time</Kicker>
+              <p className="now-then-time">{formatCountdown(state.writing_seconds)}</p>
+              <p className="hint">Writing opens on your phone</p>
+            </section>
+          </div>
         </>
       )}
       {state.phase.code === "04" && (
@@ -188,7 +210,13 @@ export function SharedScreen({ token }: { token: string }) {
 
   return (
     <main className="page page-screen">
-      <Masthead date={formatEditionDate(state.edition_date)} />
+      <Masthead
+        date={
+          code === "03"
+            ? `Press day · Printed in advance for ${formatEditionDate(state.edition_date)}`
+            : formatEditionDate(state.edition_date)
+        }
+      />
       {lostConnection}
       {code === "02" || code === "10" ? (
         content
