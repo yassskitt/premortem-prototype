@@ -599,6 +599,14 @@ function writingApi(state: JoinedPhoneState = WRITING) {
       server.state = { ...server.state, notes };
       return Response.json(server.state);
     },
+    "POST /api/phone/notes/2/position/": (body) => {
+      if (server.closed) return refused();
+      const { position } = body as { position: number };
+      const rest = server.state.notes.filter((n) => n.id !== 2);
+      const moved = server.state.notes.find((n) => n.id === 2)!;
+      server.state = { ...server.state, notes: [...rest.slice(0, position - 1), moved, ...rest.slice(position - 1)] };
+      return Response.json(server.state);
+    },
     "DELETE /api/phone/notes/2/": () => {
       if (server.closed) return refused();
       server.state = { ...server.state, notes: server.state.notes.filter((n) => n.id !== 2) };
@@ -616,7 +624,7 @@ test("in 04 the phone shows the instruction, the time left, numbered notes and t
     await screen.findByRole("heading", { name: "Alone, in silence, write every reason it failed." }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Time left")).toHaveTextContent("5:00");
-  const notes = within(screen.getByRole("list", { name: "Your notes" })).getAllByRole("listitem");
+  const notes = within(screen.getByRole("list", { name: "My notes, most important first" })).getAllByRole("listitem");
   expect(notes.map((n) => n.textContent)).toEqual([
     expect.stringContaining("1. No budget"),
     expect.stringContaining("2. We hired late"),
@@ -634,10 +642,10 @@ test("a note is added, edited and deleted", async () => {
   const { calls } = writingApi();
   render(<Phone />);
 
-  await userEvent.type(await screen.findByLabelText("One reason"), "Nobody owned it");
-  await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+  await userEvent.type(await screen.findByLabelText("Another reason · 2 so far"), "Nobody owned it");
+  await userEvent.click(screen.getByRole("button", { name: "Add to my notes" }));
   expect(await screen.findByText("Nobody owned it")).toBeInTheDocument();
-  expect(screen.getByLabelText("One reason")).toHaveValue("");
+  expect(screen.getByLabelText("Another reason · 3 so far")).toHaveValue("");
 
   await userEvent.click(screen.getByRole("button", { name: "Edit note 1" }));
   const field = screen.getByLabelText("Note 1");
@@ -656,6 +664,51 @@ test("a note is added, edited and deleted", async () => {
     ["DELETE", "/api/phone/notes/2/", undefined],
   ]);
   expect(writes.every((c) => c.csrf !== null)).toBe(true);
+});
+
+test("in 04 the phone asks for one reason per note, most important first", async () => {
+  writingApi();
+  render(<Phone />);
+
+  expect(await screen.findByText("One reason per note. Keep going until time runs out.")).toBeInTheDocument();
+  expect(screen.getByText("Note 1 is what you'll share first on the record.")).toBeInTheDocument();
+  const field = screen.getByLabelText("Another reason · 2 so far");
+  expect(field).toHaveAttribute("placeholder", "It failed because…");
+  expect(screen.getByRole("button", { name: "Add to my notes" })).toBeInTheDocument();
+});
+
+test("with no notes yet the field asks for one reason and there is no note 1 hint", async () => {
+  writingApi({ ...WRITING, notes: [] });
+  render(<Phone />);
+
+  expect(await screen.findByLabelText("One reason")).toHaveAttribute("placeholder", "It failed because…");
+  expect(screen.getByText("One reason per note. Keep going until time runs out.")).toBeInTheDocument();
+  expect(screen.queryByText("Note 1 is what you'll share first on the record.")).not.toBeInTheDocument();
+});
+
+test("every note but the first moves up one place", async () => {
+  const { calls } = writingApi();
+  render(<Phone />);
+
+  await screen.findByText("No budget");
+  expect(screen.queryByRole("button", { name: "Move note 1 up" })).not.toBeInTheDocument();
+  const up = screen.getByRole("button", { name: "Move note 2 up" });
+  expect(up).toHaveTextContent("↑");
+  expect(up).toHaveClass("ae-btn-secondary");
+  await userEvent.click(up);
+
+  const list = screen.getByRole("list", { name: "My notes, most important first" });
+  await waitFor(() =>
+    expect(within(list).getAllByRole("listitem").map((n) => n.textContent)).toEqual([
+      expect.stringContaining("1. We hired late"),
+      expect.stringContaining("2. No budget"),
+    ]),
+  );
+  const moves = calls.filter((c) => c.url.endsWith("/position/"));
+  expect(moves.map((c) => [c.method, c.url, c.body])).toEqual([
+    ["POST", "/api/phone/notes/2/position/", { position: 1 }],
+  ]);
+  expect(moves[0]?.csrf).not.toBeNull();
 });
 
 const STILL_OFF = "Still off the record. Only you can see these.";
@@ -681,14 +734,16 @@ test("at 0 the phone stops adding and editing and says writing time is over", as
   const { server } = writingApi({ ...WRITING, seconds_left: 1 });
   render(<Phone />);
   await wait(0);
-  expect(screen.getByRole("button", { name: "Add note" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Add to my notes" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Move note 2 up" })).toBeInTheDocument();
 
   server.state = { ...server.state, seconds_left: 0 };
   await wait(1000);
 
   expect(screen.getByRole("status")).toHaveTextContent("Writing time is over");
-  expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
-  expect(screen.getByLabelText("One reason")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add to my notes" })).toBeDisabled();
+  expect(screen.getByLabelText("Another reason · 2 so far")).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /^Move note/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Edit note 1" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Delete note 1" })).not.toBeInTheDocument();
   expect(screen.getByText("No budget")).toBeInTheDocument();
@@ -698,12 +753,12 @@ test("a note refused because time ran out stays in its field", async () => {
   const { server } = writingApi();
   render(<Phone />);
 
-  await userEvent.type(await screen.findByLabelText("One reason"), "Sent too late");
+  await userEvent.type(await screen.findByLabelText("Another reason · 2 so far"), "Sent too late");
   server.closed = true;
-  await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add to my notes" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Writing time is over");
-  expect(screen.getByLabelText("One reason")).toHaveValue("Sent too late");
+  expect(screen.getByLabelText("Another reason · 2 so far")).toHaveValue("Sent too late");
 });
 
 test("a phone that reloads in 04 shows its notes and the time left", async () => {
@@ -1011,7 +1066,7 @@ test("in 04 with writing time left the catch-up says Off the record has started"
 
   await userEvent.click(screen.getByRole("button", { name: "I'm caught up" }));
 
-  expect(screen.getByRole("list", { name: "Your notes" })).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "My notes, most important first" })).toBeInTheDocument();
 });
 
 test.each([

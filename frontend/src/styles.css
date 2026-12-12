@@ -356,7 +356,12 @@ body {
 }
 
 .notes li {
+  flex-wrap: wrap;
   align-items: flex-start;
+}
+
+.notes .actions {
+  flex-wrap: wrap;
 }
 
 .note-number {

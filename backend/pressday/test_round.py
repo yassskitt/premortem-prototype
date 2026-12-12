@@ -405,6 +405,18 @@ def test_a_note_is_marked_already_said_against_a_piece_and_undone(sharing):
     assert Note.objects.get(text="A2").already_said is None
 
 
+def test_a_pieces_also_said_list_keeps_writing_order_whatever_each_author_put_first(room):
+    add(room.cy, "C1")
+    # Ana puts A2 first, so her A1 is second on her list while Cy's later C1 is first on his.
+    post(room.ana, f"/api/phone/notes/{note_id('A2')}/position/", {"position": 1})
+    advance_to(room.console, room.press_day, "05")
+    share(room.ben, note_id("B1"), 0)
+    mark(room.cy, note_id("C1"), note_id("B1"))
+    mark(room.ana, note_id("A1"), note_id("B1"))
+    piece = console_state(room.console, room.press_day)["round"]["pieces"][0]
+    assert piece["also_said"] == [{"name": "Ana", "text": "A1"}, {"name": "Cy", "text": "C1"}]
+
+
 def test_a_phone_sees_each_piece_by_its_speakers_contributor_id(sharing):
     share(sharing.ben, note_id("B1"), 0)
     ben = sharing.ben.get("/api/phone/").json()

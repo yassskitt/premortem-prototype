@@ -76,12 +76,12 @@ _Reviewed so far: **Press day** page (all facilitator / shared-screen / phone sc
 | [ ] | ShareWrite | /screen/<token>/ (04) | missing element | P2 | No "notes written so far" running count | "27 notes written so far" | specs/ShareWrite.md §Copy |
 | [x] | ShareWrite | /screen/<token>/ (04) | missing element | P2 | No footer privacy line | "Alone, in silence. Only you can see your notes." | specs/ShareWrite.md §Copy |
 | [ ] | ShareWrite | /screen/<token>/ (04) | missing element | P3 | Masthead subtitle lacks the "Off the record · <decision>" edition line | "Off the record · Usage-based pricing launch fails" | specs/ShareWrite.md §Copy |
-| [ ] | PhoneWrite | /join/ (04) | missing element | P2 | No "One reason per note. Keep going until time runs out." subtitle | "One reason per note. Keep going until time runs out." | specs/PhoneWrite.md §Copy |
-| [ ] | PhoneWrite | /join/ (04) | missing element | P2 | No "Note 1 is what you'll share first on the record." hint | "Note 1 is what you'll share first on the record." | specs/PhoneWrite.md §Copy |
-| [ ] | PhoneWrite | /join/ (04) | accessibility | P3 | Notes list has no "My notes, most important first" label (app uses "Your notes") | aria "My notes, most important first" | specs/PhoneWrite.md §Copy |
-| [ ] | PhoneWrite | /join/ (04) | missing element | P2 | No reorder (↑ move-up) control on notes; app offers Edit/Delete, not ordering | "↑" move-note-up button | specs/PhoneWrite.md §Controls |
-| [ ] | PhoneWrite | /join/ (04) | wrong copy | P3 | Add-note field label and button differ | app "One reason" / "Add note" vs proto "Another reason · N so far" / "Add to my notes" | specs/PhoneWrite.md §Copy |
-| [ ] | PhoneWrite | /join/ (04) | wrong copy | P3 | Field placeholder missing | proto placeholder "It failed because…" | specs/PhoneWrite.md §Copy |
+| [x] | PhoneWrite | /join/ (04) | missing element | P2 | No "One reason per note. Keep going until time runs out." subtitle | "One reason per note. Keep going until time runs out." | specs/PhoneWrite.md §Copy |
+| [x] | PhoneWrite | /join/ (04) | missing element | P2 | No "Note 1 is what you'll share first on the record." hint | "Note 1 is what you'll share first on the record." | specs/PhoneWrite.md §Copy |
+| [x] | PhoneWrite | /join/ (04) | accessibility | P3 | Notes list has no "My notes, most important first" label (app uses "Your notes") | aria "My notes, most important first" | specs/PhoneWrite.md §Copy |
+| [x] | PhoneWrite | /join/ (04) | missing element | P2 | No reorder (↑ move-up) control on notes; app offers Edit/Delete, not ordering | "↑" move-note-up button | specs/PhoneWrite.md §Controls |
+| [x] | PhoneWrite | /join/ (04) | wrong copy | P3 | Add-note field label and button differ | app "One reason" / "Add note" vs proto "Another reason · N so far" / "Add to my notes" | specs/PhoneWrite.md §Copy |
+| [x] | PhoneWrite | /join/ (04) | wrong copy | P3 | Field placeholder missing | proto placeholder "It failed because…" | specs/PhoneWrite.md §Copy |
 | [x] | PhoneWrite | /join/ (04) | missing element | P2 | OffRecordCard shows only the deletion line; missing two assurances | "Only you can see these." / "On your turn, choose what goes on the record." | specs/PhoneWrite.md §Copy |
 | [ ] | PhoneWrite | /join/ (04) | wrong copy | P2 | Phone prompt text differs | app WRITING_PROMPT vs proto "Name something we did, or didn't do, that caused this." | specs/PhoneWrite.md §Copy |
 | [ ] | PhoneWritePrompt | /join/ (04) | missing state | P2 | No distinct second-prompt state: no "New prompt / 2 minutes" accent banner when the prompt arrives | "New prompt" · "2 minutes" | specs/PhoneWritePrompt.md §Copy |

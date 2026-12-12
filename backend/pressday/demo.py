@@ -41,6 +41,8 @@ class Person:
     notes: dict[str, str]
     # The notes shared on the round, one per turn, in order.
     shares: tuple[str, ...] = ()
+    # A note moved to the top of the list while writing, as the one to share first.
+    first: str | None = None
     # A note of this person's, marked already said against another person's note.
     already_said: dict[str, str] = field(default_factory=dict)
     # Votes by note key: they go on whichever board item holds that piece.
@@ -146,6 +148,7 @@ SCENARIO = Scenario(
                 "providers on real orders.",
             },
             shares=("d2",),
+            first="d2",
             already_said={"d1": "b2"},
             votes={"a1": 2, "b1": 1},
             closing_confidence=45,
@@ -307,6 +310,8 @@ class Member:
         self.gone = False
         self.rejoin_code = ""
         self.ready_at = 0.0
+        # Whether the note to share first is at the top of this phone's list.
+        self.ordered = person.first is None
 
     @property
     def name(self) -> str:
@@ -369,6 +374,7 @@ class Member:
         written = {n["text"] for n in state["notes"]}
         todo = [t for t in self.person.notes.values() if t not in written]
         if not todo:
+            self._put_first(state)
             return
         if self.demo.pace:
             # Spread over the first half of writing time.
@@ -377,6 +383,16 @@ class Member:
             if elapsed < len(written) * (total / 2) / len(self.person.notes):
                 return
         self._write("POST", "/api/phone/notes/", {"text": todo[0]}, "wrote a note")
+
+    def _put_first(self, state: dict) -> None:
+        if self.ordered:
+            return
+        note = self._note_id(state, self.person.first)
+        if note is not None and state["notes"][0]["id"] == note["id"]:
+            self.ordered = True
+        elif note is not None:
+            path = f"/api/phone/notes/{note['id']}/position/"
+            self._write("POST", path, {"position": 1}, "moved a note to the top")
 
     def _note_id(self, state: dict, key: str) -> dict | None:
         text = self.person.notes[key]
@@ -503,6 +519,8 @@ class Facilitator:
     def _off_the_record(self, state: dict) -> None:
         written = {c["name"]: c["notes"] for c in state["contributors"]}
         if any(written.get(p.name, 0) < len(p.notes) for p in self.demo.scenario.cast):
+            return
+        if not all(m.ordered or m.gone for m in self.demo.cast):
             return
         if state["seconds_left"]:
             self.demo.wait(state["seconds_left"])

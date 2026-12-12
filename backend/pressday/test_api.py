@@ -400,6 +400,7 @@ PHONE_WRITES = [
     ("delete", "/api/phone/notes/1/"),
     ("post", "/api/phone/notes/1/already-said/"),
     ("delete", "/api/phone/notes/1/already-said/"),
+    ("post", "/api/phone/notes/1/position/"),
     ("post", "/api/phone/turn/"),
     ("post", "/api/phone/questions/1/answer/"),
     ("post", "/api/phone/votes/"),
@@ -1448,6 +1449,160 @@ def test_a_late_joiner_in_04_writes_until_time_is_up(console, writing, clock):
     let_in(console, writing, "Cy")
     assert add(cy, "Nobody told me").status_code == 201
     assert cy.get("/api/phone/").json()["seconds_left"] == 100
+
+
+def move(phone: Client, note_id: int, payload: object):
+    return post(phone, f"/api/phone/notes/{note_id}/position/", payload)
+
+
+def texts(phone: Client) -> list[str]:
+    return [n["text"] for n in phone.get("/api/phone/").json()["notes"]]
+
+
+@pytest.fixture
+def three_notes(writing, ana) -> list[int]:
+    for text in ("One", "Two", "Three"):
+        add(ana, text)
+    return [n["id"] for n in ana.get("/api/phone/").json()["notes"]]
+
+
+@pytest.mark.parametrize(
+    ("index", "position", "expected"),
+    [
+        (2, 1, ["Three", "One", "Two"]),
+        (0, 3, ["Two", "Three", "One"]),
+        (1, 2, ["One", "Two", "Three"]),
+        (0, 1, ["One", "Two", "Three"]),
+    ],
+)
+def test_a_note_moves_to_the_place_asked(ana, three_notes, index, position, expected):
+    moved = move(ana, three_notes[index], {"position": position})
+    assert moved.status_code == 200
+    assert [n["text"] for n in moved.json()["notes"]] == expected
+    assert texts(ana) == expected
+
+
+def test_a_new_note_lands_last_after_a_move(ana, three_notes, clock):
+    move(ana, three_notes[2], {"position": 1})
+    clock.at(10)
+    add(ana, "Four")
+    assert texts(ana) == ["Three", "One", "Two", "Four"]
+
+
+def test_a_deleted_notes_gap_closes_at_the_next_move(ana, three_notes):
+    delete(ana, three_notes[0])
+    assert texts(ana) == ["Two", "Three"]
+    move(ana, three_notes[2], {"position": 1})
+    assert texts(ana) == ["Three", "Two"]
+    assert sorted(Note.objects.values_list("position", flat=True)) == [1, 2]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        ["position", 1],
+        {},
+        {"position": True},
+        {"position": 2.0},
+        {"position": "2"},
+        {"position": None},
+        {"position": 0},
+        {"position": -1},
+        {"position": 4},
+    ],
+)
+def test_a_position_outside_1_to_the_note_count_is_refused(ana, three_notes, payload):
+    refused = move(ana, three_notes[0], payload)
+    assert refused.status_code == 400
+    assert refused.json() == {
+        "error": "position must be a whole number from 1 to the number of your notes"
+    }
+    assert texts(ana) == ["One", "Two", "Three"]
+
+
+def test_another_contributors_note_cannot_be_moved(console, writing, ana, three_notes):
+    ben = Client()
+    join(ben, writing["join_code"], "Ben")
+    let_in(console, writing, "Ben")
+    add(ben, "Ben's reason")
+    bens = Note.objects.get(text="Ben's reason").id
+    assert move(ana, bens, {"position": 1}).status_code == 404
+    assert move(ana, max(three_notes) + 100, {"position": 1}).status_code == 404
+
+
+def test_a_move_is_refused_once_writing_has_closed(ana, three_notes, clock):
+    clock.at(300)
+    refused = move(ana, three_notes[2], {"position": 1})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Writing time is over"}
+    assert texts(ana) == ["One", "Two", "Three"]
+
+
+def test_a_move_is_refused_after_04(console, writing, ana, three_notes, clock):
+    clock.at(300)
+    advance_to(console, writing, "05")
+    assert move(ana, three_notes[2], {"position": 1}).status_code == 409
+
+
+def test_a_move_needs_a_csrf_token(ana, three_notes):
+    strict = Client(enforce_csrf_checks=True)
+    strict.cookies = ana.cookies
+    assert (
+        post(strict, f"/api/phone/notes/{three_notes[2]}/position/", {"position": 1}).status_code
+        == 403
+    )
+    assert texts(ana) == ["One", "Two", "Three"]
+
+
+def test_a_move_that_loses_the_race_with_printing_is_refused(
+    writing, ana, three_notes, monkeypatch
+):
+    real = actions.json_object
+
+    def printed_meanwhile(request):
+        PressDay.objects.filter(pk=writing["id"]).update(printed_at=timezone.now())
+        Session.objects.filter(press_day_id=writing["id"]).delete()
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", printed_meanwhile)
+    refused = move(ana, three_notes[2], {"position": 1})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "The edition has printed."}
+
+
+def test_a_move_that_loses_the_race_with_time_up_is_refused(ana, three_notes, clock, monkeypatch):
+    real = actions.json_object
+
+    def time_up_meanwhile(request):
+        clock.at(300)
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", time_up_meanwhile)
+    assert move(ana, three_notes[2], {"position": 1}).status_code == 409
+    monkeypatch.undo()
+    assert texts(ana) == ["One", "Two", "Three"]
+
+
+def test_a_move_that_loses_the_race_with_the_end_of_04_is_refused(
+    writing, ana, three_notes, monkeypatch
+):
+    real = actions.json_object
+
+    def advanced_meanwhile(request):
+        Session.objects.filter(press_day_id=writing["id"]).update(phase="05")
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", advanced_meanwhile)
+    refused = move(ana, three_notes[2], {"position": 1})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Writing time is over"}
+    monkeypatch.undo()
+    assert [n.position for n in Note.objects.order_by("id")] == [1, 2, 3]
+
+
+def test_the_phone_state_gives_no_position(ana, three_notes):
+    for n in ana.get("/api/phone/").json()["notes"]:
+        assert set(n) == {"id", "text", "shared", "already_said"}
 
 
 def test_two_tabs_on_one_phone_each_add_their_note(writing, ana):
