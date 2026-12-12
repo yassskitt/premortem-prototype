@@ -478,7 +478,15 @@ test("once a pass shares nothing the console says everyone has passed and can ad
   ).toBeEnabled();
 });
 
-test("Owner replied logs an L2 Note with the speaker, which the facilitator acknowledges", async () => {
+const REPLY_LOG = "Logs the time and whose turn it was, never what was said.";
+
+const ROOM = [
+  { id: 1, name: "Ana", owner: true, ...PERSON },
+  { id: 2, name: "Ben", owner: false, ...PERSON },
+  { id: 3, name: "Cy", owner: false, ...PERSON },
+];
+
+test("Owner replied puts an L2 Note in the banner, cueing the owner and naming who is next, and Cue acknowledges it", async () => {
   useFakePolling();
   const reply = {
     id: 5,
@@ -487,7 +495,7 @@ test("Owner replied logs an L2 Note with the speaker, which the facilitator ackn
     acknowledged: false,
   };
   const { calls } = consoleApi(
-    { phase: phase("05"), round: round([]) },
+    { phase: phase("05"), round: round([]), contributors: ROOM },
     {
       "POST /api/press-days/7/owner-replied/": () => ({
         owner_replies: [reply],
@@ -499,32 +507,64 @@ test("Owner replied logs an L2 Note with the speaker, which the facilitator ackn
   );
   render(<PressDayConsole id={7} />);
   await wait(0);
+  expect(screen.queryByRole("region", { name: "Live checks" })).not.toBeInTheDocument();
 
   fireEvent.click(
     await shown(() => screen.getByRole("button", { name: "Owner replied" })),
   );
   await wait(0);
+  const banner = await shown(() =>
+    screen.getByRole("region", { name: "Live checks" }),
+  );
+  expect(within(banner).getByText("Note")).toHaveClass("ae-chip-note");
+  expect(within(banner).getByText("L2")).toBeInTheDocument();
+  expect(
+    within(banner).getByText("Ana is responding to Ben's reason"),
+  ).toBeInTheDocument();
+  expect(
+    within(banner).getByText(
+      "Cue: “Ana, hold that until the round ends.” Next up, Cy.",
+    ),
+  ).toBeInTheDocument();
+  expect(within(banner).getByText(REPLY_LOG)).toBeInTheDocument();
+
+  const cue = within(banner).getByRole("button", { name: "Cue Ana" });
+  expect(cue).toHaveClass("ae-btn-solid");
+  fireEvent.click(cue);
+  await wait(0);
   expect(
     calls.some(
       (c) =>
-        c.method === "POST" && c.url === "/api/press-days/7/owner-replied/",
+        c.method === "POST" &&
+        c.url === "/api/press-days/7/owner-replied/5/acknowledge/",
     ),
   ).toBe(true);
   expect(
-    await shown(() => screen.getByText(/L2 · Owner replied during Ben's turn/)),
-  ).toBeInTheDocument();
-  expect(await shown(() => screen.getByText("Note"))).toHaveClass("ae-chip-note");
-
-  fireEvent.click(
-    await shown(() =>
-      screen.getByRole("button", { name: /Acknowledge owner reply/ }),
-    ),
-  );
-  await wait(0);
-  expect(await shown(() => screen.getByText("Ack'd"))).toHaveClass("ae-chip-acked");
+    screen.queryByRole("region", { name: "Live checks" }),
+  ).not.toBeInTheDocument();
 });
 
-test("an owner reply between turns says so", async () => {
+test("with only the owner left to speak, the cue names nobody next", async () => {
+  useFakePolling();
+  consoleApi({
+    phase: phase("05"),
+    round: round([], { speaker: { id: 3, name: "Cy" } }),
+    contributors: ROOM,
+    owner_replies: [
+      { id: 5, speaker: "Cy", at: "2027-04-01T10:03:00+00:00", acknowledged: false },
+    ],
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(
+    await shown(() =>
+      screen.getByText("Cue: “Ana, hold that until the round ends.”"),
+    ),
+  ).toBeInTheDocument();
+});
+
+test("an owner reply between turns says so, and with no owner the cue stands in for the name", async () => {
   useFakePolling();
   const reply = {
     id: 5,
@@ -541,7 +581,10 @@ test("an owner reply between turns says so", async () => {
   await wait(0);
 
   expect(
-    await shown(() => screen.getByText(/L2 · Owner replied between turns/)),
+    await shown(() => screen.getByText("The owner replied between turns")),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Cue the owner" }),
   ).toBeInTheDocument();
 });
 
@@ -609,7 +652,7 @@ test("from 05 the owner can't be changed from the console", async () => {
   expect(screen.queryByText("Needed")).not.toBeInTheDocument();
 });
 
-test("a phase over its budget is an L3 Note", async () => {
+test("a phase over its budget is an L3 Note that can't move on while the round runs", async () => {
   useFakePolling();
   consoleApi({
     phase: phase("05"),
@@ -619,11 +662,52 @@ test("a phase over its budget is an L3 Note", async () => {
   render(<PressDayConsole id={7} />);
   await wait(0);
 
+  const banner = await shown(() =>
+    screen.getByRole("region", { name: "Live checks" }),
+  );
+  expect(within(banner).getByText("Note")).toHaveClass("ae-chip-note");
+  expect(within(banner).getByText("L3")).toBeInTheDocument();
   expect(
-    await shown(() =>
-      screen.getByText(/L3 · Over time: On the record \+2 min/),
-    ),
+    within(banner).getByText("On the record is 2 minutes over"),
   ).toBeInTheDocument();
+  expect(
+    within(banner).getByText("The sharing round isn't over"),
+  ).toBeInTheDocument();
+  expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("once the round is over, L3's Move on advances as Advance does", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(
+    {
+      phase: phase("05"),
+      round: round([], { speaker: null, over: true }),
+      over_time: { phase: phase("05"), minutes: 1 },
+    },
+    {
+      "POST /api/press-days/7/advance/": () => ({
+        phase: phase("06b"),
+        over_time: null,
+      }),
+    },
+  );
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  const banner = await shown(() =>
+    screen.getByRole("region", { name: "Live checks" }),
+  );
+  expect(
+    within(banner).getByText("On the record is 1 minute over"),
+  ).toBeInTheDocument();
+  const moveOn = within(banner).getByRole("button", { name: "Move on" });
+  expect(moveOn).toHaveClass("ae-btn-solid");
+  fireEvent.click(moveOn);
+  await wait(0);
+
+  expect(
+    calls.find((c) => c.url === "/api/press-days/7/advance/")?.body,
+  ).toEqual({ phase: "05" });
 });
 
 // The rules, said where they apply

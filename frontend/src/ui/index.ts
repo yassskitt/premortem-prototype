@@ -1,4 +1,5 @@
 export { Button } from "./Button";
+export { CheckRow } from "./CheckRow";
 export { Chip } from "./Chip";
 export { Field } from "./Field";
 export { Group, GroupBoard } from "./GroupBoard";

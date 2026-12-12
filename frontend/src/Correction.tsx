@@ -57,12 +57,26 @@ export function list(parts: string[]): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
-/** L4: what each top item still needs, or null when the edition is ready to print. */
-export function notReadyToPrint(correction: Correction): string | null {
-  const needs = correction.items
-    .filter((i) => i.missing.length > 0)
-    .map((i) => `${i.title} needs ${list(i.missing.map((p) => partName(i, p)))}`);
-  return needs.length > 0 ? needs.join("; ") : null;
+export const READY_HINT = "Every top item needs a fix or an accepted risk, an owner and a sign to watch.";
+
+/** The order a missing part is filled in, and so the field "Go to" focuses first. */
+const PART_ORDER: CorrectionPart[] = ["fix", "owner", "sign"];
+
+/** L4: the first top item still missing a part, its place (the lead is 1), what it needs, and the
+ * field to fill first; null when the edition is ready to print. */
+export function notReadyToPrint(
+  correction: Correction,
+): { place: number; item: CorrectionItem; needs: string; field: string } | null {
+  const index = correction.items.findIndex((i) => i.missing.length > 0);
+  if (index < 0) return null;
+  const item = correction.items[index]!;
+  const missing = PART_ORDER.filter((p) => item.missing.includes(p));
+  return {
+    place: index + 1,
+    item,
+    needs: list(missing.map((p) => partName(item, p))),
+    field: `${missing[0]}-${item.id}`,
+  };
 }
 
 /** "The lead" for the first top item, "No. N" for the others. */

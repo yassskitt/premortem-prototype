@@ -30,13 +30,13 @@ import {
   timeLeft,
   workOn,
 } from "./api";
-import { ConsoleClosingPanel, ConsoleCorrection, list, notReadyToPrint } from "./Correction";
+import { ConsoleClosingPanel, ConsoleCorrection, READY_HINT, list, notReadyToPrint } from "./Correction";
 import { OFF_THE_RECORD, WRITING_PROMPT, formatCountdown, formatEditionDate, formatEditionDay } from "./headline";
 import { usePoll } from "./poll";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { tabTitle, useTabTitle } from "./title";
 import { ConsoleVotePanel } from "./Vote";
-import { Button, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
+import { Button, CheckRow, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
 /** The day an edition printed, in the facilitator's own time zone. */
 function printedDate(iso: string): string {
@@ -205,10 +205,6 @@ function PublicAddress({ state }: { state: ConsoleState }) {
 
 /** The owner can be marked until sharing starts. */
 const OWNER_PHASES = ["02", "03", "04"];
-
-function clockTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
 
 function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
   return (
@@ -443,6 +439,17 @@ export function PressDayConsole({ id }: { id: number }) {
   // A finished phase's code while looking back at it; null on the live phase. Only this console
   // moves: the screen and phones stay on the live phase.
   const [viewing, setViewing] = useState<string | null>(null);
+  // The id of a correction field to focus once the poll or an action has rendered it.
+  const [focusField, setFocusField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusField === null) return;
+    const field = document.getElementById(focusField);
+    if (!field) return;
+    field.focus();
+    field.scrollIntoView({ block: "center" });
+    setFocusField(null);
+  }, [focusField, state]);
 
   async function act(action: () => Promise<ConsoleState>) {
     setError(null);
@@ -531,17 +538,146 @@ export function PressDayConsole({ id }: { id: number }) {
     retitle: (item, title) => boardAct(() => retitleItem(id, version, item, title)),
     ask: (piece, question) => boardAct(() => askAuthor(id, piece, question)),
   };
-  const noChecks =
-    late.length === 0 &&
-    locked.length === 0 &&
-    !ownerNeeded &&
-    !notReady &&
-    state.owner_replies.length === 0 &&
-    !state.over_time;
+  // Why Advance is disabled, in the order its hints read; empty when it can move on.
+  const blockedBy = [
+    writingOpen && "Writing time isn't over",
+    writing && ownerNeeded && "Mark the owner first",
+    roundOn && "The sharing round isn't over",
+    notRevealed && "Reveal the votes first",
+    tieOpen && "Break the tie first",
+    notReady && "Not ready to print",
+  ].filter((hint): hint is string => typeof hint === "string");
+  const hasAdvance = !!following && live !== "03";
+
+  /** L4's action: back to the live 08, its item made the working one, and its first missing field focused. */
+  function goTo(item: number, field: string) {
+    setViewing(null);
+    setFocusField(field);
+    if (state?.correction?.working !== item) void act(() => workOn(id, item));
+  }
+
+  const checks = printed ? [] : liveChecks();
+
+  /** Every open check, most urgent first: the banner shows the first. */
+  function liveChecks(): { key: string; row: ReactNode; under?: ReactNode }[] {
+    if (!state) return [];
+    const found: { key: string; row: ReactNode; under?: ReactNode }[] = [];
+    if (ownerNeeded) {
+      found.push({ key: "owner", row: <CheckRow banner level="needed" title="Mark the owner" /> });
+    }
+    if (notReady) {
+      found.push({
+        key: "L4",
+        row: (
+          <CheckRow
+            banner
+            level="needed"
+            checkId="L4"
+            title={`Not ready to print: ${notReady.place} · ${notReady.item.title} needs ${notReady.needs}`}
+            hint={READY_HINT}
+            action={
+              <Button variant="fix" onClick={() => goTo(notReady.item.id, notReady.field)}>
+                Go to {notReady.place}
+              </Button>
+            }
+          />
+        ),
+      });
+    }
+    for (const c of locked) {
+      found.push({
+        key: `locked-${c.id}`,
+        row: <CheckRow banner level="hold" title={`Wrong rejoin codes for ${c.name}`} />,
+      });
+    }
+    for (const c of late.filter((c) => !c.late_acknowledged)) {
+      found.push({
+        key: `L1-${c.id}`,
+        row: (
+          <CheckRow
+            banner
+            level="hold"
+            checkId="L1"
+            title={`${c.name} joined late`}
+            action={
+              <Button variant="secondary" onClick={() => act(() => acknowledgeLateJoin(id, c.id))}>
+                Acknowledge
+              </Button>
+            }
+          />
+        ),
+      });
+    }
+    if (live === "05") {
+      const owner = state.contributors.find((c) => c.owner && !c.removed)?.name;
+      const speaker = state.round?.speaker ?? null;
+      const order = state.round?.order ?? [];
+      const nextUp = speaker
+        ? order.slice(order.findIndex((o) => o.id === speaker.id) + 1).find((o) => !o.owner)
+        : undefined;
+      for (const r of state.owner_replies.filter((r) => !r.acknowledged)) {
+        found.push({
+          key: `L2-${r.id}`,
+          row: (
+            <CheckRow
+              banner
+              level="note"
+              checkId="L2"
+              title={
+                r.speaker
+                  ? `${owner ?? "The owner"} is responding to ${r.speaker}'s reason`
+                  : `${owner ?? "The owner"} replied between turns`
+              }
+              hint={`Cue: “${owner ?? "The owner"}, hold that until the round ends.”${nextUp ? ` Next up, ${nextUp.name}.` : ""}`}
+              action={
+                <Button variant="solid" onClick={() => act(() => acknowledgeOwnerReply(id, r.id))}>
+                  Cue {owner ?? "the owner"}
+                </Button>
+              }
+            />
+          ),
+          under: <p className="hint">Logs the time and whose turn it was, never what was said.</p>,
+        });
+      }
+    }
+    if (state.over_time) {
+      const { phase, minutes } = state.over_time;
+      const canMoveOn = hasAdvance && blockedBy.length === 0;
+      found.push({
+        key: "L3",
+        row: (
+          <CheckRow
+            banner
+            level="note"
+            checkId="L3"
+            title={`${phase.name} is ${minutes} ${minutes === 1 ? "minute" : "minutes"} over`}
+            hint={blockedBy[0]}
+            action={
+              canMoveOn && (
+                <Button variant="solid" onClick={() => act(() => advance(id, live))}>
+                  Move on
+                </Button>
+              )
+            }
+          />
+        ),
+      });
+    }
+    return found;
+  }
+  const shownCheck = checks[0];
+  const moreChecks = checks.length - 1;
 
   return (
     <>
       <PhaseTrack state={state} viewing={viewing} onLookBack={printed ? undefined : lookAt} />
+      {shownCheck && (
+        <section className="live-checks" aria-label="Live checks">
+          {shownCheck.row}
+          {shownCheck.under}
+          {moreChecks > 0 && <p className="hint">{moreChecks} more after this</p>}
+        </section>
+      )}
       {alert}
       <div className="columns">
         <section>
@@ -658,10 +794,10 @@ export function PressDayConsole({ id }: { id: number }) {
               onPrint={() => act(() => printEdition(id))}
             />
           )}
-          {!lookingBack && following && live !== "03" && (
+          {!lookingBack && hasAdvance && (
             <Button
               variant={roundOn ? "secondary" : "primary"}
-              disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen || !!notReady}
+              disabled={blockedBy.length > 0}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
               {live === "02" ? (
@@ -673,16 +809,12 @@ export function PressDayConsole({ id }: { id: number }) {
               )}
             </Button>
           )}
-          {!lookingBack && (
-            <>
-              {writingOpen && <p className="hint">Writing time isn't over</p>}
-              {writing && ownerNeeded && <p className="hint">Mark the owner first</p>}
-              {roundOn && <p className="hint">The sharing round isn't over</p>}
-              {notRevealed && <p className="hint">Reveal the votes first</p>}
-              {tieOpen && <p className="hint">Break the tie first</p>}
-              {notReady && <p className="hint">Not ready to print</p>}
-            </>
-          )}
+          {!lookingBack &&
+            blockedBy.map((hint) => (
+              <p key={hint} className="hint">
+                {hint}
+              </p>
+            ))}
           <p className="actions">
             {previous && !printed && (
               <Button variant="secondary" onClick={() => lookAt(previous.code)}>
@@ -716,73 +848,6 @@ export function PressDayConsole({ id }: { id: number }) {
               {state.confidence_sealed}/{state.confidence_expected} confidence sealed
             </p>
           )}
-          <Kicker tone="dim">Live checks</Kicker>
-          {noChecks && <p className="hint">None.</p>}
-          <ul className="rows">
-            {ownerNeeded && (
-              <li>
-                <span>
-                  <Chip level="needed">Needed</Chip> Mark the owner
-                </span>
-              </li>
-            )}
-            {notReady && (
-              <li>
-                <span>
-                  <Chip level="needed">Needed</Chip> L4 · Not ready to print: {notReady}
-                </span>
-              </li>
-            )}
-            {state.over_time && (
-              <li>
-                <span>
-                  <Chip level="note">Note</Chip> L3 · Over time: {state.over_time.phase.name} +
-                  {state.over_time.minutes} min
-                </span>
-              </li>
-            )}
-            {state.owner_replies.map((r) => (
-              <li key={`reply-${r.id}`}>
-                <span>
-                  <Chip level={r.acknowledged ? "acked" : "note"} />{" "}
-                  L2 · {r.speaker ? `Owner replied during ${r.speaker}'s turn` : "Owner replied between turns"} ·{" "}
-                  {clockTime(r.at)}
-                </span>
-                {!r.acknowledged && (
-                  <Button
-                    variant="secondary"
-                    aria-label={`Acknowledge owner reply at ${clockTime(r.at)}`}
-                    onClick={() => act(() => acknowledgeOwnerReply(id, r.id))}
-                  >
-                    Acknowledge
-                  </Button>
-                )}
-              </li>
-            ))}
-            {locked.map((c) => (
-              <li key={`locked-${c.id}`}>
-                <span>
-                  <Chip level="hold">Hold</Chip> Wrong rejoin codes for {c.name}
-                </span>
-              </li>
-            ))}
-            {late.map((c) => (
-              <li key={c.id}>
-                <span>
-                  <Chip level={c.late_acknowledged ? "acked" : "hold"} />{" "}
-                  L1 · {c.name} · Joined late
-                </span>
-                {!c.late_acknowledged && !printed && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => act(() => acknowledgeLateJoin(id, c.id))}
-                  >
-                    Acknowledge
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
           <Kicker tone="dim">{printed ? "Who took part" : "Contributors · arrivals"}</Kicker>
           <ul className="rows room">
             {state.contributors.map((c) => (

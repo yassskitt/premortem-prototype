@@ -303,16 +303,68 @@ test("until every top item is complete the console shows Not ready to print, nam
   });
   render(<PressDayConsole id={7} />);
 
-  const needed = await shown(() => screen.getByText(/L4 · Not ready to print/));
-  expect(needed).toHaveTextContent(
-    "Not ready to print: We hired late needs an owner and a sign to watch; The lease ran late needs a reason to accept the risk and a sign to watch",
-  );
-  expect(needed.parentElement).toHaveTextContent("Needed");
+  const banner = await shown(() => screen.getByRole("region", { name: "Live checks" }));
+  expect(within(banner).getByText("Needed")).toHaveClass("ae-chip-needed");
+  expect(within(banner).getByText("L4")).toBeInTheDocument();
+  expect(within(banner).getByText("Not ready to print: 1 · We hired late needs an owner and a sign to watch")).toBeInTheDocument();
+  expect(
+    within(banner).getByText("Every top item needs a fix or an accepted risk, an owner and a sign to watch."),
+  ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeDisabled();
 
   type("Sign to watch", "No offer");
   await wait(300);
-  expect(screen.getByText(/L4 · Not ready to print/)).toHaveTextContent("The lease ran late needs a sign to watch");
+  expect(
+    within(screen.getByRole("region", { name: "Live checks" })).getByText(
+      "Not ready to print: 3 · The lease ran late needs a sign to watch",
+    ),
+  ).toBeInTheDocument();
+});
+
+test("Go to N makes the first incomplete item the working one and focuses its first missing field", async () => {
+  useFakePolling();
+  const partly = item(1, "We hired late", { fix: "Hire in January" });
+  const { calls } = consoleApi(correcting([partly, TESTED], 2), {
+    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 1, items: [partly, TESTED] } }),
+  });
+  render(<PressDayConsole id={7} />);
+
+  const goTo = await shown(() => screen.getByRole("button", { name: "Go to 1" }));
+  expect(goTo).toHaveClass("ae-btn-fix");
+  fireEvent.click(goTo);
+  await wait(0);
+
+  expect(sent(calls, "/api/press-days/7/correction/working/")).toEqual([{ item: 1 }]);
+  expect(field("Owner")).toHaveFocus();
+  expect(field("Owner")).toHaveAttribute("id", "owner-1");
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+});
+
+test("Go to N on the working item focuses its missing field without moving the room", async () => {
+  useFakePolling();
+  const { calls } = consoleApi(correcting([HIRED, TESTED]));
+  render(<PressDayConsole id={7} />);
+
+  fireEvent.click(await shown(() => screen.getByRole("button", { name: "Go to 1" })));
+  await wait(0);
+
+  expect(sent(calls, "/api/press-days/7/correction/working/")).toEqual([]);
+  expect(field(FIX)).toHaveFocus();
+});
+
+test("Go to N ends a look back", async () => {
+  useFakePolling();
+  consoleApi(correcting([HIRED, TESTED]));
+  render(<PressDayConsole id={7} />);
+  await shown(() => screen.getByRole("button", { name: "Go to 1" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Look back at 07 Choosing the lead" }));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Choosing the lead");
+  fireEvent.click(screen.getByRole("button", { name: "Go to 1" }));
+  await wait(0);
+
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The correction");
+  expect(field(FIX)).toHaveFocus();
 });
 
 test("with no top items there is nothing to correct, no panel, and the console can advance at once", async () => {

@@ -794,3 +794,54 @@
     font-size: 28px;
   }
 }
+
+/* CheckRow: chip, the check in bold, a dim hint, an action and the check's id. Open rows sit in a
+   paper box; the rest sit on a row rule. */
+.ae-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.ae-check-boxed {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.ae-check-banner.ae-check-needed {
+  border-top: var(--border-heavy) solid var(--accent);
+}
+
+.ae-check-body {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.ae-check-title {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ae-check-hint {
+  margin: var(--space-1) 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ae-check-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ae-check-id {
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
