@@ -651,7 +651,7 @@ export function PressDayConsole({ id }: { id: number }) {
             level="note"
             checkId="L3"
             title={`${phase.name} is ${minutes} ${minutes === 1 ? "minute" : "minutes"} over`}
-            hint={hasAdvance ? blockedBy[0] : undefined}
+            hint={blockedBy[0]}
             action={
               canMoveOn && (
                 <Button variant="solid" onClick={() => act(() => advance(id, live))}>

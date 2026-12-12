@@ -1297,3 +1297,32 @@ test("in 10, before printing, L3 has nothing to move on to", async () => {
   expect(within(banner).getByText("Corrected edition is 1 minute over")).toBeInTheDocument();
   expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
 });
+
+test("in 05 a late join comes before an owner reply", async () => {
+  consoleApi({
+    phase: phase("05"),
+    contributors: [{ ...ANA, owner: true }, BEN],
+    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [] },
+    owner_replies: [{ id: 5, speaker: null, at: "2027-04-01T10:03:00+00:00", acknowledged: false }],
+  });
+  render(<PressDayConsole id={7} />);
+
+  const banner = await screen.findByRole("region", { name: "Live checks" });
+  expect(within(banner).getByText("Ben joined late")).toBeInTheDocument();
+  expect(within(banner).getByText("1 more after this")).toBeInTheDocument();
+});
+
+test("in 08 not ready to print comes before wrong rejoin codes and a late join", async () => {
+  const state = inEight();
+  const unready = { ...state.correction!.items[0]!, sign: "", missing: ["sign" as const] };
+  consoleApi({
+    ...state,
+    contributors: [{ ...ANA, owner: true, locked: true }, BEN],
+    correction: { working: 1, items: [unready] },
+  });
+  render(<PressDayConsole id={7} />);
+
+  const banner = await screen.findByRole("region", { name: "Live checks" });
+  expect(within(banner).getByText("Not ready to print: 1 · Hiring needs a sign to watch")).toBeInTheDocument();
+  expect(within(banner).getByText("2 more after this")).toBeInTheDocument();
+});
