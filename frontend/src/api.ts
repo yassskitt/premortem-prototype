@@ -247,7 +247,9 @@ export interface CorrectionItem {
   id: number;
   title: string;
   pieces: CorrectionPiece[];
+  /** The fix or, when the risk is accepted, the reason to accept it. */
   fix: string;
+  accepted: boolean;
   owner: string;
   sign: string;
   /** What it still needs before the edition can print (L4). */
@@ -512,9 +514,15 @@ export function breakTie(id: number, top: number[]): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/tie-break/`, { top });
 }
 
-/** One field of a top item's correction: a fix, a sign to watch, or its owner, by contributor id
- * for someone in the room or by name for someone who isn't. */
-export type CorrectionChange = { fix: string } | { sign: string } | { owner_id: number } | { owner_name: string };
+/** One field of a top item's correction: a fix (or reason), whether the risk is accepted, a sign
+ * to watch, or its owner, by contributor id for someone in the room or by name for someone who
+ * isn't. */
+export type CorrectionChange =
+  | { fix: string }
+  | { accepted: boolean }
+  | { sign: string }
+  | { owner_id: number }
+  | { owner_name: string };
 
 export function saveCorrection(id: number, item: number, change: CorrectionChange): Promise<ConsoleState> {
   return send<ConsoleState>("PATCH", `/api/press-days/${id}/correction/${item}/`, change);
@@ -564,7 +572,7 @@ export interface PastEdition {
   printed_at: string;
   call: OwnersCall | null;
   totals: Totals | null;
-  items: { id: number; title: string; fix: string; owner: string; sign: string }[];
+  items: { id: number; title: string; fix: string; accepted: boolean; owner: string; sign: string }[];
 }
 
 /** The printed editions this browser's email took part in, newest first. */

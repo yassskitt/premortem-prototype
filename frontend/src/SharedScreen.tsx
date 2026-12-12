@@ -5,7 +5,7 @@ import { ScreenBoard } from "./Board";
 import { formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
-import { Edition, WorkingItem } from "./Correction";
+import { Edition, ScreenCorrection } from "./Correction";
 import { tabTitle, useTabTitle } from "./title";
 import { ScreenVote } from "./Vote";
 import { Headline, Kicker, Masthead, NOTES_DELETED, PhaseTimer, Piece, Title, TurnCard } from "./ui";
@@ -166,7 +166,7 @@ export function SharedScreen({ token }: { token: string }) {
       {state.phase.code === "08" && state.correction && (
         <>
           <Kicker>The correction</Kicker>
-          <WorkingItem correction={state.correction} />
+          <ScreenCorrection correction={state.correction} />
         </>
       )}
       {state.closing?.printed && (

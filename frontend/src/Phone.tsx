@@ -31,7 +31,7 @@ import {
   timeLeft,
   undoAlreadySaid,
 } from "./api";
-import { CALLS, Edition, WorkingItem } from "./Correction";
+import { CALLS, Edition, PhoneCorrection } from "./Correction";
 import { WRITING_PROMPT, formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
@@ -913,7 +913,7 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         </Kicker>
         <Kicker tone="dim">Follow along</Kicker>
         <p className="hint">{READ_ONLY}</p>
-        <WorkingItem correction={state.correction} />
+        <PhoneCorrection correction={state.correction} />
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
       </>

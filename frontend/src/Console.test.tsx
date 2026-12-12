@@ -535,6 +535,7 @@ function inEight(): Partial<ConsoleState> {
           title: "Hiring",
           pieces: [{ id: 20, speaker: "Ana", text: "We hired late" }],
           fix: "Hire in January",
+          accepted: false,
           owner: "Ana",
           owner_id: 1,
           votes: 2,
@@ -624,7 +625,7 @@ test("from 10, looking back at 08 shows each fix as text and nothing that writes
 
   lookBack("08 The correction");
 
-  expect(within(mainColumn()).getByLabelText("Correction for Hiring")).toHaveTextContent("FixHire in JanuaryOwnerAnaSign to watchNo offers out by February");
+  expect(within(mainColumn()).getByLabelText("Correction for Hiring")).toHaveTextContent("What we'll do differentlyHire in JanuaryOwnerAnaSign to watchNo offers out by February");
   expect(writingControls()).toEqual([]);
   // The screen has moved on to 10, so the working item isn't marked as on it.
   expect(screen.queryByText("On the screen and phones")).not.toBeInTheDocument();
@@ -644,7 +645,7 @@ test("back to live returns to the live phase with its controls", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Back to live: 08 The correction" }));
 
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The correction");
-  expect(screen.getByLabelText("Fix for Hiring")).toHaveValue("Hire in January");
+  expect(screen.getByLabelText("What we'll do differently")).toHaveValue("Hire in January");
   expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeInTheDocument();
   expect(screen.queryByText("Looking back · read-only · as the press day is now")).not.toBeInTheDocument();
   expect(viewed).not.toHaveAttribute("aria-current");
@@ -868,8 +869,8 @@ function printedState(): Partial<ConsoleState> {
     correction: {
       working: null,
       items: [
-        { id: 31, title: "Hiring", pieces: [], fix: "Hire in January", owner: "Ana", owner_id: null, sign: "No offers", missing: [], votes: 5 },
-        { id: 32, title: "Testing", pieces: [], fix: "Test in March", owner: "Dee", owner_id: null, sign: "No plan", missing: [], votes: 1 },
+        { id: 31, title: "Hiring", pieces: [], fix: "Hire in January", accepted: false, owner: "Ana", owner_id: null, sign: "No offers", missing: [], votes: 5 },
+        { id: 32, title: "Testing", pieces: [], fix: "Test in March", accepted: false, owner: "Dee", owner_id: null, sign: "No plan", missing: [], votes: 1 },
       ],
     },
     closing: {

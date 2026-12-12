@@ -1,6 +1,6 @@
 # Spec: the correction, one item at a time, with "Accept the risk"
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** In 08 the console lists every top item with three text fields, and readiness shows only as a Live-checks line. The prototype works one item at a time: a "Fix it / Accept the risk" choice, owner and signs-to-watch fields with their helpers, "← Previous / Next item →", and a "Before we go to print" panel counting complete items. The shared screen adds a rail of the top items marked Done, Now or Next, and the phone lists them all instead of only the one being worked on. Accepting a risk is new: the item then needs a reason instead of a fix, and the printed edition says the risk was accepted.
 
@@ -16,18 +16,18 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 ## Acceptance criteria
 
-- [ ] **Model.** `BoardItem` and `EditionItem` gain `accepted` (boolean, default false) in one new, additive migration; no rows are deleted.
-- [ ] **Write.** `PATCH /api/press-days/<id>/correction/<item_id>/` also accepts exactly `{"accepted": true|false}`; anything but a JSON boolean is `400`, and `CORRECTION_ERROR` names `accepted` among the fields. Phase, top-item and lock checks are the existing ones (`404`, `409`).
-- [ ] **Gate.** `_missing` is unchanged: `"fix"` means the fix, or the reason when accepted. The advance from 08 is refused with "Not ready to print." exactly when it is today, whether an item is a fix or an accepted risk. `notReadyToPrint` names "a reason to accept the risk" instead of "a fix" for an accepted item; if `design-live-checks-banner` has landed, its L4 hint reads "Every top item needs a fix or an accepted risk, an owner and a sign to watch." and its "Go to N" first makes N the working item.
-- [ ] **Read.** Every correction item, on console, screen and phone, carries `accepted`, before and after print (`shape-is-stable`).
-- [ ] **Print.** `_print_edition_items` copies `accepted`; the printed edition shows "Why we accept this risk" over an accepted item's text and "What we'll do differently" over a fix.
-- [ ] **Console, live 08 (lines 160, 161, 163, 165).** Only the working item's editor shows: rank kicker ("The lead" or "No. N") with its votes, title, pieces; a `radiogroup` "Response" with "Fix it" and "Accept the risk" (`aria-checked`); the text field labelled "What we'll do differently" with placeholder "A concrete change to the plan, not “communicate better”", or "Why we accept this risk" with "e.g. Preventing it costs more than it would if it happened, because…"; "Owner" with placeholder "Choose a named owner…" and "One person, not a team."; heading "Signs to watch" over the sign field, placeholder "We'd know it's happening when…". "← Previous" and "Next item →" set the working item through the existing `PUT …/correction/working/`, each disabled at its end; the "Show … on the screen" buttons go. All are secondary buttons, 44px tall, so Advance stays the one accent action.
-- [ ] **Console, readiness (line 166).** Beside the editor: "Before we go to print", "N/T top items complete" (T = number of top items), one row per item "rank · title" with "✓"/"○" before "Fix" (or "Risk accepted"), "Owner" and "Sign to watch", then "The corrected edition prints only when each top item has a fix or an accepted risk, a named owner and a sign to watch." The L4 live check stays where it is (sidebar line or banner).
-- [ ] **Looking back at 08:** every item read-only as today, with the labels above; no toggle, navigation or panel.
-- [ ] **Shared screen (lines 167, 168).** The working item's text under "What we'll do differently" (or "Why we accept this risk"), "Owner", and "Early signs" showing the sign or, if none, "What would tell us early that this is happening anyway?". A rail, `aria-label="Corrections in order"`, headed per the assumption, lists each top item in order with "The lead"/"No. N", title, "Owner · name" when set, and its Done/Now/Next tag.
-- [ ] **Phone (line 170).** "A fix and an owner on each." then every top item in order with the same tag, title, text (labelled as on the screen), owner, and its sign or "No sign to watch yet. What would tell us early?". The read-only line stays.
-- [ ] **Demo.** One scenario correction in `demo.py` is an accepted risk with a reason; `test_demo.py` asserts the printed edition keeps it accepted.
-- [ ] Lines 160, 161, 163, 165, 166 and 168 are ticked in `gap-list.md`; 167 and 170 stay open with a note that the watch list is left.
+- [x] **Model.** `BoardItem` and `EditionItem` gain `accepted` (boolean, default false) in one new, additive migration; no rows are deleted.
+- [x] **Write.** `PATCH /api/press-days/<id>/correction/<item_id>/` also accepts exactly `{"accepted": true|false}`; anything but a JSON boolean is `400`, and `CORRECTION_ERROR` names `accepted` among the fields. Phase, top-item and lock checks are the existing ones (`404`, `409`).
+- [x] **Gate.** `_missing` is unchanged: `"fix"` means the fix, or the reason when accepted. The advance from 08 is refused with "Not ready to print." exactly when it is today, whether an item is a fix or an accepted risk. `notReadyToPrint` names "a reason to accept the risk" instead of "a fix" for an accepted item; if `design-live-checks-banner` has landed, its L4 hint reads "Every top item needs a fix or an accepted risk, an owner and a sign to watch." and its "Go to N" first makes N the working item.
+- [x] **Read.** Every correction item, on console, screen and phone, carries `accepted`, before and after print (`shape-is-stable`).
+- [x] **Print.** `_print_edition_items` copies `accepted`; the printed edition shows "Why we accept this risk" over an accepted item's text and "What we'll do differently" over a fix.
+- [x] **Console, live 08 (lines 160, 161, 163, 165).** Only the working item's editor shows: rank kicker ("The lead" or "No. N") with its votes, title, pieces; a `radiogroup` "Response" with "Fix it" and "Accept the risk" (`aria-checked`); the text field labelled "What we'll do differently" with placeholder "A concrete change to the plan, not “communicate better”", or "Why we accept this risk" with "e.g. Preventing it costs more than it would if it happened, because…"; "Owner" with placeholder "Choose a named owner…" and "One person, not a team."; heading "Signs to watch" over the sign field, placeholder "We'd know it's happening when…". "← Previous" and "Next item →" set the working item through the existing `PUT …/correction/working/`, each disabled at its end; the "Show … on the screen" buttons go. All are secondary buttons, 44px tall, so Advance stays the one accent action.
+- [x] **Console, readiness (line 166).** Beside the editor: "Before we go to print", "N/T top items complete" (T = number of top items), one row per item "rank · title" with "✓"/"○" before "Fix" (or "Risk accepted"), "Owner" and "Sign to watch", then "The corrected edition prints only when each top item has a fix or an accepted risk, a named owner and a sign to watch." The L4 live check stays where it is (sidebar line or banner).
+- [x] **Looking back at 08:** every item read-only as today, with the labels above; no toggle, navigation or panel.
+- [x] **Shared screen (lines 167, 168).** The working item's text under "What we'll do differently" (or "Why we accept this risk"), "Owner", and "Early signs" showing the sign or, if none, "What would tell us early that this is happening anyway?". A rail, `aria-label="Corrections in order"`, headed per the assumption, lists each top item in order with "The lead"/"No. N", title, "Owner · name" when set, and its Done/Now/Next tag.
+- [x] **Phone (line 170).** "A fix and an owner on each." then every top item in order with the same tag, title, text (labelled as on the screen), owner, and its sign or "No sign to watch yet. What would tell us early?". The read-only line stays.
+- [x] **Demo.** One scenario correction in `demo.py` is an accepted risk with a reason; `test_demo.py` asserts the printed edition keeps it accepted.
+- [x] Lines 160, 161, 163, 165, 166 and 168 are ticked in `gap-list.md`; 167 and 170 stay open with a note that the watch list is left.
 
 ## Edge cases
 
@@ -53,4 +53,10 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 ## Deviations
 
-- (none yet)
+- **Past editions.** The spec names the live and printed correction; a phone also rereads past editions through `_past_edition` and `PastEdition`. Both carry `accepted` too, or a reread edition would label every accepted risk as a fix.
+- **Test files.** The 08 screen and phone tests were already in `Correction.test.tsx`, so the new ones sit beside them there rather than in `SharedScreen.test.tsx` and `Phone.test.tsx`; the past-edition check is in `Phone.test.tsx`.
+- **Sign field label.** The field under the "Signs to watch" heading is labelled "Sign to watch", since a field needs its own label.
+- **Readiness rows** give the rank as a number ("1 · title"). **Previous / Next item:** the arrows are hidden from screen readers, so the buttons are named "Previous" and "Next item".
+- **Looking back at 08:** each item has its rank kicker ("The lead", "No. N") in place of the "Lead story" chip, to match the editor.
+- **Live-checks banner** has not landed, so the Gate criterion's clause about its L4 hint and "Go to N" doesn't apply yet.
+- **360px in both themes** (test plan, outside `make check`): not run; this build ran in a cloud session with no `make demo`. It needs a look on the host: the readiness panel and the rail stack under 720px through `.columns`.

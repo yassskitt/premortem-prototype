@@ -34,7 +34,22 @@ export const CALLS: Record<OwnersCall, string> = {
   rethink: "Rethink the decision",
 };
 
-const PART_NAMES: Record<CorrectionPart, string> = { fix: "a fix", owner: "an owner", sign: "a sign to watch" };
+export const FIX_LABEL = "What we'll do differently";
+export const REASON_LABEL = "Why we accept this risk";
+export const NO_SIGN_ON_SCREEN = "What would tell us early that this is happening anyway?";
+export const NO_SIGN_ON_PHONE = "No sign to watch yet. What would tell us early?";
+export const READY_RULE =
+  "The corrected edition prints only when each top item has a fix or an accepted risk, a named owner and a sign to watch.";
+
+/** The label over an item's text: its fix, or the reason the risk is accepted. */
+export function textLabel(item: CorrectionItem): string {
+  return item.accepted ? REASON_LABEL : FIX_LABEL;
+}
+
+function partName(item: CorrectionItem, part: CorrectionPart): string {
+  if (part === "fix") return item.accepted ? "a reason to accept the risk" : "a fix";
+  return part === "owner" ? "an owner" : "a sign to watch";
+}
 
 /** "A", "A and B", "A, B and C". */
 export function list(parts: string[]): string {
@@ -46,8 +61,24 @@ export function list(parts: string[]): string {
 export function notReadyToPrint(correction: Correction): string | null {
   const needs = correction.items
     .filter((i) => i.missing.length > 0)
-    .map((i) => `${i.title} needs ${list(i.missing.map((p) => PART_NAMES[p]))}`);
+    .map((i) => `${i.title} needs ${list(i.missing.map((p) => partName(i, p)))}`);
   return needs.length > 0 ? needs.join("; ") : null;
+}
+
+/** "The lead" for the first top item, "No. N" for the others. */
+function rank(place: number): string {
+  return place === 0 ? "The lead" : `No. ${place + 1}`;
+}
+
+const MORE = ["The lead", "The lead and one more", "The lead and two more"];
+
+type Tag = "Done" | "Now" | "Next";
+
+/** Where an item stands as the room works down the list: the working item is Now; any other is
+ * Done when it needs nothing, else Next. */
+function tag(correction: Correction, item: CorrectionItem): Tag {
+  if (item.id === correction.working) return "Now";
+  return item.missing.length === 0 ? "Done" : "Next";
 }
 
 function Pieces({ item }: { item: CorrectionItem }) {
@@ -64,34 +95,73 @@ function Pieces({ item }: { item: CorrectionItem }) {
   );
 }
 
-/** A top item's fix, owner and sign to watch, read-only. */
-function Fixes({ item }: { item: CorrectionItem }) {
-  const rows: [string, string][] = [
-    ["Fix", item.fix],
-    ["Owner", item.owner],
-    ["Sign to watch", item.sign],
+/** A top item's fix (or reason), owner and sign to watch, read-only. */
+function Fixes({ item, sign = ["Sign to watch", "Not yet"] }: { item: CorrectionItem; sign?: [string, string] }) {
+  const [signLabel, noSign] = sign;
+  const rows: [string, string, string][] = [
+    [textLabel(item), item.fix, "Not yet"],
+    ["Owner", item.owner, "Not yet"],
+    [signLabel, item.sign, noSign],
   ];
   return (
     <dl className="fixes" aria-label={`Correction for ${item.title}`}>
-      {rows.map(([label, value]) => (
+      {rows.map(([label, value, empty]) => (
         <div key={label}>
           <dt className="label">{label}</dt>
-          <dd>{value || <span className="hint">Not yet</span>}</dd>
+          <dd>{value || <span className="hint">{empty}</span>}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-/** The item being worked on, as the screen and the phones follow it. */
-export function WorkingItem({ correction }: { correction: Correction }) {
+/** The working item on the shared screen, with the rail of every top item in order. */
+export function ScreenCorrection({ correction }: { correction: Correction }) {
   const item = correction.items.find((i) => i.id === correction.working);
   if (!item) return <p className="hint">Nothing to correct</p>;
   return (
+    <div className="columns">
+      <div>
+        <Title as="h2">{item.title}</Title>
+        <Pieces item={item} />
+        <Fixes item={item} sign={["Early signs", NO_SIGN_ON_SCREEN]} />
+      </div>
+      <aside aria-label="Corrections in order">
+        <Kicker tone="dim">{MORE[correction.items.length - 1]}</Kicker>
+        <ol className="rows correction-rail">
+          {correction.items.map((i, place) => (
+            <li key={i.id}>
+              <span>
+                <span className="label">{rank(place)}</span> {i.title}
+                {i.owner && <span className="hint"> · Owner · {i.owner}</span>}
+              </span>
+              <Chip level={tag(correction, i) === "Now" ? "status-on" : "status"}>{tag(correction, i)}</Chip>
+            </li>
+          ))}
+        </ol>
+      </aside>
+    </div>
+  );
+}
+
+/** Every top item in order on a phone, read-only, each tagged Done, Now or Next. */
+export function PhoneCorrection({ correction }: { correction: Correction }) {
+  if (correction.items.length === 0) return <p className="hint">Nothing to correct</p>;
+  return (
     <>
-      <Title as="h2">{item.title}</Title>
-      <Pieces item={item} />
-      <Fixes item={item} />
+      <p>A fix and an owner on each.</p>
+      <ol className="correction-list" aria-label="Corrections in order">
+        {correction.items.map((item, place) => (
+          <li key={item.id} aria-label={item.title}>
+            <p className="label">
+              {rank(place)} ·{" "}
+              <Chip level={tag(correction, item) === "Now" ? "status-on" : "status"}>{tag(correction, item)}</Chip>
+            </p>
+            <p className="result-title">{item.title}</p>
+            <Fixes item={item} sign={["Sign to watch", NO_SIGN_ON_PHONE]} />
+          </li>
+        ))}
+      </ol>
     </>
   );
 }
@@ -101,17 +171,27 @@ interface SavedFieldProps {
   label: string;
   value: string;
   maxLength: number;
+  placeholder: string;
+  hint?: string;
   list?: string;
   onSave: (text: string) => Promise<unknown>;
 }
 
 /** A text field that saves itself once typing stops. What's typed stays shown while the field is
  * in use, so a poll can't overwrite it; then the field shows the saved value again. */
-function SavedField({ id, label, value, maxLength, list, onSave }: SavedFieldProps) {
+function SavedField({ id, label, value, maxLength, placeholder, hint, list, onSave }: SavedFieldProps) {
   const [draft, setDraft] = useState<string>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const editing = useRef(false);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  /** The save waiting on its timer, sent at once if the field goes away first. */
+  const pending = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      pending.current?.();
+    },
+    [],
+  );
 
   function settle() {
     if (!editing.current && timer.current === undefined) setDraft(undefined);
@@ -120,9 +200,11 @@ function SavedField({ id, label, value, maxLength, list, onSave }: SavedFieldPro
   function onChange(text: string) {
     setDraft(text);
     clearTimeout(timer.current);
+    // Empty would be refused; the saved value comes back once the field is left.
+    pending.current = text.trim() ? () => void onSave(text.trim()) : undefined;
     timer.current = setTimeout(() => {
       timer.current = undefined;
-      // Empty would be refused; the saved value comes back once the field is left.
+      pending.current = undefined;
       if (text.trim()) void onSave(text.trim()).then(settle);
       else settle();
     }, SAVE_AFTER_MS);
@@ -135,6 +217,8 @@ function SavedField({ id, label, value, maxLength, list, onSave }: SavedFieldPro
       id={id}
       list={list}
       maxLength={maxLength}
+      placeholder={placeholder}
+      hint={hint}
       value={draft ?? value}
       onFocus={() => {
         editing.current = true;
@@ -148,6 +232,68 @@ function SavedField({ id, label, value, maxLength, list, onSave }: SavedFieldPro
   );
 }
 
+/** "Fix it" or "Accept the risk"; the text typed stays either way. */
+function Response({ item, onChange }: { item: CorrectionItem; onChange: (accepted: boolean) => void }) {
+  const choices: [string, boolean][] = [
+    ["Fix it", false],
+    ["Accept the risk", true],
+  ];
+  return (
+    <div role="radiogroup" aria-label="Response" className="response">
+      {choices.map(([label, accepted]) => (
+        <button
+          key={label}
+          type="button"
+          role="radio"
+          aria-checked={item.accepted === accepted}
+          onClick={() => {
+            if (item.accepted !== accepted) onChange(accepted);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Before we go to print: how many top items are complete, and what each has. */
+function Readiness({ items }: { items: CorrectionItem[] }) {
+  const complete = items.filter((i) => i.missing.length === 0).length;
+  return (
+    <aside aria-label="Before we go to print">
+      <Kicker tone="dim">Before we go to print</Kicker>
+      <p className="label">
+        {complete}/{items.length} top items complete
+      </p>
+      <ul className="readiness">
+        {items.map((item, place) => {
+          const parts: [CorrectionPart, string][] = [
+            ["fix", item.accepted ? "Risk accepted" : "Fix"],
+            ["owner", "Owner"],
+            ["sign", "Sign to watch"],
+          ];
+          return (
+            <li key={item.id}>
+              <p className="result-title">
+                {place + 1} · {item.title}
+              </p>
+              <ul className="readiness-parts">
+                {parts.map(([part, label]) => (
+                  <li key={part}>
+                    {item.missing.includes(part) ? "○" : "✓"} {label}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="hint">{READY_RULE}</p>
+    </aside>
+  );
+}
+
 interface ConsoleCorrectionProps {
   correction: Correction<ConsoleCorrectionItem>;
   contributors: ConsoleContributor[];
@@ -157,7 +303,8 @@ interface ConsoleCorrectionProps {
   readOnly?: boolean;
 }
 
-/** Each top item with its three fields, and which one the screen and phones show. */
+/** The working item's editor, stepping through the top items, beside what is still needed. Looking
+ * back, every item read-only. */
 export function ConsoleCorrection({
   correction,
   contributors,
@@ -165,65 +312,92 @@ export function ConsoleCorrection({
   onWorkOn,
   readOnly = false,
 }: ConsoleCorrectionProps) {
-  if (correction.items.length === 0) return <p className="hint">Nothing to correct</p>;
+  const { items } = correction;
+  if (items.length === 0) return <p className="hint">Nothing to correct</p>;
+  if (readOnly) {
+    return (
+      <>
+        {items.map((item, place) => (
+          <section key={item.id} className="paper correction-item" aria-label={item.title}>
+            <Kicker tone="dim">{rank(place)}</Kicker>
+            <p className="result-title">{item.title}</p>
+            <Pieces item={item} />
+            <Fixes item={item} />
+          </section>
+        ))}
+      </>
+    );
+  }
+  const place = Math.max(
+    0,
+    items.findIndex((i) => i.id === correction.working),
+  );
+  const item = items[place]!;
+  const previous = items[place - 1];
+  const next = items[place + 1];
   /** A name in the room is saved as that contributor; any other as someone not in the room. */
   const owner = (text: string): CorrectionChange => {
     const found = contributors.find((c) => c.name === text);
     return found ? { owner_id: found.id } : { owner_name: text };
   };
   return (
-    <>
-      <datalist id="in-the-room">
-        {contributors.map((c) => (
-          <option key={c.id} value={c.name} />
-        ))}
-      </datalist>
-      {correction.items.map((item, place) => (
-        <section key={item.id} className="paper correction-item" aria-label={item.title}>
-          <p className="result-title">
-            {item.title}
-            {place === 0 && <Chip level="needed">Lead story</Chip>}
-          </p>
-          <Pieces item={item} />
-          {readOnly ? (
-            <Fixes item={item} />
-          ) : (
-            <>
-              <SavedField
-                id={`fix-${item.id}`}
-                label={`Fix for ${item.title}`}
-                value={item.fix}
-                maxLength={MAX_FIX}
-                onSave={(fix) => onSave(item.id, { fix })}
-              />
-              <SavedField
-                id={`owner-${item.id}`}
-                label={`Owner for ${item.title}`}
-                value={item.owner}
-                maxLength={MAX_OWNER}
-                list="in-the-room"
-                onSave={(text) => onSave(item.id, owner(text))}
-              />
-              <p className="hint">{ONE_OWNER}</p>
-              <SavedField
-                id={`sign-${item.id}`}
-                label={`Sign to watch for ${item.title}`}
-                value={item.sign}
-                maxLength={MAX_SIGN}
-                onSave={(sign) => onSave(item.id, { sign })}
-              />
-              {item.id === correction.working ? (
-                <p className="hint">On the screen and phones</p>
-              ) : (
-                <Button variant="secondary" onClick={() => void onWorkOn(item.id)}>
-                  Show {item.title} on the screen
-                </Button>
-              )}
-            </>
-          )}
-        </section>
-      ))}
-    </>
+    <div className="columns">
+      <section key={item.id} className="paper correction-item" aria-label={item.title}>
+        <datalist id="in-the-room">
+          {contributors.map((c) => (
+            <option key={c.id} value={c.name} />
+          ))}
+        </datalist>
+        <Kicker>
+          {rank(place)} · {voteCount(item.votes)}
+        </Kicker>
+        <Title as="h2">{item.title}</Title>
+        <Pieces item={item} />
+        <Response item={item} onChange={(accepted) => void onSave(item.id, { accepted })} />
+        <SavedField
+          id={`fix-${item.id}`}
+          label={textLabel(item)}
+          placeholder={
+            item.accepted
+              ? "e.g. Preventing it costs more than it would if it happened, because…"
+              : "A concrete change to the plan, not “communicate better”"
+          }
+          value={item.fix}
+          maxLength={MAX_FIX}
+          onSave={(fix) => onSave(item.id, { fix })}
+        />
+        <SavedField
+          id={`owner-${item.id}`}
+          label="Owner"
+          placeholder="Choose a named owner…"
+          hint={ONE_OWNER}
+          value={item.owner}
+          maxLength={MAX_OWNER}
+          list="in-the-room"
+          onSave={(text) => onSave(item.id, owner(text))}
+        />
+        <h3 className="label">
+          Signs to watch
+        </h3>
+        <SavedField
+          id={`sign-${item.id}`}
+          label="Sign to watch"
+          placeholder="We'd know it's happening when…"
+          value={item.sign}
+          maxLength={MAX_SIGN}
+          onSave={(sign) => onSave(item.id, { sign })}
+        />
+        <div className="actions">
+          <Button variant="secondary" disabled={!previous} onClick={() => previous && void onWorkOn(previous.id)}>
+            <span aria-hidden="true">←</span> Previous
+          </Button>
+          <Button variant="secondary" disabled={!next} onClick={() => next && void onWorkOn(next.id)}>
+            Next item <span aria-hidden="true">→</span>
+          </Button>
+        </div>
+      </section>
+      <Readiness items={items} />
+    </div>
   );
 }
 

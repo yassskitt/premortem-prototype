@@ -279,12 +279,12 @@ def tie_break(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     return JsonResponse(_console_state(press_day))
 
 
-CORRECTION_FIELDS = ("fix", "sign", "owner_id", "owner_name")
+CORRECTION_FIELDS = ("fix", "accepted", "sign", "owner_id", "owner_name")
 
 
 CORRECTION_ERROR = (
-    "send exactly one of fix (1-280 characters), sign (1-280 characters), owner_id (an active "
-    "contributor's id) or owner_name (1-40 characters)"
+    "send exactly one of fix (1-280 characters), accepted (true or false), sign (1-280 "
+    "characters), owner_id (an active contributor's id) or owner_name (1-40 characters)"
 )
 
 
@@ -307,6 +307,10 @@ def correction_item(request: HttpRequest, press_day: PressDay, item_id: int) -> 
         if name is None:
             return _error(CORRECTION_ERROR, 400)
         changes = {"fix_owner": None, "fix_owner_name": name}
+    elif field == "accepted":
+        if not isinstance(value, bool):
+            return _error(CORRECTION_ERROR, 400)
+        changes = {"accepted": value}
     else:
         text = _text(value, MAX_FIX if field == "fix" else MAX_SIGN)
         if text is None:

@@ -14,7 +14,8 @@ BEFORE = [("pressday", "0007_correction_and_corrected_edition")]
 AFTER = [("pressday", "0008_live_session")]
 RECORD = [("pressday", "0009_record_at_print")]
 EMAIL = [("pressday", "0010_contributor_email")]
-LATEST = [("pressday", "0011_confidence_percent")]
+PERCENT = [("pressday", "0011_confidence_percent")]
+LATEST = [("pressday", "0012_correction_accepted")]
 
 
 def migrate(targets):
@@ -207,3 +208,39 @@ def test_the_percent_migration_rescales_live_confidence_and_keeps_printed_totals
         "said_everything": None,
     }
     assert PressDay.objects.get(pk=unprinted.pk).totals is None
+
+
+def test_the_accepted_migration_keeps_every_item_as_a_fix(transactional_db):
+    apps = migrate(PERCENT)
+    OldPressDay = apps.get_model("pressday", "PressDay")
+    OldSession = apps.get_model("pressday", "Session")
+    facilitator = get_user_model().objects.create_user("editor", password=PASSWORD)
+
+    def press_day(name: str):
+        return OldPressDay.objects.create(
+            facilitator_id=facilitator.id,
+            decision_name=name,
+            edition_date=date(2027, 4, 1),
+            story="We ship.",
+            screen_token=name,
+        )
+
+    live = OldSession.objects.create(press_day=press_day("Live"), join_code="ABC234", phase="08")
+    item = apps.get_model("pressday", "BoardItem").objects.create(
+        session=live, title="Lead", fix="Hire earlier"
+    )
+    printed = apps.get_model("pressday", "EditionItem").objects.create(
+        press_day=press_day("Printed"), rank=1, title="Lead", fix="F", sign="S",
+        owner_name="Ben", votes=4,
+    )  # fmt: skip
+
+    apps = migrate(LATEST)
+
+    BoardItem = apps.get_model("pressday", "BoardItem")
+    EditionItem = apps.get_model("pressday", "EditionItem")
+    assert list(BoardItem.objects.values_list("pk", "fix", "accepted")) == [
+        (item.pk, "Hire earlier", False)
+    ]
+    assert list(EditionItem.objects.values_list("pk", "fix", "accepted")) == [
+        (printed.pk, "F", False)
+    ]

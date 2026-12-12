@@ -183,6 +183,7 @@ def _correction(press_day: PressDay, surface: str) -> dict | None:
                 for p in i.pieces.all()
             ],
             "fix": i.fix,
+            "accepted": i.accepted,
             "owner": i.fix_owner_name,
             "sign": i.sign,
             "missing": _missing(i),
@@ -202,6 +203,7 @@ def _edition_item(item: EditionItem, surface: str) -> dict:
         "title": item.title,
         "pieces": [],
         "fix": item.fix,
+        "accepted": item.accepted,
         "owner": item.owner_name,
         "sign": item.sign,
         "missing": [],
@@ -491,6 +493,7 @@ def _past_edition(press_day: PressDay) -> dict:
                 "id": i.id,
                 "title": i.title,
                 "fix": i.fix,
+                "accepted": i.accepted,
                 "owner": i.owner_name,
                 "sign": i.sign,
             }

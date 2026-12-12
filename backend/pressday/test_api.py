@@ -538,7 +538,13 @@ def test_a_phone_reads_one_of_its_editions_without_votes(console, clock, press_d
     run_and_print(console, clock, press_day, 100)
     printed = PressDay.objects.get(pk=press_day["id"])
     printed.edition_items.create(
-        rank=1, title="Lead", fix="Fix it", sign="Watch it", owner_name="Ben", votes=4
+        rank=1,
+        title="Lead",
+        fix="Fix it",
+        accepted=True,
+        sign="Watch it",
+        owner_name="Ben",
+        votes=4,
     )
     reply = phone.get(f"/api/phone/editions/{press_day['id']}/")
     assert reply.status_code == 200
@@ -550,7 +556,7 @@ def test_a_phone_reads_one_of_its_editions_without_votes(console, clock, press_d
         "totals": printed.totals,
         "items": [
             {"id": printed.edition_items.get().id, "title": "Lead", "fix": "Fix it",
-             "owner": "Ben", "sign": "Watch it"},
+             "accepted": True, "owner": "Ben", "sign": "Watch it"},
         ],
     }  # fmt: skip
 
@@ -578,7 +584,7 @@ def test_an_edition_not_in_the_phones_list_is_not_found(console, clock, press_da
 EDITIONS_FIELDS = {
     "list": {"editions", "id", "decision_name", "edition_date", "printed_at"},
     "one": {"decision_name", "edition_date", "printed_at", "call", "totals", "items", "id",
-            "title", "fix", "owner", "sign", "confidence", "before", "after", "scale",
+            "title", "fix", "accepted", "owner", "sign", "confidence", "before", "after", "scale",
             "said_everything", "average", "yes", "of"},
 }  # fmt: skip
 

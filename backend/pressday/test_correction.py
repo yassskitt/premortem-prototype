@@ -156,6 +156,7 @@ def test_each_field_saves_on_its_own_and_every_surface_shows_it(correcting):
         "title": "B1",
         "pieces": [{"id": lead["pieces"][0]["id"], "speaker": "Ben", "text": "B1"}],
         "fix": "Hire earlier",
+        "accepted": False,
         "owner": "Cy",
         "owner_id": person("Cy").id,
         "votes": 5,
@@ -215,6 +216,43 @@ def test_a_correction_save_that_is_not_one_valid_field_is_refused(correcting, pa
     assert "error" in response.json()
     item = BoardItem.objects.get(pk=correcting.item("B1"))
     assert (item.fix, item.sign, item.fix_owner_name) == ("", "", "")
+
+
+def test_accepting_the_risk_saves_on_its_own_keeps_the_text_and_every_surface_shows_it(
+    correcting,
+):
+    correcting.save("A1", {"fix": "Hiring costs more than the slip"})
+    response = correcting.save("A1", {"accepted": True})
+    assert response.status_code == 200
+    item = response.json()["correction"]["items"][1]
+    assert (item["fix"], item["accepted"]) == ("Hiring costs more than the slip", True)
+    assert correcting.screen()["correction"]["items"][1]["accepted"] is True
+    assert correcting.cy.get("/api/phone/").json()["correction"]["items"][1]["accepted"] is True
+    assert correcting.correction()["items"][0]["accepted"] is False
+    correcting.save("A1", {"accepted": False})
+    assert BoardItem.objects.filter(pk=correcting.item("A1"), accepted=False).exists()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"accepted": "true"},
+        {"accepted": 1},
+        {"accepted": 0},
+        {"accepted": None},
+        {"accepted": True, "fix": "Fix"},
+    ],
+)
+def test_accepted_that_is_not_one_json_boolean_is_refused(correcting, payload):
+    response = correcting.save("B1", payload)
+    assert response.status_code == 400
+    assert "accepted" in response.json()["error"]
+    assert not BoardItem.objects.get(pk=correcting.item("B1")).accepted
+
+
+def test_accepting_is_refused_after_the_correction_is_locked(closing):
+    assert closing.save("B1", {"accepted": True}).status_code == 409
+    assert not BoardItem.objects.get(pk=closing.item("B1")).accepted
 
 
 def test_a_removed_or_other_press_days_contributor_cannot_own_a_fix(correcting):
@@ -317,6 +355,19 @@ def test_advancing_from_08_waits_until_every_top_item_is_complete(correcting):
     correcting.save("A2", {"sign": "Sign"})
     assert correcting.advance_from("08").status_code == 200
     assert Session.objects.get().phase == "10"
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_the_print_gate_is_the_same_for_a_fix_and_an_accepted_risk(correcting, accepted):
+    correcting.complete("B1", "A1")
+    correcting.save("A2", {"accepted": accepted})
+    correcting.save("A2", {"owner_name": "Dana"})
+    correcting.save("A2", {"sign": "Sign"})
+    assert correcting.correction()["items"][2]["missing"] == ["fix"]
+    assert correcting.advance_from("08").json()["error"] == "Not ready to print."
+    correcting.save("A2", {"fix": "Reason or fix"})
+    assert correcting.correction()["items"][2]["missing"] == []
+    assert correcting.advance_from("08").status_code == 200
 
 
 def test_advancing_locks_the_correction(closing):
@@ -803,6 +854,21 @@ def test_printing_writes_the_edition_items_in_settled_order_with_their_votes(clo
     ]
 
 
+def test_printing_keeps_which_items_were_accepted_risks(correcting):
+    correcting.complete()
+    correcting.save("A1", {"accepted": True})
+    assert correcting.advance_from("08").status_code == 200
+    assert correcting.print().status_code == 200
+    rows = EditionItem.objects.values_list("title", "accepted")
+    assert list(rows) == [("B1", False), ("A1", True), ("A2", False)]
+    for correction in [
+        correcting.state()["correction"],
+        correcting.screen()["correction"],
+        correcting.cy.get("/api/phone/").json()["correction"],
+    ]:
+        assert [i["accepted"] for i in correction["items"]] == [False, True, False]
+
+
 def test_with_no_top_items_the_edition_has_none(empty):
     advance = post(empty.console, f"{base(empty.press_day)}/advance/", {"phase": "08"})
     assert advance.status_code == 200
@@ -889,12 +955,12 @@ def test_after_printing_every_surface_reads_the_record(closing):
     assert console["metrics"]["people"] == {"joined": 4, "joined_late": 1, "removed": 1}
     ids = list(EditionItem.objects.values_list("id", flat=True))
     shown = [
-        {"id": ids[0], "title": "B1", "pieces": [], "fix": "Fix B1", "owner": "Ben",
-         "sign": "Sign B1", "missing": []},
-        {"id": ids[1], "title": "A1", "pieces": [], "fix": "Fix A1", "owner": "Ben",
-         "sign": "Sign A1", "missing": []},
-        {"id": ids[2], "title": "A2", "pieces": [], "fix": "Fix A2", "owner": "Ben",
-         "sign": "Sign A2", "missing": []},
+        {"id": ids[0], "title": "B1", "pieces": [], "fix": "Fix B1", "accepted": False,
+         "owner": "Ben", "sign": "Sign B1", "missing": []},
+        {"id": ids[1], "title": "A1", "pieces": [], "fix": "Fix A1", "accepted": False,
+         "owner": "Ben", "sign": "Sign A1", "missing": []},
+        {"id": ids[2], "title": "A2", "pieces": [], "fix": "Fix A2", "accepted": False,
+         "owner": "Ben", "sign": "Sign A2", "missing": []},
     ]  # fmt: skip
     assert console["correction"] == {
         "working": None,
@@ -1063,8 +1129,8 @@ def test_after_printing_no_surface_carries_more_than_its_allow_list(closing):
 
 # What each surface may carry once printed, on top of what it may carry live.
 _EDITION = {
-    "working", "items", "title", "pieces", "fix", "sign", "missing", "printed", "call", "totals",
-    "confidence", "before", "after", "scale", "said_everything", "average", "yes", "of",
+    "working", "items", "title", "pieces", "fix", "accepted", "sign", "missing", "printed", "call",
+    "totals", "confidence", "before", "after", "scale", "said_everything", "average", "yes", "of",
 }  # fmt: skip
 PRINTED_FIELDS = {
     "list": STATE_FIELDS["list"],

@@ -59,6 +59,7 @@ def _print_edition_items(press_day: PressDay) -> None:
             rank=rank,
             title=item.title,
             fix=item.fix,
+            accepted=item.accepted,
             sign=item.sign,
             owner_name=item.fix_owner_name,
             votes=votes.get(item.id, 0),
