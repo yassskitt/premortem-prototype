@@ -614,7 +614,7 @@ const PRINTED: JoinedPhoneState = {
   confidence_sealed: null,
   correction: {
     working: null,
-    items: [{ id: 31, title: "Hiring", pieces: [], fix: "Hire in January", owner: "Ben", sign: "No offers", missing: [] }],
+    items: [{ id: 31, title: "Hiring", pieces: [], fix: "Hire in January", accepted: false, owner: "Ben", sign: "No offers", missing: [] }],
   },
   closing: {
     printed: true,
@@ -661,7 +661,7 @@ const HIRING: PastEdition = {
     confidence: { before: "71", after: "52", scale: 100 },
     said_everything: { average: "3.8", yes: null, of: 5 },
   },
-  items: [{ id: 41, title: "Nobody owned onboarding", fix: "Name an owner", owner: "Cy", sign: "No plan by May" }],
+  items: [{ id: 41, title: "Nobody owned onboarding", fix: "Name an owner", accepted: false, owner: "Cy", sign: "No plan by May" }],
 };
 
 const OFFICE: PastEdition = {
@@ -670,7 +670,7 @@ const OFFICE: PastEdition = {
   edition_date: "2026-10-05",
   printed_at: "2026-10-05T11:00:00+00:00",
   call: "rethink",
-  items: [{ id: 42, title: "The lease ran late", fix: "Sign by June", owner: "Dev", sign: "No lease" }],
+  items: [{ id: 42, title: "The lease ran late", fix: "Sign by June", accepted: true, owner: "Dev", sign: "No lease" }],
 };
 
 const editionsCalls = (calls: { method: string; url: string }[]) =>
@@ -698,7 +698,9 @@ test("a live phone lists its past editions, opens one and goes back, without vot
   await userEvent.click(within(list).getByRole("button", { name: /Move office/ }));
   const edition = await screen.findByRole("article", { name: "Corrected edition" });
   expect(within(edition).getByText("The lease ran late")).toBeInTheDocument();
-  expect(within(edition).getByText("Sign by June")).toBeInTheDocument();
+  expect(within(edition).getByLabelText("Correction for The lease ran late")).toHaveTextContent(
+    "Why we accept this riskSign by June",
+  );
   expect(within(edition).queryByText(/vote/i)).not.toBeInTheDocument();
   expect(calls.some((c) => c.url === "/api/phone/editions/101/")).toBe(true);
 

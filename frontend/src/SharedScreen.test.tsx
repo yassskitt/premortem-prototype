@@ -99,7 +99,7 @@ test("an unknown screen link says there's no press day there, and stops asking",
 
 const CORRECTING: Correction = {
   working: 1,
-  items: [{ id: 1, title: "We hired late", pieces: [], fix: "", owner: "", sign: "", missing: ["fix", "owner", "sign"] }],
+  items: [{ id: 1, title: "We hired late", pieces: [], fix: "", accepted: false, owner: "", sign: "", missing: ["fix", "owner", "sign"] }],
 };
 
 test("the screen follows an advance within a second", async () => {
