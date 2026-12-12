@@ -81,6 +81,8 @@ function onPhone(vote: Partial<PhoneVote>): JoinedPhoneState {
 
 beforeEach(() => visit("/join/"));
 
+const VOTES_PRIVATE = "Your votes are private. Totals show once everyone's in.";
+
 const add = (title: string) => fireEvent.click(screen.getByRole("button", { name: `Add a vote to ${title}` }));
 const take = (title: string) => fireEvent.click(screen.getByRole("button", { name: `Take a vote from ${title}` }));
 const plus = (title: string) => screen.getByRole("button", { name: `Add a vote to ${title}` });
@@ -95,6 +97,7 @@ test("the vote counter allows three votes, at most two on one item, and sends on
   await shown(() => screen.getByRole("heading", { name: "Choose the lead" }));
   const send = screen.getByRole("button", { name: "Send votes" });
   expect(send).toBeDisabled();
+  expect(screen.getByText(VOTES_PRIVATE)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Take a vote from We hired late" })).toBeDisabled();
 
   add("We hired late");
@@ -139,6 +142,7 @@ test("a submitted phone shows its own votes and waits for the results", async ()
   ]);
   expect(screen.queryByRole("button", { name: "Send votes" })).not.toBeInTheDocument();
   expect(screen.getByText("Results after everyone has voted")).toBeInTheDocument();
+  expect(screen.getByText(VOTES_PRIVATE)).toBeInTheDocument();
 });
 
 test("a refused ballot stays on the phone with the reason", async () => {
@@ -175,9 +179,12 @@ test("after the reveal the phone shows the results", async () => {
 
   const results = await shown(() => screen.getByRole("list", { name: "Results" }));
   expect(within(results).getByLabelText("We hired late: 5 votes")).toHaveTextContent("Lead story");
+  expect(screen.queryByText(VOTES_PRIVATE)).not.toBeInTheDocument();
 });
 
 // The console
+
+const TALLIES_HIDDEN = "Tallies stay hidden from everyone, you included, until everyone has voted.";
 
 function voting(vote: Partial<ConsoleVote>) {
   return { phase: phase("07"), vote: { ...OPEN, voted: [], ...vote } };
@@ -195,6 +202,7 @@ test("before the reveal the console shows who has voted and how many, never what
   expect(screen.getByRole("button", { name: "Reveal the votes" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Advance to 08 The correction" })).toBeDisabled();
   expect(screen.getByText("Reveal the votes first")).toBeInTheDocument();
+  expect(screen.getByText(TALLIES_HIDDEN)).toBeInTheDocument();
 });
 
 test("once everyone has voted the console reveals the results", async () => {
@@ -209,6 +217,7 @@ test("once everyone has voted the console reveals the results", async () => {
   const results = await shown(() => screen.getByRole("list", { name: "Results" }));
   expect(within(results).getByLabelText("We hired late: 5 votes")).toHaveTextContent("Lead story");
   expect(sent(calls, "/api/press-days/7/reveal/")).toHaveLength(1);
+  expect(screen.queryByText(TALLIES_HIDDEN)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Advance to 08 The correction" })).toBeEnabled();
 });
 

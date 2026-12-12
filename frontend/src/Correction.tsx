@@ -26,6 +26,7 @@ const MAX_OWNER = 40;
 export const REVISED_HEADLINE = "Plan revised before launch";
 export const PRIVACY = "Nobody sees your number. The room sees only the total.";
 export const TOO_FEW = "Too few answers to show";
+export const ONE_OWNER = "One person, not a team.";
 
 export const CALLS: Record<OwnersCall, string> = {
   go: "Go ahead with the corrections",
@@ -202,6 +203,7 @@ export function ConsoleCorrection({
                 list="in-the-room"
                 onSave={(text) => onSave(item.id, owner(text))}
               />
+              <p className="hint">{ONE_OWNER}</p>
               <SavedField
                 id={`sign-${item.id}`}
                 label={`Sign to watch for ${item.title}`}

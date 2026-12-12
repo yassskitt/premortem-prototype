@@ -5,6 +5,9 @@ import { Button, Kicker, Title, VoteBars, VoteStepper } from "./ui";
 
 const MAX_ON_ONE = 2;
 
+export const TALLIES_HIDDEN = "Tallies stay hidden from everyone, you included, until everyone has voted.";
+export const VOTES_PRIVATE = "Your votes are private. Totals show once everyone's in.";
+
 export function voteCount(n: number): string {
   return n === 1 ? "1 vote" : `${n} votes`;
 }
@@ -138,6 +141,7 @@ export function ConsoleVotePanel({ vote, onReveal, onBreakTie }: ConsoleVoteProp
         </Button>
       </p>
       {!everyone && <p className="hint">Not everyone has voted</p>}
+      <p className="hint">{TALLIES_HIDDEN}</p>
     </>
   );
 }
@@ -167,6 +171,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
           ))}
         </ul>
         <p className="hint">Results after everyone has voted</p>
+        <p className="hint">{VOTES_PRIVATE}</p>
       </>
     );
   }
@@ -189,6 +194,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
         total={vote.due}
         perItemMax={MAX_ON_ONE}
       />
+      <p className="hint">{VOTES_PRIVATE}</p>
       <Button variant="primary" type="submit" disabled={left !== 0}>
         Send votes
       </Button>

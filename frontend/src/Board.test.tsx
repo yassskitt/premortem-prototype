@@ -58,6 +58,7 @@ test("the console shows the board as columns with already-said notes and Advance
   expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([advance]);
   // A piece alone in its item can't be kept separate.
   expect(screen.queryByRole("button", { name: /Keep separate/ })).not.toBeInTheDocument();
+  expect(screen.getByText("Questions clarify. They don't debate whether a reason counts.")).toBeInTheDocument();
 });
 
 test("merge sends the selected items in board order with the board's version", async () => {
@@ -229,6 +230,8 @@ const BENS_PHONE: JoinedPhoneState = {
   notes: [],
 };
 
+const MERGED = "Merged reasons keep your name and their +1s. Choosing the lead is next.";
+
 const QUESTION = { id: 9, piece: "We hired late", text: "How late?" };
 
 beforeEach(() => visit("/join/"));
@@ -241,6 +244,7 @@ test("without a question the phone says the facilitator is putting the pieces to
   expect(await shown(() => screen.getByText("The facilitator is putting the pieces together."))).toBeInTheDocument();
   expect(screen.queryByLabelText("Your answer")).not.toBeInTheDocument();
   expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument();
+  expect(screen.getByText(MERGED)).toBeInTheDocument();
 });
 
 test("the phone shows the facilitator's question about a piece and sends the answer", async () => {
@@ -254,6 +258,7 @@ test("the phone shows the facilitator's question about a piece and sends the ans
   expect(await shown(() => screen.getByText("The facilitator asks about your piece:"))).toBeInTheDocument();
   expect(screen.getByText("We hired late")).toHaveClass("ae-piece-quote");
   expect(screen.getByText("How late?")).toBeInTheDocument();
+  expect(screen.queryByText(MERGED)).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Three months" } });
   fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
 
@@ -318,6 +323,9 @@ test("the screen shows the items as columns under their titles, with speakers an
   const hiring = within(screen.getByRole("list", { name: "Pieces: Hiring" })).getAllByRole("listitem");
   expect(hiring.map((li) => li.textContent)).toEqual(["Ben: We hired lateAlso said by 2", "Ana: No budget"]);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(
+    screen.getByText("The facilitator may ask an author to clarify. Questions only, no debate. Choosing the lead is next."),
+  ).toBeInTheDocument();
 });
 
 test("a read-only board shows items, pieces, questions and answers, and no controls", () => {

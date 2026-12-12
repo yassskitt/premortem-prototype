@@ -618,3 +618,60 @@ test("a phase over its budget is an L3 Note", async () => {
     ),
   ).toBeInTheDocument();
 });
+
+// The rules, said where they apply
+
+const LISTEN = "Listen. Replies open after the round.";
+const OWNER_HEARS = "Hear it, don't answer it.";
+const OWNER_LATER = "Replies open after the round. Your pieces count the same.";
+
+test("while someone else speaks, a contributor's phone says to listen, and the owner's says to hear it", async () => {
+  useFakePolling();
+  phoneApi(phoneOf(3));
+  const { unmount } = render(<Phone />);
+  await wait(0);
+
+  expect(await shown(() => screen.getByText(LISTEN))).toBeInTheDocument();
+  expect(screen.queryByText(OWNER_HEARS)).not.toBeInTheDocument();
+  unmount();
+
+  phoneApi(phoneOf(1, { notes: ANAS_NOTES }));
+  render(<Phone />);
+  await wait(0);
+
+  expect(await shown(() => screen.getByText(OWNER_HEARS))).toBeInTheDocument();
+  expect(screen.getByText(OWNER_LATER)).toBeInTheDocument();
+  expect(screen.queryByText(LISTEN)).not.toBeInTheDocument();
+});
+
+test("the speaker's phone and every phone once the round is over say nothing about replies", async () => {
+  useFakePolling();
+  phoneApi(phoneOf(2, { notes: [{ id: 30, text: "We hired late", shared: false, already_said: null }] }));
+  const { unmount } = render(<Phone />);
+  await wait(0);
+
+  expect(await shown(() => screen.getByRole("button", { name: "Pass" }))).toBeInTheDocument();
+  expect(screen.queryByText(/Replies open after the round/)).not.toBeInTheDocument();
+  unmount();
+
+  phoneApi(phoneOf(1, { notes: ANAS_NOTES, round: round([B1], { speaker: null, over: true }) }));
+  render(<Phone />);
+  await wait(0);
+
+  expect(await shown(() => screen.getByRole("heading", { name: "Everyone has passed" }))).toBeInTheDocument();
+  expect(screen.queryByText(/Replies open after the round/)).not.toBeInTheDocument();
+  expect(screen.queryByText(OWNER_HEARS)).not.toBeInTheDocument();
+});
+
+test("in 05 the console says there are no replies until the round ends, the owner included", async () => {
+  useFakePolling();
+  consoleApi({ phase: phase("05"), round: round([CONSOLE_B1], { chosen: true, piece: 20 }) });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(
+    await shown(() =>
+      screen.getByText("No replies or rebuttals until the round ends, including from the owner."),
+    ),
+  ).toBeInTheDocument();
+});

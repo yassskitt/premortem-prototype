@@ -8,7 +8,10 @@ import { QrCode } from "./QrCode";
 import { Edition, WorkingItem } from "./Correction";
 import { tabTitle, useTabTitle } from "./title";
 import { ScreenVote } from "./Vote";
-import { Headline, Kicker, Masthead, PhaseTimer, Piece, Title, TurnCard } from "./ui";
+import { Headline, Kicker, Masthead, NOTES_DELETED, PhaseTimer, Piece, Title, TurnCard } from "./ui";
+
+export const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
+export const ALONE_IN_SILENCE = "Alone, in silence. Only you can see your notes.";
 
 const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -102,12 +105,18 @@ export function SharedScreen({ token }: { token: string }) {
   const code = state.phase.code;
   const content = (
     <>
-      {state.phase.code === "03" && <Headline name={state.decision_name} size="lg" />}
+      {state.phase.code === "03" && (
+        <>
+          <Headline name={state.decision_name} size="lg" />
+          <p className="hint">{NOTES_DELETED}</p>
+        </>
+      )}
       {state.phase.code === "04" && (
         <>
           <Kicker>Off the record</Kicker>
           <Title size="lg">Alone, in silence</Title>
           <PhaseTimer secondsLeft={state.seconds_left ?? 0} size="lg" />
+          <p className="hint">{ALONE_IN_SILENCE}</p>
         </>
       )}
       {state.phase.code === "02" && state.join_code && (
@@ -115,6 +124,7 @@ export function SharedScreen({ token }: { token: string }) {
           <section>
             <Kicker>{state.decision_name}</Kicker>
             <p className="story">{state.story}</p>
+            <p className="hint">{RATE_PRIVATELY}</p>
           </section>
           <aside aria-label="Join">
             <p className="label">Join with code</p>

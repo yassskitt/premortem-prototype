@@ -304,6 +304,8 @@ test("in 02 the phone asks for confidence privately and then shows only Sealed",
   expect(within(scale).getByLabelText("1 Not at all")).toBeInTheDocument();
   expect(within(scale).getByLabelText("5 Very")).toBeInTheDocument();
   expect(screen.getByText("Nobody sees your number. The room sees only the total.")).toBeInTheDocument();
+  // There is no earlier answer to anchor on at the start.
+  expect(screen.queryByText("Your earlier answer isn't shown, so it can't anchor you.")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Seal my answer" })).toBeDisabled();
 
   await userEvent.click(within(scale).getByLabelText("4"));
@@ -383,8 +385,12 @@ test("in 04 the phone shows the instruction, the time left, numbered notes and t
     expect.stringContaining("1. No budget"),
     expect.stringContaining("2. We hired late"),
   ]);
-  const card = screen.getByText("Unshared notes are deleted after the sharing round. Only the count is kept.");
-  expect(card.parentElement).toHaveClass("ae-offrecord", "ae-paper");
+  const card = screen
+    .getByText("Unshared notes are deleted after the sharing round. Only the count is kept.")
+    .closest(".ae-offrecord");
+  expect(card).toHaveClass("ae-paper");
+  expect(card).toHaveTextContent("Only you can see these.");
+  expect(card).toHaveTextContent("On your turn, choose what goes on the record.");
   expect(screen.queryByText("Now: what did we do, or not do, that let it fail?")).not.toBeInTheDocument();
 });
 
@@ -416,17 +422,21 @@ test("a note is added, edited and deleted", async () => {
   expect(writes.every((c) => c.csrf !== null)).toBe(true);
 });
 
+const STILL_OFF = "Still off the record. Only you can see these.";
+
 test("the prompt about what we did appears once the time left reaches the server's threshold", async () => {
   useFakePolling();
   const { server } = writingApi({ ...WRITING, seconds_left: 31, prompt_at_seconds_left: 30 });
   render(<Phone />);
   await wait(0);
   expect(screen.queryByText("Now: what did we do, or not do, that let it fail?")).not.toBeInTheDocument();
+  expect(screen.queryByText(STILL_OFF)).not.toBeInTheDocument();
 
   server.state = { ...server.state, seconds_left: 30 };
   await wait(1000);
 
   expect(screen.getByText("Now: what did we do, or not do, that let it fail?")).toBeInTheDocument();
+  expect(screen.getByText(STILL_OFF)).toBeInTheDocument();
   expect(screen.getByLabelText("Time left")).toHaveTextContent("0:30");
 });
 

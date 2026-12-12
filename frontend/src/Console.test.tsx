@@ -54,6 +54,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const VALUES_SEALED = "Values are sealed.";
+const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
+const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
+const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
+
 test("phase 02 shows the track, the code, the screen link, the room and one accent action", async () => {
   consoleApi({ here: 2, contributors: [ANA, BEN] });
   const { container } = render(<PressDayConsole id={7} />);
@@ -70,6 +75,8 @@ test("phase 02 shows the track, the code, the screen link, the room and one acce
   expect(screen.getByRole("button", { name: "Remove Ana" })).toBeInTheDocument();
   expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Advance to 03 The headline" })).toHaveClass("ae-btn-primary");
+  expect(screen.getByText(VALUES_SEALED)).toBeInTheDocument();
+  expect(screen.getByText(WHO_NOT_WHAT)).toBeInTheDocument();
 });
 
 test("advancing sends the phase on screen and shows the next one", async () => {
@@ -307,6 +314,9 @@ test("in 03 the console has the read-aloud script: the fixed line, then the head
   expect(script).toHaveClass("paper");
   const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
   expect(lines).toEqual(["It's April. It failed. Each of you may hold a piece of why.", "Launch in April fails"]);
+  for (const rule of [VALUES_SEALED, WHO_NOT_WHAT, COUNTS_ONLY, REPLIES_LOCKED]) {
+    expect(screen.queryByText(rule)).not.toBeInTheDocument();
+  }
 });
 
 test("the track marks the phases before the current one as done", async () => {
@@ -346,6 +356,8 @@ test("in 04 the console shows the time, notes per person and, at the server's th
   expect(screen.getByLabelText("Time left")).toHaveTextContent("0:31");
   const counts = within(screen.getByRole("list", { name: "Notes written" })).getAllByRole("listitem");
   expect(counts.map((li) => li.textContent)).toEqual(["Ana3", "Ben0"]);
+  expect(screen.getByText(COUNTS_ONLY)).toBeInTheDocument();
+  expect(screen.getByText(REPLIES_LOCKED)).toBeInTheDocument();
   expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
 
   server.state = { ...server.state, seconds_left: 30 };
@@ -502,6 +514,11 @@ test("looking back shows each finished phase read-only, with no Advance", async 
   lookBack("04 Off the record");
   expect(screen.queryByLabelText("Time left")).not.toBeInTheDocument();
   expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
+  // The rules that applied then still show.
+  expect(screen.getByText(COUNTS_ONLY)).toBeInTheDocument();
+  expect(screen.getByText(REPLIES_LOCKED)).toBeInTheDocument();
+  lookBack("02 Before we start");
+  expect(screen.getByText(VALUES_SEALED)).toBeInTheDocument();
   lookBack("06b Putting it together");
   expect(mainColumn()).toHaveTextContent("Two months");
 });

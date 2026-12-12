@@ -9,6 +9,10 @@ import type {
 } from "./api";
 import { Button, Field, Group, GroupBoard, Piece } from "./ui";
 
+export const QUESTIONS_CLARIFY = "Questions clarify. They don't debate whether a reason counts.";
+export const QUESTIONS_ONLY =
+  "The facilitator may ask an author to clarify. Questions only, no debate. Choosing the lead is next.";
+
 /** The console's actions on the board; each sends the board's version where it needs one. */
 export interface BoardActions {
   merge: (items: number[]) => Promise<boolean>;
@@ -186,6 +190,7 @@ export function ConsoleBoard({ board, actions, readOnly = false }: ConsoleBoardP
 
   return (
     <>
+      <p className="hint">{QUESTIONS_CLARIFY}</p>
       {!readOnly && (
         <p className="actions">
           <Button
@@ -241,18 +246,21 @@ export function ScreenBoard({ board }: { board: Board<ScreenPiece> }) {
     return <p className="hint">Nothing was shared on the record</p>;
   }
   return (
-    <GroupBoard>
-      {board.items.map((item) => (
-        <Group key={item.id} name={item.title}>
-          {item.pieces.map((p) => (
-            <li key={p.id}>
-              <Piece text={p.text} author={p.speaker}>
-                {p.also_said > 0 && <span className="hint">Also said by {p.also_said}</span>}
-              </Piece>
-            </li>
-          ))}
-        </Group>
-      ))}
-    </GroupBoard>
+    <>
+      <GroupBoard>
+        {board.items.map((item) => (
+          <Group key={item.id} name={item.title}>
+            {item.pieces.map((p) => (
+              <li key={p.id}>
+                <Piece text={p.text} author={p.speaker}>
+                  {p.also_said > 0 && <span className="hint">Also said by {p.also_said}</span>}
+                </Piece>
+              </li>
+            ))}
+          </Group>
+        ))}
+      </GroupBoard>
+      <p className="hint">{QUESTIONS_ONLY}</p>
+    </>
   );
 }

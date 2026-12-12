@@ -111,16 +111,27 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
   );
 }
 
+export const STILL_OFF_THE_RECORD = "Still off the record. Only you can see these.";
+export const LISTEN = "Listen. Replies open after the round.";
+export const OWNER_HEARS = "Hear it, don't answer it.";
+export const OWNER_REPLIES_LATER = "Replies open after the round. Your pieces count the same.";
+export const MERGED_KEEP_NAMES = "Merged reasons keep your name and their +1s. Choosing the lead is next.";
+export const READ_ONLY = "Read-only. Ideas? Say them out loud; the facilitator captures them.";
+export const CALL_ON_THE_RECORD = "On the record: shown on the shared screen.";
+export const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";
+
 type Act = (action: () => Promise<PhoneState>) => Promise<boolean>;
 
 interface ConfidenceProps {
   decisionName: string;
   sealed: boolean;
+  /** A line under the question, before the privacy sentence. */
+  note?: string;
   onSeal: (confidence: number) => Promise<boolean>;
 }
 
 /** The private confidence question, asked at the start and again at the close. */
-function Confidence({ decisionName, sealed, onSeal }: ConfidenceProps) {
+function Confidence({ decisionName, sealed, note, onSeal }: ConfidenceProps) {
   const [choice, setChoice] = useState<number>();
 
   if (sealed) {
@@ -145,6 +156,7 @@ function Confidence({ decisionName, sealed, onSeal }: ConfidenceProps) {
           </label>
         ))}
       </fieldset>
+      {note && <p className="hint">{note}</p>}
       <p className="hint">{PRIVACY}</p>
       <Button variant="primary" type="submit" disabled={choice === undefined}>
         Seal my answer
@@ -178,6 +190,7 @@ function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
   return (
     <div className="paper">
       <p className="label">Your call, as the owner</p>
+      <p className="hint">{CALL_ON_THE_RECORD}</p>
       <p className="actions">
         {(Object.keys(CALLS) as OwnersCall[]).map((call) => (
           <Button variant="secondary" key={call} onClick={() => void act(() => makeCall(call))}>
@@ -198,6 +211,7 @@ function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; cl
         <Confidence
           decisionName={state.decision_name}
           sealed={closing.confidence_sealed === true}
+          note={NOT_ANCHORED}
           onSeal={(confidence) => act(() => answerClosing({ confidence }))}
         />
       )}
@@ -315,6 +329,7 @@ function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
           Add note
         </Button>
       </form>
+      {secondsLeft <= state.prompt_at_seconds_left && <p className="hint">{STILL_OFF_THE_RECORD}</p>}
       <OffRecordCard />
     </>
   );
@@ -414,6 +429,14 @@ function OnTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
         ))}
       </ol>
       {state.owner && <p className="hint">You go last</p>}
+      {!myTurn && !round.over && (state.owner ? (
+        <div className="paper" aria-label="While others speak">
+          <p className="label">{OWNER_HEARS}</p>
+          <p className="hint">{OWNER_REPLIES_LATER}</p>
+        </div>
+      ) : (
+        <p className="hint">{LISTEN}</p>
+      ))}
       {!myTurn && available.length > 0 && othersPieces.length > 0 && (
         <>
           <Kicker tone="dim">Already said by someone else?</Kicker>
@@ -724,7 +747,10 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
           // Keyed, so the next question starts with an empty answer.
           <Question key={state.question.id} question={state.question} act={act} />
         ) : (
-          <p className="paper">The facilitator is putting the pieces together.</p>
+          <>
+            <p className="paper">The facilitator is putting the pieces together.</p>
+            <p className="hint">{MERGED_KEEP_NAMES}</p>
+          </>
         )}
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
@@ -753,6 +779,7 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
           Phase {state.phase.code} · {state.phase.name}
         </Kicker>
         <Kicker tone="dim">Follow along</Kicker>
+        <p className="hint">{READ_ONLY}</p>
         <WorkingItem correction={state.correction} />
         <p className="signed-in">Joined as {state.name}</p>
         {footer}
