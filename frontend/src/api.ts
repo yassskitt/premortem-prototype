@@ -626,7 +626,6 @@ export function castVotes(votes: Record<number, number>): Promise<PhoneState> {
   return post<PhoneState>("/api/phone/votes/", { votes });
 }
 
-/** Seal one closing answer: the closing confidence, or "Said everything?". */
 /** Seals "Said everything?" (1-5), with the closing confidence (0-100) when it is asked. */
 export function answerClosing(answer: { said_everything: number; confidence?: number }): Promise<PhoneState> {
   return post<PhoneState>("/api/phone/closing/", answer);
