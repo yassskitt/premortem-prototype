@@ -342,6 +342,15 @@ test("from the prompt on the screen gives it a column and ticks the open part", 
   expect(screen.getByText("Prompt · 2:30")).toBeInTheDocument();
 });
 
+test("the screen's bar fills each part in ink as its time passes", async () => {
+  screenApi({ ...WRITING, seconds_left: 100 });
+  render(<SharedScreen token="tok" />);
+
+  await screen.findByText("Open · 2:30 ✓");
+  const fills = [...document.querySelectorAll<HTMLElement>(".ae-writing-track > span")];
+  expect(fills.map((fill) => fill.style.width)).toEqual(["100%", "33.3333%"]);
+});
+
 test("when writing time ends both parts of the screen's bar are ticked", async () => {
   screenApi({ ...WRITING, seconds_left: 0 });
   render(<SharedScreen token="tok" />);

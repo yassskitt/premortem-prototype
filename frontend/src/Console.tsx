@@ -315,7 +315,7 @@ interface WritingLiveProps {
 /** Live 04: the clock in its two parts, what the phones show, and each person's counts. */
 function WritingLive({ contributors, secondsLeft, writingSeconds, promptAt }: WritingLiveProps) {
   const sent = secondsLeft <= promptAt;
-  const elapsed = Math.min(writingSeconds, writingSeconds - secondsLeft);
+  const elapsed = writingSeconds - secondsLeft;
   return (
     <>
       {sent && secondsLeft > 0 && (

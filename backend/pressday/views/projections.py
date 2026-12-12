@@ -288,7 +288,7 @@ def _prompt_moment(press_day: PressDay) -> datetime:
 
 
 def _writing_live(press_day: PressDay) -> bool:
-    return _phase_code(press_day) == WRITING_PHASE and press_day.printed_at is None
+    return _phase_code(press_day) == WRITING_PHASE
 
 
 def _notes_written(contributor: Contributor, kept: int) -> int | None:

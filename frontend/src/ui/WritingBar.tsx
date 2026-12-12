@@ -6,7 +6,7 @@ export interface WritingBarProps {
   /** The seconds left when the prompt appears: the length of the prompt part. */
   promptAt: number;
   secondsLeft: number;
-  /** console labels each part inside it and marks the times under it; screen labels each part
+  /** console labels each part above it and marks the times under it; screen labels each part
    * under it and ticks the finished ones. */
   variant: "console" | "screen";
 }
@@ -14,7 +14,7 @@ export interface WritingBarProps {
 /** Off the record's writing time in its two parts, open then the prompt, filled as it passes. */
 export function WritingBar({ writingSeconds, promptAt, secondsLeft, variant }: WritingBarProps) {
   const open = writingSeconds - promptAt;
-  const elapsed = Math.min(writingSeconds, Math.max(0, writingSeconds - secondsLeft));
+  const elapsed = writingSeconds - secondsLeft;
   const sent = secondsLeft <= promptAt;
   const parts = [
     { name: "Open", length: open, spent: Math.min(elapsed, open), done: sent },
@@ -26,7 +26,7 @@ export function WritingBar({ writingSeconds, promptAt, secondsLeft, variant }: W
         {parts.map((part) => (
           <div key={part.name} className="ae-writing-part" style={{ flexGrow: part.length }}>
             <span className="ae-writing-track" aria-hidden="true">
-              <span style={{ width: `${part.length ? (part.spent / part.length) * 100 : 100}%` }} />
+              <span style={{ width: `${(part.spent / part.length) * 100}%` }} />
             </span>
             <span className="ae-writing-label">
               {part.name} · {formatCountdown(part.length)}
