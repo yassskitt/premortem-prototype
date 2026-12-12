@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   review:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Read the code, comment on the pull request; nothing else. No id-token, as in claude.yml.
