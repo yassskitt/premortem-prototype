@@ -12,6 +12,7 @@ const ROOM: ScreenState = {
   join_code: "ABC234",
   phase: phase("02"),
   seconds_left: null,
+  phase_clock: null,
   here: 3,
   round: null,
   board: null,

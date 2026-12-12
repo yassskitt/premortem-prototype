@@ -5,8 +5,8 @@ import type { ConsoleState } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
 
-const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
-const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0 };
+const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, confidence_sealed: true };
+const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, confidence_sealed: null };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 function consoleApi(initial: Partial<ConsoleState> = {}) {
@@ -55,6 +55,8 @@ afterEach(() => {
 });
 
 const VALUES_SEALED = "Values are sealed.";
+const BEFORE_WE_START_SCRIPT =
+  "Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not the owner. The room only sees the total, at the end.";
 const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
 const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
 const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
@@ -74,7 +76,11 @@ test("phase 02 shows the track, the code, the screen link, the room and one acce
   expect(screen.getByText("2 here")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Remove Ana" })).toBeInTheDocument();
   expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Advance to 03 The headline" })).toHaveClass("ae-btn-primary");
+  const next = screen.getByRole("button", { name: "Show the headline" });
+  expect(next).toHaveClass("ae-btn-primary");
+  expect(next).toHaveTextContent("Show the headline →");
+  expect(within(next).getByText("→")).toHaveAttribute("aria-hidden", "true");
+  expect(screen.getByText("Contributors · arrivals")).toBeInTheDocument();
   expect(screen.getByText(VALUES_SEALED)).toBeInTheDocument();
   expect(screen.getByText(WHO_NOT_WHAT)).toBeInTheDocument();
 });
@@ -83,7 +89,7 @@ test("advancing sends the phase on screen and shows the next one", async () => {
   const { calls } = consoleApi();
   render(<PressDayConsole id={7} />);
 
-  await userEvent.click(await screen.findByRole("button", { name: "Advance to 03 The headline" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Show the headline" }));
 
   expect(await screen.findByRole("heading", { name: "The headline" })).toBeInTheDocument();
   expect(screen.getByText("Phase 03")).toBeInTheDocument();
@@ -94,7 +100,7 @@ test("advancing sends the phase on screen and shows the next one", async () => {
 test("an advance the server refuses shows why", async () => {
   const { server } = consoleApi();
   render(<PressDayConsole id={7} />);
-  const button = await screen.findByRole("button", { name: "Advance to 03 The headline" });
+  const button = await screen.findByRole("button", { name: "Show the headline" });
 
   server.state = { ...server.state, phase: phase("03") };
   await userEvent.click(button);
@@ -292,7 +298,7 @@ test("wrong rejoin codes are a Hold, and a new rejoin code is shown once and cle
   // Polling doesn't take it away; the next action does, and nothing brings it back.
   await wait(1000);
   expect(screen.getByText(/N3W2CD/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Advance to 03 The headline" }));
+  fireEvent.click(screen.getByRole("button", { name: "Show the headline" }));
   await wait(1000);
   expect(screen.queryByText(/N3W2CD/)).not.toBeInTheDocument();
 });
@@ -303,7 +309,87 @@ test("in 02 the console counts sealed confidence answers, never the numbers", as
   consoleApi({ here: 2, contributors: [ANA, BEN], confidence_sealed: 1, confidence_expected: 2 });
   render(<PressDayConsole id={7} />);
 
-  expect(await screen.findByText("Confidence sealed: 1 of 2")).toBeInTheDocument();
+  expect(await screen.findByText("1/2 confidence sealed")).toBeInTheDocument();
+});
+
+test("in 02 the console has the script to read aloud, under the story", async () => {
+  consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 0 } });
+  render(<PressDayConsole id={7} />);
+
+  const script = await screen.findByLabelText("Read aloud");
+  expect(script).toHaveClass("paper", "read-aloud");
+  const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
+  expect(lines).toEqual(["SayRead aloud · stay neutral", `“${BEFORE_WE_START_SCRIPT}”`]);
+  const story = screen.getByText("We ship on the first.");
+  expect(story.compareDocumentPosition(script) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("in 02 the console's clock shows time left against the budget, and the time spent", async () => {
+  consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 132 } });
+  render(<PressDayConsole id={7} />);
+
+  const timer = await screen.findByRole("timer", { name: "Time left" });
+  expect(timer).toHaveTextContent("0:48");
+  expect(screen.getByText("budget 3:00")).toBeInTheDocument();
+  expect(screen.getByText("2:12 elapsed")).toBeInTheDocument();
+});
+
+test("past 02's budget the console's clock shows the overrun in accent", async () => {
+  consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 220 } });
+  render(<PressDayConsole id={7} />);
+
+  const timer = await screen.findByRole("timer", { name: "Over budget" });
+  expect(timer).toHaveTextContent("+0:40");
+  expect(timer).toHaveClass("ae-timer-over");
+  expect(screen.getByText("3:40 elapsed")).toBeInTheDocument();
+});
+
+test.each([
+  [["Ana"], "Moving on now marks Ana as missing the first confidence answer."],
+  [["Ana", "Ben"], "Moving on now marks Ana and Ben as missing the first confidence answer."],
+  [["Ana", "Ben", "Cy"], "Moving on now marks Ana, Ben and Cy as missing the first confidence answer."],
+])("in 02 a Hold names who hasn't sealed: %j", async (names, sentence) => {
+  const contributors = names.map((name, i) => ({ ...ANA, id: i + 1, name, confidence_sealed: false }));
+  const sealed = { ...ANA, id: 9, name: "Dee", confidence_sealed: true };
+  const late = { ...BEN, id: 10, name: "Eve" };
+  consoleApi({ here: names.length + 2, contributors: [...contributors, sealed, late] });
+  render(<PressDayConsole id={7} />);
+
+  const hold = (await screen.findByText(/Moving on now marks/)).closest("p")!;
+  expect(hold).toHaveTextContent(
+    `Hold ${sentence} They can still write, share and help choose the lead.`,
+  );
+  expect(within(hold).getByText("Hold")).toHaveClass("ae-chip-hold");
+  const button = screen.getByRole("button", { name: "Show the headline" });
+  expect(hold.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(button).toBeEnabled();
+});
+
+test("in 02 there is no Hold once everyone who can has sealed", async () => {
+  consoleApi({ here: 2, contributors: [ANA, BEN] });
+  render(<PressDayConsole id={7} />);
+
+  await screen.findByRole("button", { name: "Show the headline" });
+  expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
+});
+
+test("looking back at 02 shows none of its script, clock, Hold or next step", async () => {
+  consoleApi({
+    phase: phase("03"),
+    phase_clock: { budget_seconds: 60, elapsed_seconds: 10 },
+    here: 1,
+    contributors: [{ ...ANA, confidence_sealed: false }],
+  });
+  render(<PressDayConsole id={7} />);
+  await screen.findByRole("heading", { name: "The headline" });
+
+  lookBack("02 Before we start");
+
+  expect(mainColumn()).toHaveTextContent("ABC234");
+  expect(screen.queryByText(BEFORE_WE_START_SCRIPT, { exact: false })).not.toBeInTheDocument();
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Show the headline" })).not.toBeInTheDocument();
 });
 
 test("in 03 the console has the read-aloud script: the fixed line, then the headline", async () => {
@@ -597,7 +683,7 @@ test("the sidebar stays live while looking back", async () => {
   expect(screen.getByRole("button", { name: "New rejoin code for Ana" })).toBeInTheDocument();
   // Both follow the live phase, 08: the owner can't be marked and confidence isn't shown.
   expect(screen.queryByRole("button", { name: "Mark Ben as the owner" })).not.toBeInTheDocument();
-  expect(screen.queryByText(/Confidence sealed/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/confidence sealed/i)).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Remove Ana" }));
   expect(await screen.findByText("1 here")).toBeInTheDocument();
@@ -640,7 +726,7 @@ test("the tab names the console, the live phase and the decision, and follows an
   render(<PressDayConsole id={7} />);
   await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
 
-  await userEvent.click(screen.getByRole("button", { name: "Advance to 03 The headline" }));
+  await userEvent.click(screen.getByRole("button", { name: "Show the headline" }));
 
   await waitFor(() => expect(document.title).toBe("Console · The headline · Launch in April"));
 });
@@ -757,7 +843,7 @@ test("the tab keeps its own title until the press day loads, and gets it back on
 
 /** A press day printed at the end of the demo: Ben removed, Dee joined late, 05 ran over. */
 function printedState(): Partial<ConsoleState> {
-  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null };
+  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null, confidence_sealed: null };
   return {
     phase: phase("10"),
     printed_at: "2027-04-01T12:00:00+00:00",

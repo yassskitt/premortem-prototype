@@ -11,6 +11,7 @@ from .test_api import (
     facilitator_client,
     join,
     post,
+    seal,
 )
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
@@ -599,6 +600,39 @@ def test_over_time_goes_at_the_advance(console, press_day, clock):
     assert console_state(console, press_day)["over_time"] is None
     clock.at(600 + 120)  # 03's budget is 1 minute
     assert console_state(console, press_day)["over_time"]["minutes"] == 1
+
+
+def test_the_phase_clock_counts_whole_seconds_on_every_surface(console, press_day, clock):
+    ana = Client()
+    join(ana, press_day["join_code"], "Ana")
+    clock.at(130.7)
+    surfaces = {
+        "console": lambda: console_state(console, press_day),
+        "screen": lambda: Client().get(f"/api{press_day['screen_url']}").json(),
+        "phone": lambda: ana.get("/api/phone/").json(),
+    }
+    for name, state in surfaces.items():
+        assert state()["phase_clock"] == {"budget_seconds": 180, "elapsed_seconds": 130}, name
+
+    post(console, f"{base(press_day)}/advance/", {"phase": "02"})
+    for name, state in surfaces.items():
+        assert state()["phase_clock"] == {"budget_seconds": 60, "elapsed_seconds": 0}, name
+    clock.at(130.7 + 75)  # 03's budget is 1 minute
+    for name, state in surfaces.items():
+        assert state()["phase_clock"] == {"budget_seconds": 60, "elapsed_seconds": 75}, name
+
+
+def test_the_console_says_who_has_sealed_a_confidence_answer(console, press_day):
+    ana, ben = Client(), Client()
+    join(ana, press_day["join_code"], "Ana")
+    join(ben, press_day["join_code"], "Ben")
+    seal(ana, {"confidence": 4})
+    advance_to(console, press_day, "03")
+    join(Client(), press_day["join_code"], "Cy")
+    sealed = {
+        c["name"]: c["confidence_sealed"] for c in console_state(console, press_day)["contributors"]
+    }
+    assert sealed == {"Ana": True, "Ben": False, "Cy": None}
 
 
 def test_every_phase_has_its_budget(sharing, clock):

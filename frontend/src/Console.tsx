@@ -5,6 +5,7 @@ import {
   ApiError,
   type ConsolePiece,
   type ConsoleState,
+  type PhaseClock,
   type PressDaySummary,
   type Round,
   acknowledgeLateJoin,
@@ -26,9 +27,10 @@ import {
   retitleItem,
   revealVotes,
   saveCorrection,
+  timeLeft,
   workOn,
 } from "./api";
-import { ConsoleClosingPanel, ConsoleCorrection, notReadyToPrint } from "./Correction";
+import { ConsoleClosingPanel, ConsoleCorrection, list, notReadyToPrint } from "./Correction";
 import {
   WRITING_PROMPT,
   formatCountdown,
@@ -224,6 +226,8 @@ interface SharingProps {
 }
 
 export const VALUES_SEALED = "Values are sealed.";
+const BEFORE_WE_START_SCRIPT =
+  "Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not the owner. The room only sees the total, at the end.";
 export const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
 export const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
 export const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
@@ -278,6 +282,19 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
 }
 
 /** The clock as the tab shows it: m:ss, "Time's up" at zero, nothing when the phase has none. */
+/** 02's clock: time left against the budget, then the budget and what's been spent. */
+function LobbyClock({ clock }: { clock: PhaseClock }) {
+  return (
+    <div className="lobby-clock">
+      <PhaseTimer secondsLeft={timeLeft(clock)} budget={clock.budget_seconds} />
+      <p className="hint">
+        <span>budget {formatCountdown(clock.budget_seconds)}</span>
+        <span>{formatCountdown(clock.elapsed_seconds)} elapsed</span>
+      </p>
+    </div>
+  );
+}
+
 function clockInTab(secondsLeft: number | null): string {
   if (secondsLeft === null) return "";
   return secondsLeft === 0 ? "Time's up" : formatCountdown(secondsLeft);
@@ -366,6 +383,8 @@ export function PressDayConsole({ id }: { id: number }) {
   const vote = phaseShown.code === "07" ? state.vote : null;
   const correction = phaseShown.code === "08" ? state.correction : null;
   const closing = phaseShown.code === "10" ? state.closing : null;
+  const lobby = !lookingBack && live === "02";
+  const unsealed = state.contributors.filter((c) => c.confidence_sealed === false).map((c) => c.name);
 
   /** Steps the look back to `code`; reaching the live phase ends it. */
   function lookAt(code: string) {
@@ -401,9 +420,25 @@ export function PressDayConsole({ id }: { id: number }) {
               <p className="join-code">{state.join_code}</p>
               <p className="label">{state.decision_name}</p>
               <p className="story">{state.story}</p>
+              {lobby && (
+                <div className="paper read-aloud" aria-label="Read aloud">
+                  <p className="read-aloud-head">
+                    <span className="ae-kicker">Say</span>
+                    <span className="hint">Read aloud · stay neutral</span>
+                  </p>
+                  <p>“{BEFORE_WE_START_SCRIPT}”</p>
+                </div>
+              )}
+              {lobby && state.phase_clock && <LobbyClock clock={state.phase_clock} />}
               <p className="label">{VALUES_SEALED}</p>
               <p className="hint">{WHO_NOT_WHAT}</p>
             </>
+          )}
+          {lobby && unsealed.length > 0 && (
+            <p>
+              <Chip level="hold">Hold</Chip> Moving on now marks {list(unsealed)} as missing the first
+              confidence answer. They can still write, share and help choose the lead.
+            </p>
           )}
           {phaseShown.code === "03" && (
             <div className="paper read-aloud" aria-label="Read aloud">
@@ -488,7 +523,13 @@ export function PressDayConsole({ id }: { id: number }) {
               disabled={writingOpen || (writing && ownerNeeded) || roundOn || notRevealed || tieOpen || !!notReady}
               onClick={() => act(() => advance(id, state.phase.code))}
             >
-              Advance to {following.code} {following.name}
+              {live === "02" ? (
+                <>
+                  Show the headline <span aria-hidden="true">→</span>
+                </>
+              ) : (
+                `Advance to ${following.code} ${following.name}`
+              )}
             </Button>
           )}
           {!lookingBack && (
@@ -531,7 +572,7 @@ export function PressDayConsole({ id }: { id: number }) {
           )}
           {state.phase.code === "02" && (
             <p>
-              Confidence sealed: {state.confidence_sealed} of {state.confidence_expected}
+              {state.confidence_sealed}/{state.confidence_expected} confidence sealed
             </p>
           )}
           <Kicker tone="dim">Live checks</Kicker>
@@ -601,7 +642,7 @@ export function PressDayConsole({ id }: { id: number }) {
               </li>
             ))}
           </ul>
-          <Kicker tone="dim">{printed ? "Who took part" : "In the room"}</Kicker>
+          <Kicker tone="dim">{printed ? "Who took part" : "Contributors · arrivals"}</Kicker>
           <ul className="rows room">
             {state.contributors.map((c) => (
               <li key={c.id}>

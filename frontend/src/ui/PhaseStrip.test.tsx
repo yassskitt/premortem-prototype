@@ -62,3 +62,26 @@ test("the timer shows the time left as m:ss", () => {
   expect(timer).toHaveTextContent("2:05");
   expect(timer).toHaveClass("ae-timer", "ae-timer-lg");
 });
+
+test("with a budget the timer draws the bar of time spent", () => {
+  render(<PhaseTimer secondsLeft={45} budget={180} />);
+  const timer = screen.getByRole("timer", { name: "Time left" });
+  const fill = timer.querySelector<HTMLElement>(".ae-timer-bar > span")!;
+  expect(fill.style.width).toBe("75%");
+  expect(fill.parentElement).toHaveAttribute("aria-hidden", "true");
+});
+
+test("below zero the timer shows the overrun as +m:ss, in accent", () => {
+  render(<PhaseTimer secondsLeft={-40} budget={180} />);
+  const timer = screen.getByRole("timer", { name: "Over budget" });
+  expect(timer).toHaveTextContent("+0:40");
+  expect(timer).toHaveClass("ae-timer-over");
+  expect(timer.querySelector<HTMLElement>(".ae-timer-bar > span")!.style.width).toBe("100%");
+});
+
+test("without a budget the timer has no bar", () => {
+  render(<PhaseTimer secondsLeft={125} />);
+  const timer = screen.getByRole("timer", { name: "Time left" });
+  expect(timer.querySelector(".ae-timer-bar")).toBeNull();
+  expect(timer).not.toHaveClass("ae-timer-over");
+});

@@ -123,15 +123,28 @@ def _whole_number(value: object) -> int | None:
     return value if type(value) is int else None
 
 
-def _over_time(press_day: PressDay) -> dict | None:
-    """L3: the current phase's overrun in whole minutes, once it is at least one; none once
-    printed, when the press day is over."""
+def _phase_clock(press_day: PressDay) -> dict | None:
+    """The live phase's budget and the whole seconds spent in it; none once printed."""
     if press_day.printed_at is not None:
         return None
     session = press_day.session
     elapsed = (timezone.now() - session.phase_started_at).total_seconds()
-    minutes = int((elapsed - BUDGET_MINUTES[session.phase] * 60) // 60)
-    return {"phase": _phase(session.phase), "minutes": minutes} if minutes >= 1 else None
+    return {
+        "budget_seconds": BUDGET_MINUTES[session.phase] * 60,
+        "elapsed_seconds": math.floor(elapsed),
+    }
+
+
+def _over_time(press_day: PressDay) -> dict | None:
+    """L3: the current phase's overrun in whole minutes, once it is at least one; none once
+    printed, when the press day is over."""
+    clock = _phase_clock(press_day)
+    if clock is None:
+        return None
+    minutes = (clock["elapsed_seconds"] - clock["budget_seconds"]) // 60
+    if minutes < 1:
+        return None
+    return {"phase": _phase(press_day.session.phase), "minutes": minutes}
 
 
 PRINTED_ERROR = "The edition has printed."

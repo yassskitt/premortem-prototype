@@ -72,6 +72,7 @@ function phoneOf(
     story: "We ship on the first.",
     phase: phase("05"),
     seconds_left: null,
+    phase_clock: null,
     prompt_at_seconds_left: 150,
     confidence_sealed: true,
     owner: id === 1,
@@ -348,6 +349,7 @@ test("the screen shows the speaker, their piece, the order with the owner last, 
     join_code: "ABC234",
     phase: phase("05"),
     seconds_left: null,
+    phase_clock: null,
     here: 3,
     round: round(pieces, { chosen: true, piece: 20 }),
     board: null,
@@ -396,6 +398,7 @@ const PERSON = {
   locked: false,
   notes: 0,
   notes_written: 0,
+  confidence_sealed: true,
 };
 
 test("the console shows the speaker's piece with Next speaker as the accent action", async () => {
