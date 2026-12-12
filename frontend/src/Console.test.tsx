@@ -161,8 +161,8 @@ test("in the room, each person's actions are icon buttons named and titled for t
   expect(within(roomRow("Ana")).getAllByRole("button")).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Mark Ana as the owner" })).not.toBeInTheDocument();
   // Other buttons keep their text.
-  expect(screen.getByRole("button", { name: "Acknowledge" })).toHaveTextContent("Acknowledge");
-  expect(screen.getByRole("button", { name: "Acknowledge" })).not.toHaveClass("ae-btn-icon");
+  expect(screen.getByRole("button", { name: "Let Ben in" })).toHaveTextContent("Let Ben in");
+  expect(screen.getByRole("button", { name: "Let Ben in" })).not.toHaveClass("ae-btn-icon");
 });
 
 test("the Mark owner icon marks that person as the owner", async () => {
@@ -187,19 +187,65 @@ test("outside the owner phases a row has only the rejoin code and Remove icons",
   ]);
 });
 
-test("a late join is a Hold in the banner until acknowledged", async () => {
-  consoleApi({ here: 2, contributors: [{ ...ANA, owner: true }, BEN] });
+test("a late joiner waiting to join is a Hold in the banner until let in", async () => {
+  const { calls } = consoleApi({ phase: phase("03"), here: 1, contributors: [{ ...ANA, owner: true }, BEN] });
   render(<PressDayConsole id={7} />);
 
   const banner = await screen.findByRole("region", { name: "Live checks" });
   expect(within(banner).getByText("Hold")).toHaveClass("ae-chip-hold");
-  expect(within(banner).getByText("Ben joined late")).toBeInTheDocument();
+  expect(within(banner).getByText("Ben is waiting to join")).toBeInTheDocument();
   expect(within(banner).getByText("L1")).toBeInTheDocument();
-  expect(screen.queryByText(/Ana joined late/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Ana is waiting/)).not.toBeInTheDocument();
+  expect(within(banner).getByRole("button", { name: "Let Ben in" })).toHaveClass("ae-btn-solid");
+  expect(within(banner).getByRole("button", { name: "Not now" })).toHaveClass("ae-btn-secondary");
 
-  await userEvent.click(within(banner).getByRole("button", { name: "Acknowledge" }));
+  await userEvent.click(within(banner).getByRole("button", { name: "Let Ben in" }));
 
+  expect(calls.some((c) => c.url === "/api/press-days/7/contributors/2/acknowledge/")).toBe(true);
   await waitFor(() => expect(screen.queryByRole("region", { name: "Live checks" })).not.toBeInTheDocument());
+});
+
+test.each([
+  ["03", null, "Missed the confidence rating before. Joining now adds them to the round on the record."],
+  ["04", 120, "Missed the confidence rating before. Joining now adds them to the round on the record."],
+  ["04", 0, "Missed the confidence rating and Off the record. Joining now lets them follow from here."],
+  ["05", null, "Missed the confidence rating and Off the record. Joining now lets them follow from here."],
+  ["07", null, "Missed the confidence rating and Off the record. Joining now lets them follow from here."],
+])("in %s with %s seconds of writing left, L1 explains what letting them in means", async (code, left, hint) => {
+  consoleApi({ phase: phase(code), seconds_left: left, contributors: [{ ...ANA, owner: true }, BEN] });
+  render(<PressDayConsole id={7} />);
+
+  const banner = await screen.findByRole("region", { name: "Live checks" });
+  expect(within(banner).getByText("Ben is waiting to join")).toBeInTheDocument();
+  expect(within(banner).getByText(hint)).toBeInTheDocument();
+});
+
+test("Not now hides a waiting joiner's check, uncounted, until the live phase changes", async () => {
+  useFakePolling();
+  const dee = { ...BEN, id: 4, name: "Dee" };
+  const { server, calls } = consoleApi({ phase: phase("03"), contributors: [{ ...ANA, owner: true }, BEN, dee] });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+  const banner = () => screen.queryByRole("region", { name: "Live checks" });
+  const title = () => banner()?.querySelector(".ae-check-title")?.textContent;
+  expect(title()).toBe("Ben is waiting to join");
+  expect(within(banner()!).getByText("1 more after this")).toBeInTheDocument();
+
+  fireEvent.click(within(banner()!).getByRole("button", { name: "Not now" }));
+  expect(title()).toBe("Dee is waiting to join");
+  expect(screen.queryByText(/more after this/)).not.toBeInTheDocument();
+
+  fireEvent.click(within(banner()!).getByRole("button", { name: "Not now" }));
+  expect(banner()).not.toBeInTheDocument();
+  expect(calls.some((c) => c.url.endsWith("/acknowledge/"))).toBe(false);
+
+  // Still hidden at the next poll in the same phase; back once the phase moves on.
+  await wait(1000);
+  expect(banner()).not.toBeInTheDocument();
+  server.state = { ...server.state, phase: phase("04"), seconds_left: 300 };
+  await wait(1000);
+  expect(title()).toBe("Ben is waiting to join");
+  expect(within(banner()!).getByText("1 more after this")).toBeInTheDocument();
 });
 
 test("the console shows another tab's advance within a second", async () => {
@@ -1067,7 +1113,7 @@ test("a printed console has no look back, no phone link and nobody to act on", a
   expect(screen.getByRole("link", { name: "Open the shared screen" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Remove / })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^New rejoin code/ })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Acknowledge" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Let .* in$/ })).not.toBeInTheDocument();
   expect(screen.queryByText(/Wrong rejoin codes/)).not.toBeInTheDocument();
   expect(screen.queryByText(/L1 · .* · Joined late/)).not.toBeInTheDocument();
 });
@@ -1180,7 +1226,7 @@ test("the banner shows the most urgent check first and counts the rest", async (
 
   server.state = { ...server.state, contributors: [{ ...ANA, owner: true }, BEN] };
   await wait(1000);
-  expect(title()).toBe("Ben joined late");
+  expect(title()).toBe("Ben is waiting to join");
   expect(within(banner()).getByText("1 more after this")).toBeInTheDocument();
 
   server.state = { ...server.state, contributors: [{ ...ANA, owner: true }, { ...BEN, late_acknowledged: true }] };
@@ -1243,8 +1289,8 @@ test("the banner follows the live phase while looking back, and its actions stil
 
   lookBack("02 Before we start");
   const banner = screen.getByRole("region", { name: "Live checks" });
-  expect(within(banner).getByText("Ben joined late")).toBeInTheDocument();
-  await userEvent.click(within(banner).getByRole("button", { name: "Acknowledge" }));
+  expect(within(banner).getByText("Ben is waiting to join")).toBeInTheDocument();
+  await userEvent.click(within(banner).getByRole("button", { name: "Let Ben in" }));
 
   await waitFor(() => expect(screen.queryByRole("region", { name: "Live checks" })).not.toBeInTheDocument());
 });
@@ -1267,7 +1313,9 @@ test("no banner button is the accent primary", async () => {
     consoleApi(state);
     const { unmount } = render(<PressDayConsole id={7} />);
     const banner = await screen.findByRole("region", { name: "Live checks" });
-    expect(within(banner).getByRole("button")).not.toHaveClass("ae-btn-primary");
+    for (const button of within(banner).getAllByRole("button")) {
+      expect(button).not.toHaveClass("ae-btn-primary");
+    }
     unmount();
   }
 });
@@ -1308,7 +1356,7 @@ test("in 05 a late join comes before an owner reply", async () => {
   render(<PressDayConsole id={7} />);
 
   const banner = await screen.findByRole("region", { name: "Live checks" });
-  expect(within(banner).getByText("Ben joined late")).toBeInTheDocument();
+  expect(within(banner).getByText("Ben is waiting to join")).toBeInTheDocument();
   expect(within(banner).getByText("1 more after this")).toBeInTheDocument();
 });
 

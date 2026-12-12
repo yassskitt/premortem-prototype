@@ -32,7 +32,7 @@ import {
   undoAlreadySaid,
 } from "./api";
 import { CALLS, Edition, PhoneCorrection } from "./Correction";
-import { OFF_THE_RECORD, WRITING_PROMPT, formatEditionDate, headlineLine } from "./headline";
+import { OFF_THE_RECORD, WRITING_PROMPT, failureHeadline, formatEditionDate, headlineLine } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
 import { PhoneVote } from "./Vote";
@@ -57,13 +57,25 @@ export const OWNER_PLEDGE = "I'll go last. I won't rebut until the round ends.";
 export const OWNER_RATINGS_PRIVATE = "Your ratings are private too.";
 export const OWNER_RATINGS_COUNT = "Even on your own plan, they count only in room totals.";
 export const READ_THE_STORY = "Read the story";
+export const ON_THE_LIST = (name: string) => `You're on the list, ${name}.`;
+export const LET_IN_SOON = "The facilitator will let you in.";
+export const LATE_EDITION = (name: string) => `Late edition · ${name}`;
+export const CATCH_UP_TITLE = (name: string) => `You're in, ${name}.`;
+export const CATCH_UP_HEADLINE = "The facilitator has just read the headline. Here's the 30-second catch-up.";
+export const CATCH_UP_WRITING = "Off the record has started. Here's the 30-second catch-up.";
+export const CONFIDENCE_MISSED = "Missed. That's fine. Every reason you write still counts.";
+export const CAUGHT_UP = "I'm caught up";
+export const RECONNECTING = "Reconnecting brings you back here with your list intact.";
 
 /** The code in a join link (/join/?code=...), or "". */
 function linkCode(): string {
   return new URLSearchParams(window.location.search).get("code") ?? "";
 }
 
-function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; title: string }) {
+/** `rejoined`: the place was taken back with its rejoin code. */
+type OnJoined = (state: PhoneState, rejoined?: boolean) => void;
+
+function JoinForm({ onJoined, title }: { onJoined: OnJoined; title: string }) {
   const [code, setCode] = useState(linkCode);
   // The code is still the link's own until the person edits it.
   const [codeFromLink, setCodeFromLink] = useState(() => linkCode() !== "");
@@ -78,7 +90,7 @@ function JoinForm({ onJoined, title }: { onJoined: (state: PhoneState) => void; 
     event.preventDefault();
     setError(null);
     try {
-      onJoined(await join(code, name, email, askRejoinCode ? rejoinCode : undefined));
+      onJoined(await join(code, name, email, askRejoinCode ? rejoinCode : undefined), askRejoinCode);
     } catch (e) {
       if (e instanceof ApiError && e.needsRejoinCode) setAskRejoinCode(true);
       setError((e as Error).message);
@@ -767,15 +779,82 @@ function OwnerWelcome({ name, onRead }: { name: string; onRead: () => void }) {
   );
 }
 
+/** Whether the phase is one the catch-up is for: 03, or 04 while there is writing time left. */
+function catchUpPhase(state: JoinedPhoneState): boolean {
+  return state.phase.code === "03" || (state.phase.code === "04" && (state.seconds_left ?? 0) > 0);
+}
+
+/** What a late or returning contributor missed, and what comes next, before the phase's own screen. */
+function CatchUp({ state, late, onDone }: { state: JoinedPhoneState; late: boolean; onDone: () => void }) {
+  const [readStory, setReadStory] = useState(false);
+  const writing = state.phase.code === "04";
+  return (
+    <>
+      {late && <Kicker tone="dim">{LATE_EDITION(state.name)}</Kicker>}
+      <Title standfirst={writing ? CATCH_UP_WRITING : CATCH_UP_HEADLINE}>{CATCH_UP_TITLE(state.name)}</Title>
+      <ol className="catch-up" aria-label="Catch-up">
+        <li>
+          <div className="catch-up-row">
+            <p>
+              <strong>The story</strong> <span className="hint">· {state.decision_name}</span>
+            </p>
+            <Button variant="secondary" aria-expanded={readStory} onClick={() => setReadStory(!readStory)}>
+              Read
+            </Button>
+          </div>
+          {readStory && <p className="story">{state.story}</p>}
+        </li>
+        <li>
+          <p>
+            <strong>The headline</strong>
+          </p>
+          <p className="paper catch-up-headline">{failureHeadline(state.decision_name)}</p>
+        </li>
+        <li>
+          <p>
+            <strong>Opening confidence</strong>
+          </p>
+          <p className="hint">{state.confidence_sealed ? "Sealed." : CONFIDENCE_MISSED}</p>
+        </li>
+      </ol>
+      <section className="paper">
+        <Kicker>{writing ? "Now · Off the record" : "Next · Off the record"}</Kicker>
+        {writing ? (
+          <p>{OFF_THE_RECORD}</p>
+        ) : (
+          <p>
+            When the facilitator starts Off the record, write every reason it failed, alone and without talking.
+            Halfway through you'll get a prompt about what <em>we</em> did.
+          </p>
+        )}
+      </section>
+      <Button variant="primary" block onClick={onDone}>
+        {CAUGHT_UP}
+      </Button>
+      <p role="status" className="if-you-drop">
+        <span className="if-you-drop-tag">If you drop</span> {RECONNECTING}
+      </p>
+    </>
+  );
+}
+
 interface JoinedProps {
   initial: PhoneState;
-  onJoined: (state: PhoneState) => void;
+  /** This browser took the place back with its rejoin code. */
+  rejoined: boolean;
+  onJoined: OnJoined;
   /** Show the join form; the place stays on the server, so a reload comes back to it. */
   onJoinAnother: () => void;
 }
 
-function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
+function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
   const { data, lost, replace } = usePoll(phoneState);
+  // Remembered for the page's life only, so a reload or a rejoin shows the catch-up again.
+  const [caughtUp, setCaughtUp] = useState(false);
+  // Someone back on their rejoin code in time for the catch-up gets it, even if they came on time.
+  const [rejoinedForCatchUp] = useState(
+    () => rejoined && !initial.removed && !initial.moved && catchUpPhase(initial),
+  );
   const [error, setError] = useState<string | null>(null);
   const state = data ?? initial;
   const editions = useEditions(!state.removed && !state.moved && state.closing?.printed === true);
@@ -869,6 +948,24 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       {error}
     </p>
   );
+  if (state.waiting) {
+    return (
+      <>
+        {lostConnection}
+        <Title standfirst={LET_IN_SOON}>{ON_THE_LIST(state.name)}</Title>
+        {footer}
+      </>
+    );
+  }
+  if (!caughtUp && (state.joined_late || rejoinedForCatchUp) && catchUpPhase(state)) {
+    return (
+      <>
+        {lostConnection}
+        <CatchUp state={state} late={state.joined_late} onDone={() => setCaughtUp(true)} />
+        {footer}
+      </>
+    );
+  }
   if (state.phase.code === "02" && state.owner && !readWelcome) {
     return (
       <>
@@ -1046,7 +1143,12 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
 export function Phone() {
   // undefined while checking whether this browser has already joined; null when it hasn't.
   const [joined, setJoined] = useState<PhoneState | null>();
+  const [rejoined, setRejoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onJoined: OnJoined = (state, withRejoinCode = false) => {
+    setJoined(state);
+    setRejoined(withRejoinCode);
+  };
 
   useEffect(() => {
     primeCsrf()
@@ -1070,13 +1172,14 @@ export function Phone() {
           {error}
         </p>
       )}
-      {joined === null && <JoinForm onJoined={setJoined} title="Join the press day" />}
+      {joined === null && <JoinForm onJoined={onJoined} title="Join the press day" />}
       {/* Keyed by press day, so joining another starts its polling afresh. */}
       {joined && (
         <Joined
           key={joined.removed ? "removed" : joined.moved ? "moved" : (joined.join_code ?? `printed-${joined.id}`)}
           initial={joined}
-          onJoined={setJoined}
+          rejoined={rejoined}
+          onJoined={onJoined}
           onJoinAnother={() => setJoined(null)}
         />
       )}

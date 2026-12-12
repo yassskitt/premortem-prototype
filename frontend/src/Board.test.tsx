@@ -211,6 +211,8 @@ test("with nothing shared the console says so and can still advance", async () =
 const BENS_PHONE: JoinedPhoneState = {
   removed: false,
   id: 2,
+  joined_late: false,
+  waiting: false,
   join_code: "ABC234",
   name: "Ben",
   rejoin_code: "K7M4QZ",
