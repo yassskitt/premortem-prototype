@@ -8,8 +8,9 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
-from . import models, views
+from . import models
 from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, Note, PressDay
+from .views import access, actions, lifecycle
 
 pytestmark = pytest.mark.django_db
 
@@ -370,13 +371,13 @@ def test_advance_refuses_bad_input(console, press_day, payload):
 
 def test_an_advance_that_loses_a_race_is_refused(monkeypatch, console, press_day):
     """Another tab's advance lands after this request has read the press day."""
-    real_next_phase = views.next_phase
+    real_next_phase = lifecycle.next_phase
 
     def other_tab_advances_first(phase):
         PressDay.objects.filter(pk=press_day["id"]).update(phase="03")
         return real_next_phase(phase)
 
-    monkeypatch.setattr(views, "next_phase", other_tab_advances_first)
+    monkeypatch.setattr(lifecycle, "next_phase", other_tab_advances_first)
     response = post(console, f"/api/press-days/{press_day['id']}/advance/", {"phase": "02"})
     assert response.status_code == 409
     assert PressDay.objects.get().phase == "03"
@@ -564,13 +565,13 @@ def test_of_two_browsers_sending_the_right_code_at_once_one_gets_the_place(
     monkeypatch, press_day, ana_with_code
 ):
     _, code = ana_with_code
-    real_new_rejoin_code = views.new_rejoin_code
+    real_new_rejoin_code = lifecycle.new_rejoin_code
 
     def other_browser_rejoins_first():
         Contributor.objects.update(rejoin_code="OTHER2")
         return real_new_rejoin_code()
 
-    monkeypatch.setattr(views, "new_rejoin_code", other_browser_rejoins_first)
+    monkeypatch.setattr(lifecycle, "new_rejoin_code", other_browser_rejoins_first)
     late = Client()
     response = rejoin(late, press_day, "Ana", code)
     assert response.status_code == 400
@@ -648,7 +649,7 @@ def test_a_new_rejoin_code_for_a_removed_contributor_is_not_found(
 def forget_the_rejoin_code(phone: Client) -> None:
     """Make the session look like one from before rejoin codes existed."""
     session = phone.session
-    del session[views.REJOIN_CODE_KEY]
+    del session[access.REJOIN_CODE_KEY]
     session.save()
 
 
@@ -657,7 +658,7 @@ def test_a_session_from_before_rejoin_codes_keeps_its_place(press_day, ana_with_
     Contributor.objects.update(code_from_migration=True)
     forget_the_rejoin_code(phone)
     assert phone.get("/api/phone/").json()["rejoin_code"] == code
-    assert phone.session[views.REJOIN_CODE_KEY] == code
+    assert phone.session[access.REJOIN_CODE_KEY] == code
 
 
 def test_a_session_from_before_rejoin_codes_is_cut_off_once_the_code_has_changed(
@@ -767,13 +768,13 @@ def test_confidence_checks_input_before_phase(console, press_day, ana):
 
 def test_confidence_that_loses_a_race_with_an_advance_is_refused(press_day, ana):
     """The advance lands after this request has read the press day."""
-    real_confidence = views._confidence
+    real_confidence = actions._confidence
 
     def advance_first(value):
         PressDay.objects.update(phase="03")
         return real_confidence(value)
 
-    with mock.patch.object(views, "_confidence", advance_first):
+    with mock.patch.object(actions, "_confidence", advance_first):
         assert seal(ana, {"confidence": 4}).status_code == 409
     assert Contributor.objects.get().confidence is None
 

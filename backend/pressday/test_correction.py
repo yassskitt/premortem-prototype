@@ -6,11 +6,11 @@ import json
 import pytest
 from django.test import Client
 
-from . import views
 from .models import BoardItem, Contributor, PressDay
 from .test_api import PASSWORD, advance_to, facilitator_client, join, post
 from .test_round import Room, base, person
 from .test_vote import Voting
+from .views import actions
 
 pytestmark = pytest.mark.django_db
 
@@ -224,13 +224,13 @@ def test_the_correction_is_refused_outside_08(voting):
 
 def test_a_save_cannot_land_after_the_advance_that_locked_the_correction(correcting, monkeypatch):
     correcting.complete()
-    real = views._locked
+    real = actions._locked
 
     def advanced_meanwhile(press_day):
         PressDay.objects.filter(pk=press_day.pk).update(phase="10")
         return real(press_day)
 
-    monkeypatch.setattr(views, "_locked", advanced_meanwhile)
+    monkeypatch.setattr(actions, "_locked", advanced_meanwhile)
     assert correcting.save("B1", {"fix": "Late"}).status_code == 409
     assert BoardItem.objects.get(pk=correcting.item("B1")).fix == "Fix B1"
 

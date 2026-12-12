@@ -491,13 +491,13 @@ def test_advancing_out_of_05_deletes_unshared_notes_and_keeps_the_count(sharing)
 
 
 def test_deleting_is_in_the_same_transaction_as_the_advance(sharing, monkeypatch):
-    from . import views
+    from .views import lifecycle
 
     def fail(_press_day):
         raise RuntimeError("deleting failed")
 
     advance_to_end_of_round(sharing)
-    monkeypatch.setattr(views, "_delete_unshared", fail)
+    monkeypatch.setattr(lifecycle, "_delete_unshared", fail)
     sharing.console.raise_request_exception = False
     response = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
     assert response.status_code == 500

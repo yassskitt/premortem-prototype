@@ -7,7 +7,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
 
 from .models import JOIN_CODE_ALPHABET, Contributor
-from .views import CONTRIBUTOR_KEY
+from .views.access import CONTRIBUTOR_KEY
 
 BEFORE = [("pressday", "0001_initial")]
 AFTER = [("pressday", "0003_merge_0002_headline_off_the_record_0002_rejoin_code")]

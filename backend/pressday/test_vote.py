@@ -5,12 +5,12 @@ import json
 import pytest
 from django.test import Client
 
-from . import views
 from .conftest import Clock
 from .models import Ballot, BoardItem, Contributor, PressDay, Vote
 from .test_api import PASSWORD, advance_to, facilitator_client, join, post
 from .test_board import Board
 from .test_round import Room, base, console_state, person
+from .views import actions
 
 pytestmark = pytest.mark.django_db
 
@@ -185,13 +185,13 @@ def test_voting_on_an_empty_board_is_refused(empty):
 
 
 def test_of_two_ballots_at_once_one_is_refused(voting, monkeypatch):
-    real = views._ballot
+    real = actions._ballot
 
     def the_other_lands_first(*args):
         Ballot.objects.create(contributor=person("Ana"))
         return real(*args)
 
-    monkeypatch.setattr(views, "_ballot", the_other_lands_first)
+    monkeypatch.setattr(actions, "_ballot", the_other_lands_first)
     response = voting.vote(voting.ana, B1=2, A1=1)
     assert response.status_code == 409
     assert Ballot.objects.count() == 1
@@ -202,13 +202,13 @@ def test_of_two_ballots_at_once_one_is_refused(voting, monkeypatch):
 def test_a_ballot_cannot_land_after_a_reveal_or_advance_that_counted_the_rest(
     voting, monkeypatch, change
 ):
-    real = views._ballot
+    real = actions._ballot
 
     def closed_meanwhile(*args):
         PressDay.objects.update(**change)
         return real(*args)
 
-    monkeypatch.setattr(views, "_ballot", closed_meanwhile)
+    monkeypatch.setattr(actions, "_ballot", closed_meanwhile)
     assert voting.vote(voting.ana, B1=2, A1=1).status_code == 409
     assert not Ballot.objects.exists()
 
@@ -535,13 +535,13 @@ def test_a_tie_break_before_the_reveal_or_outside_07_is_refused(tally):
 def test_of_two_tie_breaks_at_once_only_the_first_is_kept(tally, monkeypatch):
     room = tally([5, 5, 3])
     room.reveal()
-    real = views._standing
+    real = actions._standing
 
     def the_other_lands_first(press_day):
         PressDay.objects.update(top_items=room.top("bac"))
         return real(press_day)
 
-    monkeypatch.setattr(views, "_standing", the_other_lands_first)
+    monkeypatch.setattr(actions, "_standing", the_other_lands_first)
     assert room.tie_break(room.top("abc")).status_code == 409
     assert PressDay.objects.get().top_items == room.top("bac")
 
