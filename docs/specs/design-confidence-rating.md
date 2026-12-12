@@ -1,6 +1,6 @@
 # Spec: the confidence slider and "Said everything?" rating
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** On the phone, confidence is a 1–5 radio scale and "Said everything?" is Yes / Not quite, each sealed on its own. The design asks for a 0–100% slider with a big readout and endpoint words, at the start (02) and at the close (10), and a 1–5 "Said everything?" rating with anchors, sealed with the closing confidence in one "Seal my answers". This changes what each seat stores and what the edition's room totals say: confidence before and after as a percentage, and "Said everything?" as an average out of 5. The rules stay: answers are private, sealed once, counted only over four or more people, and deleted at print.
 
