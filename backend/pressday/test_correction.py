@@ -1014,3 +1014,17 @@ PRINTED_FIELDS = {
     "screen": STATE_FIELDS["screen"] | _EDITION,
     "phone": STATE_FIELDS["phone"] | _EDITION | {"ask_confidence", "said_sealed", "call_made"},
 }  # fmt: skip
+
+
+def test_an_owners_call_that_loses_the_race_with_printing_keeps_its_refusal(closing, monkeypatch):
+    real = actions.json_object
+
+    def printed_meanwhile(request):
+        print_meanwhile(closing.press_day)
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", printed_meanwhile)
+    refused = call(closing.ana, {"call": "go"})
+    assert refused.status_code == 409
+    assert refused.json()["error"] == "The call is made only before the corrected edition prints."
+    assert PressDay.objects.get().owners_call == ""

@@ -523,3 +523,50 @@ test("a phone that loads removed keeps the tab's own title", async () => {
   expect(await screen.findByText("The facilitator removed you from this press day.")).toBeInTheDocument();
   expect(document.title).toBe("Premortem Panel");
 });
+
+/** Ana's phone once the edition has printed: the codes and her answers are gone. */
+const PRINTED: JoinedPhoneState = {
+  ...JOINED,
+  join_code: null,
+  rejoin_code: null,
+  phase: phase("10"),
+  confidence_sealed: null,
+  correction: {
+    working: null,
+    items: [{ id: 31, title: "Hiring", pieces: [], fix: "Hire in January", owner: "Ben", sign: "No offers", missing: [] }],
+  },
+  closing: {
+    printed: true,
+    call: "hold",
+    totals: { confidence: null, said_everything: null },
+    ask_confidence: null,
+    confidence_sealed: null,
+    said_sealed: null,
+    call_made: null,
+  },
+};
+
+test("a printed phone shows the edition and no rejoin code, whatever code its link holds", async () => {
+  visit("/join/?code=XYZ789");
+  phoneApi(PRINTED);
+  render(<Phone />);
+
+  const edition = await screen.findByRole("article", { name: "Corrected edition" });
+  expect(within(edition).getByText("Hiring")).toBeInTheDocument();
+  expect(screen.queryByText(/Rejoin code/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: /code/i })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("link", { name: "Join another press day" }));
+  expect(await screen.findByRole("heading", { name: "Join the press day" })).toBeInTheDocument();
+});
+
+test("a printed phone that loses its connection doesn't quote a rejoin code", async () => {
+  useFakePolling();
+  phoneApi(PRINTED);
+  render(<Phone />);
+  await wait(0);
+  stubApi({ "GET /api/phone/": () => Response.json({ error: "Bad gateway" }, { status: 502 }) });
+  await wait(6000);
+  expect(screen.queryByText(/Lost connection/)).not.toBeInTheDocument();
+  expect(screen.getByRole("article", { name: "Corrected edition" })).toBeInTheDocument();
+});

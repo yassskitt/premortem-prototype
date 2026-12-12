@@ -142,7 +142,6 @@ def test_list_shows_only_your_own_newest_first(console):
     assert [p["id"] for p in listed] == [second["id"], first["id"]]
 
 
-
 def printed(press_day: dict) -> None:
     """The press day as printing leaves it: printed, with its session deleted."""
     PressDay.objects.filter(pk=press_day["id"]).update(printed_at=timezone.now())
