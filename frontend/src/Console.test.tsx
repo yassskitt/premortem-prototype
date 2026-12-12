@@ -373,6 +373,14 @@ test("in 02 there is no Hold once everyone who can has sealed", async () => {
   expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
 });
 
+test("after 02 the console shows no Hold for someone who never sealed", async () => {
+  consoleApi({ phase: phase("03"), here: 1, contributors: [{ ...ANA, confidence_sealed: false }] });
+  render(<PressDayConsole id={7} />);
+
+  await screen.findByRole("heading", { name: "The headline" });
+  expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
+});
+
 test("looking back at 02 shows none of its script, clock, Hold or next step", async () => {
   consoleApi({
     phase: phase("03"),

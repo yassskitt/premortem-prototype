@@ -281,7 +281,6 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
   );
 }
 
-/** The clock as the tab shows it: m:ss, "Time's up" at zero, nothing when the phase has none. */
 /** 02's clock: time left against the budget, then the budget and what's been spent. */
 function LobbyClock({ clock }: { clock: PhaseClock }) {
   return (
@@ -295,6 +294,7 @@ function LobbyClock({ clock }: { clock: PhaseClock }) {
   );
 }
 
+/** The clock as the tab shows it: m:ss, "Time's up" at zero, nothing when the phase has none. */
 function clockInTab(secondsLeft: number | null): string {
   if (secondsLeft === null) return "";
   return secondsLeft === 0 ? "Time's up" : formatCountdown(secondsLeft);
