@@ -110,7 +110,7 @@ export function SharedScreen({ token }: { token: string }) {
           <PhaseTimer secondsLeft={state.seconds_left ?? 0} size="lg" />
         </>
       )}
-      {state.phase.code === "02" && (
+      {state.phase.code === "02" && state.join_code && (
         <div className="columns">
           <section>
             <Kicker>{state.decision_name}</Kicker>
@@ -178,7 +178,7 @@ export function SharedScreen({ token }: { token: string }) {
       ) : (
         <div className="with-join">
           <div>{content}</div>
-          <JoinCorner code={state.join_code} />
+          {state.join_code && <JoinCorner code={state.join_code} />}
         </div>
       )}
     </main>

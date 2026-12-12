@@ -66,9 +66,15 @@ class PressDay(models.Model):
     )
     # Corrected edition (10). The owner's call stands if the owner is removed after making it.
     owners_call = models.CharField(max_length=7, blank=True)
-    printed = models.BooleanField(default=False)
+    # Set once, at print, when the session and everything under it is deleted.
+    printed_at = models.DateTimeField(null=True, blank=True)
     # The room totals, computed once at print; a total over too few people is null.
     totals = models.JSONField(null=True, blank=True)
+    # Each phase entered, as {"phase": code, "started_at": ISO time}, oldest first.
+    phase_log = models.JSONField(default=list)
+    # Counts and durations of how the session went, computed once at print; never a name, a
+    # text or one person's answer.
+    metrics = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -118,12 +124,18 @@ class Contributor(models.Model):
 
     press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="contributors")
     name = models.CharField(max_length=40)
+    # Trimmed and lower-cased. Who the person is within this press day; never enough to take
+    # their place, which needs the rejoin code.
+    email = models.EmailField(max_length=254)
     joined_phase = models.CharField(max_length=3)
     removed = models.BooleanField(default=False)
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["joined_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["press_day", "email"], name="one_place_per_email")
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -241,3 +253,19 @@ class Vote(models.Model):
     ballot = models.ForeignKey(Ballot, on_delete=models.CASCADE, related_name="votes")
     item = models.ForeignKey(BoardItem, on_delete=models.CASCADE, related_name="votes")
     count = models.PositiveSmallIntegerField()
+
+
+class EditionItem(models.Model):
+    """A top item as the corrected edition printed it, copied from the board at print."""
+
+    press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="edition_items")
+    # 1 is the lead.
+    rank = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=120)
+    fix = models.CharField(max_length=280)
+    sign = models.CharField(max_length=280)
+    owner_name = models.CharField(max_length=40)
+    votes = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["rank"]

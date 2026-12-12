@@ -4,7 +4,7 @@ from functools import wraps
 from django.http import HttpRequest, JsonResponse
 
 from ..models import Contributor, PressDay
-from .common import _error
+from .common import Printed, _error, _printed_error
 
 # This browser's place in a press day, kept in its Django session.
 CONTRIBUTOR_KEY = "contributor_id"
@@ -27,9 +27,7 @@ def _signed_in(view: Callable) -> Callable:
     return wrapper
 
 
-def _own_press_day(view: Callable) -> Callable:
-    """Passes the signed-in facilitator's press day; anyone else's is not found."""
-
+def _facilitator_view(view: Callable, *, writes_after_print: bool) -> Callable:
     @_signed_in
     @wraps(view)
     def wrapper(request: HttpRequest, pk: int, *args, **kwargs) -> JsonResponse:
@@ -40,9 +38,27 @@ def _own_press_day(view: Callable) -> Callable:
         )
         if press_day is None:
             return _error("not found", 404)
-        return view(request, press_day, *args, **kwargs)
+        # A printed press day is final: no write reaches it, and one that raced the print and
+        # finds it printed once it holds the lock is refused the same way.
+        if request.method != "GET" and press_day.printed_at is not None and not writes_after_print:
+            return _printed_error()
+        try:
+            return view(request, press_day, *args, **kwargs)
+        except Printed:
+            return _printed_error()
 
     return wrapper
+
+
+def _own_press_day(view: Callable) -> Callable:
+    """Passes the signed-in facilitator's press day; anyone else's is not found. Every write to
+    a printed one is refused."""
+    return _facilitator_view(view, writes_after_print=False)
+
+
+def _own_press_day_printing(view: Callable) -> Callable:
+    """`_own_press_day` for printing, which answers a second print itself."""
+    return _facilitator_view(view, writes_after_print=True)
 
 
 class _Moved:
@@ -64,6 +80,10 @@ def _this_browsers_contributor(request: HttpRequest) -> Contributor | _Moved | N
     )
     if contributor is None:
         return None
+    # Once printed the seat and its rejoin code are gone, and any browser that held the place
+    # belonged to the same person, so the id alone finds the edition.
+    if contributor.press_day.printed_at is not None:
+        return contributor
     if request.session.get(REJOIN_CODE_KEY) != contributor.seat.rejoin_code:
         return MOVED
     return contributor
@@ -83,6 +103,11 @@ def _phone_write(view: Callable) -> Callable:
         # MOVED too: a browser cut off by a rejoin holds no contributor.
         if not isinstance(contributor, Contributor) or contributor.removed:
             return _error("not joined", 404)
-        return view(request, contributor, *args, **kwargs)
+        if contributor.press_day.printed_at is not None:
+            return _printed_error()
+        try:
+            return view(request, contributor, *args, **kwargs)
+        except Printed:
+            return _printed_error()
 
     return wrapper

@@ -68,6 +68,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     screen_url: "/screen/tok/",
     public_url: null,
     phase: phase("02"),
+    printed_at: null,
     phases: PHASES,
     seconds_left: null,
     prompt_at_seconds_left: 150,
@@ -80,6 +81,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     vote: null,
     correction: null,
     closing: null,
+    metrics: null,
     owner_replies: [],
     contributors: [],
     ...changes,
@@ -104,6 +106,7 @@ export function phoneApi(
   return stubApi({
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () => Response.json(server.state),
+    "GET /api/phone/editions/": () => Response.json({ editions: [] }),
     ...handlers,
   });
 }

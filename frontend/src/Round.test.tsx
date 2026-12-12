@@ -390,7 +390,8 @@ const CONSOLE_B1: ConsolePiece = {
 };
 
 const PERSON = {
-  joined_late: false,
+  email: "someone@example.com",
+  joined_late: false, removed: false,
   late_acknowledged: false,
   locked: false,
   notes: 0,

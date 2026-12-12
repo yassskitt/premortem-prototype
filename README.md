@@ -122,8 +122,11 @@ scripts/    Container launcher, deploy, smoke test, PR helper
 deploy/     Production image
 ```
 
+Docs come in two kinds:
+
+- **Reference, kept current**: this README, [`docs/architecture.md`](docs/architecture.md), [`docs/security.md`](docs/security.md), [`docs/container.md`](docs/container.md), [`docs/ai-workflow.md`](docs/ai-workflow.md) and [`docs/rubric.md`](docs/rubric.md). Where one points to the code, the code is the full answer.
+- **Records, not updated after they're written**: specs in `docs/specs/`, ADRs in `docs/adr/`, the product brief and plan in `docs/product/`, the design handoff in `docs/design/advance-edition/` and the review ledger, [`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md). They say what was true or decided when written.
+
 ## More
 
-Not yet verified on a live PR: `make pr` leaving auto-merge off when a required check is missing, a review that returns no result failing the check, the `@claude` workflow responding, and the CI review leaving settled findings closed. See [`docs/reviews/LEDGER.md`](docs/reviews/LEDGER.md).
-
-For the reasoning behind each rule (advisory vs enforced, safeguard layers, review outcomes, the rubric, the paper trail), open [`docs/ai-workflow.html`](docs/ai-workflow.html) in a browser.
+For the reasoning behind each rule (advisory vs enforced, the safeguard layers, the rule inventory), read [`docs/ai-workflow.md`](docs/ai-workflow.md). What is still unverified on a live pull request is in [the ledger](docs/reviews/LEDGER.md) under "Open: Before public release".

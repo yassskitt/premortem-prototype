@@ -9,6 +9,7 @@ from ..models import (
     Ballot,
     BoardItem,
     Contributor,
+    EditionItem,
     Note,
     PressDay,
     Question,
@@ -23,18 +24,21 @@ from .common import (
     _active,
     _over_time,
     _phase,
+    _phase_code,
     _reached,
     _seconds_left,
 )
 from .phases.board import _board_items
 from .phases.correction import _missing, _top_items, _working_item
 from .phases.round import _pieces, _speaker_id
-from .phases.vote import _ballots, _owing, _standing, _votes_due
+from .phases.vote import _ballots, _item_votes, _owing, _standing, _votes_due
 
 
 def _round(press_day: PressDay, surface: str) -> dict | None:
     """The sharing round as `surface` ("console", "screen" or "phone") may see it; None before
     05. Shared pieces and notes marked already said are on the record, by name."""
+    if press_day.printed_at is not None:
+        return None
     session = press_day.session
     if session.pass_number == 0:
         return None
@@ -73,8 +77,9 @@ def _round(press_day: PressDay, surface: str) -> dict | None:
 
 
 def _board(press_day: PressDay, surface: str) -> dict | None:
-    """The group board as `surface` ("console" or "screen") may see it; None before 06b."""
-    if not _reached(press_day, BOARD_PHASE):
+    """The group board as `surface` ("console" or "screen") may see it; None before 06b and
+    once printed."""
+    if press_day.printed_at is not None or not _reached(press_day, BOARD_PHASE):
         return None
     pieces = Note.objects.select_related("seat__contributor").order_by("shared_at", "id")
     pieces = pieces.prefetch_related("also_said__seat__contributor")
@@ -112,8 +117,8 @@ def _board(press_day: PressDay, surface: str) -> dict | None:
 def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = None) -> dict | None:
     """Choosing the lead as `surface` ("console", "screen" or "phone") may see it; None before
     07. Until the reveal no surface gets a total: only how many have voted, and on a phone its
-    own votes."""
-    if not _reached(press_day, VOTING_PHASE):
+    own votes. None once printed."""
+    if press_day.printed_at is not None or not _reached(press_day, VOTING_PHASE):
         return None
     session = press_day.session
     ballots = _ballots(press_day)
@@ -157,9 +162,16 @@ def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = N
 
 def _correction(press_day: PressDay, surface: str) -> dict | None:
     """The top items with their fixes, owners and signs to watch; None before 08. The console
-    also gets each owner's contributor id, to show who in the room was picked."""
+    also gets each owner's contributor id, to show who in the room was picked, and each item's
+    votes. Once printed, the items are the edition's."""
+    if press_day.printed_at is not None:
+        return {
+            "working": None,
+            "items": [_edition_item(i, surface) for i in press_day.edition_items.all()],
+        }
     if not _reached(press_day, CORRECTION_PHASE):
         return None
+    votes = _item_votes(press_day) if surface == "console" else {}
 
     def item(i: BoardItem) -> dict:
         shown = {
@@ -176,23 +188,47 @@ def _correction(press_day: PressDay, surface: str) -> dict | None:
         }
         if surface == "console":
             shown["owner_id"] = i.fix_owner_id
+            shown["votes"] = votes.get(i.id, 0)
         return shown
 
     return {"working": _working_item(press_day), "items": [item(i) for i in _top_items(press_day)]}
 
 
+def _edition_item(item: EditionItem, surface: str) -> dict:
+    """A printed item, in the shape of a correction item; its pieces are gone."""
+    shown = {
+        "id": item.id,
+        "title": item.title,
+        "pieces": [],
+        "fix": item.fix,
+        "owner": item.owner_name,
+        "sign": item.sign,
+        "missing": [],
+    }
+    if surface == "console":
+        shown |= {"owner_id": None, "votes": item.votes}
+    return shown
+
+
 def _closing(press_day: PressDay, surface: str, contributor: Contributor | None = None):
     """Corrected edition as `surface` may see it; None before 10. Before printing the console
     gets only how many have answered each question, and a phone only whether it has; nobody
-    gets anyone's answer. From printing, every surface gets the call and the totals."""
-    if not _reached(press_day, CLOSING_PHASE):
+    gets anyone's answer. From printing, every surface gets the call and the totals, and the
+    counts and flags are null: the seats they came from are gone."""
+    printed = press_day.printed_at is not None
+    if not printed and not _reached(press_day, CLOSING_PHASE):
         return None
-    printed = press_day.printed
     shown: dict = {
         "printed": printed,
         "call": (press_day.owners_call or None) if printed else None,
         "totals": press_day.totals if printed else None,
     }
+    if printed:
+        flags = {
+            "console": ["confidence_in", "confidence_of", "said_in", "said_of", "call_made"],
+            "phone": ["ask_confidence", "confidence_sealed", "said_sealed", "call_made"],
+        }
+        return shown | dict.fromkeys(flags.get(surface, []))
     if surface == "console":
         seats = Seat.objects.filter(session__press_day=press_day).select_related("contributor")
         everyone = list(seats)
@@ -245,30 +281,37 @@ def _notes_written(contributor: Contributor, kept: int) -> int | None:
     return kept + contributor.seat.deleted_notes
 
 
-def _console_state(press_day: PressDay) -> dict:
+def _printed_at(press_day: PressDay) -> str | None:
+    return None if press_day.printed_at is None else press_day.printed_at.isoformat()
+
+
+def _printed_contributors(press_day: PressDay) -> list[dict]:
+    """Everyone who took part, removed or not; their seats, and what came from them, are gone."""
+    return [
+        {
+            "id": c.id,
+            "name": c.name,
+            "email": c.email,
+            "joined_late": c.joined_late,
+            "removed": c.removed,
+            "late_acknowledged": None,
+            "locked": None,
+            "owner": c.id == press_day.owner_id,
+            "notes": None,
+            "notes_written": None,
+        }
+        for c in press_day.contributors.all()
+    ]
+
+
+def _live_console(press_day: PressDay) -> dict:
+    """The console's keys that come from the running session."""
     active = _active(press_day).select_related("seat").annotate(note_count=Count("seat__notes"))
     on_time = [c for c in active if c.joined_phase == FIRST_PHASE]
     return {
-        "id": press_day.id,
-        "decision_name": press_day.decision_name,
-        "edition_date": press_day.edition_date.isoformat(),
-        "story": press_day.story,
         "join_code": press_day.session.join_code,
-        "screen_url": f"/screen/{press_day.screen_token}/",
-        "public_url": public_url(),
-        "phase": _phase(press_day.session.phase),
-        "phases": [_phase(code) for code in PHASES],
-        "seconds_left": _seconds_left(press_day),
-        "prompt_at_seconds_left": _prompt_at_seconds_left(),
-        "here": len(active),
         "confidence_sealed": sum(c.seat.confidence is not None for c in on_time),
         "confidence_expected": len(on_time),
-        "over_time": _over_time(press_day),
-        "round": _round(press_day, "console"),
-        "board": _board(press_day, "console"),
-        "vote": _vote(press_day, "console"),
-        "correction": _correction(press_day, "console"),
-        "closing": _closing(press_day, "console"),
         "owner_replies": [
             {
                 "id": r.id,
@@ -282,7 +325,9 @@ def _console_state(press_day: PressDay) -> dict:
             {
                 "id": c.id,
                 "name": c.name,
+                "email": c.email,
                 "joined_late": c.joined_late,
+                "removed": False,
                 "late_acknowledged": c.seat.late_acknowledged,
                 "locked": c.seat.locked,
                 "owner": c.id == press_day.owner_id,
@@ -294,12 +339,52 @@ def _console_state(press_day: PressDay) -> dict:
     }
 
 
+def _console_state(press_day: PressDay) -> dict:
+    if press_day.printed_at is None:
+        live = _live_console(press_day)
+    else:
+        live = {
+            "join_code": None,
+            "confidence_sealed": None,
+            "confidence_expected": None,
+            "owner_replies": [],
+            "contributors": _printed_contributors(press_day),
+        }
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "story": press_day.story,
+        "join_code": live["join_code"],
+        "screen_url": f"/screen/{press_day.screen_token}/",
+        "public_url": public_url(),
+        "phase": _phase(_phase_code(press_day)),
+        "phases": [_phase(code) for code in PHASES],
+        "printed_at": _printed_at(press_day),
+        "seconds_left": _seconds_left(press_day),
+        "prompt_at_seconds_left": _prompt_at_seconds_left(),
+        "here": _active(press_day).count(),
+        "confidence_sealed": live["confidence_sealed"],
+        "confidence_expected": live["confidence_expected"],
+        "over_time": _over_time(press_day),
+        "round": _round(press_day, "console"),
+        "board": _board(press_day, "console"),
+        "vote": _vote(press_day, "console"),
+        "correction": _correction(press_day, "console"),
+        "closing": _closing(press_day, "console"),
+        "metrics": press_day.metrics,
+        "owner_replies": live["owner_replies"],
+        "contributors": live["contributors"],
+    }
+
+
 def _summary(press_day: PressDay) -> dict:
     return {
         "id": press_day.id,
         "decision_name": press_day.decision_name,
         "edition_date": press_day.edition_date.isoformat(),
-        "phase": _phase(press_day.session.phase),
+        "phase": _phase(_phase_code(press_day)),
+        "printed_at": _printed_at(press_day),
     }
 
 
@@ -307,27 +392,30 @@ def _phone_state(contributor: Contributor) -> dict:
     if contributor.removed:
         return {"removed": True}
     press_day = contributor.press_day
-    seat = contributor.seat
+    printed = press_day.printed_at is not None
+    seat = None if printed else contributor.seat
     return {
         "removed": False,
         "id": contributor.id,
-        "join_code": press_day.session.join_code,
+        "join_code": None if seat is None else press_day.session.join_code,
         "name": contributor.name,
-        "rejoin_code": seat.rejoin_code,
+        "rejoin_code": None if seat is None else seat.rejoin_code,
         "decision_name": press_day.decision_name,
         "edition_date": press_day.edition_date.isoformat(),
         "story": press_day.story,
-        "phase": _phase(press_day.session.phase),
+        "phase": _phase(_phase_code(press_day)),
         "seconds_left": _seconds_left(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
-        "confidence_sealed": seat.confidence is not None,
+        "confidence_sealed": None if seat is None else seat.confidence is not None,
         "owner": contributor.id == press_day.owner_id,
         "round": _round(press_day, "phone"),
-        "question": _open_question(contributor),
+        "question": None if seat is None else _open_question(contributor),
         "vote": _vote(press_day, "phone", contributor),
         "correction": _correction(press_day, "phone"),
         "closing": _closing(press_day, "phone", contributor),
-        "notes": [
+        "notes": []
+        if seat is None
+        else [
             {
                 "id": n.id,
                 "text": n.text,
@@ -344,8 +432,8 @@ def _screen_state(press_day: PressDay) -> dict:
         "decision_name": press_day.decision_name,
         "edition_date": press_day.edition_date.isoformat(),
         "story": press_day.story,
-        "join_code": press_day.session.join_code,
-        "phase": _phase(press_day.session.phase),
+        "join_code": None if press_day.printed_at is not None else press_day.session.join_code,
+        "phase": _phase(_phase_code(press_day)),
         "seconds_left": _seconds_left(press_day),
         "here": _active(press_day).count(),
         "round": _round(press_day, "screen"),
@@ -353,4 +441,35 @@ def _screen_state(press_day: PressDay) -> dict:
         "vote": _vote(press_day, "screen"),
         "correction": _correction(press_day, "screen"),
         "closing": _closing(press_day, "screen"),
+    }
+
+
+def _past_edition_summary(press_day: PressDay) -> dict:
+    """A printed edition as a phone's list of its editions shows it."""
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "printed_at": _printed_at(press_day),
+    }
+
+
+def _past_edition(press_day: PressDay) -> dict:
+    """A printed edition as a phone rereads it: the record, without votes or anyone's email."""
+    return {
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "printed_at": _printed_at(press_day),
+        "call": press_day.owners_call or None,
+        "totals": press_day.totals,
+        "items": [
+            {
+                "id": i.id,
+                "title": i.title,
+                "fix": i.fix,
+                "owner": i.owner_name,
+                "sign": i.sign,
+            }
+            for i in press_day.edition_items.all()
+        ],
     }
