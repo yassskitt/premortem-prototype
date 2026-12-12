@@ -403,6 +403,13 @@ def test_a_note_is_marked_already_said_against_a_piece_and_undone(sharing):
     assert Note.objects.get(text="A2").already_said is None
 
 
+def test_a_phone_sees_each_piece_by_its_speakers_contributor_id(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    ben = sharing.ben.get("/api/phone/").json()
+    [piece] = sharing.ana.get("/api/phone/").json()["round"]["pieces"]
+    assert piece["speaker_id"] == ben["id"] == person("Ben").id
+
+
 @pytest.mark.parametrize("payload", [{}, {"piece": "1"}, {"piece": False}, []])
 def test_already_said_refuses_bad_input(sharing, payload):
     share(sharing.ben, note_id("B1"), 0)
