@@ -816,6 +816,8 @@ def test_screen_shows_the_room_without_names(console, press_day, clock):
         "seconds_left": None,
         "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
         "writing_seconds": 300,
+        "prompt_at_seconds_left": 150,
+        "notes_so_far": None,
         "here": 2,
         "round": None,
         "board": None,
@@ -1354,7 +1356,13 @@ def test_a_note_is_edited_and_deleted(writing, ana):
     edited = patch(ana, note_id, {"text": " Too little budget "})
     assert edited.status_code == 200
     assert edited.json()["notes"] == [
-        {"id": note_id, "text": "Too little budget", "shared": False, "already_said": None}
+        {
+            "id": note_id,
+            "text": "Too little budget",
+            "shared": False,
+            "already_said": None,
+            "since_prompt": False,
+        }
     ]
 
     deleted = delete(ana, note_id)
@@ -1391,6 +1399,101 @@ def test_another_contributors_note_or_an_unknown_one_is_not_found(console, writi
     assert delete(ana, bens).status_code == 404
     assert patch(ana, bens + 1, {"text": "Mine now"}).status_code == 404
     assert Note.objects.get().text == "Ben's reason"
+
+
+def writing_counts(console: Client, press_day: dict, ana: Client) -> dict:
+    """What each surface says about the notes written since the prompt."""
+    console_state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    return {
+        "console": {c["name"]: c["notes_since_prompt"] for c in console_state["contributors"]},
+        "screen": Client().get(f"/api{press_day['screen_url']}").json()["notes_so_far"],
+        "phone": [n["since_prompt"] for n in ana.get("/api/phone/").json()["notes"]],
+    }
+
+
+def test_notes_count_as_since_the_prompt_from_the_moment_it_appears(console, writing, ana, clock):
+    add(ana, "Before")
+    clock.at(149)
+    add(ana, "Just before")
+    assert writing_counts(console, writing, ana) == {
+        "console": {"Ana": 0},
+        "screen": 2,
+        "phone": [False, False],
+    }
+    clock.at(150)
+    add(ana, "At the prompt")
+    clock.at(200)
+    add(ana, "After")
+    assert writing_counts(console, writing, ana) == {
+        "console": {"Ana": 2},
+        "screen": 4,
+        "phone": [False, False, True, True],
+    }
+
+
+def test_the_prompt_moment_follows_the_writing_time(console, press_day, ana, clock, settings):
+    settings.WRITING_SECONDS = 61
+    advance_to(console, press_day, "04")
+    clock.at(30)
+    add(ana, "Open")
+    clock.at(31)
+    add(ana, "Prompt")
+    assert writing_counts(console, press_day, ana)["phone"] == [False, True]
+
+
+def test_an_edited_note_keeps_its_group_and_a_deleted_one_leaves_both_counts(
+    console, writing, ana, clock
+):
+    add(ana, "Before")
+    before = Note.objects.get().id
+    clock.at(200)
+    add(ana, "After")
+    after = Note.objects.get(text="After").id
+    assert patch(ana, before, {"text": "Edited later"}).status_code == 200
+    assert writing_counts(console, writing, ana)["phone"] == [False, True]
+    delete(ana, after)
+    assert writing_counts(console, writing, ana) == {
+        "console": {"Ana": 0},
+        "screen": 1,
+        "phone": [False],
+    }
+
+
+def test_the_screen_counts_every_active_seats_notes_without_names(console, writing, ana, clock):
+    ben = Client()
+    join(ben, writing["join_code"], "Ben")
+    let_in(console, writing, "Ben")
+    add(ana, "ANA-REASON")
+    add(ben, "BEN-REASON")
+    add(ben, "BEN-REASON-2")
+    response = Client().get(f"/api{writing['screen_url']}")
+    assert response.json()["notes_so_far"] == 3
+    assert b"Ben" not in response.content and b"REASON" not in response.content
+    ben_id = Contributor.objects.get(name="Ben").id
+    post(console, f"/api/press-days/{writing['id']}/contributors/{ben_id}/remove/")
+    assert writing_counts(console, writing, ana)["screen"] == 1
+
+
+@pytest.mark.parametrize("phase", ["02", "03", "05", "printed"])
+def test_since_prompt_counts_are_null_outside_live_writing(console, press_day, ana, phase):
+    if phase == "printed":
+        printed(press_day)
+    else:
+        advance_to(console, press_day, phase)
+    console_state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    screen_state = Client().get(f"/api{press_day['screen_url']}").json()
+    assert [c["notes_since_prompt"] for c in console_state["contributors"]] == [None]
+    assert screen_state["notes_so_far"] is None
+    assert screen_state["prompt_at_seconds_left"] == 150
+
+
+def test_notes_keep_since_prompt_on_the_phone_after_writing(console, writing, ana, clock):
+    add(ana, "Before")
+    clock.at(200)
+    add(ana, "After")
+    clock.at(300)
+    advance_to(console, writing, "05")
+    assert writing_counts(console, writing, ana)["phone"] == [False, True]
 
 
 def test_a_browser_without_an_active_contributor_cannot_write_notes(console, writing, ana):
@@ -1602,7 +1705,7 @@ def test_a_move_that_loses_the_race_with_the_end_of_04_is_refused(
 
 def test_the_phone_state_gives_no_position(ana, three_notes):
     for n in ana.get("/api/phone/").json()["notes"]:
-        assert set(n) == {"id", "text", "shared", "already_said"}
+        assert set(n) == {"id", "text", "shared", "already_said", "since_prompt"}
 
 
 def test_two_tabs_on_one_phone_each_add_their_note(writing, ana):
@@ -1674,13 +1777,13 @@ STATE_FIELDS = {
         "screen_url", "public_url", "phases", "printed_at", "prompt_at_seconds_left",
         "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
         "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
-        "email", "writing_seconds",
+        "email", "writing_seconds", "notes_since_prompt",
     },
-    "screen": _ANY_STATE | {"writing_seconds"},
+    "screen": _ANY_STATE | {"writing_seconds", "prompt_at_seconds_left", "notes_so_far"},
     "phone": _ANY_STATE | {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
         "notes", "shared", "already_said", "confidence_count", "in", "of", "joined_late",
-        "waiting",
+        "waiting", "since_prompt",
     },
 }  # fmt: skip
 # And from 05, the sharing round, where names and shared pieces are on the record.

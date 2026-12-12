@@ -983,6 +983,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
         "confidence_of": None, "said_in": None, "said_of": None, "call_made": None,
     }  # fmt: skip
     seatless = {"late_acknowledged": None, "locked": None, "notes": None, "notes_written": None,
+                "notes_since_prompt": None,
                 "confidence_sealed": None}  # fmt: skip
     assert console["contributors"] == [
         {"id": person(name).id, "name": name, "email": email_for(name),

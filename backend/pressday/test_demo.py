@@ -298,14 +298,23 @@ def test_paced_the_cast_waits_between_actions_and_spreads_its_notes(room):
     # Writing has only just started, so each has written its first note and waits for the rest.
     assert all(c.seat.notes.count() == 1 for c in Contributor.objects.all())
 
-    demo.clock.at(demo.demo.console.get(base + "/")[1]["prompt_at_seconds_left"])
+    # Writing started at the clock's start, so the prompt appears this many seconds in.
+    prompt_at = demo.demo.console.get(base + "/")[1]["prompt_at_seconds_left"]
+    cast = list(zip(Contributor.objects.order_by("id"), SCENARIO.cast, strict=True))
+    demo.clock.at(prompt_at - 1)
     for _ in range(3):
         seconds[0] += 3.01
         demo.demo.step()
-    assert all(
-        c.seat.notes.count() == len(p.notes)
-        for c, p in zip(Contributor.objects.order_by("id"), SCENARIO.cast, strict=True)
-    )
+    # Everything but the last note is written before the prompt.
+    assert all(c.seat.notes.count() == len(p.notes) - 1 for c, p in cast)
+    assert {c["notes_since_prompt"] for c in demo.console()["contributors"]} == {0}
+
+    demo.clock.at(prompt_at)
+    for _ in range(3):
+        seconds[0] += 3.01
+        demo.demo.step()
+    assert all(c.seat.notes.count() == len(p.notes) for c, p in cast)
+    assert {c["notes_since_prompt"] for c in demo.console()["contributors"]} == {1}
 
 
 # The facilitator in the sharing round

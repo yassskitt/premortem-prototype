@@ -1,5 +1,7 @@
+from datetime import datetime, timedelta
+
 from django.conf import settings
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 
 from config.tunnel import public_url
 
@@ -278,6 +280,17 @@ def _prompt_at_seconds_left() -> int:
     return settings.WRITING_SECONDS // 2
 
 
+def _prompt_moment(press_day: PressDay) -> datetime:
+    """The moment Off the record's prompt appears; a note written then or later is since the
+    prompt. Writing must have started."""
+    open_seconds = settings.WRITING_SECONDS - _prompt_at_seconds_left()
+    return press_day.session.writing_started_at + timedelta(seconds=open_seconds)
+
+
+def _writing_live(press_day: PressDay) -> bool:
+    return _phase_code(press_day) == WRITING_PHASE and press_day.printed_at is None
+
+
 def _notes_written(contributor: Contributor, kept: int) -> int | None:
     """Notes written in Off the record: the `kept` ones and those deleted unshared at the end of
     the sharing round. None for someone who joined after it, who had no chance to write."""
@@ -305,6 +318,7 @@ def _printed_contributors(press_day: PressDay) -> list[dict]:
             "owner": c.id == press_day.owner_id,
             "notes": None,
             "notes_written": None,
+            "notes_since_prompt": None,
             "confidence_sealed": None,
         }
         for c in press_day.contributors.all()
@@ -321,6 +335,10 @@ def _confidence_count(active: list[Contributor]) -> tuple[int, int]:
 def _live_console(press_day: PressDay) -> dict:
     """The console's keys that come from the running session."""
     active = _active(press_day).select_related("seat").annotate(note_count=Count("seat__notes"))
+    writing = _writing_live(press_day)
+    if writing:
+        since = Q(seat__notes__created_at__gte=_prompt_moment(press_day))
+        active = active.annotate(since_prompt=Count("seat__notes", filter=since))
     sealed, expected = _confidence_count(list(active))
     return {
         "join_code": press_day.session.join_code,
@@ -347,6 +365,7 @@ def _live_console(press_day: PressDay) -> dict:
                 "owner": c.id == press_day.owner_id,
                 "notes": c.note_count,
                 "notes_written": _notes_written(c, c.note_count),
+                "notes_since_prompt": c.since_prompt if writing else None,
                 "confidence_sealed": c.seat.confidence is not None
                 if c.joined_phase == FIRST_PHASE
                 else None,
@@ -416,6 +435,24 @@ def _phone_confidence_count(press_day: PressDay) -> dict | None:
     return {"in": sealed, "of": expected}
 
 
+def _phone_notes(press_day: PressDay, seat: Seat) -> list[dict]:
+    notes = list(seat.notes.order_by("position", "id"))
+    if not notes:
+        return []
+    # Notes are only written once writing has started, so the prompt's moment exists.
+    moment = _prompt_moment(press_day)
+    return [
+        {
+            "id": n.id,
+            "text": n.text,
+            "shared": n.shared_at is not None,
+            "already_said": n.already_said_id,
+            "since_prompt": n.created_at >= moment,
+        }
+        for n in notes
+    ]
+
+
 def _phone_state(contributor: Contributor) -> dict:
     if contributor.removed:
         return {"removed": True}
@@ -446,17 +483,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "vote": _vote(press_day, "phone", contributor),
         "correction": _correction(press_day, "phone"),
         "closing": _closing(press_day, "phone", contributor),
-        "notes": []
-        if seat is None
-        else [
-            {
-                "id": n.id,
-                "text": n.text,
-                "shared": n.shared_at is not None,
-                "already_said": n.already_said_id,
-            }
-            for n in seat.notes.order_by("position", "id")
-        ],
+        "notes": [] if seat is None else _phone_notes(press_day, seat),
     }
 
 
@@ -471,6 +498,10 @@ def _screen_state(press_day: PressDay) -> dict:
         "seconds_left": _seconds_left(press_day),
         "phase_clock": _phase_clock(press_day),
         "writing_seconds": settings.WRITING_SECONDS,
+        "prompt_at_seconds_left": _prompt_at_seconds_left(),
+        "notes_so_far": Note.objects.filter(seat__contributor__in=_active(press_day)).count()
+        if _writing_live(press_day)
+        else None,
         "here": _in_room(press_day).count(),
         "round": _round(press_day, "screen"),
         "board": _board(press_day, "screen"),
