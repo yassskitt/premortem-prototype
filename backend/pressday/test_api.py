@@ -484,6 +484,18 @@ def test_a_phone_lists_the_printed_editions_its_email_took_part_in(console, cloc
     }  # fmt: skip
 
 
+def test_the_editions_list_matches_by_email_not_by_name(console, clock):
+    by_email, by_name = new_press_day(console, "Same email"), new_press_day(console, "Same name")
+    join(Client(), by_email["join_code"], "Ana Lima", email="ana@example.com")
+    join(Client(), by_name["join_code"], "Ana", email="someone.else@example.com")
+    run_and_print(console, clock, by_email, 100)
+    run_and_print(console, clock, by_name, 200)
+    phone = Client()
+    join(phone, new_press_day(console, "Today")["join_code"], "Ana", email="ana@example.com")
+    listed = phone.get("/api/phone/editions/").json()["editions"]
+    assert [e["id"] for e in listed] == [by_email["id"]]
+
+
 def test_a_removed_browser_still_lists_its_other_editions(console, clock):
     kept, removed_from = new_press_day(console, "Kept"), new_press_day(console, "Removed")
     join(Client(), kept["join_code"], "Ana")
