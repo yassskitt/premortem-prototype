@@ -1,6 +1,6 @@
 # Spec: off the record, the second prompt
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** Half-way through Off the record (04) the app already sends a second prompt, about what *we* did, but each surface only swaps in one line of text. The design treats the prompt as a stage of its own: the console shows the two parts of writing time on one bar, what the phones are showing, and how many notes each person wrote before and since the prompt; the shared screen gives the prompt its own column and a running count; the phone heads the screen with the prompt and splits the notes into "Since the prompt" and "Earlier". This pass builds those (gap-list lines 60–65, 67, 72–76, 78, 86–89). The console still sees counts only, never notes.
 
