@@ -332,6 +332,7 @@ const SCREEN: ScreenState = {
   decision_name: "Launch in April",
   edition_date: "2027-04-01",
   story: "We ship on the first.",
+  success: "",
   join_code: "ABC234",
   phase: phase("08"),
   seconds_left: null,
@@ -438,6 +439,7 @@ const BENS_PHONE: JoinedPhoneState = {
   decision_name: "Launch in April",
   edition_date: "2027-04-01",
   story: "We ship on the first.",
+  success: "",
   phase: phase("08"),
   seconds_left: null,
   phase_clock: null,
@@ -513,6 +515,9 @@ test("the phone asks two private questions and seals them together", async () =>
 
   expect(await shown(() => screen.getByRole("heading", { name: "Two private questions." }))).toBeInTheDocument();
   expect(screen.getByText("Off the record · Ben")).toBeInTheDocument();
+  // 02's labels above its confidence question aren't the closing question's.
+  expect(screen.queryByText("Off the record")).not.toBeInTheDocument();
+  expect(screen.queryByText("Only you see this")).not.toBeInTheDocument();
   expect(screen.getByText("Totals only. Never shown or exported on their own.")).toBeInTheDocument();
   expect(screen.queryByText("Before the edition prints")).not.toBeInTheDocument();
   const slider = screen.getByRole("slider", { name: "Now, how confident are you this plan will succeed?" });

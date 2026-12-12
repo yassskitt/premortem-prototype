@@ -64,6 +64,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     decision_name: "Launch in April",
     edition_date: "2027-04-01",
     story: "We ship on the first.",
+    success: "",
     join_code: "ABC234",
     screen_url: "/screen/tok/",
     public_url: null,

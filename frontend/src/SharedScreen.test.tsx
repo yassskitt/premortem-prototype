@@ -8,6 +8,7 @@ const ROOM: ScreenState = {
   decision_name: "Launch in April",
   edition_date: "2027-04-01",
   story: "We ship on the first.",
+  success: "",
   join_code: "ABC234",
   phase: phase("02"),
   seconds_left: null,
@@ -49,10 +50,48 @@ test("phase 02 shows the masthead's date, the join code, the story and the count
 
   expect(await screen.findByText("ABC234")).toBeInTheDocument();
   expect(screen.getByText("The Advance Edition")).toBeInTheDocument();
-  expect(screen.getByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  expect(screen.getByText("Press day · Before we start · Thursday, April 1, 2027")).toBeInTheDocument();
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.getByText("3 here")).toBeInTheDocument();
   expect(screen.getByText(RATE_PRIVATELY)).toBeInTheDocument();
+});
+
+test("in 02 the join column says how joining works, with no account", async () => {
+  screenApi(ROOM);
+  render(<SharedScreen token="tok" />);
+
+  const join = await screen.findByRole("complementary", { name: "Join" });
+  expect(within(join).getByText("Join on your phone")).toBeInTheDocument();
+  expect(within(join).queryByText("Join with code")).not.toBeInTheDocument();
+  expect(within(join).getByText("No account. Just your name and email.")).toBeInTheDocument();
+});
+
+test("in 02 the screen shows what success looks like under the story, when there is one", async () => {
+  screenApi({ ...ROOM, success: "Every checkout on the new provider by March." });
+  render(<SharedScreen token="tok" />);
+
+  const success = await screen.findByText("Every checkout on the new provider by March.");
+  const kicker = screen.getByText("Success looks like");
+  expect(kicker).toHaveClass("ae-kicker-dim");
+  const story = screen.getByText("We ship on the first.");
+  expect(story.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(kicker.compareDocumentPosition(success) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("in 02 with no success line the screen shows neither the kicker nor a line", async () => {
+  screenApi(ROOM);
+  render(<SharedScreen token="tok" />);
+
+  await screen.findByText("We ship on the first.");
+  expect(screen.queryByText("Success looks like")).not.toBeInTheDocument();
+});
+
+test.each(["04", "05"])("in %s the masthead doesn't say before we start", async (code) => {
+  screenApi({ ...ROOM, phase: phase(code), seconds_left: 300 });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  expect(screen.queryByText(/Before we start ·/)).not.toBeInTheDocument();
 });
 
 test.each([
@@ -76,7 +115,7 @@ test("the edition date is the same day wherever the screen's browser is", async 
   screenApi(ROOM);
   render(<SharedScreen token="tok" />);
 
-  expect(await screen.findByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  expect(await screen.findByText("Press day · Before we start · Thursday, April 1, 2027")).toBeInTheDocument();
 });
 
 test("the screen asks only for its own state, which carries no names", async () => {
@@ -237,7 +276,7 @@ test.each(["02", "04"])("in %s the screen has none of 03's lines", async (code) 
   screenApi({ ...ROOM, phase: phase(code), seconds_left: 300 });
   render(<SharedScreen token="tok" />);
 
-  expect(await screen.findByText("Thursday, April 1, 2027")).toBeInTheDocument();
+  expect(await screen.findByText(/Thursday, April 1, 2027$/)).toBeInTheDocument();
   expect(screen.queryByText(/Printed in advance/)).not.toBeInTheDocument();
   expect(screen.queryByText("Put them together today.")).not.toBeInTheDocument();
   expect(screen.queryByText("Now · off the record")).not.toBeInTheDocument();

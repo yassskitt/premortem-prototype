@@ -12,6 +12,10 @@ import { Headline, Kicker, Masthead, NOTES_DELETED, PhaseTimer, Piece, Title, Tu
 
 export const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
 export const ALONE_IN_SILENCE = "Alone, in silence. Only you can see your notes.";
+export const BEFORE_WE_START_LINE = "Press day · Before we start · ";
+export const SUCCESS_LOOKS_LIKE = "Success looks like";
+export const JOIN_ON_YOUR_PHONE = "Join on your phone";
+export const NO_ACCOUNT_NAME_AND_EMAIL = "No account. Just your name and email.";
 
 const LAPTOP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -153,16 +157,23 @@ export function SharedScreen({ token }: { token: string }) {
             )}
             <Kicker>{state.decision_name}</Kicker>
             <p className="story">{state.story}</p>
+            {state.success && (
+              <>
+                <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
+                <p className="story">{state.success}</p>
+              </>
+            )}
             <p className="hint">{RATE_PRIVATELY}</p>
           </section>
           <aside aria-label="Join">
-            <p className="label">Join with code</p>
+            <p className="label">{JOIN_ON_YOUR_PHONE}</p>
             <p className="join-code">{state.join_code}</p>
             {onPublicAddress() ? (
               <JoinQr code={state.join_code} />
             ) : (
               <p className="hint">Open this screen from the console's public link</p>
             )}
+            <p className="hint">{NO_ACCOUNT_NAME_AND_EMAIL}</p>
             <p className="count">{state.here} here</p>
           </aside>
         </div>
@@ -214,7 +225,9 @@ export function SharedScreen({ token }: { token: string }) {
         date={
           code === "03"
             ? `Press day · Printed in advance for ${formatEditionDate(state.edition_date)}`
-            : formatEditionDate(state.edition_date)
+            : code === "02"
+              ? `${BEFORE_WE_START_LINE}${formatEditionDate(state.edition_date)}`
+              : formatEditionDate(state.edition_date)
         }
       />
       {lostConnection}

@@ -343,6 +343,7 @@ export interface OwnerReply {
 
 export interface ConsoleState extends PressDaySummary {
   story: string;
+  success: string;
   /** Null once printed, as are the other keys only a running press day has. */
   join_code: string | null;
   screen_url: string;
@@ -378,6 +379,7 @@ export interface NewPressDay {
   decision_name: string;
   edition_date: string;
   story: string;
+  success?: string;
 }
 
 export interface Note {
@@ -406,6 +408,7 @@ export interface JoinedPhoneState {
   decision_name: string;
   edition_date: string;
   story: string;
+  success: string;
   phase: Phase;
   seconds_left: number | null;
   /** Null once printed. */
@@ -441,6 +444,7 @@ export interface ScreenState {
   decision_name: string;
   edition_date: string;
   story: string;
+  success: string;
   /** Null once printed. */
   join_code: string | null;
   phase: Phase;

@@ -14,6 +14,7 @@ const JOINED: JoinedPhoneState = {
   decision_name: "Launch in April",
   edition_date: "2027-04-01",
   story: "We ship on the first.",
+  success: "",
   phase: phase("02"),
   seconds_left: null,
   phase_clock: null,
@@ -75,7 +76,7 @@ test("a new phone joins with the code from its link and sees the story", async (
   visit("/join/?code=ABC234");
   render(<Phone />);
 
-  expect(await screen.findByLabelText("Join code")).toHaveValue("ABC234");
+  expect(await screen.findByLabelText("Code")).toHaveValue("ABC234");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   expect(screen.getByLabelText("Your email")).toHaveAttribute("type", "email");
   await userEvent.type(screen.getByLabelText("Your email"), "ana@example.com");
@@ -90,6 +91,148 @@ test("a new phone joins with the code from its link and sees the story", async (
     name: "Ana",
     email: "ana@example.com",
   });
+});
+
+const REASSURANCES = [
+  "No account. Nothing to install.",
+  "Off the record first. Only you can see your notes.",
+  "Totals only. Your ratings are never shown on their own.",
+];
+
+test("the join form says what joining asks of you, under Join", async () => {
+  phoneApi(null);
+  render(<Phone />);
+
+  const name = await screen.findByLabelText("Your name");
+  expect(name).toHaveAccessibleDescription("Shown next to what you share on the record.");
+  const join = screen.getByRole("button", { name: "Join" });
+  for (const line of REASSURANCES) {
+    const row = screen.getByText(line);
+    expect(row).toHaveClass("hint");
+    expect(join.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([join]);
+});
+
+test("a code from the link says so until it is edited", async () => {
+  phoneApi(null);
+  visit("/join/?code=ABC234");
+  render(<Phone />);
+
+  const code = await screen.findByLabelText("Code");
+  expect(code).toHaveAccessibleDescription("✓ Filled from your link");
+  fireEvent.change(code, { target: { value: "ABC23" } });
+  fireEvent.change(code, { target: { value: "ABC234" } });
+  expect(screen.queryByText("✓ Filled from your link")).not.toBeInTheDocument();
+});
+
+test("a code typed by hand has no hint", async () => {
+  phoneApi(null);
+  render(<Phone />);
+
+  await userEvent.type(await screen.findByLabelText("Code"), "ABC234");
+  expect(screen.queryByText("✓ Filled from your link")).not.toBeInTheDocument();
+});
+
+test("in 02 the brief names the decision in its kicker and shows what success looks like", async () => {
+  phoneApi({ ...JOINED, success: "Every checkout on the new provider by March." });
+  render(<Phone />);
+
+  expect(await screen.findByText("02 · The story · Launch in April")).toBeInTheDocument();
+  const title = screen.getByRole("heading", { name: "You're in, Ana" });
+  expect(screen.getByText("02 · The story · Launch in April").compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const kicker = screen.getByText("Success looks like");
+  expect(kicker).toHaveClass("ae-kicker-dim");
+  const story = screen.getByText("We ship on the first.");
+  const success = screen.getByText("Every checkout on the new provider by March.");
+  expect(story.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(kicker.compareDocumentPosition(success) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("in 02 with no success line the brief shows no kicker for it", async () => {
+  phoneApi(JOINED);
+  render(<Phone />);
+
+  await screen.findByText("We ship on the first.");
+  expect(screen.queryByText("Success looks like")).not.toBeInTheDocument();
+});
+
+test("in 02 the confidence question is marked off the record, only you see this", async () => {
+  phoneApi(JOINED);
+  render(<Phone />);
+
+  const slider = await screen.findByRole("slider", { name: "How confident are you that this plan will succeed?" });
+  const kicker = screen.getByText("Off the record");
+  expect(kicker).toHaveClass("ae-kicker");
+  const hint = screen.getByText("Only you see this");
+  expect(hint).toHaveClass("hint");
+  expect(kicker.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(hint.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(hint.nextElementSibling).toBe(slider.closest("form"));
+});
+
+const OWNER_WELCOME = [
+  "You're in · owner",
+  "Same screens as everyone else. In every round, your turn comes after all contributors.",
+  "Your pledge",
+  "I'll go last. I won't rebut until the round ends.",
+  "Your ratings are private too.",
+  "Even on your own plan, they count only in room totals.",
+];
+
+test("in 02 the owner is welcomed first, then reads the story", async () => {
+  phoneApi({ ...JOINED, owner: true });
+  render(<Phone />);
+
+  expect(await screen.findByRole("heading", { name: "Hi Ana. Today you go last." })).toBeInTheDocument();
+  for (const line of OWNER_WELCOME) expect(screen.getByText(line)).toBeInTheDocument();
+  expect(screen.getByText("Your ratings are private too.").closest(".paper")).not.toBeNull();
+  const read = screen.getByRole("button", { name: "Read the story" });
+  expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([read]);
+  expect(screen.queryByText("We ship on the first.")).not.toBeInTheDocument();
+
+  await userEvent.click(read);
+  expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+  expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
+  expect(screen.queryByText("You're in · owner")).not.toBeInTheDocument();
+});
+
+test("a contributor who isn't the owner never sees the welcome", async () => {
+  phoneApi(JOINED);
+  render(<Phone />);
+
+  await screen.findByRole("heading", { name: "You're in, Ana" });
+  expect(screen.queryByText("You're in · owner")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Read the story" })).not.toBeInTheDocument();
+});
+
+test.each(["03", "04"])("an owner in %s gets no welcome", async (code) => {
+  phoneApi({ ...JOINED, owner: true, phase: phase(code), seconds_left: 300 });
+  render(<Phone />);
+
+  await waitFor(() => expect(screen.getByText("Rejoin code: K7M4QZ")).toBeInTheDocument());
+  expect(screen.queryByText("You're in · owner")).not.toBeInTheDocument();
+});
+
+test("marked owner on the brief, the welcome comes at the next poll; unmarked, it goes", async () => {
+  useFakePolling();
+  const { server } = phoneApi(JOINED);
+  render(<Phone />);
+  await wait(0);
+  expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+
+  server.state = { ...JOINED, owner: true };
+  await wait(1000);
+  expect(screen.getByRole("heading", { name: "Hi Ana. Today you go last." })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Read the story" }));
+  expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
+
+  server.state = { ...JOINED, owner: false };
+  await wait(1000);
+  server.state = { ...JOINED, owner: true };
+  await wait(1000);
+  expect(screen.getByRole("heading", { name: "Hi Ana. Today you go last." })).toBeInTheDocument();
 });
 
 test.each([
@@ -111,7 +254,7 @@ test("a refused join shows why and keeps the form", async () => {
   phoneApi(null);
   render(<Phone />);
 
-  await userEvent.type(await screen.findByLabelText("Join code"), "ZZZZZZ");
+  await userEvent.type(await screen.findByLabelText("Code"), "ZZZZZZ");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
 
@@ -135,7 +278,7 @@ test("a removed phone says so, and can join another press day", async () => {
   render(<Phone />);
 
   expect(await screen.findByText("The facilitator removed you from this press day.")).toBeInTheDocument();
-  await userEvent.type(screen.getByLabelText("Join code"), "XYZ789");
+  await userEvent.type(screen.getByLabelText("Code"), "XYZ789");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
 
@@ -149,7 +292,7 @@ test("a press day joined after a removal shows at once, not after the next poll"
   render(<Phone />);
   await wait(0);
 
-  fireEvent.change(screen.getByLabelText("Join code"), { target: { value: "XYZ789" } });
+  fireEvent.change(screen.getByLabelText("Code"), { target: { value: "XYZ789" } });
   fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ana" } });
   fireEvent.click(screen.getByRole("button", { name: "Join" }));
   await wait(0);
@@ -162,7 +305,7 @@ test("a phone with a place in one press day can join another without a link", as
   render(<Phone />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Join a different press day" }));
-  await userEvent.type(screen.getByLabelText("Join code"), "XYZ789");
+  await userEvent.type(screen.getByLabelText("Code"), "XYZ789");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
 
@@ -174,7 +317,7 @@ test("a phone with a place in one press day can follow a link to another", async
   visit("/join/?code=XYZ789");
   render(<Phone />);
 
-  expect(await screen.findByLabelText("Join code")).toHaveValue("XYZ789");
+  expect(await screen.findByLabelText("Code")).toHaveValue("XYZ789");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
 
@@ -279,7 +422,7 @@ test("another refusal doesn't ask for a rejoin code", async () => {
   phoneApi(null);
   render(<Phone />);
 
-  await userEvent.type(await screen.findByLabelText("Join code"), "ZZZZZZ");
+  await userEvent.type(await screen.findByLabelText("Code"), "ZZZZZZ");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));
 
@@ -598,7 +741,7 @@ test("a joined phone's tab names the decision, and the join form keeps the tab's
   phoneApi(null);
   render(<Phone />);
 
-  await userEvent.type(await screen.findByLabelText("Join code"), "ABC234");
+  await userEvent.type(await screen.findByLabelText("Code"), "ABC234");
   expect(document.title).toBe("Premortem Panel");
   await userEvent.type(screen.getByLabelText("Your name"), "Ana");
   await userEvent.click(screen.getByRole("button", { name: "Join" }));

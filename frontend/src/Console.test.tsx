@@ -312,6 +312,53 @@ test("in 02 the console counts sealed confidence answers, never the numbers", as
   expect(await screen.findByText("1/2 confidence sealed")).toBeInTheDocument();
 });
 
+test("in 02 the console shows what success looks like between the story and the script", async () => {
+  consoleApi({ success: "Every checkout on the new provider by March." });
+  render(<PressDayConsole id={7} />);
+
+  const success = await screen.findByText("Every checkout on the new provider by March.");
+  const kicker = screen.getByText("Success looks like");
+  const story = screen.getByText("We ship on the first.");
+  const script = screen.getByLabelText("Read aloud");
+  expect(story.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(kicker.compareDocumentPosition(success) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(success.compareDocumentPosition(script) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("in 02 with no success line the console shows no kicker for it", async () => {
+  consoleApi();
+  render(<PressDayConsole id={7} />);
+
+  await screen.findByText("We ship on the first.");
+  expect(screen.queryByText("Success looks like")).not.toBeInTheDocument();
+});
+
+test("the create form has an optional success field of at most 500 characters", async () => {
+  const calls = stubApi({
+    "GET /api/press-days/": () => Response.json({ press_days: [] }),
+    "POST /api/press-days/": () => Response.json(consoleData(), { status: 201 }),
+  });
+  const onOpen = vi.fn();
+  render(<PressDayList onOpen={onOpen} />);
+
+  const field = await screen.findByLabelText("Success looks like");
+  expect(field.tagName).toBe("TEXTAREA");
+  expect(field).toHaveAttribute("maxLength", "500");
+  await userEvent.type(screen.getByLabelText("The decision's name"), "Launch in April");
+  await userEvent.type(screen.getByLabelText("Edition date"), "2027-04-01");
+  await userEvent.type(screen.getByLabelText("The story"), "We ship on the first.");
+  await userEvent.type(field, "Nobody waits.");
+  await userEvent.click(screen.getByRole("button", { name: "Create press day" }));
+
+  await waitFor(() => expect(onOpen).toHaveBeenCalledWith(7));
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+    decision_name: "Launch in April",
+    edition_date: "2027-04-01",
+    story: "We ship on the first.",
+    success: "Nobody waits.",
+  });
+});
+
 test("in 02 the console has the script to read aloud, under the story", async () => {
   consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 0 } });
   render(<PressDayConsole id={7} />);
