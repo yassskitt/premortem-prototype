@@ -43,23 +43,17 @@ Claim the spec at once, so that a later run refuses while this build is open:
 5. Label it: `gh api -X POST "repos/{owner}/{repo}/issues/<pr>/labels" -f "labels[]=agent-build"`.
 6. Update the Backlog issue.
 
-## 4. Check the spec still holds
+## 4. Build and review
 
-Run `/spec`'s step 4 on the spec: a fresh subagent given only its path checks every concrete claim against today's code.
-
-- Drift that still leaves every acceptance criterion buildable as written (a renamed function, a moved file): adapt to it and record it under the spec's **Deviations** when you build.
-- Anything else: **hand over** with what no longer holds.
-
-## 5. Build and review
-
-Run `/build` on the spec, then `/review`, with these differences:
+Run `/build` on the spec, then `/review`, with these differences. The spec was fact-checked before it was approved, so don't check it again; drift shows up while building:
 
 - Work on the session's branch, not a branch named after the slug.
-- Where `/build` says to ask the person about a cut or a spec that can't work as written: **hand over** instead.
+- Drift that still leaves every acceptance criterion buildable as written (a renamed function, a moved file): adapt to it and record it under the spec's **Deviations**.
+- Where `/build` says to ask the person about a cut or a spec that can't work as written: **hand over** instead, with what no longer holds.
 - A change under `.claude/`, `.github/workflows/` or to `CLAUDE.md` that the spec needs: **hand over**; those are the person's to commit.
 - A **Fix now** still open after `/review`'s one round of answers: **hand over**.
 
-## 6. Open
+## 5. Open
 
 Run `/pr` steps 1 and 2. In the body's **What and why**, add `Closes #<n>` when the spec names an issue and every acceptance criterion is ticked, or `Refs #<n>` when one is left unticked. Then, in place of `make pr`, make the draft from step 3 the real pull request:
 
@@ -70,7 +64,7 @@ Run `/pr` steps 1 and 2. In the body's **What and why**, add `Closes #<n>` when 
 5. Auto-merge, only if `main` requires all of `check`, `review`, `guardrails` and `spec-gate`, read from classic protection and rulesets as `scripts/open-pr.sh` does: `gh api -X PUT "repos/{owner}/{repo}/pulls/<pr>/ccr/auto_merge" -f merge_method=squash`. If any is not required, leave it off and say so.
 6. Subscribe this session to the pull request's activity (`subscribe_pr_activity`), and end the turn: its events wake you.
 
-## 7. CI
+## 6. CI
 
 When `review` fails with a verdict, and at most twice:
 
@@ -80,7 +74,7 @@ When `review` fails with a verdict, and at most twice:
 
 **Hand over** on a third failed review, or when a required check fails with no review verdict to act on: a red `check`, `guardrails` or `spec-gate`, or a `review` that `ci_review.py` refuses as ended without a verdict or with no comment.
 
-## 8. Finish
+## 7. Finish
 
 When the pull request merges, say so and update the Backlog issue. Nothing else is left: `backlog-labels.yml` takes the issue's labels off at merge, so they don't depend on this session still running.
 
