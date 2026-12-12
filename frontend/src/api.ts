@@ -401,6 +401,10 @@ export interface JoinedPhoneState {
   moved?: undefined;
   /** This contributor's id, as the round's order and speaker give it. */
   id: number;
+  /** Joined after 02. */
+  joined_late: boolean;
+  /** Joined late and not yet let in by the facilitator; false once printed. */
+  waiting: boolean;
   /** Null once printed, with the rejoin code and the other keys only a running press day has. */
   join_code: string | null;
   name: string;

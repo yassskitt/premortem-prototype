@@ -3,11 +3,11 @@ import re
 from datetime import date, timedelta
 
 from django.conf import settings
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import JsonResponse
 from django.utils import timezone
 
-from ..models import BUDGET_MINUTES, LAST_PHASE, PHASES, PressDay
+from ..models import BUDGET_MINUTES, FIRST_PHASE, LAST_PHASE, PHASES, Contributor, PressDay
 
 MAX_DECISION_NAME = 120
 
@@ -119,6 +119,22 @@ def _phase(code: str) -> dict:
 
 def _active(press_day: PressDay):
     return press_day.contributors.filter(removed=False)
+
+
+WAITING_ERROR = "Wait for the facilitator to let you in."
+
+
+def _waiting(contributor: Contributor) -> bool:
+    """Joined after 02 and not yet let in: in the press day, but not yet in the room."""
+    return contributor.joined_late and not contributor.seat.late_acknowledged
+
+
+def _in_room(press_day: PressDay):
+    """The active contributors who are in the room: on time, or let in after joining late.
+    Once printed the seats are gone, and with them who was let in, so it is everyone active."""
+    if press_day.printed_at is not None:
+        return _active(press_day)
+    return _active(press_day).filter(Q(joined_phase=FIRST_PHASE) | Q(seat__late_acknowledged=True))
 
 
 def _seconds_left(press_day: PressDay) -> int | None:

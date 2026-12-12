@@ -64,6 +64,8 @@ function phoneOf(
   return {
     removed: false,
     id,
+    joined_late: false,
+    waiting: false,
     join_code: "ABC234",
     name: { 1: "Ana", 2: "Ben", 3: "Cy" }[id] ?? "Dee",
     rejoin_code: "K7M4QZ",

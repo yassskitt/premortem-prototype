@@ -1,7 +1,7 @@
 from django.db.models import QuerySet, Sum
 
 from ...models import Ballot, BoardItem, Contributor, PressDay, Vote
-from ..common import MAX_ON_ONE, TOP_ITEMS, VOTES, _active
+from ..common import MAX_ON_ONE, TOP_ITEMS, VOTES, _in_room
 from .board import _board_items
 
 
@@ -16,11 +16,12 @@ def _ballots(press_day: PressDay) -> QuerySet[Ballot]:
 
 
 def _owing(press_day: PressDay) -> QuerySet[Contributor]:
-    """Active contributors who still owe votes: nobody on an empty board, or once revealed."""
+    """Contributors in the room who still owe votes: nobody on an empty board, or once
+    revealed."""
     session = press_day.session
     if session.revealed or not session.board_items.exists():
         return Contributor.objects.none()
-    return _active(press_day).filter(seat__ballot__isnull=True)
+    return _in_room(press_day).filter(seat__ballot__isnull=True)
 
 
 def _item_votes(press_day: PressDay) -> dict[int, int]:

@@ -8,6 +8,8 @@ import { phase, stubApi, useFakePolling, visit, wait } from "./testApi";
 const JOINED: JoinedPhoneState = {
   removed: false,
   id: 1,
+  joined_late: false,
+  waiting: false,
   join_code: "ABC234",
   name: "Ana",
   rejoin_code: "K7M4QZ",
@@ -914,4 +916,141 @@ test("the editions list is fetched on load and when the press day prints, not po
   expect(screen.getByRole("link", { name: "Join another press day" })).toBeInTheDocument();
   await wait(3000);
   expect(editionsCalls(calls)).toBe(2);
+});
+
+// A late joiner: waiting to be let in, then the catch-up
+
+const LATE: JoinedPhoneState = {
+  ...JOINED,
+  name: "Jo",
+  joined_late: true,
+  phase: phase("03"),
+  confidence_sealed: false,
+};
+
+test("a late joiner waiting to be let in is told so and has nothing to write in", async () => {
+  phoneApi({ ...LATE, waiting: true });
+  render(<Phone />);
+
+  expect(await screen.findByRole("heading", { name: "You're on the list, Jo." })).toBeInTheDocument();
+  expect(screen.getByText("The facilitator will let you in.")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "I'm caught up" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Standby/)).not.toBeInTheDocument();
+});
+
+test("let in, the waiting phone turns into the catch-up at the next poll", async () => {
+  useFakePolling();
+  const { server } = phoneApi({ ...LATE, waiting: true });
+  render(<Phone />);
+  await wait(0);
+  expect(screen.getByRole("heading", { name: "You're on the list, Jo." })).toBeInTheDocument();
+
+  server.state = LATE;
+  await wait(1000);
+
+  expect(screen.getByRole("heading", { name: "You're in, Jo." })).toBeInTheDocument();
+});
+
+test("in 03 a late joiner gets the catch-up: the story, the headline, the missed confidence and what's next", async () => {
+  phoneApi(LATE);
+  render(<Phone />);
+
+  expect(await screen.findByRole("heading", { name: "You're in, Jo." })).toBeInTheDocument();
+  expect(screen.getByText("Late edition · Jo")).toBeInTheDocument();
+  expect(
+    screen.getByText("The facilitator has just read the headline. Here's the 30-second catch-up."),
+  ).toBeInTheDocument();
+  const list = screen.getByRole("list", { name: "Catch-up" });
+  expect(within(list).getByText("The story")).toBeInTheDocument();
+  expect(within(list).getByText("· Launch in April")).toBeInTheDocument();
+  expect(within(list).getByText("The headline")).toBeInTheDocument();
+  expect(within(list).getByText("Launch in April fails")).toHaveClass("paper");
+  expect(within(list).getByText("Opening confidence")).toBeInTheDocument();
+  expect(within(list).getByText("Missed. That's fine. Every reason you write still counts.")).toBeInTheDocument();
+  expect(screen.getByText("Next · Off the record")).toBeInTheDocument();
+  expect(
+    screen.getByText(/^When the facilitator starts Off the record, write every reason it failed, alone and without talking\. Halfway through you'll get a prompt about what/),
+  ).toHaveTextContent(/what we did\.$/);
+  expect(screen.getByText("If you drop")).toBeInTheDocument();
+  expect(screen.getByText(/Reconnecting brings you back here with your list intact\./)).toBeInTheDocument();
+  const accent = document.querySelectorAll(".ae-btn-primary");
+  expect(accent).toHaveLength(1);
+  expect(accent[0]).toHaveTextContent("I'm caught up");
+});
+
+test("Read shows the story", async () => {
+  phoneApi(LATE);
+  render(<Phone />);
+  await screen.findByRole("heading", { name: "You're in, Jo." });
+  expect(screen.queryByText("We ship on the first.")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Read" }));
+
+  expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
+});
+
+test("I'm caught up shows the phase's own screen", async () => {
+  phoneApi(LATE);
+  render(<Phone />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "I'm caught up" }));
+
+  expect(screen.getByText("Standby · off the record next")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "You're in, Jo." })).not.toBeInTheDocument();
+});
+
+test("in 04 with writing time left the catch-up says Off the record has started", async () => {
+  phoneApi({ ...LATE, phase: phase("04"), seconds_left: 200 });
+  render(<Phone />);
+
+  expect(await screen.findByRole("heading", { name: "You're in, Jo." })).toBeInTheDocument();
+  expect(screen.getByText("Off the record has started. Here's the 30-second catch-up.")).toBeInTheDocument();
+  expect(screen.getByText("Now · Off the record")).toBeInTheDocument();
+  expect(screen.getByText("Alone, in silence, write every reason it failed.")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "I'm caught up" }));
+
+  expect(screen.getByRole("list", { name: "Your notes" })).toBeInTheDocument();
+});
+
+test.each([
+  ["04 once writing time is up", { ...LATE, phase: phase("04"), seconds_left: 0 }],
+  ["05", { ...LATE, phase: phase("05") }],
+  ["03, for someone who joined on time", { ...LATE, joined_late: false }],
+])("there is no catch-up in %s", async (_, state) => {
+  phoneApi(state);
+  render(<Phone />);
+  await screen.findByText("Joined as Jo");
+
+  expect(screen.queryByRole("heading", { name: "You're in, Jo." })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "I'm caught up" })).not.toBeInTheDocument();
+});
+
+test("someone who joined on time and rejoins in 03 gets the catch-up without the late edition kicker", async () => {
+  stubApi({
+    "GET /api/csrf/": () => Response.json({ ok: true }),
+    "GET /api/phone/": () => Response.json({ error: "not joined" }, { status: 404 }),
+    "POST /api/join/": (body) => {
+      const { rejoin_code } = body as { rejoin_code?: string };
+      if (rejoin_code === "K7M4QZ") {
+        return Response.json({ ...JOINED, phase: phase("03"), confidence_sealed: true });
+      }
+      return Response.json(
+        { error: "That email already has a place here. If it's yours, enter your rejoin code.", needs_rejoin_code: true },
+        { status: 400 },
+      );
+    },
+  });
+  visit("/join/?code=ABC234");
+  render(<Phone />);
+  await userEvent.type(await screen.findByLabelText("Your name"), "Ana");
+  await userEvent.type(screen.getByLabelText("Your email"), "ana@example.com");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+  await userEvent.type(await screen.findByLabelText("Rejoin code"), "K7M4QZ");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  expect(await screen.findByRole("heading", { name: "You're in, Ana." })).toBeInTheDocument();
+  expect(screen.queryByText(/Late edition/)).not.toBeInTheDocument();
+  expect(within(screen.getByRole("list", { name: "Catch-up" })).getByText("Sealed.")).toBeInTheDocument();
 });

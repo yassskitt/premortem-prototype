@@ -22,12 +22,14 @@ from .common import (
     VOTING_PHASE,
     WRITING_PHASE,
     _active,
+    _in_room,
     _over_time,
     _phase,
     _phase_clock,
     _phase_code,
     _reached,
     _seconds_left,
+    _waiting,
 )
 from .phases.board import _board_items
 from .phases.correction import _missing, _top_items, _working_item
@@ -236,6 +238,7 @@ def _closing(press_day: PressDay, surface: str, contributor: Contributor | None 
         seats = Seat.objects.filter(session__press_day=press_day).select_related("contributor")
         everyone = list(seats)
         active = [s for s in everyone if not s.contributor.removed]
+        in_room = [s for s in active if not _waiting(s.contributor)]
         confidence_in = sum(c.closing_confidence is not None for c in everyone)
         said_in = sum(c.said_everything is not None for c in everyone)
         shown |= {
@@ -243,7 +246,7 @@ def _closing(press_day: PressDay, surface: str, contributor: Contributor | None 
             "confidence_of": confidence_in
             + sum(c.confidence is not None and c.closing_confidence is None for c in active),
             "said_in": said_in,
-            "said_of": said_in + sum(c.said_everything is None for c in active),
+            "said_of": said_in + sum(c.said_everything is None for c in in_room),
             "call_made": bool(press_day.owners_call),
         }
     if surface == "phone":
@@ -379,7 +382,7 @@ def _console_state(press_day: PressDay) -> dict:
         "seconds_left": _seconds_left(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "writing_seconds": settings.WRITING_SECONDS,
-        "here": _active(press_day).count(),
+        "here": _in_room(press_day).count(),
         "confidence_sealed": live["confidence_sealed"],
         "confidence_expected": live["confidence_expected"],
         "over_time": _over_time(press_day),
@@ -422,6 +425,8 @@ def _phone_state(contributor: Contributor) -> dict:
     return {
         "removed": False,
         "id": contributor.id,
+        "joined_late": contributor.joined_late,
+        "waiting": seat is not None and _waiting(contributor),
         "join_code": None if seat is None else press_day.session.join_code,
         "name": contributor.name,
         "rejoin_code": None if seat is None else seat.rejoin_code,
@@ -466,7 +471,7 @@ def _screen_state(press_day: PressDay) -> dict:
         "seconds_left": _seconds_left(press_day),
         "phase_clock": _phase_clock(press_day),
         "writing_seconds": settings.WRITING_SECONDS,
-        "here": _active(press_day).count(),
+        "here": _in_room(press_day).count(),
         "round": _round(press_day, "screen"),
         "board": _board(press_day, "screen"),
         "vote": _vote(press_day, "screen"),

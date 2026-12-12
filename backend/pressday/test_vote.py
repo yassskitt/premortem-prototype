@@ -7,7 +7,7 @@ from django.test import Client
 
 from .conftest import Clock
 from .models import Ballot, BoardItem, Contributor, PressDay, Seat, Session, Vote
-from .test_api import PASSWORD, advance_to, facilitator_client, join, post
+from .test_api import PASSWORD, advance_to, facilitator_client, join, let_in, post
 from .test_board import Board
 from .test_round import Room, base, console_state, person
 from .views import actions
@@ -175,6 +175,7 @@ def test_voting_after_the_reveal_is_refused_before_the_body_is_read(voting):
     voting.reveal()
     dee = Client()
     join(dee, voting.press_day["join_code"], "Dee")
+    let_in(voting.console, voting.press_day, "Dee")
     response = cast(dee, {"not": "a ballot"})
     assert response.status_code == 409
     assert response.json()["error"] == "The votes have been revealed."
@@ -304,6 +305,9 @@ def test_a_late_joiner_during_07_owes_votes_before_the_reveal(voting):
     voting.everyone_votes()
     dee = Client()
     join(dee, voting.press_day["join_code"], "Dee")
+    # Waiting to be let in, Dee owes nothing yet.
+    assert voting.vote_state()["of"] == 3
+    let_in(voting.console, voting.press_day, "Dee")
     assert voting.vote_state()["of"] == 4
     assert voting.reveal().status_code == 409
     assert voting.vote(dee, B1=1, A1=1, A2=1).status_code == 201

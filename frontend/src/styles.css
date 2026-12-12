@@ -689,3 +689,67 @@ body {
   padding: var(--space-2) 0;
   border-bottom: var(--border-hair) solid var(--rule2);
 }
+
+/* The phone's catch-up for a late or returning contributor. */
+.catch-up {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.catch-up li {
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.catch-up p {
+  margin: 0;
+}
+
+.catch-up strong {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.catch-up-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.catch-up .story {
+  margin-top: var(--space-3);
+}
+
+.catch-up .catch-up-headline {
+  margin-top: var(--space-3);
+  border-left: var(--border-heavy) solid var(--accent);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.if-you-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-hair) solid var(--rule2);
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.if-you-drop-tag {
+  padding: 0 var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}

@@ -4,7 +4,7 @@ from functools import wraps
 from django.http import HttpRequest, JsonResponse
 
 from ..models import Contributor, PressDay
-from .common import Printed, _error, _printed_error
+from .common import WAITING_ERROR, Printed, _error, _printed_error, _waiting
 
 # This browser's place in a press day, kept in its Django session.
 CONTRIBUTOR_KEY = "contributor_id"
@@ -95,7 +95,8 @@ def _hold(request: HttpRequest, contributor: Contributor) -> None:
 
 
 def _phone_write(view: Callable) -> Callable:
-    """Passes this browser's contributor; a browser without an active one is not found."""
+    """Passes this browser's contributor; a browser without an active one is not found, and one
+    still waiting to be let in is refused."""
 
     @wraps(view)
     def wrapper(request: HttpRequest, *args, **kwargs) -> JsonResponse:
@@ -105,6 +106,8 @@ def _phone_write(view: Callable) -> Callable:
             return _error("not joined", 404)
         if contributor.press_day.printed_at is not None:
             return _printed_error()
+        if _waiting(contributor):
+            return _error(WAITING_ERROR, 409)
         try:
             return view(request, contributor, *args, **kwargs)
         except Printed:

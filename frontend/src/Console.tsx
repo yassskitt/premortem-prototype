@@ -45,6 +45,9 @@ function printedDate(iso: string): string {
 
 export const SUCCESS_LOOKS_LIKE = "Success looks like";
 export const OPTIONAL = "Optional";
+/** L1's explainer: before writing ends a late joiner can still add to the round on the record. */
+export const LET_IN_BEFORE_WRITING = "Missed the confidence rating before. Joining now adds them to the round on the record.";
+export const LET_IN_AFTER_WRITING = "Missed the confidence rating and Off the record. Joining now lets them follow from here.";
 
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
@@ -441,6 +444,9 @@ export function PressDayConsole({ id }: { id: number }) {
   const [viewing, setViewing] = useState<string | null>(null);
   // The id of a correction field to focus once the poll or an action has rendered it.
   const [focusField, setFocusField] = useState<string | null>(null);
+  // Late joiners whose L1 check "Not now" has hidden, and the live phase it was hidden in: on this
+  // console only, until the phase changes.
+  const [notNow, setNotNow] = useState<{ phase: string; ids: number[] }>({ phase: "", ids: [] });
 
   useEffect(() => {
     if (focusField === null) return;
@@ -590,7 +596,8 @@ export function PressDayConsole({ id }: { id: number }) {
         row: <CheckRow banner level="hold" title={`Wrong rejoin codes for ${c.name}`} />,
       });
     }
-    for (const c of late.filter((c) => !c.late_acknowledged)) {
+    const hidden = notNow.phase === live ? notNow.ids : [];
+    for (const c of late.filter((c) => !c.late_acknowledged && !hidden.includes(c.id))) {
       found.push({
         key: `L1-${c.id}`,
         row: (
@@ -598,11 +605,17 @@ export function PressDayConsole({ id }: { id: number }) {
             banner
             level="hold"
             checkId="L1"
-            title={`${c.name} joined late`}
+            title={`${c.name} is waiting to join`}
+            hint={writingOpen || live === "03" ? LET_IN_BEFORE_WRITING : LET_IN_AFTER_WRITING}
             action={
-              <Button variant="secondary" onClick={() => act(() => acknowledgeLateJoin(id, c.id))}>
-                Acknowledge
-              </Button>
+              <>
+                <Button variant="solid" onClick={() => act(() => acknowledgeLateJoin(id, c.id))}>
+                  Let {c.name} in
+                </Button>
+                <Button variant="secondary" onClick={() => setNotNow({ phase: live, ids: [...hidden, c.id] })}>
+                  Not now
+                </Button>
+              </>
             }
           />
         ),
