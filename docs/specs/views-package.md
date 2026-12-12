@@ -1,6 +1,6 @@
 # Spec: split views.py by job (step 1 of 4)
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** `pressday/views.py` becomes a `pressday/views/` package. The code moves into modules named for their job: who is calling, the press day's life, each phase's rules, and what each screen may see. Nothing a user, phone or screen sees changes, and no route or response changes. This step comes first so the next three (live session tables, the record at print, contributors by email) each land in the module for their job. The design is "Proposed organisation" in the application architecture doc.
 
