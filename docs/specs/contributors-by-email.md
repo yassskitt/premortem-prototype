@@ -1,6 +1,6 @@
 # Spec: contributors by email, and their past editions (step 4 of 4)
 
-Issue: none · Depends on: record-at-print · Builder: agent · Status: queued
+Issue: none · Depends on: record-at-print · Builder: agent · Status: built
 
 **Summary.** Phones join with the join code, a name and an email. The email identifies the person within a press day. Rejoining still needs the rejoin code, so an email alone never gives anyone a seat. A phone can open "Your editions", which lists every printed edition from a press day the same email took part in and wasn't removed from. The facilitator sees each contributor's email; nobody else does. Typed emails aren't confirmed: a known limit of the demo. Built on step 3's record.
 
