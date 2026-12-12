@@ -1,6 +1,6 @@
 name: Claude review
 
-# Reviews every pull request in a fresh context, with the same /review skill used locally,
+# Reviews every ready pull request in a fresh context, with the same /review skill used locally,
 # and fails when any finding must be fixed before merging. Make the "review" job a required
 # status check so its result gates auto-merge. A PR runs its own copy of this file, so it
 # could edit this check away: guardrails.yml, which a PR can't change, stops that.
@@ -20,7 +20,6 @@ concurrency:
 
 jobs:
   review:
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Read the code, comment on the pull request; nothing else. No id-token, as in claude.yml.
@@ -33,6 +32,14 @@ jobs:
     outputs:
       fix_now: ${{ steps.gate.outputs.fix_now }}
     steps:
+      # A skipped job counts as a passing required check, so a draft fails instead: it can't
+      # merge anyway, and ready_for_review runs this again.
+      - name: Refuse draft pull requests
+        if: github.event.pull_request.draft
+        run: |
+          echo "Draft pull request: the review runs when it is marked ready for review." >&2
+          exit 1
+
       # The action skips fork pull requests and still succeeds, which would clear a required
       # check with no review. Fail instead: a person reviews outside contributions.
       - name: Refuse pull requests from forks
