@@ -33,7 +33,11 @@ def _own_press_day(view: Callable) -> Callable:
     @_signed_in
     @wraps(view)
     def wrapper(request: HttpRequest, pk: int, *args, **kwargs) -> JsonResponse:
-        press_day = PressDay.objects.filter(pk=pk, facilitator=request.user).first()
+        press_day = (
+            PressDay.objects.select_related("session")
+            .filter(pk=pk, facilitator=request.user)
+            .first()
+        )
         if press_day is None:
             return _error("not found", 404)
         return view(request, press_day, *args, **kwargs)
@@ -53,21 +57,21 @@ def _this_browsers_contributor(request: HttpRequest) -> Contributor | _Moved | N
     contributor_id = request.session.get(CONTRIBUTOR_KEY)
     if contributor_id is None:
         return None
-    contributor = Contributor.objects.select_related("press_day").filter(pk=contributor_id).first()
+    contributor = (
+        Contributor.objects.select_related("press_day__session", "seat")
+        .filter(pk=contributor_id)
+        .first()
+    )
     if contributor is None:
         return None
-    seen = request.session.get(REJOIN_CODE_KEY)
-    if seen is None and contributor.code_from_migration:
-        # Joined before rejoin codes existed: take the code the migration gave this place.
-        request.session[REJOIN_CODE_KEY] = seen = contributor.rejoin_code
-    if seen != contributor.rejoin_code:
+    if request.session.get(REJOIN_CODE_KEY) != contributor.seat.rejoin_code:
         return MOVED
     return contributor
 
 
 def _hold(request: HttpRequest, contributor: Contributor) -> None:
     request.session[CONTRIBUTOR_KEY] = contributor.id
-    request.session[REJOIN_CODE_KEY] = contributor.rejoin_code
+    request.session[REJOIN_CODE_KEY] = contributor.seat.rejoin_code
 
 
 def _phone_write(view: Callable) -> Callable:

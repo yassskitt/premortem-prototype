@@ -17,6 +17,8 @@ from ..models import (
     Contributor,
     PressDay,
     Question,
+    Seat,
+    Session,
     new_join_code,
     new_rejoin_code,
     new_screen_token,
@@ -81,14 +83,15 @@ def collection(request: HttpRequest) -> JsonResponse:
     if story is None:
         return _error("story must be 1-5000 characters", 400)
 
-    press_day = PressDay.objects.create(
-        facilitator=request.user,
-        decision_name=decision_name,
-        edition_date=edition_date,
-        story=story,
-        join_code=new_join_code(),
-        screen_token=new_screen_token(),
-    )
+    with transaction.atomic():
+        press_day = PressDay.objects.create(
+            facilitator=request.user,
+            decision_name=decision_name,
+            edition_date=edition_date,
+            story=story,
+            screen_token=new_screen_token(),
+        )
+        Session.objects.create(press_day=press_day, join_code=new_join_code())
     return JsonResponse(_console_state(press_day), status=201)
 
 
@@ -112,16 +115,17 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         return _error("Writing time isn't over.", 409)
     with transaction.atomic():
         press_day = _locked(press_day)
-        if press_day.phase == showing == WRITING_PHASE and press_day.owner_id is None:
+        session = press_day.session
+        if session.phase == showing == WRITING_PHASE and press_day.owner_id is None:
             return _error("Mark the owner first.", 409)
-        if press_day.phase == showing == SHARING_PHASE and _speaker_id(press_day) is not None:
+        if session.phase == showing == SHARING_PHASE and _speaker_id(session) is not None:
             return _error("The sharing round isn't over.", 409)
-        if press_day.phase == showing == VOTING_PHASE:
-            if not press_day.revealed:
+        if session.phase == showing == VOTING_PHASE:
+            if not session.revealed:
                 return _error("Reveal the votes first.", 409)
-            if press_day.top_items is None:
+            if session.top_items is None:
                 return _error("Break the tie first.", 409)
-        if press_day.phase == showing == CORRECTION_PHASE:
+        if session.phase == showing == CORRECTION_PHASE:
             if any(_missing(item) for item in _top_items(press_day)):
                 return _error("Not ready to print.", 409)
         now = timezone.now()
@@ -129,7 +133,7 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         if following == WRITING_PHASE:
             changes["writing_started_at"] = now
         # Conditional, so two requests from the same phase move the press day on only once.
-        moved = PressDay.objects.filter(pk=press_day.pk, phase=showing).update(**changes)
+        moved = Session.objects.filter(press_day=press_day, phase=showing).update(**changes)
         if not moved:
             return _error("the press day has already moved on", 409)
         press_day.refresh_from_db()
@@ -140,7 +144,7 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         if following == BOARD_PHASE:
             _build_board(press_day)
         if showing == BOARD_PHASE:
-            _close_questions(Question.objects.filter(piece__contributor__press_day=press_day))
+            _close_questions(Question.objects.filter(piece__seat__session__press_day=press_day))
     return JsonResponse(_console_state(press_day))
 
 
@@ -155,7 +159,7 @@ def owner(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     if contributor is None:
         return _error("not found", 404)
     # Conditional, so the owner can't change once an advance has started the sharing round.
-    marked = PressDay.objects.filter(pk=press_day.pk, phase__in=OWNER_PHASES).update(
+    marked = PressDay.objects.filter(pk=press_day.pk, session__phase__in=OWNER_PHASES).update(
         owner=contributor
     )
     if not marked:
@@ -170,7 +174,7 @@ def close(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
     with transaction.atomic():
         # Locked, so no answer lands between the totals and the print.
         press_day = _locked(press_day)
-        if press_day.phase != CLOSING_PHASE:
+        if press_day.session.phase != CLOSING_PHASE:
             return _error("The edition prints only at the corrected edition.", 409)
         if press_day.printed:
             return _error("The corrected edition is already printed.", 409)
@@ -204,32 +208,33 @@ def _remove(contributor: Contributor) -> None:
         press_day = _locked(contributor.press_day)
         contributor.removed = True
         contributor.save(update_fields=["removed"])
-        _close_questions(Question.objects.filter(piece__contributor=contributor))
+        _close_questions(Question.objects.filter(piece__seat__contributor=contributor))
         if press_day.owner_id == contributor.id:
             press_day.owner = None
             press_day.save(update_fields=["owner"])
-        if _speaker_id(press_day) == contributor.id:
-            press_day.turn_number += 1  # their turn is skipped
-            _move_on(press_day, press_day.speaker_index + 1)
-            press_day.save(update_fields=ROUND_FIELDS)
+        session = press_day.session
+        if _speaker_id(session) == contributor.id:
+            session.turn_number += 1  # their turn is skipped
+            _move_on(session, session.speaker_index + 1)
+            session.save(update_fields=ROUND_FIELDS)
 
 
 def _acknowledge(contributor: Contributor) -> JsonResponse | None:
     if not contributor.joined_late:
         return _error("there is no late join to acknowledge", 400)
-    contributor.late_acknowledged = True
-    contributor.save(update_fields=["late_acknowledged"])
+    contributor.seat.late_acknowledged = True
+    contributor.seat.save(update_fields=["late_acknowledged"])
     return None
 
 
 def _issue_rejoin_code(contributor: Contributor) -> dict:
     """A new code, which unlocks the place and cuts off whichever browser holds it."""
-    contributor.rejoin_code = new_rejoin_code()
-    contributor.wrong_rejoin_codes = 0
-    contributor.code_from_migration = False
-    contributor.save(update_fields=["rejoin_code", "wrong_rejoin_codes", "code_from_migration"])
+    seat = contributor.seat
+    seat.rejoin_code = new_rejoin_code()
+    seat.wrong_rejoin_codes = 0
+    seat.save(update_fields=["rejoin_code", "wrong_rejoin_codes"])
     # Only in this reply, so the console shows it once.
-    return {"issued_rejoin_code": {"name": contributor.name, "code": contributor.rejoin_code}}
+    return {"issued_rejoin_code": {"name": contributor.name, "code": seat.rejoin_code}}
 
 
 remove = _contributor_action(_remove)
@@ -242,21 +247,18 @@ rejoin_code = _contributor_action(_issue_rejoin_code)
 
 
 def _rejoin(request: HttpRequest, contributor: Contributor, code: str) -> JsonResponse:
-    if contributor.locked:
+    seat = contributor.seat
+    if seat.locked:
         return _error("Ask the facilitator for a new rejoin code", 409)
-    if not secrets.compare_digest(code.encode(), contributor.rejoin_code.encode()):
-        Contributor.objects.filter(pk=contributor.pk).update(
-            wrong_rejoin_codes=F("wrong_rejoin_codes") + 1
-        )
+    if not secrets.compare_digest(code.encode(), seat.rejoin_code.encode()):
+        Seat.objects.filter(pk=seat.pk).update(wrong_rejoin_codes=F("wrong_rejoin_codes") + 1)
         return _error("That rejoin code doesn't match.", 400)
     # Conditional, so the code works once: of two browsers sending it at once, one gets the place.
     fresh = new_rejoin_code()
-    taken = Contributor.objects.filter(pk=contributor.pk, rejoin_code=code).update(
-        rejoin_code=fresh, code_from_migration=False
-    )
+    taken = Seat.objects.filter(pk=seat.pk, rejoin_code=code).update(rejoin_code=fresh)
     if not taken:
         return _error("That rejoin code doesn't match.", 400)
-    contributor.rejoin_code = fresh
+    seat.rejoin_code = fresh
     _hold(request, contributor)
     return JsonResponse(_phone_state(contributor))
 
@@ -278,7 +280,11 @@ def join(request: HttpRequest) -> JsonResponse:
     # A blank code field counts as no code, so a new name can still join.
     given_rejoin_code = (given_rejoin_code or "").strip().upper() or None
 
-    press_day = PressDay.objects.filter(join_code=code.strip().upper()).first()
+    press_day = (
+        PressDay.objects.select_related("session")
+        .filter(session__join_code=code.strip().upper())
+        .first()
+    )
     if press_day is None:
         return _error("No press day has that code.", 404)
 
@@ -293,7 +299,8 @@ def join(request: HttpRequest) -> JsonResponse:
     if current is not None and current.press_day_id == press_day.id:
         return JsonResponse(_phone_state(current))
 
-    holder = next((c for c in _active(press_day) if c.name.casefold() == name.casefold()), None)
+    active = _active(press_day).select_related("seat")
+    holder = next((c for c in active if c.name.casefold() == name.casefold()), None)
     if given_rejoin_code is not None and holder is None:
         return _error("Nobody here has that name", 400)
     if holder is not None and given_rejoin_code is None:
@@ -307,14 +314,15 @@ def join(request: HttpRequest) -> JsonResponse:
     if holder is not None:
         return _rejoin(request, holder, given_rejoin_code)
 
-    if press_day.phase == LAST_PHASE:
+    if press_day.session.phase == LAST_PHASE:
         return _error("This press day has finished.", 409)
-    contributor = Contributor.objects.create(
-        press_day=press_day,
-        name=name,
-        joined_phase=press_day.phase,
-        rejoin_code=new_rejoin_code(),
-    )
+    with transaction.atomic():
+        contributor = Contributor.objects.create(
+            press_day=press_day, name=name, joined_phase=press_day.session.phase
+        )
+        Seat.objects.create(
+            contributor=contributor, session=press_day.session, rejoin_code=new_rejoin_code()
+        )
     _hold(request, contributor)
     return JsonResponse(_phone_state(contributor), status=201)
 
@@ -331,7 +339,7 @@ def phone(request: HttpRequest) -> JsonResponse:
 
 @require_http_methods(["GET"])
 def screen(_request: HttpRequest, token: str) -> JsonResponse:
-    press_day = PressDay.objects.filter(screen_token=token).first()
+    press_day = PressDay.objects.select_related("session").filter(screen_token=token).first()
     if press_day is None:
         return _error("No press day here.", 404)
     return JsonResponse(_screen_state(press_day))

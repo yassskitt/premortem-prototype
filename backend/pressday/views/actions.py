@@ -14,6 +14,8 @@ from ..models import (
     OwnerReply,
     PressDay,
     Question,
+    Seat,
+    Session,
     Vote,
 )
 from .access import _own_press_day, _phone_write
@@ -64,32 +66,34 @@ def turn_next(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     _, turn = parsed
     with transaction.atomic():
         press_day = _locked(press_day)
-        if press_day.phase != SHARING_PHASE or _speaker_id(press_day) is None:
+        session = press_day.session
+        if session.phase != SHARING_PHASE or _speaker_id(session) is None:
             return _error("Nobody has the turn.", 409)
-        if press_day.turn_number != turn:
+        if session.turn_number != turn:
             return _error("The turn has moved on.", 409)
         # Before the speaker chose, this counts as their pass.
-        press_day.turn_number += 1
-        _move_on(press_day, press_day.speaker_index + 1)
-        press_day.save(update_fields=ROUND_FIELDS)
+        session.turn_number += 1
+        _move_on(session, session.speaker_index + 1)
+        session.save(update_fields=ROUND_FIELDS)
     return JsonResponse(_console_state(press_day))
 
 
 @require_http_methods(["POST"])
 @_own_press_day
 def owner_replied(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
-    if press_day.phase != SHARING_PHASE:
+    session = press_day.session
+    if session.phase != SHARING_PHASE:
         return _error("Owner replies are logged only in the sharing round.", 409)
-    speaker_id = _speaker_id(press_day)
+    speaker_id = _speaker_id(session)
     speaker = "" if speaker_id is None else Contributor.objects.get(pk=speaker_id).name
-    OwnerReply.objects.create(press_day=press_day, speaker_name=speaker, at=timezone.now())
+    OwnerReply.objects.create(session=session, speaker_name=speaker, at=timezone.now())
     return JsonResponse(_console_state(press_day))
 
 
 @require_http_methods(["POST"])
 @_own_press_day
 def acknowledge_reply(_request: HttpRequest, press_day: PressDay, reply_id: int) -> JsonResponse:
-    reply = press_day.owner_replies.filter(pk=reply_id).first()
+    reply = press_day.session.owner_replies.filter(pk=reply_id).first()
     if reply is None:
         return _error("not found", 404)
     reply.acknowledged = True
@@ -134,7 +138,7 @@ def merge(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         or len(set(ids)) != len(ids)
     ):
         return _error("items must be two or more different items' ids", 400)
-    if press_day.board_items.filter(pk__in=ids).count() != len(ids):
+    if press_day.session.board_items.filter(pk__in=ids).count() != len(ids):
         return _error("not found", 404)
     into, *rest = ids
     with transaction.atomic():
@@ -156,7 +160,7 @@ def board_item(request: HttpRequest, press_day: PressDay, item_id: int) -> JsonR
     title = _text(data.get("title"), MAX_TITLE)
     if title is None:
         return _error("title must be 1-120 characters", 400)
-    if not press_day.board_items.filter(pk=item_id).exists():
+    if not press_day.session.board_items.filter(pk=item_id).exists():
         return _error("not found", 404)
     with transaction.atomic():
         refused = _take_version(press_day, version)
@@ -187,7 +191,9 @@ def split(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         if piece.item.pieces.count() == 1:
             transaction.set_rollback(True)
             return _error("That piece is already on its own.", 409)
-        piece.item = BoardItem.objects.create(press_day=press_day, title=_cut_title(piece.text))
+        piece.item = BoardItem.objects.create(
+            session=press_day.session, title=_cut_title(piece.text)
+        )
         piece.save(update_fields=["item"])
     return _board_reply(press_day)
 
@@ -208,9 +214,9 @@ def ask(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     with transaction.atomic():
         # Locked, so the question can't slip in after an advance or a removal has closed the rest.
         press_day = _locked(press_day)
-        if press_day.phase != BOARD_PHASE:
+        if press_day.session.phase != BOARD_PHASE:
             return _error("Questions are asked only while putting it together.", 409)
-        if Contributor.objects.get(pk=piece.contributor_id).removed:
+        if Contributor.objects.get(seat=piece.seat_id).removed:
             return _error("That piece's author has been removed.", 409)
         Question.objects.create(piece=piece, text=text)
     return JsonResponse(_console_state(press_day))
@@ -222,17 +228,18 @@ def reveal(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
     with transaction.atomic():
         # Locked, so no ballot lands between the count and the reveal.
         press_day = _locked(press_day)
-        if press_day.phase != VOTING_PHASE:
+        session = press_day.session
+        if session.phase != VOTING_PHASE:
             return _error("Votes are revealed only while choosing the lead.", 409)
-        if press_day.revealed:
+        if session.revealed:
             return _error("The votes are already revealed.", 409)
         if _owing(press_day).exists():
             return _error("Not everyone has voted.", 409)
-        press_day.revealed = True
+        session.revealed = True
         _ranked, places = _standing(press_day)
         if all(len(place) == 1 for place in places):
-            press_day.top_items = [place[0] for place in places]
-        press_day.save(update_fields=["revealed", "top_items"])
+            session.top_items = [place[0] for place in places]
+        session.save(update_fields=["revealed", "top_items"])
     return JsonResponse(_console_state(press_day))
 
 
@@ -246,11 +253,12 @@ def tie_break(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     top = data.get("top") if data else None
     if not isinstance(top, list) or any(_board_number(i) is None for i in top):
         return _error(TOP_ERROR, 400)
-    if press_day.phase != VOTING_PHASE:
+    session = press_day.session
+    if session.phase != VOTING_PHASE:
         return _error("Ties are broken only while choosing the lead.", 409)
-    if not press_day.revealed:
+    if not session.revealed:
         return _error("Reveal the votes first.", 409)
-    if press_day.top_items is not None:
+    if session.top_items is not None:
         return _error("There is no tie to break.", 409)
     _ranked, places = _standing(press_day)
     if (
@@ -260,8 +268,8 @@ def tie_break(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     ):
         return _error(TOP_ERROR, 400)
     # Conditional, so of two tie-breaks at once only the first is kept.
-    settled = PressDay.objects.filter(
-        pk=press_day.pk, phase=VOTING_PHASE, top_items__isnull=True
+    settled = Session.objects.filter(
+        press_day=press_day, phase=VOTING_PHASE, top_items__isnull=True
     ).update(top_items=top)
     if not settled:
         return _error("There is no tie to break.", 409)
@@ -302,12 +310,12 @@ def correction_item(request: HttpRequest, press_day: PressDay, item_id: int) -> 
         if text is None:
             return _error(CORRECTION_ERROR, 400)
         changes = {field: text}
-    if item_id not in (press_day.top_items or []):
+    if item_id not in (press_day.session.top_items or []):
         return _error("not found", 404)
     with transaction.atomic():
         # Locked, so a save can't land after the advance that locked the correction.
         press_day = _locked(press_day)
-        if press_day.phase != CORRECTION_PHASE:
+        if press_day.session.phase != CORRECTION_PHASE:
             return _error("The correction can change only during the correction.", 409)
         BoardItem.objects.filter(pk=item_id).update(**changes)
     return JsonResponse(_console_state(press_day))
@@ -320,10 +328,10 @@ def working(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     item_id = _board_number(data.get("item")) if data else None
     if item_id is None:
         return _error("item must be a top item's id", 400)
-    if item_id not in (press_day.top_items or []):
+    if item_id not in (press_day.session.top_items or []):
         return _error("not found", 404)
     # Conditional, so it can't change once the correction is locked.
-    picked = PressDay.objects.filter(pk=press_day.pk, phase=CORRECTION_PHASE).update(
+    picked = Session.objects.filter(press_day=press_day, phase=CORRECTION_PHASE).update(
         working_item=item_id
     )
     if not picked:
@@ -344,11 +352,11 @@ def confidence(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     value = _confidence(data.get("confidence") if data else None)
     if value is None:
         return _error("confidence must be a whole number from 1 to 5", 400)
-    if contributor.press_day.phase != FIRST_PHASE:
+    if contributor.press_day.session.phase != FIRST_PHASE:
         return _error("Confidence is asked only before the press day starts.", 409)
     # Conditional, so of two answers at once only the first is kept.
-    sealed = Contributor.objects.filter(
-        pk=contributor.pk, confidence__isnull=True, press_day__phase=FIRST_PHASE
+    sealed = Seat.objects.filter(
+        contributor=contributor, confidence__isnull=True, session__phase=FIRST_PHASE
     ).update(confidence=value)
     if not sealed:
         return _error("Your confidence is already sealed.", 409)
@@ -373,14 +381,14 @@ def notes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     refused = _writing_closed(contributor)
     if refused is not None:
         return refused
-    Note.objects.create(contributor=contributor, text=text)
+    Note.objects.create(seat=contributor.seat, text=text)
     return JsonResponse(_phone_state(contributor), status=201)
 
 
 @require_http_methods(["PATCH", "DELETE"])
 @_phone_write
 def note(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonResponse:
-    found = contributor.notes.filter(pk=note_id).first()
+    found = contributor.seat.notes.filter(pk=note_id).first()
     if found is None:
         return _error("not found", 404)
     if request.method == "DELETE":
@@ -417,25 +425,26 @@ def turn(request: HttpRequest, contributor: Contributor) -> JsonResponse:
         return _error("pass must be true", 400)
     shared = None
     if note_id is not None:
-        shared = contributor.notes.filter(pk=note_id).first()
+        shared = contributor.seat.notes.filter(pk=note_id).first()
         if shared is None:
             return _error("not found", 404)
     with transaction.atomic():
         press_day = _locked(contributor.press_day)
-        if press_day.turn_number != turn_number:
+        session = press_day.session
+        if session.turn_number != turn_number:
             return _error("The turn has moved on.", 409)
-        if _speaker_id(press_day) != contributor.id or press_day.turn_chosen:
+        if _speaker_id(session) != contributor.id or session.turn_chosen:
             return _error("It isn't your turn.", 409)
         if shared is not None:
-            if not _available(contributor.notes.filter(pk=shared.pk)).exists():
+            if not _available(contributor.seat.notes.filter(pk=shared.pk)).exists():
                 return _error("That note is already on the record.", 409)
             shared.shared_at = timezone.now()
             shared.save(update_fields=["shared_at"])
-            press_day.current_piece = shared
-            press_day.pass_shared = True
-        press_day.turn_chosen = True
-        press_day.turn_number += 1
-        press_day.save(update_fields=ROUND_FIELDS)
+            session.current_piece = shared
+            session.pass_shared = True
+        session.turn_chosen = True
+        session.turn_number += 1
+        session.save(update_fields=ROUND_FIELDS)
     contributor.press_day = press_day
     return JsonResponse(_phone_state(contributor))
 
@@ -450,7 +459,7 @@ def already_said(request: HttpRequest, contributor: Contributor, note_id: int) -
         piece_id = _whole_number(data.get("piece") if data else None)
         if piece_id is None:
             return _error("piece must be a shared piece's id", 400)
-    found = contributor.notes.filter(pk=note_id).first()
+    found = contributor.seat.notes.filter(pk=note_id).first()
     if found is None:
         return _error("not found", 404)
     piece = None
@@ -460,13 +469,13 @@ def already_said(request: HttpRequest, contributor: Contributor, note_id: int) -
             return _error("not found", 404)
     with transaction.atomic():
         press_day = _locked(contributor.press_day)
-        if press_day.phase != SHARING_PHASE:
+        if press_day.session.phase != SHARING_PHASE:
             return _error("Already said is only for the sharing round.", 409)
-        if _speaker_id(press_day) == contributor.id:
+        if _speaker_id(press_day.session) == contributor.id:
             return _error("It's your turn: share a note or pass.", 409)
         found.refresh_from_db()
         if piece is not None:
-            if piece.contributor_id == contributor.id:
+            if piece.seat.contributor_id == contributor.id:
                 return _error("That piece is your own.", 409)
             if found.shared_at is not None or found.already_said_id is not None:
                 return _error("That note is already on the record.", 409)
@@ -485,7 +494,7 @@ def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> 
     text = _text(data.get("text"), MAX_ANSWER) if data else None
     if text is None:
         return _error("an answer must be 1-280 characters", 400)
-    question = Question.objects.filter(pk=question_id, piece__contributor=contributor).first()
+    question = Question.objects.filter(pk=question_id, piece__seat__contributor=contributor).first()
     if question is None:
         return _error("not found", 404)
     # Conditional, so a question takes one answer, and none once the board is fixed.
@@ -521,21 +530,21 @@ def closing(request: HttpRequest, contributor: Contributor) -> JsonResponse:
         value = None
     if value is None:
         return _error(CLOSING_ERROR, 400)
-    if field == "closing_confidence" and contributor.confidence is None:
+    seat = contributor.seat
+    if field == "closing_confidence" and seat.confidence is None:
         return _error("Only those who answered at the start are asked this.", 409)
     # Conditional, so each answer is sealed once, and none lands after printing.
-    sealed = Contributor.objects.filter(
-        pk=contributor.pk,
+    sealed = Seat.objects.filter(
+        pk=seat.pk,
         **{f"{field}__isnull": True},
-        press_day__phase=CLOSING_PHASE,
-        press_day__printed=False,
+        session__phase=CLOSING_PHASE,
+        session__press_day__printed=False,
     ).update(**{field: value})
+    seat.refresh_from_db()
     if not sealed:
-        contributor.refresh_from_db()
-        if getattr(contributor, field) is not None:
+        if getattr(seat, field) is not None:
             return _error("Your answer is already sealed.", 409)
         return _error("Answers are taken only before the corrected edition prints.", 409)
-    contributor.refresh_from_db()
     return JsonResponse(_phone_state(contributor), status=201)
 
 
@@ -551,7 +560,11 @@ def owners_call(request: HttpRequest, contributor: Contributor) -> JsonResponse:
         return _error("Only the owner makes the call.", 403)
     # Conditional, so the call is made once, by the owner, before printing.
     made = PressDay.objects.filter(
-        pk=press_day.pk, owner=contributor, phase=CLOSING_PHASE, printed=False, owners_call=""
+        pk=press_day.pk,
+        owner=contributor,
+        session__phase=CLOSING_PHASE,
+        printed=False,
+        owners_call="",
     ).update(owners_call=call)
     if not made:
         press_day.refresh_from_db()
@@ -587,14 +600,15 @@ def _ballot(data: dict | None, items: set[str], due: int) -> dict[int, int] | No
 @_phone_write
 def votes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     press_day = contributor.press_day
-    if press_day.phase != VOTING_PHASE:
+    session = press_day.session
+    if session.phase != VOTING_PHASE:
         return _error("Voting is open only while choosing the lead.", 409)
-    items = {str(i) for i in press_day.board_items.values_list("id", flat=True)}
+    items = {str(i) for i in session.board_items.values_list("id", flat=True)}
     if not items:
         return _error("There's nothing to vote on.", 409)
-    if press_day.revealed:
+    if session.revealed:
         return _error("The votes have been revealed.", 409)
-    if Ballot.objects.filter(contributor=contributor).exists():
+    if Ballot.objects.filter(seat__contributor=contributor).exists():
         return _error("Your votes are already in.", 409)
     ballot = _ballot(json_object(request), items, _votes_due(len(items)))
     if ballot is None:
@@ -602,11 +616,11 @@ def votes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     with transaction.atomic():
         # Locked, so the ballot can't land after a reveal or an advance has counted the rest.
         press_day = _locked(press_day)
-        if press_day.phase != VOTING_PHASE or press_day.revealed:
+        if press_day.session.phase != VOTING_PHASE or press_day.session.revealed:
             return _error("Voting has closed.", 409)
         try:
             with transaction.atomic():
-                cast = Ballot.objects.create(contributor=contributor)
+                cast = Ballot.objects.create(seat=contributor.seat)
         except IntegrityError:
             return _error("Your votes are already in.", 409)
         Vote.objects.bulk_create(

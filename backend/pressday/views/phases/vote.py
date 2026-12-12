@@ -12,14 +12,15 @@ def _votes_due(item_count: int) -> int:
 
 def _ballots(press_day: PressDay) -> QuerySet[Ballot]:
     """Every ballot cast, a removed contributor's included: once cast, a vote stays counted."""
-    return Ballot.objects.filter(contributor__press_day=press_day)
+    return Ballot.objects.filter(seat__session__press_day=press_day)
 
 
 def _owing(press_day: PressDay) -> QuerySet[Contributor]:
     """Active contributors who still owe votes: nobody on an empty board, or once revealed."""
-    if press_day.revealed or not press_day.board_items.exists():
+    session = press_day.session
+    if session.revealed or not session.board_items.exists():
         return Contributor.objects.none()
-    return _active(press_day).filter(ballot__isnull=True)
+    return _active(press_day).filter(seat__ballot__isnull=True)
 
 
 def _standing(press_day: PressDay) -> tuple[list[tuple[BoardItem, int]], list[list[int]]]:
@@ -27,7 +28,7 @@ def _standing(press_day: PressDay) -> tuple[list[tuple[BoardItem, int]], list[li
     each top place the items that may fill it: one, or the tied group when equal totals cross
     first or third place."""
     totals = dict(
-        Vote.objects.filter(item__press_day=press_day)
+        Vote.objects.filter(item__session__press_day=press_day)
         .values_list("item")
         .annotate(total=Sum("count"))
     )

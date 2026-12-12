@@ -106,9 +106,10 @@ def _active(press_day: PressDay):
 
 def _seconds_left(press_day: PressDay) -> int | None:
     """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
-    if press_day.phase != WRITING_PHASE:
+    session = press_day.session
+    if session.phase != WRITING_PHASE:
         return None
-    ends = press_day.writing_started_at + timedelta(seconds=settings.WRITING_SECONDS)
+    ends = session.writing_started_at + timedelta(seconds=settings.WRITING_SECONDS)
     return max(0, math.ceil((ends - timezone.now()).total_seconds()))
 
 
@@ -119,18 +120,19 @@ def _whole_number(value: object) -> int | None:
 
 def _over_time(press_day: PressDay) -> dict | None:
     """L3: the current phase's overrun in whole minutes, once it is at least one."""
-    elapsed = (timezone.now() - press_day.phase_started_at).total_seconds()
-    minutes = int((elapsed - BUDGET_MINUTES[press_day.phase] * 60) // 60)
-    return {"phase": _phase(press_day.phase), "minutes": minutes} if minutes >= 1 else None
+    session = press_day.session
+    elapsed = (timezone.now() - session.phase_started_at).total_seconds()
+    minutes = int((elapsed - BUDGET_MINUTES[session.phase] * 60) // 60)
+    return {"phase": _phase(session.phase), "minutes": minutes} if minutes >= 1 else None
 
 
 def _locked(press_day: PressDay) -> PressDay:
-    """Inside a transaction: takes the press day's write lock, then reads it afresh, so what
-    follows sees every change committed before it and none made while it runs."""
-    PressDay.objects.filter(pk=press_day.pk).update(turn_number=F("turn_number"))
-    return PressDay.objects.get(pk=press_day.pk)
+    """Inside a transaction: takes the press day's write lock, then reads it and its session
+    afresh, so what follows sees every change committed before it and none made while it runs."""
+    PressDay.objects.filter(pk=press_day.pk).update(printed=F("printed"))
+    return PressDay.objects.select_related("session").get(pk=press_day.pk)
 
 
 def _reached(press_day: PressDay, phase: str) -> bool:
     phases = list(PHASES)
-    return phases.index(press_day.phase) >= phases.index(phase)
+    return phases.index(press_day.session.phase) >= phases.index(phase)

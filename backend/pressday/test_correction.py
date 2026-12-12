@@ -6,13 +6,13 @@ import json
 import pytest
 from django.test import Client
 
-from .models import BoardItem, Contributor, PressDay
+from .models import BoardItem, Contributor, PressDay, Seat, Session
 from .test_api import PASSWORD, advance_to, facilitator_client, join, post
 from .test_round import Room, base, person
 from .test_vote import Voting
 from .views import actions
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 
 class Correcting(Voting):
@@ -61,19 +61,20 @@ class Closing(Correcting):
     def __init__(self, console, press_day, clock) -> None:
         super().__init__(console, press_day, clock)
         for name, value in [("Ana", 2), ("Ben", 3), ("Cy", 4)]:
-            Contributor.objects.filter(name=name).update(confidence=value)
+            Seat.objects.filter(contributor__name=name).update(confidence=value)
         self.complete()
         assert self.advance_from("08").status_code == 200
 
     def joins(self, name: str, confidence: int | None = None) -> Client:
         """A contributor who joined in 02 and answered `confidence` there or, if it is None, a
         late joiner. Joining is closed in 10, so they join as if the room were still in 08."""
-        PressDay.objects.update(phase="08")
+        Session.objects.update(phase="08")
         phone = Client()
         assert join(phone, self.press_day["join_code"], name).status_code == 201
-        PressDay.objects.update(phase="10")
+        Session.objects.update(phase="10")
         if confidence is not None:
-            Contributor.objects.filter(name=name).update(joined_phase="02", confidence=confidence)
+            Contributor.objects.filter(name=name).update(joined_phase="02")
+            Seat.objects.filter(contributor__name=name).update(confidence=confidence)
         return phone
 
     def closing(self) -> dict:
@@ -202,7 +203,8 @@ def test_a_removed_or_other_press_days_contributor_cannot_own_a_fix(correcting):
 
 
 def test_an_item_that_is_not_a_top_item_is_not_found(correcting):
-    other = BoardItem.objects.create(press_day_id=correcting.press_day["id"], title="Not top")
+    session = Session.objects.get(press_day_id=correcting.press_day["id"])
+    other = BoardItem.objects.create(session=session, title="Not top")
     url = f"{base(correcting.press_day)}/correction/{other.id}/"
     response = correcting.console.patch(
         url, data=json.dumps({"fix": "Fix"}), content_type="application/json"
@@ -227,7 +229,7 @@ def test_a_save_cannot_land_after_the_advance_that_locked_the_correction(correct
     real = actions._locked
 
     def advanced_meanwhile(press_day):
-        PressDay.objects.filter(pk=press_day.pk).update(phase="10")
+        Session.objects.filter(press_day_id=press_day.pk).update(phase="10")
         return real(press_day)
 
     monkeypatch.setattr(actions, "_locked", advanced_meanwhile)
@@ -286,7 +288,7 @@ def test_advancing_from_08_waits_until_every_top_item_is_complete(correcting):
     assert refused.json()["error"] == "Not ready to print."
     correcting.save("A2", {"sign": "Sign"})
     assert correcting.advance_from("08").status_code == 200
-    assert PressDay.objects.get().phase == "10"
+    assert Session.objects.get().phase == "10"
 
 
 def test_advancing_locks_the_correction(closing):
@@ -297,7 +299,7 @@ def test_advancing_locks_the_correction(closing):
 def test_with_no_top_items_there_is_nothing_to_correct_and_08_advances_at_once(empty):
     state = post(empty.console, f"{base(empty.press_day)}/advance/", {"phase": "08"})
     assert state.status_code == 200
-    assert PressDay.objects.get().phase == "10"
+    assert Session.objects.get().phase == "10"
 
 
 def test_an_empty_correction_has_no_working_item(empty):
@@ -314,7 +316,7 @@ def test_closing_answers_are_sealed_one_at_a_time(closing):
     assert said.json()["closing"]["said_sealed"] is True
     assert said.json()["closing"]["confidence_sealed"] is False
     assert answer(closing.ben, {"confidence": 5}).status_code == 201
-    ben = person("Ben")
+    ben = person("Ben").seat
     assert (ben.said_everything, ben.closing_confidence, ben.confidence) == (False, 5, 3)
 
 
@@ -339,7 +341,7 @@ def test_a_closing_answer_that_is_not_one_valid_answer_is_refused(closing, paylo
     response = answer(closing.ben, payload)
     assert response.status_code == 400
     assert "error" in response.json()
-    ben = person("Ben")
+    ben = person("Ben").seat
     assert (ben.said_everything, ben.closing_confidence) == (None, None)
 
 
@@ -350,7 +352,7 @@ def test_a_second_answer_to_the_same_question_is_refused(closing):
         refused = answer(closing.ben, payload)
         assert refused.status_code == 409
         assert refused.json()["error"] == "Your answer is already sealed."
-    ben = person("Ben")
+    ben = person("Ben").seat
     assert (ben.closing_confidence, ben.said_everything) == (4, True)
 
 
@@ -362,7 +364,7 @@ def test_closing_answers_are_refused_outside_10_and_after_printing(correcting):
     refused = answer(correcting.ben, {"said_everything": True})
     assert refused.status_code == 409
     assert refused.json()["error"] == "Answers are taken only before the corrected edition prints."
-    assert person("Ben").said_everything is None
+    assert person("Ben").seat.said_everything is None
 
 
 def test_only_those_who_answered_at_the_start_are_asked_their_closing_confidence(closing):
@@ -371,7 +373,7 @@ def test_only_those_who_answered_at_the_start_are_asked_their_closing_confidence
     assert closing.phone_closing(closing.ben)["ask_confidence"] is True
     refused = answer(dee, {"confidence": 3})
     assert refused.status_code == 409
-    assert person("Dee").closing_confidence is None
+    assert person("Dee").seat.closing_confidence is None
     assert answer(dee, {"said_everything": True}).status_code == 201
 
 
@@ -533,7 +535,7 @@ def test_confidence_totals_cover_only_those_who_answered_both(closing):
 def test_averages_round_half_up_to_one_decimal(closing, before, after, expected):
     phones = [closing.ana, closing.ben, closing.cy, closing.joins("Dee")]
     for name, value in zip(["Ana", "Ben", "Cy", "Dee"], before, strict=True):
-        Contributor.objects.filter(name=name).update(confidence=value)
+        Seat.objects.filter(contributor__name=name).update(confidence=value)
     for phone, value in zip(phones, after, strict=True):
         answer(phone, {"confidence": value})
     totals = closing.print().json()["closing"]["totals"]
@@ -577,7 +579,7 @@ def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
     for name, phone in phones.items():
         answer(phone, {"confidence": answers[name]})
         answer(phone, {"said_everything": name != "Eve"})
-    opening = {c.name: c.confidence for c in Contributor.objects.all()}
+    opening = {s.contributor.name: s.confidence for s in Seat.objects.select_related("contributor")}
 
     def surfaces() -> list[tuple[str | None, dict]]:
         return [
@@ -656,7 +658,7 @@ def test_correction_print_and_closing_writes_need_a_csrf_token(closing):
     assert answer(phone, {"said_everything": True}).status_code == 403
     assert call(phone, {"call": "go"}).status_code == 403
     day = PressDay.objects.get()
-    assert (day.printed, day.owners_call, person("Ana").said_everything) == (False, "", None)
+    assert (day.printed, day.owners_call, person("Ana").seat.said_everything) == (False, "", None)
 
 
 def test_a_browser_that_has_not_joined_cannot_answer_or_call(closing):
