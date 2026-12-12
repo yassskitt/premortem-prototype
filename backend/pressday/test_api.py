@@ -246,6 +246,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
         "prompt_at_seconds_left": 150,
         "confidence_sealed": False,
+        "confidence_count": {"in": 0, "of": 1},
         "owner": False,
         "round": None,
         "question": None,
@@ -577,8 +578,8 @@ def test_an_edition_not_in_the_phones_list_is_not_found(console, clock, press_da
 EDITIONS_FIELDS = {
     "list": {"editions", "id", "decision_name", "edition_date", "printed_at"},
     "one": {"decision_name", "edition_date", "printed_at", "call", "totals", "items", "id",
-            "title", "fix", "owner", "sign", "confidence", "before", "after", "said_everything",
-            "yes", "of"},
+            "title", "fix", "owner", "sign", "confidence", "before", "after", "scale",
+            "said_everything", "average", "yes", "of"},
 }  # fmt: skip
 
 
@@ -587,8 +588,8 @@ def test_the_editions_replies_carry_no_more_than_their_allow_list(console, clock
     join(phone, press_day["join_code"], "Ana")
     run_and_print(console, clock, press_day, 100)
     PressDay.objects.filter(pk=press_day["id"]).update(
-        totals={"confidence": {"before": "3.0", "after": "4.0"},
-                "said_everything": {"yes": 4, "of": 5}}
+        totals={"confidence": {"before": "30", "after": "40", "scale": 100},
+                "said_everything": {"average": "3.8", "yes": None, "of": 5}}
     )  # fmt: skip
     PressDay.objects.get(pk=press_day["id"]).edition_items.create(
         rank=1, title="Lead", fix="F", sign="S", owner_name="Ben", votes=4
@@ -972,20 +973,20 @@ def seal(phone: Client, payload: object):
 def test_a_browser_cut_off_by_a_rejoin_cannot_write(press_day, ana):
     code = ana.get("/api/phone/").json()["rejoin_code"]
     assert rejoin(Client(), press_day, "Ana", code).status_code == 200
-    assert seal(ana, {"confidence": 3}).status_code == 404
+    assert seal(ana, {"confidence": 30}).status_code == 404
     assert Seat.objects.get().confidence is None
 
 
 def test_confidence_is_sealed_on_the_contributor(ana):
-    response = seal(ana, {"confidence": 4})
+    response = seal(ana, {"confidence": 65})
     assert response.status_code == 201
     assert response.json()["confidence_sealed"] is True
-    assert Seat.objects.get().confidence == 4
+    assert Seat.objects.get().confidence == 65
     assert ana.get("/api/phone/").json()["confidence_sealed"] is True
 
 
-@pytest.mark.parametrize("value", [1, 5])
-def test_confidence_accepts_both_ends_of_the_scale(ana, value):
+@pytest.mark.parametrize("value", [0, 100, 73])
+def test_confidence_accepts_any_whole_percent(ana, value):
     assert seal(ana, {"confidence": value}).status_code == 201
 
 
@@ -993,26 +994,27 @@ def test_confidence_accepts_both_ends_of_the_scale(ana, value):
     "payload",
     [
         {"confidence": True},
-        {"confidence": 3.0},
-        {"confidence": "3"},
-        {"confidence": 0},
-        {"confidence": 6},
+        {"confidence": 3.5},
+        {"confidence": 70.0},
+        {"confidence": "70"},
+        {"confidence": -5},
+        {"confidence": 101},
         {"confidence": None},
         {},
         [],
     ],
 )
-def test_confidence_refuses_anything_but_an_integer_from_1_to_5(ana, payload):
+def test_confidence_refuses_anything_but_a_whole_number_from_0_to_100(ana, payload):
     response = seal(ana, payload)
     assert response.status_code == 400
-    assert "error" in response.json()
+    assert response.json() == {"error": "confidence must be a whole number from 0 to 100"}
     assert Seat.objects.get().confidence is None
 
 
 def test_a_second_confidence_answer_is_refused(ana):
-    seal(ana, {"confidence": 4})
-    assert seal(ana, {"confidence": 1}).status_code == 409
-    assert Seat.objects.get().confidence == 4
+    seal(ana, {"confidence": 40})
+    assert seal(ana, {"confidence": 10}).status_code == 409
+    assert Seat.objects.get().confidence == 40
 
 
 def test_confidence_outside_02_is_refused(console, press_day, ana):
@@ -1025,7 +1027,7 @@ def test_confidence_outside_02_is_refused(console, press_day, ana):
 
 def test_confidence_checks_input_before_phase(console, press_day, ana):
     advance_to(console, press_day, "03")
-    assert seal(ana, {"confidence": 9}).status_code == 400
+    assert seal(ana, {"confidence": 101}).status_code == 400
 
 
 def test_confidence_that_loses_a_race_with_an_advance_is_refused(press_day, ana):
@@ -1052,7 +1054,7 @@ def test_a_browser_without_a_contributor_cannot_answer(console, press_day, ana):
 def test_the_console_counts_sealed_answers_of_those_who_joined_in_02(console, press_day, ana):
     ben = Client()
     join(ben, press_day["join_code"], "Ben")
-    seal(ana, {"confidence": 2})
+    seal(ana, {"confidence": 20})
     state = console.get(f"/api/press-days/{press_day['id']}/").json()
     assert (state["confidence_sealed"], state["confidence_expected"]) == (1, 2)
 
@@ -1062,6 +1064,25 @@ def test_the_console_counts_sealed_answers_of_those_who_joined_in_02(console, pr
     post(console, f"/api/press-days/{press_day['id']}/contributors/{ben_id}/remove/")
     state = console.get(f"/api/press-days/{press_day['id']}/").json()
     assert (state["confidence_sealed"], state["confidence_expected"]) == (1, 1)
+
+
+def test_each_phone_sees_the_consoles_confidence_count_only_in_02(console, press_day, ana):
+    ben, cy, dee = Client(), Client(), Client()
+    join(ben, press_day["join_code"], "Ben")
+    join(cy, press_day["join_code"], "Cy")
+    join(dee, press_day["join_code"], "Dee")
+    seal(ana, {"confidence": 20})
+    seal(ben, {"confidence": 90})
+    dee_id = Contributor.objects.get(name="Dee").id
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{dee_id}/remove/")
+    console_state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    expected = {"in": 2, "of": 3}
+    assert (console_state["confidence_sealed"], console_state["confidence_expected"]) == (2, 3)
+    for phone in (ana, ben, cy):
+        assert phone.get("/api/phone/").json()["confidence_count"] == expected
+
+    advance_to(console, press_day, "03")
+    assert ana.get("/api/phone/").json()["confidence_count"] is None
 
 
 # Writing time (04)
@@ -1361,7 +1382,7 @@ STATE_FIELDS = {
     "screen": _ANY_STATE,
     "phone": _ANY_STATE | {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
-        "notes", "shared", "already_said",
+        "notes", "shared", "already_said", "confidence_count", "in", "of",
     },
 }  # fmt: skip
 # And from 05, the sharing round, where names and shared pieces are on the record.
@@ -1379,8 +1400,8 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
     join(ben, press_day["join_code"], "Ben")
     ben_id = Contributor.objects.get(name="Ben").id
     post(console, f"/api/press-days/{press_day['id']}/owner/", {"contributor": ben_id})
-    seal(ana, {"confidence": 4})
-    seal(ben, {"confidence": 2})
+    seal(ana, {"confidence": 85})
+    seal(ben, {"confidence": 35})
 
     def state_endpoints() -> dict[str, object]:
         return {

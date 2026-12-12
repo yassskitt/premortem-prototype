@@ -346,9 +346,14 @@ def _has_printed(contributor: Contributor) -> bool:
     return PressDay.objects.filter(pk=contributor.press_day_id, printed_at__isnull=False).exists()
 
 
-def _confidence(value: object) -> int | None:
+def _in_range(value: object, low: int, high: int) -> int | None:
     value = _whole_number(value)
-    return value if value is not None and 1 <= value <= 5 else None
+    return value if value is not None and low <= value <= high else None
+
+
+def _confidence(value: object) -> int | None:
+    """A confidence, in whole percent."""
+    return _in_range(value, 0, 100)
 
 
 @require_http_methods(["POST"])
@@ -357,7 +362,7 @@ def confidence(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     data = json_object(request)
     value = _confidence(data.get("confidence") if data else None)
     if value is None:
-        return _error("confidence must be a whole number from 1 to 5", 400)
+        return _error("confidence must be a whole number from 0 to 100", 400)
     if contributor.press_day.session.phase != FIRST_PHASE:
         return _error("Confidence is asked only before the press day starts.", 409)
     # Conditional, so of two answers at once only the first is kept.
@@ -518,43 +523,42 @@ def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> 
 
 
 CLOSING_ERROR = (
-    "send one of confidence (a whole number from 1 to 5) or said_everything (true or false)"
+    "send said_everything (a whole number from 1 to 5), with confidence (a whole number from"
+    " 0 to 100) only when the closing confidence is asked"
 )
 
 
 @require_http_methods(["POST"])
 @_phone_write
 def closing(request: HttpRequest, contributor: Contributor) -> JsonResponse:
-    data = json_object(request)
-    if data is None or len(data) != 1:
-        return _error(CLOSING_ERROR, 400)
-    if "confidence" in data:
-        value = _confidence(data["confidence"])
-        field = "closing_confidence"
-    elif "said_everything" in data:
-        value = data["said_everything"] if isinstance(data["said_everything"], bool) else None
-        field = "said_everything"
-    else:
-        value = None
-    if value is None:
-        return _error(CLOSING_ERROR, 400)
     seat = contributor.seat
-    if field == "closing_confidence" and seat.confidence is None:
-        return _error("Only those who answered at the start are asked this.", 409)
-    # Conditional, so each answer is sealed once, and none lands after printing.
+    # Before the body is read, so a repeated seal is told it is sealed, not that it is malformed.
+    if seat.said_everything is not None:
+        return _error("Your answers are already sealed.", 409)
+    data = json_object(request)
+    ask_confidence = seat.confidence is not None and seat.closing_confidence is None
+    expected = {"said_everything", "confidence"} if ask_confidence else {"said_everything"}
+    if data is None or set(data) != expected:
+        return _error(CLOSING_ERROR, 400)
+    answers = {"said_everything": _in_range(data["said_everything"], 1, 5)}
+    if ask_confidence:
+        answers["closing_confidence"] = _confidence(data["confidence"])
+    if None in answers.values():
+        return _error(CLOSING_ERROR, 400)
+    # Conditional, so both answers are sealed together and once, and none lands after printing.
     sealed = Seat.objects.filter(
         pk=seat.pk,
-        **{f"{field}__isnull": True},
+        **{f"{field}__isnull": True for field in answers},
         session__phase=CLOSING_PHASE,
         session__press_day__printed_at__isnull=True,
-    ).update(**{field: value})
+    ).update(**answers)
     # A print deletes the seat, so one that lost the race is told so before the seat is read.
     if not sealed and _has_printed(contributor):
         return _printed_error()
     seat.refresh_from_db()
     if not sealed:
-        if getattr(seat, field) is not None:
-            return _error("Your answer is already sealed.", 409)
+        if seat.said_everything is not None:
+            return _error("Your answers are already sealed.", 409)
         return _error("Answers are taken only before the corrected edition prints.", 409)
     return JsonResponse(_phone_state(contributor), status=201)
 

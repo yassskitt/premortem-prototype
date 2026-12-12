@@ -13,7 +13,8 @@ from .views.access import CONTRIBUTOR_KEY
 BEFORE = [("pressday", "0007_correction_and_corrected_edition")]
 AFTER = [("pressday", "0008_live_session")]
 RECORD = [("pressday", "0009_record_at_print")]
-LATEST = [("pressday", "0010_contributor_email")]
+EMAIL = [("pressday", "0010_contributor_email")]
+LATEST = [("pressday", "0011_confidence_percent")]
 
 
 def migrate(targets):
@@ -131,3 +132,78 @@ def test_the_email_migration_deletes_every_press_day_and_browser_session(transac
     created = post(console, "/api/press-days/", VALID)
     assert created.status_code == 201
     assert phone.get("/api/phone/").status_code == 404
+
+
+def test_the_percent_migration_rescales_live_confidence_and_keeps_printed_totals(
+    transactional_db,
+):
+    apps = migrate(EMAIL)
+    OldPressDay = apps.get_model("pressday", "PressDay")
+    OldSession = apps.get_model("pressday", "Session")
+    OldContributor = apps.get_model("pressday", "Contributor")
+    OldSeat = apps.get_model("pressday", "Seat")
+    facilitator = get_user_model().objects.create_user("editor", password=PASSWORD)
+
+    def press_day(name: str, totals: dict | None = None):
+        return OldPressDay.objects.create(
+            facilitator_id=facilitator.id,
+            decision_name=name,
+            edition_date=date(2027, 4, 1),
+            story="We ship.",
+            screen_token=name,
+            totals=totals,
+        )
+
+    live = press_day("Live")
+    session = OldSession.objects.create(press_day=live, join_code="ABC234", phase="10")
+    seats = {}
+    for name, opening, closing, said in [
+        ("Ana", 1, 5, True),
+        ("Ben", 3, None, False),
+        ("Cy", None, None, None),
+    ]:
+        contributor = OldContributor.objects.create(
+            press_day=live, name=name, email=f"{name}@example.com", joined_phase="02"
+        )
+        seats[name] = OldSeat.objects.create(
+            contributor=contributor,
+            session=session,
+            rejoin_code=f"{name}XYZ",
+            confidence=opening,
+            closing_confidence=closing,
+            said_everything=said,
+        ).pk
+    full = {
+        "confidence": {"before": "3.4", "after": "2.9"},
+        "said_everything": {"yes": 3, "of": 5},
+    }
+    both = press_day("Both", full)
+    neither = press_day("Neither", {"confidence": None, "said_everything": None})
+    unprinted = press_day("Unprinted")
+
+    apps = migrate(LATEST)
+    Seat = apps.get_model("pressday", "Seat")
+    PressDay = apps.get_model("pressday", "PressDay")
+    answers = {
+        name: tuple(
+            Seat.objects.filter(pk=pk).values_list(
+                "confidence", "closing_confidence", "said_everything"
+            )[0]
+        )
+        for name, pk in seats.items()
+    }
+    # 1 is 0% and 5 is 100%; a yes or no has no 1-5 value, so it is asked again.
+    assert answers == {
+        "Ana": (0, 100, None),
+        "Ben": (50, None, None),
+        "Cy": (None, None, None),
+    }
+    assert PressDay.objects.get(pk=both.pk).totals == {
+        "confidence": {"before": "3.4", "after": "2.9", "scale": 5},
+        "said_everything": {"average": None, "yes": 3, "of": 5},
+    }
+    assert PressDay.objects.get(pk=neither.pk).totals == {
+        "confidence": None,
+        "said_everything": None,
+    }
+    assert PressDay.objects.get(pk=unprinted.pk).totals is None

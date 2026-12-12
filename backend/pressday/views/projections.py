@@ -306,14 +306,21 @@ def _printed_contributors(press_day: PressDay) -> list[dict]:
     ]
 
 
+def _confidence_count(active: list[Contributor]) -> tuple[int, int]:
+    """How many of the active contributors who joined on time have sealed their confidence, and
+    how many there are."""
+    on_time = [c for c in active if c.joined_phase == FIRST_PHASE]
+    return sum(c.seat.confidence is not None for c in on_time), len(on_time)
+
+
 def _live_console(press_day: PressDay) -> dict:
     """The console's keys that come from the running session."""
     active = _active(press_day).select_related("seat").annotate(note_count=Count("seat__notes"))
-    on_time = [c for c in active if c.joined_phase == FIRST_PHASE]
+    sealed, expected = _confidence_count(list(active))
     return {
         "join_code": press_day.session.join_code,
-        "confidence_sealed": sum(c.seat.confidence is not None for c in on_time),
-        "confidence_expected": len(on_time),
+        "confidence_sealed": sealed,
+        "confidence_expected": expected,
         "owner_replies": [
             {
                 "id": r.id,
@@ -394,6 +401,14 @@ def _summary(press_day: PressDay) -> dict:
     }
 
 
+def _phone_confidence_count(press_day: PressDay) -> dict | None:
+    """The room's count of sealed confidences, as the console has it, while it is asked."""
+    if _phase_code(press_day) != FIRST_PHASE:
+        return None
+    sealed, expected = _confidence_count(list(_active(press_day).select_related("seat")))
+    return {"in": sealed, "of": expected}
+
+
 def _phone_state(contributor: Contributor) -> dict:
     if contributor.removed:
         return {"removed": True}
@@ -414,6 +429,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "phase_clock": _phase_clock(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "confidence_sealed": None if seat is None else seat.confidence is not None,
+        "confidence_count": _phone_confidence_count(press_day) if seat is not None else None,
         "owner": contributor.id == press_day.owner_id,
         "round": _round(press_day, "phone"),
         "question": None if seat is None else _open_question(contributor),

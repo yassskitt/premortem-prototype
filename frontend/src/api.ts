@@ -272,11 +272,17 @@ export interface Correction<Item extends CorrectionItem = CorrectionItem> {
 
 export type OwnersCall = "go" | "hold" | "rethink";
 
-/** The room totals, computed at print; a total over too few people is null. */
+/** The room totals, computed at print; a total over too few people is null. Records printed
+ * before confidence was a percent keep their 1-5 averages and yes counts. */
 export interface Totals {
-  /** Averages over those who answered both confidence questions, already rounded. */
-  confidence: { before: string; after: string } | null;
-  said_everything: { yes: number; of: number } | null;
+  /** Averages over those who answered both confidence questions, already rounded: whole
+   * percents on scale 100, one decimal on scale 5. */
+  confidence: { before: string; after: string; scale: 100 | 5 } | null;
+  /** The 1-5 average to one decimal; on an older record, how many said yes instead. */
+  said_everything:
+    | { average: string; yes: null; of: number }
+    | { average: null; yes: number; of: number }
+    | null;
 }
 
 /** Corrected edition (10), as every surface sees it; null before 10. */
@@ -379,6 +385,11 @@ export interface Note {
   already_said: number | null;
 }
 
+export interface ConfidenceCount {
+  in: number;
+  of: number;
+}
+
 export interface JoinedPhoneState {
   removed: false;
   moved?: undefined;
@@ -398,6 +409,8 @@ export interface JoinedPhoneState {
   /** The prompt about "we" shows once this much writing time is left. */
   prompt_at_seconds_left: number;
   confidence_sealed: boolean | null;
+  /** In 02, how many who joined on time have saved their confidence; null otherwise. */
+  confidence_count: ConfidenceCount | null;
   owner: boolean;
   round: Round<PhonePiece> | null;
   /** The oldest question to this contributor still waiting for an answer. */
@@ -613,8 +626,8 @@ export function castVotes(votes: Record<number, number>): Promise<PhoneState> {
   return post<PhoneState>("/api/phone/votes/", { votes });
 }
 
-/** Seal one closing answer: the closing confidence, or "Said everything?". */
-export function answerClosing(answer: { confidence: number } | { said_everything: boolean }): Promise<PhoneState> {
+/** Seals "Said everything?" (1-5), with the closing confidence (0-100) when it is asked. */
+export function answerClosing(answer: { said_everything: number; confidence?: number }): Promise<PhoneState> {
   return post<PhoneState>("/api/phone/closing/", answer);
 }
 

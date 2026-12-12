@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ApiError,
+  type ConfidenceCount,
   type EditionSummary,
   type JoinedPhoneState,
   type Note,
@@ -30,7 +31,7 @@ import {
   timeLeft,
   undoAlreadySaid,
 } from "./api";
-import { CALLS, Edition, PRIVACY, WorkingItem } from "./Correction";
+import { CALLS, Edition, WorkingItem } from "./Correction";
 import { WRITING_PROMPT, formatEditionDate } from "./headline";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
@@ -123,65 +124,183 @@ export const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor
 
 type Act = (action: () => Promise<PhoneState>) => Promise<boolean>;
 
-interface ConfidenceProps {
-  decisionName: string;
-  sealed: boolean;
-  /** A line under the question, before the privacy sentence. */
-  note?: string;
-  onSeal: (confidence: number) => Promise<boolean>;
+export const SAVED_PRIVACY = "Nobody sees your number. The room sees only the total shift at the end.";
+export const TOTALS_ONLY = "Totals only. Never shown or exported on their own.";
+export const ANSWERS_COUNT = "Your answers count toward the room total. They're never shown or exported on their own.";
+
+/** Where the confidence slider starts, so it suggests no answer. */
+const CONFIDENCE_START = 50;
+
+/** The word for a confidence, in percent. */
+export function confidenceWord(percent: number): string {
+  if (percent <= 20) return "Very unlikely";
+  if (percent <= 40) return "Doubtful";
+  if (percent <= 60) return "Toss-up";
+  if (percent <= 80) return "Likely";
+  return "Near certain";
 }
 
-/** The private confidence question, asked at the start and again at the close. */
-function Confidence({ decisionName, sealed, note, onSeal }: ConfidenceProps) {
-  const [choice, setChoice] = useState<number>();
+interface ConfidenceSliderProps {
+  id: string;
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}
 
-  if (sealed) {
-    return <p className="paper">Sealed</p>;
-  }
+/** A 0-100% confidence, in steps of 5, with its figure and word above it. */
+function ConfidenceSlider({ id, label, value, onChange }: ConfidenceSliderProps) {
+  const word = confidenceWord(value);
   return (
-    <form
-      className="paper"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (choice !== undefined) void onSeal(choice);
-      }}
-    >
-      <fieldset className="scale">
-        <legend>How confident are you that {decisionName} will succeed?</legend>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <label key={n}>
-            <input type="radio" name="confidence" value={n} checked={choice === n} onChange={() => setChoice(n)} />
-            {n}
-            {n === 1 && " Not at all"}
-            {n === 5 && " Very"}
-          </label>
-        ))}
-      </fieldset>
-      {note && <p className="hint">{note}</p>}
-      <p className="hint">{PRIVACY}</p>
-      <Button variant="primary" type="submit" disabled={choice === undefined}>
-        Seal my answer
-      </Button>
-    </form>
+    <div className="confidence">
+      <label htmlFor={id} className="confidence-question">
+        {label}
+      </label>
+      <p className="confidence-readout">
+        <span className="confidence-figure">
+          {value}
+          <small>%</small>
+        </span>
+        <span className="confidence-word">{word}</span>
+      </p>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={value}
+        aria-valuetext={`${value} percent, ${word}`}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <p className="scale-ends" aria-hidden="true">
+        <span>Very unlikely</span>
+        <span>Toss-up</span>
+        <span>Near certain</span>
+      </p>
+    </div>
   );
 }
 
-/** "Said everything?", sealed once answered. */
-function SaidEverything({ sealed, act }: { sealed: boolean; act: Act }) {
-  if (sealed) return <p className="paper">Sealed</p>;
+interface OpeningConfidenceProps {
+  sealed: boolean;
+  count: ConfidenceCount | null;
+  onSeal: (confidence: number) => Promise<boolean>;
+}
+
+/** 02's private confidence, saved once. */
+function OpeningConfidence({ sealed, count, onSeal }: OpeningConfidenceProps) {
+  const [value, setValue] = useState(CONFIDENCE_START);
+
+  if (sealed) {
+    return (
+      <>
+        <section className="paper" role="status">
+          <p className="sealed-line">✓ Rating saved, off the record.</p>
+          <p className="hint">{SAVED_PRIVACY}</p>
+          {count && (
+            <p className="hint tally">
+              {count.in} of {count.of} saved
+            </p>
+          )}
+        </section>
+        <p className="hint">Next: the facilitator reads the headline.</p>
+      </>
+    );
+  }
   return (
-    <div className="paper">
-      <p className="label">Said everything?</p>
-      <p className="actions">
-        <Button variant="secondary" onClick={() => void act(() => answerClosing({ said_everything: true }))}>
-          Yes
+    <>
+      <form
+        className="paper"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onSeal(value);
+        }}
+      >
+        <ConfidenceSlider
+          id="opening-confidence"
+          label="How confident are you that this plan will succeed?"
+          value={value}
+          onChange={setValue}
+        />
+        <p className="hint">{SAVED_PRIVACY}</p>
+        <Button variant="primary" type="submit">
+          Save my rating
         </Button>
-        <Button variant="secondary" onClick={() => void act(() => answerClosing({ said_everything: false }))}>
-          Not quite
-        </Button>
+      </form>
+      <p className="hint">Waiting for the facilitator.</p>
+    </>
+  );
+}
+
+const SAID_ENDS: Record<number, string> = { 1: ", held a lot back", 5: ", said it all" };
+
+/** "Said everything?" as a 1-5 rating. */
+function SaidEverything({ value, onChange }: { value: number | undefined; onChange: (value: number) => void }) {
+  return (
+    <div className="said">
+      <p id="said-everything" className="confidence-question">
+        Said everything? Did you say everything you wanted to about this plan?
       </p>
-      <p className="hint">{PRIVACY}</p>
+      <div role="radiogroup" aria-labelledby="said-everything" className="rating">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={`${n} of 5${SAID_ENDS[n] ?? ""}`}
+            onClick={() => onChange(n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="scale-ends" aria-hidden="true">
+        <span>Held a lot back</span>
+        <span>Said it all</span>
+      </p>
     </div>
+  );
+}
+
+interface ClosingFormProps {
+  /** Whether the closing confidence is asked: answered at the start, not yet sealed. */
+  askConfidence: boolean;
+  act: Act;
+}
+
+/** 10's private questions, sealed together. */
+function ClosingForm({ askConfidence, act }: ClosingFormProps) {
+  const [confidence, setConfidence] = useState(CONFIDENCE_START);
+  const [said, setSaid] = useState<number>();
+
+  return (
+    <form
+      className="closing-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (said === undefined) return;
+        void act(() => answerClosing(askConfidence ? { said_everything: said, confidence } : { said_everything: said }));
+      }}
+    >
+      {askConfidence && (
+        <section className="paper">
+          <ConfidenceSlider
+            id="closing-confidence"
+            label="Now, how confident are you this plan will succeed?"
+            value={confidence}
+            onChange={setConfidence}
+          />
+          <p className="hint">{NOT_ANCHORED}</p>
+        </section>
+      )}
+      <section className="paper">
+        <SaidEverything value={said} onChange={setSaid} />
+      </section>
+      <Button variant="primary" type="submit" disabled={said === undefined}>
+        Seal my answers
+      </Button>
+    </form>
   );
 }
 
@@ -205,18 +324,26 @@ function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
 
 /** Corrected edition (10), until the edition prints: the closing questions. */
 function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; closing: PhoneClosing; act: Act }) {
+  const askConfidence = closing.ask_confidence === true && closing.confidence_sealed !== true;
   return (
     <>
-      <Title>Before the edition prints</Title>
-      {closing.ask_confidence && (
-        <Confidence
-          decisionName={state.decision_name}
-          sealed={closing.confidence_sealed === true}
-          note={NOT_ANCHORED}
-          onSeal={(confidence) => act(() => answerClosing({ confidence }))}
-        />
+      {closing.said_sealed ? (
+        <section role="status">
+          <Kicker tone="dim">✓ Sealed</Kicker>
+          <Title>Thank you.</Title>
+          <div className="paper">
+            <p className="sealed-line">Totals only.</p>
+            <p className="hint">{ANSWERS_COUNT}</p>
+          </div>
+        </section>
+      ) : (
+        <>
+          <Kicker tone="dim">Off the record · {state.name}</Kicker>
+          <Title>{askConfidence ? "Two private questions." : "One private question."}</Title>
+          <p className="hint">{TOTALS_ONLY}</p>
+          <ClosingForm askConfidence={askConfidence} act={act} />
+        </>
       )}
-      <SaidEverything sealed={closing.said_sealed === true} act={act} />
       {closing.call_made !== null && <OwnersCallForm made={closing.call_made} act={act} />}
     </>
   );
@@ -696,12 +823,11 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         )}
         <p className="story">{state.story}</p>
         {alert}
-        <Confidence
-          decisionName={state.decision_name}
+        <OpeningConfidence
           sealed={state.confidence_sealed === true}
+          count={state.confidence_count}
           onSeal={(confidence) => act(() => sealConfidence(confidence))}
         />
-        <p className="hint">Waiting for the facilitator.</p>
         {footer}
       </>
     );

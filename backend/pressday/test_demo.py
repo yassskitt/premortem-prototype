@@ -115,7 +115,11 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     assert [item["owner"] for item in state["correction"]["items"]] == ["Morgan", "Ben", "Chloe"]
     assert state["closing"]["call"] == "hold"
     totals = state["closing"]["totals"]
-    assert totals and all(value is not None for value in totals.values())
+    # The cast's answers, sealed on the percent and 1-5 scales.
+    assert totals == {
+        "confidence": {"before": "54", "after": "60", "scale": 100},
+        "said_everything": {"average": "3.7", "yes": None, "of": 6},
+    }
     assert state["metrics"]["notes"]["deleted_unshared"] == 1
 
 
@@ -189,7 +193,7 @@ def test_a_refused_write_is_reported_and_the_cast_carries_on(room):
     stale = real_get("/api/phone/")
 
     def sealed_meanwhile(path):
-        ana.http.post("/api/phone/confidence/", {"confidence": 5})
+        ana.http.post("/api/phone/confidence/", {"confidence": 90})
         return stale
 
     ana.http.get = sealed_meanwhile
@@ -226,7 +230,7 @@ def test_a_failed_read_is_reported_and_tried_again(room):
     assert "Ana: Server Error; trying again" in demo.printed
     ana.http.get = real_get
     demo.demo.step()
-    assert Seat.objects.get(contributor__name="Ana").confidence == 3
+    assert Seat.objects.get(contributor__name="Ana").confidence == 60
 
 
 def test_a_failed_write_is_reported_and_tried_again(room):
@@ -245,7 +249,7 @@ def test_a_failed_write_is_reported_and_tried_again(room):
     assert "Ana: the API didn't answer" in demo.printed
     assert Seat.objects.get(contributor__name="Ana").confidence is None
     demo.demo.step()
-    assert Seat.objects.get(contributor__name="Ana").confidence == 3
+    assert Seat.objects.get(contributor__name="Ana").confidence == 60
 
 
 def test_a_failed_screen_read_skips_the_vote_until_the_next_step(room):

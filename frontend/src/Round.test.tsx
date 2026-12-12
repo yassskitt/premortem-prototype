@@ -75,6 +75,7 @@ function phoneOf(
     phase_clock: null,
     prompt_at_seconds_left: 150,
     confidence_sealed: true,
+    confidence_count: null,
     owner: id === 1,
     round: round<PhonePiece>([]),
     question: null,
