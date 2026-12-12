@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-mortem — live checks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1160px; box-sizing: border-box; padding: 48px 56px; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column; gap: 28px">
+
+  <header style="display: flex; flex-direction: column; gap: 10px; border-top: 3px solid {{c.ink}}; padding-top: 14px">
+    <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Live checks · facilitator console</span>
+    <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 900; font-size: 52px; line-height: 1; letter-spacing: -0.02em; max-width: 1000px">Only four things can still go wrong <i style="font-weight: 600; color: {{c.accent}}">in the room.</i></h1>
+    <p style="margin: 0; max-width: 920px; font-size: 16px; color: {{c.ink2}}">Everything else was resolved in prep. These appear as a banner under the phase track on the facilitator console, one at a time, most urgent first. Replaces V3, whose setup-era states moved to steps 2–7.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px">
+    <sc-for list="{{cards}}" as="g" hint-placeholder-count="4">
+      <section style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+          <h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">{{g.title}}</h2>
+          <span style="font-size: 13px; color: {{c.dim}}; white-space: nowrap">{{g.where}}</span>
+        </div>
+        <div style="{{g.bannerStyle}}">
+          <span style="{{g.chipStyle}}">{{g.chip}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 700">{{g.banner}}</span>
+            <span style="font-size: 13px; color: {{c.ink2}}">{{g.sub}}</span>
+          </span>
+          <span style="flex: none; display: flex; gap: 8px">
+            <button type="button" style="{{g.actStyle}}">{{g.act}}</button>
+            <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; font-size: 13px; font-weight: 600">{{g.alt}}</button>
+          </span>
+        </div>
+        <span style="font-size: 14px; color: {{c.ink2}}">{{g.note}}</span>
+        <span style="font-size: 12px; color: {{c.dim}}">{{g.id}}</span>
+      </section>
+    </sc-for>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+    <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Moved out of the session</h2>
+    <ul style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+      <sc-for list="{{moved}}" as="m" hint-placeholder-count="5">
+        <li style="{{m.style}}"><span style="font-family: 'Fraunces', serif; font-size: 17px">{{m.what}}</span><span style="font-size: 12px; color: {{c.dim}}">{{m.where}}</span></li>
+      </sc-for>
+    </ul>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const chip = kind => 'flex: none; font-size: 12px; font-weight: 700; padding: 1px 10px; border-radius: 999px; ' +
+      (kind === 'Needed' ? 'background: ' + c.accent + '; color: ' + c.onAccent + '; border: 1px solid ' + c.accent :
+       kind === 'Hold' ? 'border: 1px solid ' + c.accent + '; color: ' + c.accent :
+       'border: 1px solid ' + c.ink2 + '; color: ' + c.ink2);
+    const defs = [
+      { id: 'L1', chip: 'Hold', title: 'Someone joins late', where: 'Phases 02–05',
+        banner: 'Jo Tanaka is waiting to join', sub: 'Missed the confidence rating before. Joining now adds her to the next pass on the record.',
+        act: 'Let Jo in', alt: 'Not now',
+        note: 'Her “before” rating stays blank; the totals note it. Late joiners were V2 in setup.' },
+      { id: 'L2', chip: 'Note', title: 'The owner replies mid-round', where: 'Phase 05',
+        banner: 'Dana is responding to Marcus’s reason', sub: 'Cue: “Dana, hold that until the round ends. Next up, Jo.”',
+        act: 'Cue Dana', alt: 'Dismiss',
+        note: 'Logged as a count only, never who or what was said.' },
+      { id: 'L3', chip: 'Note', title: 'A phase runs over', where: 'Any phase',
+        banner: 'On the record is 4 minutes over', sub: 'The correction has 18 of the 23 minutes left if you close now.',
+        act: 'Close round', alt: '+2 min',
+        note: 'The phase on the track turns accent. Extending takes time from the correction first.' },
+      { id: 'L4', chip: 'Needed', title: 'The close check', where: 'Phase 08',
+        banner: 'Not ready to print: 2 needs a sign to watch', sub: 'Every top-three item needs a fix or accepted risk, an owner and a sign to watch.',
+        act: 'Go to 2', alt: 'Accept risk',
+        note: 'The only in-session Needed. Already built into F9 The correction; shown here so the set is complete.' }
+    ];
+    const cards = defs.map(d => ({
+      id: d.id + ' · ' + d.chip, title: d.title, where: d.where, chip: d.chip, banner: d.banner, sub: d.sub, act: d.act, alt: d.alt, note: d.note,
+      chipStyle: chip(d.chip),
+      bannerStyle: 'display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: ' + c.paper + '; border: 1px solid ' + c.rule + (d.chip === 'Needed' ? '; border-top: 3px solid ' + c.accent : ''),
+      actStyle: 'min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid ' + (d.chip === 'Needed' ? c.accent + '; background: ' + c.accent + '; color: ' + c.onAccent : c.ink + '; background: ' + c.ink + '; color: ' + c.bg)
+    }));
+    const mv = [
+      ['Facilitator is the owner', 'R1 · step 5'], ['More than 8 people', 'C2/C3 · step 4'], ['Decision already committed', 'D6 · step 2'],
+      ['No skeptic or outsider', 'R3/R4 · step 5'], ['Slot too short', 'S3 · step 7']
+    ];
+    const moved = mv.map((m, i) => ({
+      what: m[0], where: m[1],
+      style: 'display: flex; flex-direction: column; gap: 2px; padding: 4px 16px' + (i ? '; border-left: 1px solid ' + c.rule2 : '; padding-left: 0')
+    }));
+    return { c, cards, moved };
+  }
+}
+</script>
+</body>
+</html>

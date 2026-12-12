@@ -1,0 +1,167 @@
+import math
+import re
+from datetime import date, timedelta
+
+from django.conf import settings
+from django.db.models import F
+from django.http import JsonResponse
+from django.utils import timezone
+
+from ..models import BUDGET_MINUTES, LAST_PHASE, PHASES, PressDay
+
+MAX_DECISION_NAME = 120
+
+
+MAX_STORY = 5000
+
+
+MAX_CONTRIBUTOR_NAME = 40
+
+
+MAX_EMAIL = 254
+
+
+MAX_NOTE = 280
+
+
+WRITING_PHASE = "04"
+
+
+SHARING_PHASE = "05"
+
+
+BOARD_PHASE = "06b"
+
+
+MAX_TITLE = 120
+
+
+MAX_QUESTION = 200
+
+
+MAX_ANSWER = 280
+
+
+VOTING_PHASE = "07"
+
+
+# Each ballot's votes, and the most it may put on one item.
+VOTES = 3
+
+
+MAX_ON_ONE = 2
+
+
+# How many items the correction works on, the lead first.
+TOP_ITEMS = 3
+
+
+CORRECTION_PHASE = "08"
+
+
+CLOSING_PHASE = LAST_PHASE
+
+
+MAX_FIX = 280
+
+
+MAX_SIGN = 280
+
+
+CALLS = ("go", "hold", "rethink")
+
+
+# The owner can be marked, or changed, until sharing starts.
+OWNER_PHASES = ("02", "03", "04")
+
+
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _error(message: str, status: int, **extra: object) -> JsonResponse:
+    return JsonResponse({"error": message, **extra}, status=status)
+
+
+def _text(value: object, max_length: int) -> str | None:
+    """The value stripped, if it is a string of 1 to max_length characters."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value if 1 <= len(value) <= max_length else None
+
+
+def _edition_date(value: object) -> date | None:
+    if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _phase(code: str) -> dict:
+    return {"code": code, "name": PHASES[code]}
+
+
+def _active(press_day: PressDay):
+    return press_day.contributors.filter(removed=False)
+
+
+def _seconds_left(press_day: PressDay) -> int | None:
+    """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
+    if press_day.printed_at is not None:
+        return None
+    session = press_day.session
+    if session.phase != WRITING_PHASE:
+        return None
+    ends = session.writing_started_at + timedelta(seconds=settings.WRITING_SECONDS)
+    return max(0, math.ceil((ends - timezone.now()).total_seconds()))
+
+
+def _whole_number(value: object) -> int | None:
+    # A JSON integer only: bool is an int in Python, and 3.0 or "3" aren't integers in JSON.
+    return value if type(value) is int else None
+
+
+def _over_time(press_day: PressDay) -> dict | None:
+    """L3: the current phase's overrun in whole minutes, once it is at least one; none once
+    printed, when the press day is over."""
+    if press_day.printed_at is not None:
+        return None
+    session = press_day.session
+    elapsed = (timezone.now() - session.phase_started_at).total_seconds()
+    minutes = int((elapsed - BUDGET_MINUTES[session.phase] * 60) // 60)
+    return {"phase": _phase(session.phase), "minutes": minutes} if minutes >= 1 else None
+
+
+PRINTED_ERROR = "The edition has printed."
+
+
+class Printed(Exception):
+    """The press day printed, so its session is gone; the write is refused with PRINTED_ERROR.
+    `_own_press_day` and `_phone_write` turn it into the reply."""
+
+
+def _printed_error() -> JsonResponse:
+    return _error(PRINTED_ERROR, 409)
+
+
+def _locked(press_day: PressDay, *, printed_ok: bool = False) -> PressDay:
+    """Inside a transaction: takes the press day's write lock, then reads it and its session
+    afresh, so what follows sees every change committed before it and none made while it runs.
+    Raises Printed if it has printed, unless `printed_ok`, as only printing itself may be."""
+    PressDay.objects.filter(pk=press_day.pk).update(printed_at=F("printed_at"))
+    press_day = PressDay.objects.select_related("session").get(pk=press_day.pk)
+    if press_day.printed_at is not None and not printed_ok:
+        raise Printed
+    return press_day
+
+
+def _phase_code(press_day: PressDay) -> str:
+    """The phase the press day is in: a printed one has no session and stays in the last."""
+    return LAST_PHASE if press_day.printed_at is not None else press_day.session.phase
+
+
+def _reached(press_day: PressDay, phase: str) -> bool:
+    phases = list(PHASES)
+    return phases.index(press_day.session.phase) >= phases.index(phase)

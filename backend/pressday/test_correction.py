@@ -2,17 +2,44 @@
 closing answers, the owner's call, printing and the room totals."""
 
 import json
+import re
+from datetime import timedelta
 
 import pytest
 from django.test import Client
+from django.utils import timezone
 
-from . import views
-from .models import BoardItem, Contributor, PressDay
-from .test_api import PASSWORD, advance_to, facilitator_client, join, post
+from config.urls import urlpatterns
+
+from .models import (
+    Ballot,
+    BoardItem,
+    Contributor,
+    EditionItem,
+    Note,
+    OwnerReply,
+    PressDay,
+    Question,
+    Seat,
+    Session,
+    Vote,
+)
+from .test_api import (
+    PASSWORD,
+    STATE_FIELDS,
+    VALID,
+    advance_to,
+    email_for,
+    facilitator_client,
+    join,
+    keys,
+    post,
+)
 from .test_round import Room, base, person
 from .test_vote import Voting
+from .views import actions, lifecycle
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
 
 class Correcting(Voting):
@@ -61,19 +88,20 @@ class Closing(Correcting):
     def __init__(self, console, press_day, clock) -> None:
         super().__init__(console, press_day, clock)
         for name, value in [("Ana", 2), ("Ben", 3), ("Cy", 4)]:
-            Contributor.objects.filter(name=name).update(confidence=value)
+            Seat.objects.filter(contributor__name=name).update(confidence=value)
         self.complete()
         assert self.advance_from("08").status_code == 200
 
     def joins(self, name: str, confidence: int | None = None) -> Client:
         """A contributor who joined in 02 and answered `confidence` there or, if it is None, a
         late joiner. Joining is closed in 10, so they join as if the room were still in 08."""
-        PressDay.objects.update(phase="08")
+        Session.objects.update(phase="08")
         phone = Client()
         assert join(phone, self.press_day["join_code"], name).status_code == 201
-        PressDay.objects.update(phase="10")
+        Session.objects.update(phase="10")
         if confidence is not None:
-            Contributor.objects.filter(name=name).update(joined_phase="02", confidence=confidence)
+            Contributor.objects.filter(name=name).update(joined_phase="02")
+            Seat.objects.filter(contributor__name=name).update(confidence=confidence)
         return phone
 
     def closing(self) -> dict:
@@ -130,10 +158,11 @@ def test_each_field_saves_on_its_own_and_every_surface_shows_it(correcting):
         "fix": "Hire earlier",
         "owner": "Cy",
         "owner_id": person("Cy").id,
+        "votes": 5,
         "sign": "Two hires by May",
         "missing": [],
     }
-    shown = {key: value for key, value in lead.items() if key != "owner_id"}
+    shown = {key: value for key, value in lead.items() if key not in ("owner_id", "votes")}
     assert correcting.screen()["correction"]["items"][0] == shown
     assert correcting.cy.get("/api/phone/").json()["correction"]["items"][0] == shown
 
@@ -202,7 +231,8 @@ def test_a_removed_or_other_press_days_contributor_cannot_own_a_fix(correcting):
 
 
 def test_an_item_that_is_not_a_top_item_is_not_found(correcting):
-    other = BoardItem.objects.create(press_day_id=correcting.press_day["id"], title="Not top")
+    session = Session.objects.get(press_day_id=correcting.press_day["id"])
+    other = BoardItem.objects.create(session=session, title="Not top")
     url = f"{base(correcting.press_day)}/correction/{other.id}/"
     response = correcting.console.patch(
         url, data=json.dumps({"fix": "Fix"}), content_type="application/json"
@@ -224,13 +254,13 @@ def test_the_correction_is_refused_outside_08(voting):
 
 def test_a_save_cannot_land_after_the_advance_that_locked_the_correction(correcting, monkeypatch):
     correcting.complete()
-    real = views._locked
+    real = actions._locked
 
     def advanced_meanwhile(press_day):
-        PressDay.objects.filter(pk=press_day.pk).update(phase="10")
+        Session.objects.filter(press_day_id=press_day.pk).update(phase="10")
         return real(press_day)
 
-    monkeypatch.setattr(views, "_locked", advanced_meanwhile)
+    monkeypatch.setattr(actions, "_locked", advanced_meanwhile)
     assert correcting.save("B1", {"fix": "Late"}).status_code == 409
     assert BoardItem.objects.get(pk=correcting.item("B1")).fix == "Fix B1"
 
@@ -286,7 +316,7 @@ def test_advancing_from_08_waits_until_every_top_item_is_complete(correcting):
     assert refused.json()["error"] == "Not ready to print."
     correcting.save("A2", {"sign": "Sign"})
     assert correcting.advance_from("08").status_code == 200
-    assert PressDay.objects.get().phase == "10"
+    assert Session.objects.get().phase == "10"
 
 
 def test_advancing_locks_the_correction(closing):
@@ -297,7 +327,7 @@ def test_advancing_locks_the_correction(closing):
 def test_with_no_top_items_there_is_nothing_to_correct_and_08_advances_at_once(empty):
     state = post(empty.console, f"{base(empty.press_day)}/advance/", {"phase": "08"})
     assert state.status_code == 200
-    assert PressDay.objects.get().phase == "10"
+    assert Session.objects.get().phase == "10"
 
 
 def test_an_empty_correction_has_no_working_item(empty):
@@ -314,7 +344,7 @@ def test_closing_answers_are_sealed_one_at_a_time(closing):
     assert said.json()["closing"]["said_sealed"] is True
     assert said.json()["closing"]["confidence_sealed"] is False
     assert answer(closing.ben, {"confidence": 5}).status_code == 201
-    ben = person("Ben")
+    ben = person("Ben").seat
     assert (ben.said_everything, ben.closing_confidence, ben.confidence) == (False, 5, 3)
 
 
@@ -339,7 +369,7 @@ def test_a_closing_answer_that_is_not_one_valid_answer_is_refused(closing, paylo
     response = answer(closing.ben, payload)
     assert response.status_code == 400
     assert "error" in response.json()
-    ben = person("Ben")
+    ben = person("Ben").seat
     assert (ben.said_everything, ben.closing_confidence) == (None, None)
 
 
@@ -350,7 +380,7 @@ def test_a_second_answer_to_the_same_question_is_refused(closing):
         refused = answer(closing.ben, payload)
         assert refused.status_code == 409
         assert refused.json()["error"] == "Your answer is already sealed."
-    ben = person("Ben")
+    ben = person("Ben").seat
     assert (ben.closing_confidence, ben.said_everything) == (4, True)
 
 
@@ -361,8 +391,8 @@ def test_closing_answers_are_refused_outside_10_and_after_printing(correcting):
     assert correcting.print().status_code == 200
     refused = answer(correcting.ben, {"said_everything": True})
     assert refused.status_code == 409
-    assert refused.json()["error"] == "Answers are taken only before the corrected edition prints."
-    assert person("Ben").said_everything is None
+    assert refused.json()["error"] == "The edition has printed."
+    assert not Seat.objects.exists()
 
 
 def test_only_those_who_answered_at_the_start_are_asked_their_closing_confidence(closing):
@@ -371,7 +401,7 @@ def test_only_those_who_answered_at_the_start_are_asked_their_closing_confidence
     assert closing.phone_closing(closing.ben)["ask_confidence"] is True
     refused = answer(dee, {"confidence": 3})
     assert refused.status_code == 409
-    assert person("Dee").closing_confidence is None
+    assert person("Dee").seat.closing_confidence is None
     assert answer(dee, {"said_everything": True}).status_code == 201
 
 
@@ -483,7 +513,7 @@ def test_the_edition_prints_once_and_shows_the_call_everywhere(closing):
 def test_printing_is_refused_outside_10(correcting):
     refused = correcting.print()
     assert refused.status_code == 409
-    assert not PressDay.objects.get().printed
+    assert PressDay.objects.get().printed_at is None
 
 
 # Totals
@@ -533,7 +563,7 @@ def test_confidence_totals_cover_only_those_who_answered_both(closing):
 def test_averages_round_half_up_to_one_decimal(closing, before, after, expected):
     phones = [closing.ana, closing.ben, closing.cy, closing.joins("Dee")]
     for name, value in zip(["Ana", "Ben", "Cy", "Dee"], before, strict=True):
-        Contributor.objects.filter(name=name).update(confidence=value)
+        Seat.objects.filter(contributor__name=name).update(confidence=value)
     for phone, value in zip(phones, after, strict=True):
         answer(phone, {"confidence": value})
     totals = closing.print().json()["closing"]["totals"]
@@ -577,7 +607,7 @@ def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
     for name, phone in phones.items():
         answer(phone, {"confidence": answers[name]})
         answer(phone, {"said_everything": name != "Eve"})
-    opening = {c.name: c.confidence for c in Contributor.objects.all()}
+    opening = {s.contributor.name: s.confidence for s in Seat.objects.select_related("contributor")}
 
     def surfaces() -> list[tuple[str | None, dict]]:
         return [
@@ -604,9 +634,11 @@ def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
                 if name != owner:
                     assert not carries(state, name), (when, owner, name)
             if owner is not None:
+                # Sealed before printing; after it the seats are gone, so nobody's is known.
+                sealed = True if when == "before printing" else None
                 own = state["closing"]
-                assert own["confidence_sealed"] is True
-                assert own["said_sealed"] is True
+                assert own["confidence_sealed"] is sealed
+                assert own["said_sealed"] is sealed
         if when == "before printing":
             closing.print()
     # After printing the totals are shown, the confidence ones as text, never as one answer.
@@ -656,9 +688,361 @@ def test_correction_print_and_closing_writes_need_a_csrf_token(closing):
     assert answer(phone, {"said_everything": True}).status_code == 403
     assert call(phone, {"call": "go"}).status_code == 403
     day = PressDay.objects.get()
-    assert (day.printed, day.owners_call, person("Ana").said_everything) == (False, "", None)
+    assert (day.printed_at, day.owners_call, person("Ana").seat.said_everything) == (None, "", None)
 
 
 def test_a_browser_that_has_not_joined_cannot_answer_or_call(closing):
     assert answer(Client(), {"said_everything": True}).status_code == 404
     assert call(Client(), {"call": "go"}).status_code == 404
+
+
+# The record at print
+
+LIVE_MODELS = [Session, Seat, Note, Question, BoardItem, Ballot, Vote, OwnerReply]
+
+
+def print_meanwhile(press_day: dict) -> None:
+    """What a print that lands first leaves: the press day printed and its session gone."""
+    PressDay.objects.filter(pk=press_day["id"]).update(printed_at=timezone.now())
+    Session.objects.filter(press_day_id=press_day["id"]).delete()
+
+
+def printed_error(response) -> bool:
+    return response.status_code == 409 and response.json() == {"error": "The edition has printed."}
+
+
+def test_the_phase_log_starts_at_create_and_grows_on_each_advance_that_moves(console, clock):
+    created = post(console, "/api/press-days/", VALID).json()
+    clock.at(60)
+    assert post(console, f"{base(created)}/advance/", {"phase": "02"}).status_code == 200
+    clock.at(90)
+    # Sent from a phase the press day has left: refused, and nothing is logged.
+    assert post(console, f"{base(created)}/advance/", {"phase": "02"}).status_code == 409
+    assert PressDay.objects.get().phase_log == [
+        {"phase": "02", "started_at": clock.start.isoformat()},
+        {"phase": "03", "started_at": (clock.start + timedelta(seconds=60)).isoformat()},
+    ]
+
+
+def test_a_refused_advance_logs_nothing(correcting):
+    before = PressDay.objects.get().phase_log
+    assert correcting.advance_from("08").json()["error"] == "Not ready to print."
+    assert PressDay.objects.get().phase_log == before
+
+
+def test_printing_writes_the_edition_items_in_settled_order_with_their_votes(closing):
+    # Not board order nor vote order, so the edition follows the settled order alone.
+    order = [closing.item("A2"), closing.item("B1"), closing.item("A1")]
+    Session.objects.update(top_items=order)
+    assert closing.print().status_code == 200
+    rows = EditionItem.objects.values_list("rank", "title", "fix", "sign", "owner_name", "votes")
+    assert list(rows) == [
+        (1, "A2", "Fix A2", "Sign A2", "Ben", 1),
+        (2, "B1", "Fix B1", "Sign B1", "Ben", 5),
+        (3, "A1", "Fix A1", "Sign A1", "Ben", 3),
+    ]
+
+
+def test_with_no_top_items_the_edition_has_none(empty):
+    advance = post(empty.console, f"{base(empty.press_day)}/advance/", {"phase": "08"})
+    assert advance.status_code == 200
+    printed = post(empty.console, f"{base(empty.press_day)}/close/")
+    assert printed.status_code == 200
+    assert printed.json()["correction"] == {"working": None, "items": []}
+    assert not EditionItem.objects.exists()
+
+
+def test_printing_keeps_counts_and_durations_of_how_the_session_went(closing, clock):
+    closing.joins("Dee")
+    closing.remove("Dee")
+    Seat.objects.filter(contributor__name="Ben").update(deleted_notes=2)
+    Seat.objects.filter(contributor__name="Cy").update(deleted_notes=1)
+    piece = Note.objects.get(text="A1")
+    Question.objects.create(piece=piece, text="Q1", answer="Yes", answered=True)
+    Question.objects.create(piece=piece, text="Q2", closed=True)
+    started = [("02", 0), ("03", 100), ("04", 130), ("05", 500), ("06b", 1400), ("07", 1900),
+               ("08", 2000), ("10", 2900)]  # fmt: skip
+    PressDay.objects.update(
+        phase_log=[
+            {"phase": p, "started_at": (clock.start + timedelta(seconds=s)).isoformat()}
+            for p, s in started
+        ]
+    )
+    clock.at(3200.5)
+    metrics = closing.print().json()["metrics"]
+    assert metrics == {
+        "people": {"joined": 4, "joined_late": 1, "removed": 1},
+        "notes": {"shared": 3, "deleted_unshared": 3, "already_said": 1},
+        "board": {"items": 3, "questions_asked": 2, "questions_answered": 1},
+        "ballots": {"cast": 3},
+        "phases": [
+            {"phase": "02", "name": "Before we start", "budget_minutes": 3, "seconds": 100},
+            {"phase": "03", "name": "The headline", "budget_minutes": 1, "seconds": 30},
+            {"phase": "04", "name": "Off the record", "budget_minutes": 5, "seconds": 370},
+            {"phase": "05", "name": "On the record", "budget_minutes": 15, "seconds": 900},
+            {"phase": "06b", "name": "Putting it together", "budget_minutes": 7, "seconds": 500},
+            {"phase": "07", "name": "Choosing the lead", "budget_minutes": 3, "seconds": 100},
+            {"phase": "08", "name": "The correction", "budget_minutes": 15, "seconds": 900},
+            {"phase": "10", "name": "Corrected edition", "budget_minutes": 5, "seconds": 300},
+        ],
+    }
+    assert PressDay.objects.get().printed_at == clock.now
+
+
+def test_printing_deletes_everything_anyone_typed_or_chose(closing):
+    OwnerReply.objects.create(session=Session.objects.get())
+    Question.objects.create(piece=Note.objects.get(text="A1"), text="Why?")
+    for model in LIVE_MODELS:
+        assert model.objects.exists(), model
+    assert closing.print().status_code == 200
+    for model in LIVE_MODELS:
+        assert not model.objects.exists(), model
+    assert list(Contributor.objects.values_list("name", flat=True)) == ["Ana", "Ben", "Cy"]
+    assert PressDay.objects.get().owner == person("Ana")
+
+
+def test_before_printing_the_console_lists_active_contributors_and_no_metrics(closing):
+    closing.joins("Dee")
+    closing.remove("Dee")
+    state = closing.state()
+    assert (state["metrics"], state["printed_at"]) == (None, None)
+    assert [(c["name"], c["removed"]) for c in state["contributors"]] == [
+        ("Ana", False), ("Ben", False), ("Cy", False),
+    ]  # fmt: skip
+    assert [i["votes"] for i in state["correction"]["items"]] == [5, 3, 1]
+
+
+def test_after_printing_every_surface_reads_the_record(closing):
+    call(closing.ana, {"call": "go"})
+    closing.joins("Dee")
+    closing.remove("Dee")
+    printed = closing.print().json()
+    console = closing.state()
+    assert console == printed
+    assert console["phase"] == {"code": "10", "name": "Corrected edition"}
+    assert console["printed_at"] == PressDay.objects.get().printed_at.isoformat()
+    for key in ["join_code", "seconds_left", "confidence_sealed", "confidence_expected",
+                "over_time", "round", "board", "vote"]:  # fmt: skip
+        assert console[key] is None, key
+    assert console["owner_replies"] == []
+    assert console["here"] == 3
+    assert console["metrics"]["people"] == {"joined": 4, "joined_late": 1, "removed": 1}
+    ids = list(EditionItem.objects.values_list("id", flat=True))
+    shown = [
+        {"id": ids[0], "title": "B1", "pieces": [], "fix": "Fix B1", "owner": "Ben",
+         "sign": "Sign B1", "missing": []},
+        {"id": ids[1], "title": "A1", "pieces": [], "fix": "Fix A1", "owner": "Ben",
+         "sign": "Sign A1", "missing": []},
+        {"id": ids[2], "title": "A2", "pieces": [], "fix": "Fix A2", "owner": "Ben",
+         "sign": "Sign A2", "missing": []},
+    ]  # fmt: skip
+    assert console["correction"] == {
+        "working": None,
+        "items": [
+            i | {"owner_id": None, "votes": v} for i, v in zip(shown, [5, 3, 1], strict=True)
+        ],
+    }
+    totals = {"confidence": None, "said_everything": None}
+    assert console["closing"] == {
+        "printed": True, "call": "go", "totals": totals, "confidence_in": None,
+        "confidence_of": None, "said_in": None, "said_of": None, "call_made": None,
+    }  # fmt: skip
+    seatless = {"late_acknowledged": None, "locked": None, "notes": None, "notes_written": None}
+    assert console["contributors"] == [
+        {"id": person(name).id, "name": name, "email": email_for(name),
+         "joined_late": name == "Dee",
+         "removed": name == "Dee", "owner": name == "Ana", **seatless}
+        for name in ["Ana", "Ben", "Cy", "Dee"]
+    ]  # fmt: skip
+
+    screen = closing.screen()
+    assert screen["phase"]["code"] == "10"
+    assert (screen["join_code"], screen["seconds_left"], screen["here"]) == (None, None, 3)
+    assert (screen["round"], screen["board"], screen["vote"]) == (None, None, None)
+    assert screen["correction"] == {"working": None, "items": shown}
+    assert screen["closing"] == {"printed": True, "call": "go", "totals": totals}
+
+    phone = closing.cy.get("/api/phone/").json()
+    assert phone["removed"] is False
+    assert phone["phase"]["code"] == "10"
+    for key in ["join_code", "rejoin_code", "seconds_left", "confidence_sealed", "round",
+                "question", "vote"]:  # fmt: skip
+        assert phone[key] is None, key
+    assert (phone["notes"], phone["owner"]) == ([], False)
+    assert phone["correction"] == {"working": None, "items": shown}
+    assert phone["closing"] == {
+        "printed": True, "call": "go", "totals": totals, "ask_confidence": None,
+        "confidence_sealed": None, "said_sealed": None, "call_made": None,
+    }  # fmt: skip
+    assert closing.ana.get("/api/phone/").json()["owner"] is True
+
+
+def test_a_removed_contributors_phone_gets_no_edition(closing):
+    dee = closing.joins("Dee")
+    closing.remove("Dee")
+    closing.print()
+    assert dee.get("/api/phone/").json() == {"removed": True}
+
+
+def test_a_browser_moved_off_its_place_sees_the_edition_once_printed(closing):
+    taken = Client()
+    code = person("Ben").seat.rejoin_code
+    Session.objects.update(phase="08")
+    assert join(taken, closing.press_day["join_code"], "Ben", rejoin_code=code).status_code == 200
+    Session.objects.update(phase="10")
+    assert closing.ben.get("/api/phone/").json() == {"moved": True}
+    closing.print()
+    for phone in [closing.ben, taken]:
+        state = phone.get("/api/phone/").json()
+        assert (state["name"], state["closing"]["printed"]) == ("Ben", True)
+
+
+def test_a_second_print_keeps_its_message(closing):
+    closing.print()
+    again = closing.print()
+    assert again.status_code == 409
+    assert again.json()["error"] == "The corrected edition is already printed."
+
+
+def facilitator_write_routes(press_day: dict) -> list[str]:
+    """Every press-day route but reading it and printing, with any ids filled in."""
+    found = []
+    for pattern in urlpatterns:
+        route = str(pattern.pattern)
+        if not route.startswith("api/press-days/<int:pk>/") or route.endswith(
+            ("<int:pk>/", "close/")
+        ):
+            continue
+        found.append(
+            "/"
+            + re.sub(r"<int:(\w+)>", lambda m: str(press_day["id"]) if m[1] == "pk" else "1", route)
+        )
+    return found
+
+
+PHONE_WRITE_ROUTES = [
+    "/api/phone/confidence/", "/api/phone/notes/", "/api/phone/notes/1/",
+    "/api/phone/notes/1/already-said/", "/api/phone/turn/", "/api/phone/questions/1/answer/",
+    "/api/phone/votes/", "/api/phone/closing/", "/api/phone/owners-call/",
+]  # fmt: skip
+
+
+def refused_as_printed(client: Client, url: str) -> bool:
+    """Every write method the route takes is refused as printed; it must take at least one."""
+    answers = [
+        getattr(client, method)(url, data="{}", content_type="application/json")
+        for method in ["post", "patch", "put", "delete"]
+    ]
+    taken = [a for a in answers if a.status_code != 405]
+    return bool(taken) and all(printed_error(a) for a in taken)
+
+
+def test_every_write_after_printing_is_refused(closing):
+    closing.print()
+    routes = facilitator_write_routes(closing.press_day)
+    assert len(routes) == 16
+    for url in routes:
+        assert refused_as_printed(closing.console, url), url
+    for url in PHONE_WRITE_ROUTES:
+        assert refused_as_printed(closing.cy, url), url
+
+
+def test_a_closing_answer_that_loses_the_race_with_printing_is_refused(closing, monkeypatch):
+    real = actions.json_object
+
+    def printed_meanwhile(request):
+        print_meanwhile(closing.press_day)
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", printed_meanwhile)
+    assert printed_error(answer(closing.ben, {"said_everything": True}))
+
+
+@pytest.mark.parametrize("action", ["remove", "acknowledge", "rejoin-code", "acknowledge reply"])
+def test_a_console_action_that_loses_the_race_with_printing_is_refused(
+    closing, monkeypatch, action
+):
+    closing.joins("Dee")
+    reply = OwnerReply.objects.create(session=Session.objects.get())
+    module = actions if action == "acknowledge reply" else lifecycle
+    real = module._locked
+
+    def printed_meanwhile(press_day, **kwargs):
+        print_meanwhile(closing.press_day)
+        return real(press_day, **kwargs)
+
+    monkeypatch.setattr(module, "_locked", printed_meanwhile)
+    if action == "acknowledge reply":
+        url = f"{base(closing.press_day)}/owner-replied/{reply.id}/acknowledge/"
+    else:
+        url = f"{base(closing.press_day)}/contributors/{person('Dee').id}/{action}/"
+    assert printed_error(post(closing.console, url))
+
+
+def test_after_printing_no_surface_carries_more_than_its_allow_list(closing):
+    dee = closing.joins("Dee", 3)
+    for phone in [closing.ana, closing.ben, closing.cy, dee]:
+        answer(phone, {"confidence": 4})
+        answer(phone, {"said_everything": True})
+    closing.remove("Dee")
+    closing.print()
+    states = {
+        "list": closing.console.get("/api/press-days/").json(),
+        "console": closing.state(),
+        "screen": closing.screen(),
+        "phone": closing.cy.get("/api/phone/").json(),
+    }
+    for surface, state in states.items():
+        allowed = PRINTED_FIELDS[surface]
+        assert keys(state) <= allowed, (surface, keys(state) - allowed)
+        if surface != "console":
+            assert not {"metrics", "votes"} & keys(state), surface
+    assert dee.get("/api/phone/").json() == {"removed": True}
+
+
+# What each surface may carry once printed, on top of what it may carry live.
+_EDITION = {
+    "working", "items", "title", "pieces", "fix", "sign", "missing", "printed", "call", "totals",
+    "confidence", "before", "after", "said_everything", "yes", "of",
+}  # fmt: skip
+PRINTED_FIELDS = {
+    "list": STATE_FIELDS["list"],
+    "console": STATE_FIELDS["console"] | _EDITION | {
+        "owner_id", "votes", "confidence_in", "confidence_of", "said_in", "said_of", "call_made",
+        "people", "joined", "shared", "already_said", "deleted_unshared", "questions_asked",
+        "questions_answered",
+        "ballots", "cast", "budget_minutes", "seconds",
+    },
+    "screen": STATE_FIELDS["screen"] | _EDITION,
+    "phone": STATE_FIELDS["phone"] | _EDITION | {"ask_confidence", "said_sealed", "call_made"},
+}  # fmt: skip
+
+
+def test_an_owners_call_that_loses_the_race_with_printing_keeps_its_refusal(closing, monkeypatch):
+    real = actions.json_object
+
+    def printed_meanwhile(request):
+        print_meanwhile(closing.press_day)
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", printed_meanwhile)
+    refused = call(closing.ana, {"call": "go"})
+    assert refused.status_code == 409
+    assert refused.json()["error"] == "The call is made only before the corrected edition prints."
+    assert PressDay.objects.get().owners_call == ""
+
+
+def test_a_question_answer_that_loses_the_race_with_printing_is_refused(closing, monkeypatch):
+    piece = Note.objects.get(text="B1")
+    question = Question.objects.create(piece=piece, text="Why?")
+    real_filter = Question.objects.filter
+
+    def filter_then_print(*args, **kwargs):
+        # The view has found the question; the print lands just before the answer is written.
+        if kwargs.get("answered") is False:
+            print_meanwhile(closing.press_day)
+        return real_filter(*args, **kwargs)
+
+    monkeypatch.setattr(Question.objects, "filter", filter_then_print)
+    sent = post(closing.ben, f"/api/phone/questions/{question.id}/answer/", {"text": "Because"})
+    assert printed_error(sent)

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-Mortem · How it works</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.55; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <a href="01-O-pitch--short.dc.html" style="color: {{c.ink}}; text-decoration: none">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· early alpha</span></a>
+    <nav aria-label="Site" style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap">
+      <a href="01-O-how.dc.html" aria-current="page" style="color: {{c.ink}}; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px">How it works</a>
+      <a href="#privacy" style="color: {{c.ink}}; text-decoration: none">Privacy</a>
+      <a href="03-O-signin.dc.html" style="color: {{c.ink}}; text-decoration: none">Sign in</a>
+      <a href="02-O-decision.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; text-decoration: none; font-weight: 700">Test your decision</a>
+    </nav>
+  </header>
+
+  <main style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px) 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 88px">
+
+    <div style="display: flex; flex-direction: column; gap: 0">
+      <div style="border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; margin-top: 12px; padding: 14px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(36px, 5vw, 60px); letter-spacing: -0.02em; line-height: 1; text-align: center">The Advance Edition</span>
+        <span style="display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: center; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}"><span>Printed in advance</span><span aria-hidden="true">·</span><span>Dated the day it might fail</span></span>
+      </div>
+
+      <section aria-labelledby="p-hero" style="display: flex; flex-wrap: wrap; gap: 40px; padding: 48px 0 40px; border-bottom: 1px solid {{c.rule}}">
+        <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+          <a href="01-O-pitch--short.dc.html" style="align-self: flex-start; font-size: 14px; font-weight: 700; color: {{c.ink}}">← Front page</a>
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">How it works</span>
+          <h1 id="p-hero" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(44px, 6vw, 80px); line-height: 0.98; letter-spacing: -0.03em">The method, <span style="font-style: italic; font-weight: 400">in full.</span></h1>
+          <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 22px; line-height: 1.4; color: {{c.ink2}}; max-width: 40ch">Why it works, what happens on press day, what stays private, and what you keep.</p>
+          <nav aria-label="On this page" style="display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; font-weight: 700">
+            <a href="#how" style="color: {{c.ink}}">The method</a>
+            <a href="#breaks" style="color: {{c.ink}}">Why it breaks</a>
+            <a href="#session" style="color: {{c.ink}}">Press day</a>
+            <a href="#privacy" style="color: {{c.ink}}">On and off the record</a>
+            <a href="#keep" style="color: {{c.ink}}">What you keep</a>
+          </nav>
+        </div>
+        <aside aria-label="Pull quote" style="flex: 1 1 300px; display: flex; flex-direction: column; justify-content: center; gap: 12px; border-left: 1px solid {{c.rule}}; padding-left: 32px">
+          <span aria-hidden="true" style="font-family: 'Fraunces', serif; font-size: 80px; line-height: 0.6; color: {{c.accent}}">“</span>
+          <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 26px; line-height: 1.3">I had the billing piece. Marcus had the accounts piece. Nobody had the whole thing until we put it on one page.</span>
+          <span style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: {{c.dim}}">From the example session</span>
+        </aside>
+      </section>
+    </div>
+
+    <section id="how" aria-labelledby="p-method" style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+      <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">The method</span>
+        <h2 id="p-method" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(32px, 4vw, 48px); line-height: 1.04; letter-spacing: -0.02em">Start from the headline. <span style="font-style: italic; font-weight: 400">Then ask why.</span></h2>
+        <p style="margin: 0; font-size: 17px; color: {{c.ink2}}; max-width: 52ch">A normal review asks what <em>might</em> go wrong, and a doubt can sound like an attack. A pre-mortem says the plan <em>did</em> fail. Naming a cause becomes putting a piece in place.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); border-top: 1px solid {{c.ink}}; margin-top: 10px; width: 1119px; height: 148px">
+          <sc-for list="{{sources}}" as="s" hint-placeholder-count="3">
+            <div style="{{s.style}}">
+              <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px">{{s.name}}</span>
+              <span style="font-size: 14px; color: {{c.ink2}}">{{s.note}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <figure aria-label="The failure headline your contributors see" style="flex: 1 1 420px; min-width: 0; margin: 0; background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 22px 26px; display: flex; flex-direction: column; gap: 10px">
+        <span style="display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid {{c.ink}}; padding-bottom: 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}"><span>The Advance Edition</span><span>Thursday, April 1, 2027</span></span>
+        <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: clamp(34px, 4vw, 48px); line-height: 0.98; letter-spacing: -0.03em">Usage-based pricing launch fails</span>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 19px; color: {{c.ink2}}">It's April. It failed. Each of you may hold a piece of why.</span>
+        <figcaption style="font-size: 13px; color: {{c.dim}}; border-top: 1px solid {{c.rule2}}; padding-top: 8px">Locked, past tense. Built from your plan's name and edition date.</figcaption>
+      </figure>
+    </section>
+
+    <section id="breaks" aria-labelledby="p-breaks" style="display: flex; flex-direction: column; gap: 20px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Why it breaks by hand</span>
+      <h2 id="p-breaks" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(32px, 4vw, 48px); line-height: 1.04; letter-spacing: -0.02em">Four ways the pieces stay apart.</h2>
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); border-top: 3px solid {{c.ink}}">
+        <sc-for list="{{breaks}}" as="b" hint-placeholder-count="4">
+          <li style="{{b.style}}">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 32px; line-height: 1; color: {{c.accent}}">{{b.n}}</span>
+            <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 21px; line-height: 1.2">{{b.title}}</span>
+            <span style="font-size: 15px; color: {{c.ink2}}">{{b.body}}</span>
+            <span style="margin-top: auto; padding-top: 10px; border-top: 1px solid {{c.rule2}}; font-size: 14px; font-weight: 700">{{b.fix}}</span>
+          </li>
+        </sc-for>
+      </ol>
+    </section>
+
+    <section id="session" aria-labelledby="p-session" style="display: flex; flex-direction: column; gap: 20px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Press day</span>
+      <h2 id="p-session" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(32px, 4vw, 48px); line-height: 1.04; letter-spacing: -0.02em">Under an hour. <span style="font-style: italic; font-weight: 400">Everyone on their phones.</span></h2>
+      <p style="margin: 0; font-size: 17px; color: {{c.ink2}}; max-width: 64ch">Your contributors run Klein's method start to finish. A neutral facilitator keeps time on one shared screen. The tool holds the rules.</p>
+      <ol aria-label="Session flow" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); border-top: 1px solid {{c.ink}}">
+        <sc-for list="{{flow}}" as="f" hint-placeholder-count="6">
+          <li style="{{f.style}}"><span style="font-size: 12px; font-weight: 700; color: {{c.dim}}; font-variant-numeric: tabular-nums">{{f.n}}</span><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px; line-height: 1.15">{{f.name}}</span><span style="font-size: 13px; color: {{c.ink2}}">{{f.sub}}</span></li>
+        </sc-for>
+      </ol>
+      <div style="display: flex; flex-wrap: wrap; gap: 48px; margin-top: 12px">
+        <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 0">
+          <h3 style="margin: 0 0 8px; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Templates describe the method. This holds to it.</h3>
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="4">
+            <div style="display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid {{c.rule2}}; flex-wrap: wrap">
+              <span style="font-weight: 700">{{r.rule}}</span>
+              <span style="font-size: 14px; color: {{c.ink2}}">{{r.protects}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <h3 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">The AI speaks after your team. <span style="font-style: italic; font-weight: 400">Never before.</span></h3>
+          <span style="font-size: 15px; color: {{c.ink2}}">It runs once everyone has been on the record. Its wording is a suggested edit until a named person accepts it.</span>
+          <div style="padding: 14px 16px; background: {{c.paper}}; border: 1px dashed {{c.dim}}; display: flex; flex-direction: column; gap: 6px">
+            <span style="align-self: flex-start; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px dashed {{c.dim}}; color: {{c.dim}}">Suggested edit · AI</span>
+            <span style="font-family: 'Fraunces', serif; font-size: 18px">“No metric that would pause the rollout; nobody could stop it.”</span>
+            <span style="font-size: 13px; font-weight: 700">Accepted by Ade</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" aria-labelledby="p-private" style="display: flex; flex-direction: column; gap: 20px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">On and off the record</span>
+      <h2 id="p-private" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(32px, 4vw, 48px); line-height: 1.04; letter-spacing: -0.02em">What you share is named. <span style="font-style: italic; font-weight: 400">What you don't is deleted.</span></h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); border-top: 3px solid {{c.ink}}">
+        <div style="padding: 18px 28px 0 0; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Off the record</span>
+          <span style="font-family: 'Fraunces', serif; font-size: 19px; line-height: 1.4">Everyone writes alone, on their own phone. Nobody else sees those notes.</span>
+          <span style="font-size: 14px; color: {{c.ink2}}">Unshared notes are deleted after the sharing round. Only the count is kept.</span>
+        </div>
+        <div style="padding: 18px 28px 0; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">On the record</span>
+          <span style="font-family: 'Fraunces', serif; font-size: 19px; line-height: 1.4">Each person shares in turn, by name. The owner goes last.</span>
+          <span style="font-size: 14px; color: {{c.ink2}}">With failure a given, naming a cause is a piece of the story, not an attack.</span>
+        </div>
+        <div style="padding: 18px 0 0 28px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Totals only</span>
+          <span style="font-family: 'Fraunces', serif; font-size: 19px; line-height: 1.4">Confidence and “said everything?” are shown only as room totals, with 4 or more people.</span>
+          <span style="font-size: 14px; color: {{c.ink2}}">Never per person, never exported.</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 20px">
+        <h3 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">A risk list, plus a sign of whether people felt able to say it.</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); border-top: 1px solid {{c.ink}}">
+          <sc-for list="{{stats}}" as="s" hint-placeholder-count="3">
+            <div style="{{s.style}}">
+              <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 52px; line-height: 1">{{s.value}}<span style="font-size: 18px; color: {{c.dim}}">{{s.unit}}</span></span>
+              <span style="font-size: 14px; font-weight: 700">{{s.label}}</span>
+              <span style="font-size: 14px; color: {{c.ink2}}">{{s.read}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: {{c.dim}}">From the example session. Whether these numbers track what people felt is part of what the alpha is testing.</span>
+      </div>
+    </section>
+
+    <section id="keep" aria-labelledby="p-keep" style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+      <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">The correction</span>
+        <h2 id="p-keep" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(32px, 4vw, 48px); line-height: 1.04; letter-spacing: -0.02em">It leaves the room <span style="font-style: italic; font-weight: 400">with owners.</span></h2>
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border-top: 1px solid {{c.ink}}">
+          <sc-for list="{{keep}}" as="k" hint-placeholder-count="5">
+            <li style="padding: 10px 0; border-bottom: 1px solid {{c.rule2}}; display: flex; flex-direction: column"><span style="font-weight: 700">{{k.what}}</span><span style="font-size: 14px; color: {{c.ink2}}">{{k.detail}}</span></li>
+          </sc-for>
+        </ul>
+        <span style="font-size: 14px; color: {{c.dim}}">Nothing is emailed. Your pre-mortems are visible only to you and the facilitator you invite.</span>
+      </div>
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <div style="background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 16px 18px; font-size: 13px; line-height: 1.7; color: {{c.ink2}}; overflow-x: auto; font-variant-numeric: tabular-nums">
+          <span style="display: block; font-weight: 700; color: {{c.ink}}">premortem-pricing-launch.csv</span>
+          <span style="display: block; color: {{c.dim}}">reason_id, text, author, group</span>
+          <span style="display: block; white-space: nowrap">R06, "Picked the date before the pilot…", Dana, Date over evidence</span>
+          <span style="display: block; white-space: nowrap">R02, "Launched before finance could…", Priya, Bill shock</span>
+          <span style="display: block; white-space: nowrap">R01, "Sales kept quoting old plans…", Sam, Sales out of sync</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 3px solid {{c.ink}}">
+          <div style="padding: 14px 20px 0 0; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase">What studies suggest</span><span style="font-size: 14px; color: {{c.ink2}}">Less overconfidence before you commit.</span><span style="font-size: 14px; color: {{c.ink2}}">More reasons raised than in a normal review.</span></div>
+          <div style="padding: 14px 0 0 20px; border-left: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Not shown yet</span><span style="font-size: 14px; color: {{c.ink2}}">That pre-mortems improve outcomes.</span><span style="font-size: 14px; color: {{c.ink2}}">A bare list can invite excuses.</span></div>
+        </div>
+        <span style="font-size: 14px; color: {{c.ink2}}">So the tool leans toward causes you control, and won't close a top risk without an owner.</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="p-criteria" style="display: flex; flex-direction: column; gap: 20px; border-top: 3px solid {{c.ink}}; padding-top: 20px">
+      <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Before we go to print</span>
+      <h2 id="p-criteria" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(32px, 4vw, 48px); line-height: 1.04; letter-spacing: -0.02em">Six things a pre-mortem needs. <span style="font-style: italic; font-weight: 400">We check each with you.</span></h2>
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); border-top: 1px solid {{c.ink}}">
+        <sc-for list="{{criteria}}" as="k" hint-placeholder-count="6">
+          <li style="display: flex; gap: 16px; padding: 16px 20px 16px 0; border-bottom: 1px solid {{c.rule2}}">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 36px; line-height: 1; color: {{c.accent}}; flex: none; width: 28px">{{k.n}}</span>
+            <span style="display: flex; flex-direction: column; gap: 3px">
+              <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 20px">{{k.name}}</span>
+              <span style="font-size: 14px; color: {{c.ink2}}">{{k.why}}</span>
+              <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: {{c.dim}}">{{k.when}}</span>
+            </span>
+          </li>
+        </sc-for>
+      </ol>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding-top: 12px">
+        <span style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 380px">
+          <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Start with the first three. About five minutes.</span>
+          <span style="font-size: 14px; color: {{c.dim}}">Name the plan and describe the decision; we check as you type. No account until you save.</span>
+        </span>
+        <a href="02-O-decision.dc.html" style="display: inline-flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 28px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 17px">Test your decision <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding: 18px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.ink}}; font-size: 13px; color: {{c.dim}}">
+    <span>Pre-Mortem · early alpha · Tanamá Consulting</span>
+    <span>Based on Klein (2007); Veinott, Klein &amp; Wiggins (2010); Gandhi et al. (2021)</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":4900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const col = (i, extra) => 'display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 18px; ' + (i ? 'border-left: 1px solid ' + c.rule + '; ' : 'padding-left: 0; ') + (extra || '');
+    const sources = [
+      { name: 'Gary Klein', note: 'Harvard Business Review, 2007. The method as designed.' },
+      { name: 'Daniel Kahneman', note: 'Called it one of the most useful checks on overconfidence.' },
+      { name: 'About 30% more reasons', note: 'From imagining it already happened, in one study. Mitchell, Russo & Pennington, 1989.' }
+    ].map((s, i) => Object.assign(s, { style: col(i) }));
+    const breaks = [
+      { n: '01', title: 'The frame gets softened', body: '“What could go wrong?” instead of “it failed,” and the effect is gone.', fix: 'The headline is locked, past tense.' },
+      { n: '02', title: 'The senior voice goes first', body: 'Everyone else anchors to it.', fix: 'Off the record first; the owner goes last.' },
+      { n: '03', title: 'The owner gets defensive', body: 'A rebuttal mid-share, and the room reads the signal.', fix: 'Replies locked while others are on the record.' },
+      { n: '04', title: 'The list gets shelved', body: 'Made, admired, never acted on.', fix: 'No top risk closes without an owner.' }
+    ].map((b, i) => Object.assign(b, { style: col(i, 'gap: 8px; padding-top: 18px') }));
+    const fl = [['Off the record', 'Write alone, in silence'], ['On the record', 'Share in turn, by name'], ['Putting it together', 'Group the pieces; AI suggests after'], ['Choosing the lead', 'Three votes each, hidden'], ['The correction', 'A fix and an owner on each'], ['Corrected edition', 'The owner’s call']];
+    const flow = fl.map(([name, sub], i) => ({ n: String(i + 1).padStart(2, '0'), name, sub, style: col(i, 'gap: 4px; padding: 14px 16px 0' + (i ? '' : '; padding-left: 0')) }));
+    const rules = [
+      { rule: 'Headline locked, past tense', protects: 'An honest frame' },
+      { rule: 'Off the record first, owner last', protects: 'Independent judgment' },
+      { rule: 'Replies locked while others share', protects: 'A fair hearing' },
+      { rule: 'No top risk closes without an owner', protects: 'Follow-through' }
+    ];
+    const stats = [
+      { value: '71 → 52', unit: '', label: 'Confidence, before and after', read: 'The room took the headline seriously.' },
+      { value: '3.8', unit: ' / 5', label: '“Said everything?”', read: 'And one person still answered low.' },
+      { value: '5', unit: ' of 5', label: 'New pieces', read: 'Everyone raised something the owner hadn’t.' }
+    ].map((s, i) => Object.assign(s, { style: col(i, 'gap: 4px') }));
+    const keep = [
+      { what: 'The correction', detail: 'Top risks, each with a fix, an owner and a sign to watch.' },
+      { what: 'A watch list', detail: 'Everything below the top three.' },
+      { what: 'Your call, on the record', detail: 'Proceed, modify or reconsider.' },
+      { what: 'Next editions', detail: 'Follow-up at two weeks, go/no-go two weeks before you commit, and edition day.' },
+      { what: 'A CSV', detail: 'One row per shared reason.' }
+    ];
+    const criteria = [
+      { n: '1', name: 'Not committed yet', why: 'Once it’s announced, people defend it instead of questioning it.', when: 'Checked first, on your decision' },
+      { n: '2', name: 'Concrete enough to fail', why: 'A name, one sentence on the decision, what success looks like, and an edition date.', when: 'Checked first, on your decision' },
+      { n: '3', name: 'Time left to act', why: 'Run it at least two weeks before you commit, so fixes can land.', when: 'Checked first, on your decision' },
+      { n: '4', name: 'The right room', why: '4–6 contributors who know the plan, including one who’ll disagree.', when: 'Checked when you test the room' },
+      { n: '5', name: 'A neutral facilitator', why: 'Not you, and not a contributor. They keep time.', when: 'Checked when you assign roles' },
+      { n: '6', name: 'An owner who goes last', why: 'You hear every piece before you speak, and don’t rebut.', when: 'You agree to it when you sign up' }
+    ];
+    return { c, sources, breaks, flow, rules, stats, keep, criteria };
+  }
+}
+</script>
+</body>
+</html>

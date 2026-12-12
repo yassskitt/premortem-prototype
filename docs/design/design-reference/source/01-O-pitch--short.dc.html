@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-Mortem · The Advance Edition · short</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.55; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· early alpha</span></span>
+    <nav aria-label="Site" style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap">
+      <a href="01-O-how.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid {{c.ink}}; color: {{c.ink}}; text-decoration: none; font-weight: 700">How it works</a>
+      <a href="03-O-signin.dc.html" style="color: {{c.ink}}; text-decoration: none">Sign in</a>
+      <a href="02-O-decision.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; text-decoration: none; font-weight: 700">Test your decision</a>
+    </nav>
+  </header>
+
+  <main style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px) 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 72px">
+
+    <div style="display: flex; flex-direction: column">
+      <div style="border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; margin-top: 12px; padding: 14px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(36px, 5vw, 60px); letter-spacing: -0.02em; line-height: 1; text-align: center">The Advance Edition</span>
+        <span style="font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Dated the day it might fail</span>
+      </div>
+
+      <section aria-labelledby="s-hero" style="display: flex; flex-direction: column; align-items: flex-start; gap: 24px; padding: 56px 0 8px">
+        <h1 id="s-hero" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: clamp(48px, 7vw, 104px); line-height: 0.96; letter-spacing: -0.03em; max-width: 14ch">The plan failed. <span style="font-style: italic; font-weight: 400">Everyone had a piece of why.</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 24px; line-height: 1.4; color: {{c.ink2}}; max-width: 34ch">Put the pieces together before you commit, while you can still change the plan.</p>
+        <span style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+          <a href="02-O-decision.dc.html" style="display: inline-flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 28px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 17px">Test your decision <span aria-hidden="true">→</span></a>
+          <a href="01-O-how.dc.html" style="display: inline-flex; align-items: center; min-height: 60px; padding: 0 28px; border-radius: 999px; border: 1px solid {{c.ink}}; color: {{c.ink}}; text-decoration: none; font-weight: 700; font-size: 17px">How it works</a>
+          <span style="flex-basis: 100%; font-size: 14px; color: {{c.dim}}">Free during alpha. No account until you save.</span>
+        </span>
+      </section>
+    </div>
+
+    <section aria-labelledby="s-how" style="display: flex; flex-direction: column; gap: 16px">
+      <h2 id="s-how" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">How it works · under an hour</h2>
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); border-top: 3px solid {{c.ink}}">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+          <li style="{{s.style}}">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1; color: {{c.accent}}">{{s.n}}</span>
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px; line-height: 1.1">{{s.title}}</span>
+            <span style="font-size: 16px; color: {{c.ink2}}">{{s.body}}</span>
+          </li>
+        </sc-for>
+      </ol>
+      <p style="margin: 8px 0 0; font-size: 15px; color: {{c.ink2}}"><b style="color: {{c.ink}}">Off the record stays off.</b> Unshared notes are deleted after the sharing round. Room results are totals only.</p>
+      <a href="01-O-how.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid {{c.ink}}; color: {{c.ink}}; text-decoration: none; font-weight: 700; font-size: 15px">How it works, in full <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section aria-labelledby="s-needs" style="display: flex; flex-direction: column; gap: 16px">
+      <h2 id="s-needs" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">What your decision needs · we check each one</h2>
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); border-top: 3px solid {{c.ink}}">
+        <sc-for list="{{criteria}}" as="k" hint-placeholder-count="6">
+          <li style="display: flex; align-items: baseline; gap: 14px; padding: 14px 20px 14px 0; border-bottom: 1px solid {{c.rule2}}">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px; line-height: 1; color: {{c.accent}}; flex: none; width: 22px">{{k.n}}</span>
+            <span style="display: flex; flex-direction: column">
+              <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 20px">{{k.name}}</span>
+              <span style="font-size: 14px; color: {{c.ink2}}">{{k.why}}</span>
+            </span>
+          </li>
+        </sc-for>
+      </ol>
+    </section>
+
+    <section aria-labelledby="s-start" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; border-top: 1px solid {{c.ink}}; padding-top: 24px">
+      <span style="display: flex; flex-direction: column; gap: 4px">
+        <h2 id="s-start" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 32px; line-height: 1.1">Start with the first three.</h2>
+        <span style="font-size: 15px; color: {{c.dim}}">About five minutes.</span>
+      </span>
+      <a href="02-O-decision.dc.html" style="display: inline-flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 28px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 17px">Test your decision <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding: 18px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.ink}}; font-size: 13px; color: {{c.dim}}">
+    <span>Pre-Mortem · early alpha</span>
+    <span>Klein's pre-mortem method (HBR, 2007)</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const steps = [
+      { n: '1', title: 'Assume it failed.', body: 'Your team reads the headline from a few months ahead.' },
+      { n: '2', title: 'Bring the pieces.', body: 'Everyone writes alone, then shares in turn. You go last.' },
+      { n: '3', title: 'Fix what matters.', body: 'The top risks leave with a fix and an owner.' }
+    ].map((s, i) => Object.assign(s, { style: 'display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 4px; ' + (i ? 'border-left: 1px solid ' + c.rule : 'padding-left: 0') }));
+    const criteria = [
+      { n: '1', name: 'Not committed yet', why: 'Once announced, people defend it.' },
+      { n: '2', name: 'Concrete enough to fail', why: 'A clear decision, success and date.' },
+      { n: '3', name: 'Time left to act', why: 'At least two weeks before you commit.' },
+      { n: '4', name: 'The right room', why: '4–6 people, one who’ll disagree.' },
+      { n: '5', name: 'A neutral facilitator', why: 'Not you, not a contributor.' },
+      { n: '6', name: 'You go last', why: 'Hear every piece before you speak.' }
+    ];
+    return { c, steps, criteria };
+  }
+}
+</script>
+</body>
+</html>

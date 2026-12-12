@@ -1,0 +1,475 @@
+from django.conf import settings
+from django.db.models import Count, Prefetch
+
+from config.tunnel import public_url
+
+from ..models import (
+    FIRST_PHASE,
+    PHASES,
+    Ballot,
+    BoardItem,
+    Contributor,
+    EditionItem,
+    Note,
+    PressDay,
+    Question,
+    Seat,
+)
+from .common import (
+    BOARD_PHASE,
+    CLOSING_PHASE,
+    CORRECTION_PHASE,
+    VOTING_PHASE,
+    WRITING_PHASE,
+    _active,
+    _over_time,
+    _phase,
+    _phase_code,
+    _reached,
+    _seconds_left,
+)
+from .phases.board import _board_items
+from .phases.correction import _missing, _top_items, _working_item
+from .phases.round import _pieces, _speaker_id
+from .phases.vote import _ballots, _item_votes, _owing, _standing, _votes_due
+
+
+def _round(press_day: PressDay, surface: str) -> dict | None:
+    """The sharing round as `surface` ("console", "screen" or "phone") may see it; None before
+    05. Shared pieces and notes marked already said are on the record, by name."""
+    if press_day.printed_at is not None:
+        return None
+    session = press_day.session
+    if session.pass_number == 0:
+        return None
+    everyone = {c.id: c for c in press_day.contributors.all()}
+    speaker_id = _speaker_id(session)
+    pieces = _pieces(press_day).select_related("seat__contributor").order_by("shared_at", "id")
+    pieces = pieces.prefetch_related("also_said__seat__contributor")
+
+    def piece(p: Note) -> dict:
+        shown = {"id": p.id, "speaker": p.seat.contributor.name, "text": p.text}
+        also = list(p.also_said.all())
+        if surface == "console":
+            shown["also_said"] = [{"name": n.seat.contributor.name, "text": n.text} for n in also]
+        elif surface == "screen":
+            shown["also_said"] = len(also)
+        else:
+            shown["speaker_id"] = p.seat.contributor_id
+        return shown
+
+    return {
+        "order": [
+            {"id": i, "name": everyone[i].name, "owner": i == press_day.owner_id}
+            for i in session.turn_order
+            if not everyone[i].removed
+        ],
+        "speaker": None
+        if speaker_id is None
+        else {"id": speaker_id, "name": everyone[speaker_id].name},
+        "pass": session.pass_number,
+        "turn": session.turn_number,
+        "chosen": session.turn_chosen,
+        "piece": session.current_piece_id,
+        "over": speaker_id is None,
+        "pieces": [piece(p) for p in pieces],
+    }
+
+
+def _board(press_day: PressDay, surface: str) -> dict | None:
+    """The group board as `surface` ("console" or "screen") may see it; None before 06b and
+    once printed."""
+    if press_day.printed_at is not None or not _reached(press_day, BOARD_PHASE):
+        return None
+    pieces = Note.objects.select_related("seat__contributor").order_by("shared_at", "id")
+    pieces = pieces.prefetch_related("also_said__seat__contributor")
+    if surface == "console":
+        pieces = pieces.prefetch_related("questions")
+    items = _board_items(press_day).prefetch_related(Prefetch("pieces", queryset=pieces))
+
+    def piece(p: Note) -> dict:
+        also = list(p.also_said.all())
+        shown = {"id": p.id, "speaker": p.seat.contributor.name, "text": p.text}
+        if surface == "console":
+            shown["also_said"] = [{"name": n.seat.contributor.name, "text": n.text} for n in also]
+            shown["questions"] = [
+                {
+                    "id": q.id,
+                    "text": q.text,
+                    "answer": q.answer if q.answered else None,
+                    "closed": q.closed,
+                }
+                for q in p.questions.all()
+            ]
+        else:
+            shown["also_said"] = len(also)
+        return shown
+
+    return {
+        "version": press_day.session.board_version,
+        "items": [
+            {"id": i.id, "title": i.title, "pieces": [piece(p) for p in i.pieces.all()]}
+            for i in items
+        ],
+    }
+
+
+def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = None) -> dict | None:
+    """Choosing the lead as `surface` ("console", "screen" or "phone") may see it; None before
+    07. Until the reveal no surface gets a total: only how many have voted, and on a phone its
+    own votes. None once printed."""
+    if press_day.printed_at is not None or not _reached(press_day, VOTING_PHASE):
+        return None
+    session = press_day.session
+    ballots = _ballots(press_day)
+    cast = len(ballots)
+    items = list(_board_items(press_day))
+    shown: dict = {
+        "due": _votes_due(len(items)),
+        "in": cast,
+        "of": cast + _owing(press_day).count(),
+        "revealed": session.revealed,
+        "results": None,
+        "top": session.top_items,
+    }
+    if surface == "console":
+        voters = ballots.select_related("seat__contributor")
+        shown["voted"] = [b.seat.contributor.name for b in voters]
+    if surface == "phone":
+        shown["items"] = [{"id": i.id, "title": i.title} for i in items]
+        ballot = Ballot.objects.filter(seat__contributor=contributor).first()
+        shown["mine"] = (
+            None
+            if ballot is None
+            else [{"item": v.item_id, "votes": v.count} for v in ballot.votes.order_by("id")]
+        )
+    if session.revealed:
+        ranked, places = _standing(press_day)
+        undecided = session.top_items is None
+        tied = {i for place in places if len(place) > 1 for i in place} if undecided else set()
+        if not undecided:
+            # The settled top items first, in the order the tie-break gave them.
+            order = {item: place for place, item in enumerate(session.top_items)}
+            ranked.sort(key=lambda pair: order.get(pair[0].id, len(order)))
+        shown["results"] = [
+            {"id": i.id, "title": i.title, "votes": total, "tied": i.id in tied}
+            for i, total in ranked
+        ]
+        if surface == "console" and undecided:
+            shown["places"] = places
+    return shown
+
+
+def _correction(press_day: PressDay, surface: str) -> dict | None:
+    """The top items with their fixes, owners and signs to watch; None before 08. The console
+    also gets each owner's contributor id, to show who in the room was picked, and each item's
+    votes. Once printed, the items are the edition's."""
+    if press_day.printed_at is not None:
+        return {
+            "working": None,
+            "items": [_edition_item(i, surface) for i in press_day.edition_items.all()],
+        }
+    if not _reached(press_day, CORRECTION_PHASE):
+        return None
+    votes = _item_votes(press_day) if surface == "console" else {}
+
+    def item(i: BoardItem) -> dict:
+        shown = {
+            "id": i.id,
+            "title": i.title,
+            "pieces": [
+                {"id": p.id, "speaker": p.seat.contributor.name, "text": p.text}
+                for p in i.pieces.all()
+            ],
+            "fix": i.fix,
+            "owner": i.fix_owner_name,
+            "sign": i.sign,
+            "missing": _missing(i),
+        }
+        if surface == "console":
+            shown["owner_id"] = i.fix_owner_id
+            shown["votes"] = votes.get(i.id, 0)
+        return shown
+
+    return {"working": _working_item(press_day), "items": [item(i) for i in _top_items(press_day)]}
+
+
+def _edition_item(item: EditionItem, surface: str) -> dict:
+    """A printed item, in the shape of a correction item; its pieces are gone."""
+    shown = {
+        "id": item.id,
+        "title": item.title,
+        "pieces": [],
+        "fix": item.fix,
+        "owner": item.owner_name,
+        "sign": item.sign,
+        "missing": [],
+    }
+    if surface == "console":
+        shown |= {"owner_id": None, "votes": item.votes}
+    return shown
+
+
+def _closing(press_day: PressDay, surface: str, contributor: Contributor | None = None):
+    """Corrected edition as `surface` may see it; None before 10. Before printing the console
+    gets only how many have answered each question, and a phone only whether it has; nobody
+    gets anyone's answer. From printing, every surface gets the call and the totals, and the
+    counts and flags are null: the seats they came from are gone."""
+    printed = press_day.printed_at is not None
+    if not printed and not _reached(press_day, CLOSING_PHASE):
+        return None
+    shown: dict = {
+        "printed": printed,
+        "call": (press_day.owners_call or None) if printed else None,
+        "totals": press_day.totals if printed else None,
+    }
+    if printed:
+        flags = {
+            "console": ["confidence_in", "confidence_of", "said_in", "said_of", "call_made"],
+            "phone": ["ask_confidence", "confidence_sealed", "said_sealed", "call_made"],
+        }
+        return shown | dict.fromkeys(flags.get(surface, []))
+    if surface == "console":
+        seats = Seat.objects.filter(session__press_day=press_day).select_related("contributor")
+        everyone = list(seats)
+        active = [s for s in everyone if not s.contributor.removed]
+        confidence_in = sum(c.closing_confidence is not None for c in everyone)
+        said_in = sum(c.said_everything is not None for c in everyone)
+        shown |= {
+            "confidence_in": confidence_in,
+            "confidence_of": confidence_in
+            + sum(c.confidence is not None and c.closing_confidence is None for c in active),
+            "said_in": said_in,
+            "said_of": said_in + sum(c.said_everything is None for c in active),
+            "call_made": bool(press_day.owners_call),
+        }
+    if surface == "phone":
+        is_owner = contributor.id == press_day.owner_id
+        seat = contributor.seat
+        shown |= {
+            "ask_confidence": seat.confidence is not None,
+            "confidence_sealed": seat.closing_confidence is not None,
+            "said_sealed": seat.said_everything is not None,
+            "call_made": bool(press_day.owners_call) if is_owner else None,
+        }
+    return shown
+
+
+def _open_question(contributor: Contributor) -> dict | None:
+    """The oldest question to this contributor still waiting for an answer."""
+    question = (
+        Question.objects.filter(piece__seat__contributor=contributor, answered=False, closed=False)
+        .select_related("piece")
+        .first()
+    )
+    if question is None:
+        return None
+    return {"id": question.id, "piece": question.piece.text, "text": question.text}
+
+
+def _prompt_at_seconds_left() -> int:
+    """When Off the record's prompt about "we" appears: halfway through the writing time."""
+    return settings.WRITING_SECONDS // 2
+
+
+def _notes_written(contributor: Contributor, kept: int) -> int | None:
+    """Notes written in Off the record: the `kept` ones and those deleted unshared at the end of
+    the sharing round. None for someone who joined after it, who had no chance to write."""
+    phases = list(PHASES)
+    if phases.index(contributor.joined_phase) > phases.index(WRITING_PHASE):
+        return None
+    return kept + contributor.seat.deleted_notes
+
+
+def _printed_at(press_day: PressDay) -> str | None:
+    return None if press_day.printed_at is None else press_day.printed_at.isoformat()
+
+
+def _printed_contributors(press_day: PressDay) -> list[dict]:
+    """Everyone who took part, removed or not; their seats, and what came from them, are gone."""
+    return [
+        {
+            "id": c.id,
+            "name": c.name,
+            "email": c.email,
+            "joined_late": c.joined_late,
+            "removed": c.removed,
+            "late_acknowledged": None,
+            "locked": None,
+            "owner": c.id == press_day.owner_id,
+            "notes": None,
+            "notes_written": None,
+        }
+        for c in press_day.contributors.all()
+    ]
+
+
+def _live_console(press_day: PressDay) -> dict:
+    """The console's keys that come from the running session."""
+    active = _active(press_day).select_related("seat").annotate(note_count=Count("seat__notes"))
+    on_time = [c for c in active if c.joined_phase == FIRST_PHASE]
+    return {
+        "join_code": press_day.session.join_code,
+        "confidence_sealed": sum(c.seat.confidence is not None for c in on_time),
+        "confidence_expected": len(on_time),
+        "owner_replies": [
+            {
+                "id": r.id,
+                "speaker": r.speaker_name or None,
+                "at": r.at.isoformat(),
+                "acknowledged": r.acknowledged,
+            }
+            for r in press_day.session.owner_replies.all()
+        ],
+        "contributors": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "email": c.email,
+                "joined_late": c.joined_late,
+                "removed": False,
+                "late_acknowledged": c.seat.late_acknowledged,
+                "locked": c.seat.locked,
+                "owner": c.id == press_day.owner_id,
+                "notes": c.note_count,
+                "notes_written": _notes_written(c, c.note_count),
+            }
+            for c in active
+        ],
+    }
+
+
+def _console_state(press_day: PressDay) -> dict:
+    if press_day.printed_at is None:
+        live = _live_console(press_day)
+    else:
+        live = {
+            "join_code": None,
+            "confidence_sealed": None,
+            "confidence_expected": None,
+            "owner_replies": [],
+            "contributors": _printed_contributors(press_day),
+        }
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "story": press_day.story,
+        "join_code": live["join_code"],
+        "screen_url": f"/screen/{press_day.screen_token}/",
+        "public_url": public_url(),
+        "phase": _phase(_phase_code(press_day)),
+        "phases": [_phase(code) for code in PHASES],
+        "printed_at": _printed_at(press_day),
+        "seconds_left": _seconds_left(press_day),
+        "prompt_at_seconds_left": _prompt_at_seconds_left(),
+        "here": _active(press_day).count(),
+        "confidence_sealed": live["confidence_sealed"],
+        "confidence_expected": live["confidence_expected"],
+        "over_time": _over_time(press_day),
+        "round": _round(press_day, "console"),
+        "board": _board(press_day, "console"),
+        "vote": _vote(press_day, "console"),
+        "correction": _correction(press_day, "console"),
+        "closing": _closing(press_day, "console"),
+        "metrics": press_day.metrics,
+        "owner_replies": live["owner_replies"],
+        "contributors": live["contributors"],
+    }
+
+
+def _summary(press_day: PressDay) -> dict:
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "phase": _phase(_phase_code(press_day)),
+        "printed_at": _printed_at(press_day),
+    }
+
+
+def _phone_state(contributor: Contributor) -> dict:
+    if contributor.removed:
+        return {"removed": True}
+    press_day = contributor.press_day
+    printed = press_day.printed_at is not None
+    seat = None if printed else contributor.seat
+    return {
+        "removed": False,
+        "id": contributor.id,
+        "join_code": None if seat is None else press_day.session.join_code,
+        "name": contributor.name,
+        "rejoin_code": None if seat is None else seat.rejoin_code,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "story": press_day.story,
+        "phase": _phase(_phase_code(press_day)),
+        "seconds_left": _seconds_left(press_day),
+        "prompt_at_seconds_left": _prompt_at_seconds_left(),
+        "confidence_sealed": None if seat is None else seat.confidence is not None,
+        "owner": contributor.id == press_day.owner_id,
+        "round": _round(press_day, "phone"),
+        "question": None if seat is None else _open_question(contributor),
+        "vote": _vote(press_day, "phone", contributor),
+        "correction": _correction(press_day, "phone"),
+        "closing": _closing(press_day, "phone", contributor),
+        "notes": []
+        if seat is None
+        else [
+            {
+                "id": n.id,
+                "text": n.text,
+                "shared": n.shared_at is not None,
+                "already_said": n.already_said_id,
+            }
+            for n in seat.notes.all()
+        ],
+    }
+
+
+def _screen_state(press_day: PressDay) -> dict:
+    return {
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "story": press_day.story,
+        "join_code": None if press_day.printed_at is not None else press_day.session.join_code,
+        "phase": _phase(_phase_code(press_day)),
+        "seconds_left": _seconds_left(press_day),
+        "here": _active(press_day).count(),
+        "round": _round(press_day, "screen"),
+        "board": _board(press_day, "screen"),
+        "vote": _vote(press_day, "screen"),
+        "correction": _correction(press_day, "screen"),
+        "closing": _closing(press_day, "screen"),
+    }
+
+
+def _past_edition_summary(press_day: PressDay) -> dict:
+    """A printed edition as a phone's list of its editions shows it."""
+    return {
+        "id": press_day.id,
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "printed_at": _printed_at(press_day),
+    }
+
+
+def _past_edition(press_day: PressDay) -> dict:
+    """A printed edition as a phone rereads it: the record, without votes or anyone's email."""
+    return {
+        "decision_name": press_day.decision_name,
+        "edition_date": press_day.edition_date.isoformat(),
+        "printed_at": _printed_at(press_day),
+        "call": press_day.owners_call or None,
+        "totals": press_day.totals,
+        "items": [
+            {
+                "id": i.id,
+                "title": i.title,
+                "fix": i.fix,
+                "owner": i.owner_name,
+                "sign": i.sign,
+            }
+            for i in press_day.edition_items.all()
+        ],
+    }

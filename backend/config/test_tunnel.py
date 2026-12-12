@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 
 from config import tunnel
-from pressday.models import PressDay
+from pressday.models import PressDay, Session
 
 pytestmark = pytest.mark.django_db
 
@@ -72,7 +72,9 @@ def strict_client() -> tuple[Client, str]:
 
 def join_through_tunnel(press_day: dict, **headers):
     client, token = strict_client()
-    payload = json.dumps({"code": press_day["join_code"], "name": "Ana"})
+    payload = json.dumps(
+        {"code": press_day["join_code"], "name": "Ana", "email": "ana@example.com"}
+    )
     return client.post(
         "/api/join/",
         data=payload,
@@ -136,7 +138,7 @@ def test_the_console_and_facilitator_endpoints_are_not_found_through_the_tunnel(
         for method, path in laptop_only_requests(press_day):
             response = through(client, method, path, host=host)
             assert response.status_code == 404, (method, path)
-    assert PressDay.objects.get().phase == "02"
+    assert Session.objects.get().phase == "02"
     assert PressDay.objects.count() == 1
 
 
@@ -164,7 +166,9 @@ def test_contributors_and_the_screen_work_through_the_tunnel(frontend, press_day
 
 def test_a_phone_through_the_tunnel_reads_its_place(press_day):
     phone, token = strict_client()
-    payload = json.dumps({"code": press_day["join_code"], "name": "Ana"})
+    payload = json.dumps(
+        {"code": press_day["join_code"], "name": "Ana", "email": "ana@example.com"}
+    )
     phone.post(
         "/api/join/",
         data=payload,

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Go/no-go</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600; border-bottom: 1px solid {{c.rule}}">
+    <span>Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Next editions · 2 of 3</span></span>
+    <span style="display: flex; align-items: center; gap: 10px"><span style="{{avatar}}">DO</span>Dana Ortiz</span>
+  </header>
+
+  <main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+    <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px">
+          <span style="padding: 6px 12px 0 0; border-top: 3px solid {{c.ink}}; font-size: 13px; font-weight: 700">✓ Dec 17 · follow-up edition</span>
+          <span style="padding: 6px 12px 0; border-top: 3px solid {{c.accent}}; border-left: 1px solid {{c.rule2}}; font-size: 13px; font-weight: 700">Jan 1 · go/no-go</span>
+          <span style="padding: 6px 12px 0; border-top: 1px solid {{c.rule}}; border-left: 1px solid {{c.rule2}}; font-size: 13px; color: {{c.dim}}">Apr 1 · edition day</span>
+        </span>
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Go/no-go · two weeks before you commit</span>
+        <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.025em">Two weeks to Jan 15. <span style="font-style: italic; font-weight: 400">Still go?</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 50ch">Check the signs you can see now, mark which fixes go in, make the call, then tell the room.</p>
+      </div>
+
+      <section aria-labelledby="gn-signs" style="display: flex; flex-direction: column; gap: 0; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 6px">
+          <h2 id="gn-signs" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Signs to watch you can check now</h2>
+          <span style="font-size: 13px; color: {{c.dim}}">5 more only show after launch · Apr 1</span>
+        </div>
+        <sc-for list="{{signs}}" as="sg" hint-placeholder-count="2">
+          <div style="{{sg.rowStyle}}">
+            <span style="flex: 1 1 320px; display: flex; flex-direction: column; line-height: 1.35">
+              <span style="font-size: 12px; color: {{c.dim}}">{{sg.from}}</span>
+              <span style="font-weight: 700">{{sg.text}}</span>
+            </span>
+            <span role="radiogroup" aria-label="{{sg.label}}" style="display: flex; gap: 6px">
+              <sc-for list="{{sg.opts}}" as="o" hint-placeholder-count="3">
+                <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+              </sc-for>
+            </span>
+          </div>
+        </sc-for>
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0 0">
+          <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.dim}}">Too early to tell · edition day</span>
+          <span style="font-size: 14px; color: {{c.ink2}}">Top-20 first invoice above 120% · billing tickets above 2× · flat-plan quote after Jan 15 · credit requests above 2% · manual reversals</span>
+        </div>
+      </section>
+
+      <section aria-labelledby="gn-fix" style="display: flex; flex-direction: column; gap: 0; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="gn-fix" style="margin: 0 0 6px; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">The correction · what goes in on Jan 15</h2>
+        <sc-for list="{{fixes}}" as="f" hint-placeholder-count="3">
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}">
+            <span style="flex: 1 1 320px"><span style="font-weight: 700">{{f.name}}</span> <span style="color: {{c.dim}}">· {{f.owner}}</span></span>
+            <span style="font-size: 13px; color: {{c.dim}}">Dec 17: {{f.was}}</span>
+            <button type="button" onClick="{{f.cycle}}" style="{{f.style}}">{{f.now}}</button>
+          </div>
+        </sc-for>
+        <span style="font-size: 13px; color: {{c.dim}}; padding-top: 8px">Tap a status to change it. Fixes marked Done go into the message as in place.</span>
+        <span style="display: flex; flex-direction: column; gap: 4px; margin-top: 14px">
+          <label for="gn-note" style="font-size: 14px; font-weight: 700">Anything else that changed because of the pre-mortem?</label>
+          <input id="gn-note" type="text" value="{{note}}" onChange="{{onNote}}" placeholder="Optional" style="min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit; font-size: 16px">
+        </span>
+      </section>
+    </div>
+
+    <aside aria-label="Decision" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <section aria-labelledby="gn-call" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="gn-call" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px">Your call for Jan 15</h2>
+        <sc-if value="{{showWarn}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+            <span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.ink2}}; color: {{c.ink2}}">Note</span>
+            <span style="font-size: 14px">{{warnText}}</span>
+          </div>
+        </sc-if>
+        <span role="radiogroup" aria-labelledby="gn-call" style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{calls}}" as="k" hint-placeholder-count="3">
+            <button type="button" role="radio" aria-checked="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px">{{k.label}}</span><span style="font-size: 13px; color: {{c.ink2}}">{{k.sub}}</span></button>
+          </sc-for>
+        </span>
+        <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 6px">
+          <sc-if value="{{noCall}}" hint-placeholder-val="{{ true }}">
+            <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Save go/no-go</button>
+            <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px; color: {{c.accent}}">Pick a call to save.</span>
+          </sc-if>
+          <sc-if value="{{hasCall}}" hint-placeholder-val="{{ false }}">
+            <a href="CheckInEmail.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Save go/no-go <span aria-hidden="true">→</span></a>
+            <span style="font-size: 13px; color: {{c.dim}}">Saved privately to your record. Next: Apr 1, edition day.</span>
+          </sc-if>
+        </div>
+      </section>
+
+      <sc-if value="{{hasCall}}" hint-placeholder-val="{{ false }}">
+        <section aria-labelledby="gn-tell" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+          <h2 id="gn-tell" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Tell the room</h2>
+          <p style="margin: 0; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}; white-space: pre-line; font-family: 'Fraunces', serif; font-size: 16px; line-height: 1.5">{{message}}</p>
+          <button type="button" onClick="{{copy}}" style="{{copyStyle}}">{{copyLabel}}</button>
+          <span style="font-size: 13px; color: {{c.dim}}">Built from your call, the fixes marked Done and your note. Credits the pieces, not individuals.</span>
+        </section>
+      </sc-if>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  state = { sign: { s1: '', s2: '' }, fix: { c2: 'Done', c1: 'Done', c3: 'Under way' }, call: '', note: 'Pilot data now reviewed weekly by finance', copied: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const pillBtn = 'min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; ';
+    const signDefs = [
+      { id: 's1', from: '1 · Date held over pilot evidence', text: 'Pilot churn above 3% by week 6' },
+      { id: 's2', from: '1 · Date held over pilot evidence', text: 'Launch date announced externally before the check' }
+    ];
+    const optDefs = [['yes', 'Happened'], ['partly', 'Partly'], ['no', 'Not seen']];
+    const signs = signDefs.map(d => {
+      const v = s.sign[d.id], seen = v === 'yes' || v === 'partly';
+      return {
+        from: d.from, text: d.text, label: 'Did this happen: ' + d.text,
+        rowStyle: 'display: flex; flex-wrap: wrap; gap: 12px; align-items: center; ' + (seen ? 'margin: 4px 0; padding: 12px 14px; background: ' + c.paper + '; border: 1px solid ' + c.accent : 'padding: 12px 0; border-bottom: 1px solid ' + c.rule2),
+        opts: optDefs.map(([id, label]) => {
+          const on = v === id, warn = id !== 'no';
+          return {
+            label, on: on ? 'true' : 'false',
+            pick: () => this.setState({ sign: Object.assign({}, s.sign, { [d.id]: id }) }),
+            style: pillBtn + (on ? (warn ? 'background: transparent; color: ' + c.accent + '; border: 2px solid ' + c.accent : 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink) + '; font-weight: 700' : 'background: transparent; color: ' + c.ink2 + '; border: 1px solid ' + c.rule)
+          };
+        })
+      };
+    });
+    const cycle = ['Not started', 'Under way', 'Done'];
+    const fixDefs = [['c2', 'Go/no-go check', 'You', 'Done'], ['c1', 'Invoice preview + 120% cap', 'Marcus', 'Under way'], ['c3', 'Retire flat-plan quotes', 'Sam', 'Not started']];
+    const fixes = fixDefs.map(([id, name, owner, was]) => {
+      const now = s.fix[id];
+      return {
+        name, owner, was, now,
+        cycle: () => this.setState({ fix: Object.assign({}, s.fix, { [id]: cycle[(cycle.indexOf(now) + 1) % 3] }) }),
+        style: pillBtn + 'min-width: 128px; font-weight: 700; ' + (now === 'Done' ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : now === 'Not started' ? 'background: transparent; color: ' + c.accent + '; border: 1px solid ' + c.accent : 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink)
+      };
+    });
+    const hits = Object.values(s.sign).filter(v => v === 'yes' || v === 'partly').length;
+    const open = Object.values(s.fix).filter(v => v !== 'Done').length;
+    const parts = [];
+    if (hits) parts.push(hits + (hits === 1 ? ' sign to watch has' : ' signs to watch have') + ' shown up');
+    if (open) parts.push(open + (open === 1 ? ' fix isn’t' : ' fixes aren’t') + ' done');
+    const callDefs = [['go', 'Proceed as modified', 'Commit Jan 15 with the fixes in place'], ['modify', 'Modify further', 'Change the plan again before committing'], ['pause', 'Pause', 'Move the date; the plan needs another look']];
+    const calls = callDefs.map(([id, label, sub]) => {
+      const on = s.call === id;
+      return {
+        label, sub, on: on ? 'true' : 'false',
+        pick: () => this.setState({ call: id }),
+        style: 'min-height: 64px; padding: 10px 14px; text-align: left; display: flex; flex-direction: column; gap: 2px; color: ' + c.ink + '; background: ' + (on ? c.paper : 'transparent') + '; border: ' + (on ? '2px solid ' + c.ink : '1px solid ' + c.rule)
+      };
+    });
+    const label = { c2: 'Go/no-go check held Dec 15', c1: 'Invoice preview + 120% first-bill cap', c3: 'Flat-plan quotes retired' };
+    const inPlace = Object.keys(label).filter(k => s.fix[k] === 'Done').map(k => '• ' + label[k]);
+    const pending = Object.keys(label).filter(k => s.fix[k] !== 'Done').map(k => '• ' + label[k] + ' (still in progress)');
+    const lead = {
+      go: 'We’re committing to usage-based pricing on Jan 15, as modified. Because of what you raised in December’s pre-mortem, it goes out with:',
+      modify: 'We’re changing the pricing plan again before Jan 15. What you raised in December’s pre-mortem is why. In place so far:',
+      pause: 'We’re moving the Jan 15 date. Signs from December’s pre-mortem showed up, and the plan needs another look. Done so far:'
+    }[s.call] || '';
+    const message = lead + '\n' + (inPlace.length ? inPlace.join('\n') : '• None yet') + (pending.length ? '\n' + pending.join('\n') : '') + (s.note.trim() ? '\nAlso: ' + s.note.trim().replace(/\.$/, '') + '.' : '') + '\nThank you. We’ll look back on Apr 1.';
+    return {
+      c, message, note: s.note,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      onNote: e => this.setState({ note: e.target.value }),
+      copy: () => this.setState({ copied: true }),
+      copyLabel: s.copied ? '✓ Copied' : 'Copy message',
+      copyStyle: 'align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px; ' + (s.copied ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: none'),
+      signs, fixes, calls,
+      showWarn: parts.length > 0,
+      warnText: parts.join(' and ') + '. Worth weighing before you pick.',
+      hasCall: !!s.call, noCall: !s.call
+    };
+  }
+}
+</script>
+</body>
+</html>

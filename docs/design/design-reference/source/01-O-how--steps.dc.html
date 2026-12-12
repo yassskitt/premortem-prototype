@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How it works · step by step</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@keyframes riseA{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes riseB{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes stampA{0%{opacity:0;transform:scale(1.12)}100%{opacity:1;transform:none}}
+@keyframes stampB{0%{opacity:0;transform:scale(1.12)}100%{opacity:1;transform:none}}
+@keyframes strike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes growA{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes growB{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.ease{transition:background-color .15s,color .15s,border-color .15s,opacity .2s,transform .2s}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.55; display: flex; flex-direction: column; min-height: 1100px">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 14px clamp(16px, 4vw, 56px); font-size: 14px; font-weight: 600">
+    <a href="01-O-pitch--short.dc.html" style="color: {{c.ink}}; text-decoration: none">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· early alpha</span></a>
+    <nav aria-label="Site" style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap">
+      <a href="01-O-how--steps.dc.html" aria-current="page" style="color: {{c.ink}}; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px">How it works</a>
+      <a href="03-O-signin.dc.html" style="color: {{c.ink}}; text-decoration: none">Sign in</a>
+      <a href="02-O-decision.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; text-decoration: none; font-weight: 700">Test your decision</a>
+    </nav>
+  </header>
+
+  <div style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 8px clamp(16px, 4vw, 56px) 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-top: 3px solid {{c.ink}}; border-bottom: 1px solid {{c.ink}}; padding: 10px 0">
+      <a href="01-O-pitch--short.dc.html" style="font-size: 14px; color: {{c.ink}}; font-weight: 600">← Front page</a>
+      <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em">How it works</span>
+      <span style="font-size: 14px; color: {{c.dim}}; font-variant-numeric: tabular-nums">{{stepNo}} of 6</span>
+    </div>
+    <ol aria-label="Chapters" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr))">
+      <sc-for list="{{chapters}}" as="ch" hint-placeholder-count="6">
+        <li style="display: flex">
+          <button type="button" onClick="{{ch.go}}" aria-current="{{ch.current}}" class="ease" style="{{ch.style}}">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 18px; line-height: 1">{{ch.n}}</span>
+            <span style="font-size: 13px; font-weight: 600; line-height: 1.25">{{ch.name}}</span>
+          </button>
+        </li>
+      </sc-for>
+    </ol>
+  </div>
+
+  <main style="flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 56px) 32px; box-sizing: border-box">
+
+    <sc-if value="{{is1}}" hint-placeholder-val="{{ true }}">
+      <section aria-labelledby="h1" style="display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+        <div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 16px; {{rise}}">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">1 · The method</span>
+          <h1 id="h1" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1.02; letter-spacing: -0.02em">Start from the headline. <span style="font-style: italic; font-weight: 400">Then ask why.</span></h1>
+          <p style="margin: 0; font-family: 'Fraunces', serif; font-size: 20px; color: {{c.ink2}}; max-width: 46ch">In a normal review, a doubt can sound like an attack. A pre-mortem says the plan already failed, so naming a cause is putting a piece in place.</p>
+          <div role="group" aria-label="Try the frame" style="display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px">
+            <button type="button" aria-pressed="{{softOn}}" onClick="{{pickSoft}}" class="ease" style="{{softStyle}}">“What could go wrong?”</button>
+            <button type="button" aria-pressed="{{failOn}}" onClick="{{pickFail}}" class="ease" style="{{failStyle}}">“It failed. Why?”</button>
+          </div>
+          <span style="font-size: 14px; color: {{c.dim}}">Try both. Based on Klein (2007).</span>
+        </div>
+        <div style="flex: 1 1 420px; min-width: 0">
+          <sc-if value="{{frameSoft}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 28px; border: 1px dashed {{c.rule}}; display: flex; flex-direction: column; gap: 14px; {{stamp}}">
+              <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">A normal review</span>
+              <span style="font-family: 'Fraunces', serif; font-size: 32px; line-height: 1.15; color: {{c.ink2}}">Any risks we should think about?</span>
+              <span style="font-size: 15px; color: {{c.dim}}">Hypothetical, future tense. Doubts arrive one at a time and sound like objections. Most stay unsaid.</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{frameFail}}" hint-placeholder-val="{{ true }}">
+            <div style="background: {{c.paper}}; border: 1px solid {{c.rule}}; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; {{stamp}}">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid {{c.ink}}; padding-bottom: 8px">
+                <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 22px">The Advance Edition</span>
+                <span style="font-size: 13px; color: {{c.dim}}">Thursday, April 1, 2027</span>
+              </div>
+              <span style="font-family: 'Fraunces', serif; font-weight: 900; font-size: 58px; line-height: 0.98; letter-spacing: -0.03em; color: {{c.accent}}">Usage-based pricing launch fails</span>
+              <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 20px">It's April. It failed. Each of you may hold a piece of why.</span>
+              <span style="font-size: 13px; color: {{c.dim}}; border-top: 1px solid {{c.rule2}}; padding-top: 8px">Locked, past tense. Built from your plan's name and edition date.</span>
+            </div>
+          </sc-if>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{is2}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h2" style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; {{rise}}">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">2 · Why it breaks by hand</span>
+          <h1 id="h2" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1.02; letter-spacing: -0.02em">Four ways the pieces <span style="font-style: italic; font-weight: 400">stay apart.</span></h1>
+          <p style="margin: 0; font-size: 17px; color: {{c.ink2}}">Tap each one to see what the tool does about it.</p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); border-top: 1px solid {{c.ink}}">
+          <sc-for list="{{breaks}}" as="b" hint-placeholder-count="4">
+            <button type="button" aria-expanded="{{b.open}}" onClick="{{b.toggle}}" class="ease" style="{{b.style}}">
+              <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 32px; line-height: 1; color: {{c.accent}}">{{b.n}}</span>
+              <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 22px; line-height: 1.15">{{b.title}}</span>
+              <span style="font-size: 15px; color: {{c.ink2}}">{{b.body}}</span>
+              <span style="{{b.fixStyle}}"><span style="font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">The tool</span><span style="font-weight: 700">{{b.fix}}</span></span>
+              <span style="margin-top: auto; font-size: 13px; font-weight: 600; color: {{c.dim}}">{{b.hint}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <span style="font-size: 14px; color: {{c.dim}}">{{breaksSeen}} of 4 opened</span>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{is3}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h3" style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; {{rise}}">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">3 · Press day</span>
+          <h1 id="h3" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1.02; letter-spacing: -0.02em">Under an hour. <span style="font-style: italic; font-weight: 400">Everyone on their phones.</span></h1>
+          <p style="margin: 0; font-size: 17px; color: {{c.ink2}}; max-width: 60ch">A neutral facilitator keeps time on one shared screen. The tool holds the rules. Step through the session.</p>
+        </div>
+        <div aria-hidden="true" style="height: 4px; background: {{c.rule2}}; position: relative; overflow: hidden">
+          <span style="{{phaseBar}}"></span>
+        </div>
+        <ol aria-label="Session phases" style="list-style: none; margin: -20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr))">
+          <sc-for list="{{phases}}" as="p" hint-placeholder-count="6">
+            <li style="display: flex">
+              <button type="button" onClick="{{p.go}}" aria-current="{{p.current}}" class="ease" style="{{p.style}}">
+                <span style="font-size: 12px; font-weight: 700; color: {{p.numColor}}">{{p.n}}</span>
+                <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px; line-height: 1.2">{{p.name}}</span>
+              </button>
+            </li>
+          </sc-for>
+        </ol>
+        <div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: stretch; {{phaseRise}}">
+          <div style="flex: 2 1 420px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 34px; line-height: 1.05">{{ph.name}}</span>
+            <span style="font-size: 18px; color: {{c.ink2}}">{{ph.sub}}</span>
+            <span style="font-size: 15px; color: {{c.dim}}">{{ph.time}}</span>
+          </div>
+          <div style="flex: 1 1 300px; padding: 16px 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">The rule here</span>
+            <span style="font-weight: 700; font-size: 17px">{{ph.rule}}</span>
+            <span style="font-size: 14px; color: {{c.ink2}}">{{ph.why}}</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px">
+          <button type="button" onClick="{{phasePrev}}" aria-disabled="{{phaseFirstStr}}" style="{{phasePrevStyle}}">← Phase</button>
+          <button type="button" onClick="{{phaseNext}}" aria-disabled="{{phaseLastStr}}" style="{{phaseNextStyle}}">Phase →</button>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{is4}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h4" style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; {{rise}}">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">4 · On and off the record</span>
+          <h1 id="h4" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1.02; letter-spacing: -0.02em">What you share is named. <span style="font-style: italic; font-weight: 400">What you don't is deleted.</span></h1>
+          <p style="margin: 0; font-size: 17px; color: {{c.ink2}}">These are Priya's notes, written alone on her phone. Choose which she shares.</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+          <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}; border-top: 3px solid {{c.ink}}; padding-top: 8px">Off the record · only Priya sees these</span>
+            <sc-for list="{{notes}}" as="n" hint-placeholder-count="3">
+              <div class="ease" style="{{n.style}}">
+                <span style="flex: 1; font-family: 'Fraunces', serif; font-size: 17px">“{{n.text}}”</span>
+                <button type="button" aria-pressed="{{n.on}}" onClick="{{n.toggle}}" class="ease" style="{{n.btnStyle}}">{{n.btn}}</button>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}; border-top: 3px solid {{c.accent}}; padding-top: 8px">On the record · the room sees</span>
+            <sc-for list="{{shared}}" as="n" hint-placeholder-count="1">
+              <div style="padding: 12px 14px; border-bottom: 1px solid {{c.rule2}}; display: flex; flex-direction: column; gap: 2px; {{n.rise}}">
+                <span style="font-family: 'Fraunces', serif; font-size: 17px">“{{n.text}}”</span>
+                <span style="font-size: 13px; font-weight: 700">Priya Raman</span>
+              </div>
+            </sc-for>
+            <sc-if value="{{noneShared}}" hint-placeholder-val="{{ false }}">
+              <span style="font-size: 15px; color: {{c.dim}}; padding: 12px 0">Nothing shared yet.</span>
+            </sc-if>
+            <div style="padding: 14px 16px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-weight: 700">After the sharing round</span>
+              <span style="font-size: 15px; color: {{c.ink2}}">{{afterText}}</span>
+              <span style="font-size: 13px; color: {{c.dim}}">Unshared notes are deleted after the sharing round. Only the count is kept.</span>
+            </div>
+          </div>
+        </div>
+        <span style="font-size: 14px; color: {{c.dim}}">The owner shares last. Confidence and “said everything?” only ever show as room totals, with 4 or more people.</span>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{is5}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h5" style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; {{rise}}">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">5 · What you keep</span>
+          <h1 id="h5" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1.02; letter-spacing: -0.02em">A correction, <span style="font-style: italic; font-weight: 400">and a sign people could say it.</span></h1>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+          <div style="flex: 1 1 420px; display: flex; flex-direction: column; border-top: 3px solid {{c.ink}}">
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0 14px; border-bottom: 1px solid {{c.rule}}">
+              <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 36px; line-height: 1; color: {{c.dim}}; text-decoration: line-through; text-decoration-thickness: 3px">Usage-based pricing launch fails</span>
+              <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.1; {{stamp}}">Plan revised before launch</span>
+            </div>
+            <sc-for list="{{keep}}" as="k" hint-placeholder-count="5">
+              <div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; padding: 10px 0; border-bottom: 1px solid {{c.rule2}}; {{k.rise}}">
+                <span style="font-weight: 700">{{k.what}}</span>
+                <span style="color: {{c.ink2}}">{{k.detail}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 18px">
+            <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}; border-top: 3px solid {{c.ink}}; padding-top: 8px">From the example session · totals only</span>
+            <sc-for list="{{stats}}" as="s" hint-placeholder-count="3">
+              <div style="display: flex; flex-direction: column; gap: 4px">
+                <span style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 36px; line-height: 1">{{s.value}}</span><span style="font-size: 14px; color: {{c.ink2}}">{{s.label}}</span></span>
+                <span aria-hidden="true" style="height: 3px; background: {{c.rule2}}; display: block"><span style="{{s.bar}}"></span></span>
+                <span style="font-size: 14px; color: {{c.dim}}">{{s.read}}</span>
+              </div>
+            </sc-for>
+            <span style="font-size: 13px; color: {{c.dim}}">Whether these numbers track what people felt is part of what the alpha is testing. Nothing is emailed; only you and your facilitator see your pre-mortems.</span>
+          </div>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{is6}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h6" style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; {{rise}}">
+          <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">6 · Before we go to print</span>
+          <h1 id="h6" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: 1.02; letter-spacing: -0.02em">Six things a pre-mortem needs. <span style="font-style: italic; font-weight: 400">Is your decision ready?</span></h1>
+          <p style="margin: 0; font-size: 17px; color: {{c.ink2}}">Tick what's already true. We check each one with you as you go.</p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); border-top: 1px solid {{c.ink}}">
+          <sc-for list="{{criteria}}" as="k" hint-placeholder-count="6">
+            <button type="button" role="checkbox" aria-checked="{{k.on}}" onClick="{{k.toggle}}" class="ease" style="{{k.style}}">
+              <span aria-hidden="true" class="ease" style="{{k.box}}">{{k.mark}}</span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left">
+                <span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px">{{k.n}} · {{k.name}}</span>
+                <span style="font-size: 14px; color: {{c.ink2}}">{{k.why}}</span>
+                <span style="font-size: 12px; color: {{c.dim}}">{{k.when}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-top: 3px solid {{c.ink}}; padding-top: 16px">
+          <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">{{readyHead}}</span><span style="color: {{c.ink2}}">Start with the first three. About five minutes, no account until you save.</span></span>
+          <a href="02-O-decision.dc.html" style="min-height: 56px; box-sizing: border-box; padding: 0 28px; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 17px; display: inline-flex; align-items: center; gap: 12px">Test your decision <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </sc-if>
+  </main>
+
+  <footer style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px) 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid {{c.ink}}; padding-top: 16px">
+      <button type="button" onClick="{{prev}}" aria-disabled="{{isFirstStr}}" style="{{prevStyle}}">← {{prevName}}</button>
+      <span aria-hidden="true" style="display: flex; gap: 6px">
+        <sc-for list="{{dots}}" as="d" hint-placeholder-count="6"><span class="ease" style="{{d}}"></span></sc-for>
+      </span>
+      <button type="button" onClick="{{next}}" style="{{nextStyle}}">{{nextName}} →</button>
+    </div>
+    <span style="font-size: 12px; color: {{c.dim}}">Based on Klein (2007); Veinott, Klein &amp; Wiggins (2010); Gandhi et al. (2021). <a href="01-O-how.dc.html" style="color: {{c.dim}}">Read it all on one page</a></span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  state = { step: 0, flip: 0, frame: 'fail', open: {}, last: -1, phase: 0, pflip: 0, share: { a: true }, ready: {} };
+
+  go(i) { this.setState({ step: Math.max(0, Math.min(5, i)), flip: this.state.flip + 1 }); }
+
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const ab = s.flip % 2 ? 'A' : 'B';
+    const anim = (name, ms, delay) => 'animation: ' + name + ab + ' ' + ms + 'ms cubic-bezier(.2,.7,.2,1) ' + (delay || 0) + 'ms both;';
+    const rise = anim('rise', 420);
+    const pill = on => 'min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 700; border: 1px solid ' + c.ink + '; ' + (on ? 'background: ' + c.ink + '; color: ' + c.bg : 'background: transparent; color: ' + c.ink);
+    const names = ['The method', 'Why it breaks', 'Press day', 'On and off the record', 'What you keep', 'Before we go to print'];
+
+    const chapters = names.map((name, i) => ({
+      n: String(i + 1), name, current: i === s.step ? 'step' : 'false',
+      go: () => this.go(i),
+      style: 'flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px 12px; background: transparent; text-align: left; border: none; ' + (i ? 'border-left: 1px solid ' + c.rule2 + '; ' : '') + 'border-top: ' + (i === s.step ? '3px solid ' + c.accent : i < s.step ? '3px solid ' + c.ink : '1px solid ' + c.rule) + '; color: ' + (i === s.step ? c.accent : i < s.step ? c.ink : c.dim)
+    }));
+
+    const B = [
+      { n: '01', title: 'The frame gets softened', body: '“What could go wrong?” instead of “it failed,” and the effect is gone.', fix: 'The headline is locked, past tense.' },
+      { n: '02', title: 'The senior voice goes first', body: 'Everyone else anchors to it.', fix: 'Off the record first; the owner goes last.' },
+      { n: '03', title: 'The owner gets defensive', body: 'A rebuttal mid-share, and the room reads the signal.', fix: 'Replies locked while others are on the record.' },
+      { n: '04', title: 'The list gets shelved', body: 'Made, admired, never acted on.', fix: 'No top risk closes without an owner.' }
+    ];
+    const breaks = B.map((b, i) => {
+      const open = !!s.open[i];
+      return {
+        n: b.n, title: b.title, body: b.body, fix: b.fix,
+        open: open ? 'true' : 'false',
+        hint: open ? '' : 'See the fix +',
+        toggle: () => this.setState({ open: Object.assign({}, s.open, { [i]: !open }) }),
+        fixStyle: 'display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid ' + c.rule2 + '; ' + (open ? 'animation: riseA 300ms cubic-bezier(.2,.7,.2,1) both' : 'display: none'),
+        style: 'display: flex; flex-direction: column; gap: 10px; min-height: 280px; padding: 18px 20px; text-align: left; color: ' + c.ink + '; border: none; border-bottom: 1px solid ' + c.rule + '; ' + (i ? 'border-left: 1px solid ' + c.rule + '; ' : '') + 'background: ' + (open ? c.paper : 'transparent') + '; ' + anim('rise', 420, 80 * i + 120)
+      };
+    });
+
+    const PH = [
+      { name: 'Off the record', sub: 'Everyone writes alone, in silence, on their own phone.', time: 'About 5 minutes', rule: 'No talking. Nobody sees anyone else’s notes.', why: 'Protects independent judgment before anyone anchors.' },
+      { name: 'On the record', sub: 'Each person shares one piece at a time, by name. The owner goes last.', time: 'About 15 minutes', rule: 'Replies locked until the round ends.', why: 'A fair hearing, even for the uncomfortable piece.' },
+      { name: 'Putting it together', sub: 'Group the pieces that tell the same story. Then the AI suggests what’s missing.', time: 'About 10 minutes', rule: 'The AI speaks after your team, never before.', why: 'Its wording stays a suggested edit until a named person accepts it.' },
+      { name: 'Choosing the lead', sub: 'Three votes each, on phones, hidden until everyone’s in.', time: 'About 3 minutes', rule: 'Tallies stay hidden from everyone, the facilitator included.', why: 'Nobody votes with the crowd.' },
+      { name: 'The correction', sub: 'The top items each get a fix, an owner and a sign to watch.', time: 'About 15 minutes', rule: 'No top item closes without an owner.', why: 'The list leaves the room as work, not a document.' },
+      { name: 'Corrected edition', sub: 'The failure headline is struck through. The owner makes the call: proceed, modify or reconsider.', time: 'About 5 minutes', rule: 'Confidence shows only as a room total.', why: 'Shows whether the room moved, without exposing anyone.' }
+    ];
+    const pab = s.pflip % 2 ? 'A' : 'B';
+    const phases = PH.map((p, i) => ({
+      n: String(i + 1).padStart(2, '0'), name: p.name, current: i === s.phase ? 'step' : 'false',
+      numColor: i === s.phase ? c.accent : c.dim,
+      go: () => this.setState({ phase: i, pflip: s.pflip + 1 }),
+      style: 'flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 26px 10px 8px 0; background: transparent; border: none; text-align: left; color: ' + (i <= s.phase ? c.ink : c.dim)
+    }));
+    const navBtn = dis => 'min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; ' + (dis ? 'background: ' + c.rule2 + '; color: ' + c.dim + '; border: 1px solid ' + c.rule2 + '; cursor: default' : 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink);
+
+    const N = [
+      { id: 'a', text: 'We launched before finance could forecast invoices.' },
+      { id: 'b', text: 'Metering numbers didn’t match what customers saw.' },
+      { id: 'c', text: 'The date feels political, and nobody will say so.' }
+    ];
+    const notes = N.map(n => {
+      const on = !!s.share[n.id];
+      return {
+        text: n.text, on: on ? 'true' : 'false', btn: on ? '✓ Shared' : 'Share',
+        toggle: () => this.setState({ share: Object.assign({}, s.share, { [n.id]: !on }) }),
+        style: 'display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: ' + c.paper + '; border: 1px solid ' + c.rule + '; opacity: ' + (on ? '0.55' : '1'),
+        btnStyle: 'flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 700; ' + (on ? 'background: transparent; color: ' + c.dim + '; border: 1px solid ' + c.rule : 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink)
+      };
+    });
+    const sharedList = N.filter(n => s.share[n.id]).map(n => ({ text: n.text, rise: 'animation: riseA 320ms cubic-bezier(.2,.7,.2,1) both;' }));
+    const unshared = N.length - sharedList.length;
+
+    const keep = [
+      { what: 'The correction', detail: 'Top risks, each with a fix, an owner and a sign to watch.' },
+      { what: 'A watch list', detail: 'Everything below the top three.' },
+      { what: 'Your call', detail: 'Proceed, modify or reconsider, on the record.' },
+      { what: 'Next editions', detail: 'Follow-up at two weeks, go/no-go two weeks before you commit, and edition day.' },
+      { what: 'A CSV', detail: 'One row per shared reason.' }
+    ].map((k, i) => Object.assign(k, { rise: anim('rise', 380, 300 + 90 * i) }));
+    const stats = [
+      { value: '71 → 52', label: 'Confidence, before and after', read: 'The room took the headline seriously.', pct: 52 },
+      { value: '3.8 / 5', label: '“Said everything?”', read: 'And one person still answered low.', pct: 76 },
+      { value: '5 of 5', label: 'Raised a new piece', read: 'Everyone raised something the owner hadn’t.', pct: 100 }
+    ].map((x, i) => Object.assign(x, { bar: 'display: block; height: 3px; width: ' + x.pct + '%; background: ' + c.ink + '; transform-origin: left; ' + anim('grow', 700, 300 + 150 * i) }));
+
+    const CR = [
+      { name: 'Not committed yet', why: 'Once it’s announced, people defend it instead of questioning it.', when: 'Checked first, on your decision' },
+      { name: 'Concrete enough to fail', why: 'A name, one sentence on the decision, what success looks like, an edition date.', when: 'Checked first, on your decision' },
+      { name: 'Time left to act', why: 'At least two weeks before you commit, so fixes can land.', when: 'Checked first, on your decision' },
+      { name: 'The right room', why: '4–6 people who know the plan, including one who’ll disagree.', when: 'Checked when you test the room' },
+      { name: 'A neutral facilitator', why: 'Not you, and not a contributor. They keep time.', when: 'Checked when you assign roles' },
+      { name: 'An owner who goes last', why: 'You hear every piece before you speak, and don’t rebut.', when: 'You agree to it when you sign up' }
+    ];
+    const nReady = CR.filter((_, i) => s.ready[i]).length;
+    const criteria = CR.map((k, i) => {
+      const on = !!s.ready[i];
+      return {
+        n: String(i + 1), name: k.name, why: k.why, when: k.when, on: on ? 'true' : 'false', mark: on ? '✓' : '',
+        toggle: () => this.setState({ ready: Object.assign({}, s.ready, { [i]: !on }) }),
+        box: 'flex: none; width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 15px; border: 2px solid ' + (on ? c.ink : c.rule) + '; background: ' + (on ? c.ink : 'transparent') + '; color: ' + c.bg,
+        style: 'display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 16px 0; background: transparent; border: none; border-bottom: 1px solid ' + c.rule2 + '; color: ' + c.ink + '; ' + anim('rise', 380, 120 + 60 * i)
+      };
+    });
+
+    const step = s.step;
+    const isLast = step === 5;
+    return {
+      c, chapters, rise, stamp: anim('stamp', 480, 120),
+      stepNo: step + 1,
+      is1: step === 0, is2: step === 1, is3: step === 2, is4: step === 3, is5: step === 4, is6: step === 5,
+      softOn: s.frame === 'soft' ? 'true' : 'false', failOn: s.frame === 'fail' ? 'true' : 'false',
+      frameSoft: s.frame === 'soft', frameFail: s.frame === 'fail',
+      pickSoft: () => this.setState({ frame: 'soft', flip: s.flip + 1 }),
+      pickFail: () => this.setState({ frame: 'fail', flip: s.flip + 1 }),
+      softStyle: pill(s.frame === 'soft'), failStyle: pill(s.frame === 'fail'),
+      breaks, breaksSeen: Object.keys(s.open).filter(k => s.open[k]).length,
+      phases, ph: PH[s.phase],
+      phaseRise: 'animation: rise' + pab + ' 360ms cubic-bezier(.2,.7,.2,1) both;',
+      phaseBar: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + Math.round((s.phase + 1) / 6 * 100) + '%; background: ' + c.accent + '; transition: width .4s cubic-bezier(.2,.7,.2,1)',
+      phaseFirstStr: s.phase === 0 ? 'true' : 'false', phaseLastStr: s.phase === 5 ? 'true' : 'false',
+      phasePrev: () => this.setState({ phase: Math.max(0, s.phase - 1), pflip: s.pflip + 1 }),
+      phaseNext: () => this.setState({ phase: Math.min(5, s.phase + 1), pflip: s.pflip + 1 }),
+      phasePrevStyle: navBtn(s.phase === 0), phaseNextStyle: navBtn(s.phase === 5),
+      notes, shared: sharedList, noneShared: sharedList.length === 0,
+      afterText: unshared === 0 ? 'Everything was shared. Nothing to delete.' : unshared + (unshared === 1 ? ' unshared note is' : ' unshared notes are') + ' deleted. The room only learns that ' + unshared + (unshared === 1 ? ' note stayed' : ' notes stayed') + ' off the record.',
+      keep, stats, criteria,
+      readyHead: nReady === 6 ? 'Ready to print.' : nReady === 0 ? 'Not sure yet? That’s what the test is for.' : nReady + ' of 6 already true.',
+      isFirstStr: step === 0 ? 'true' : 'false',
+      prev: () => { if (step > 0) this.go(step - 1); }, next: () => isLast ? this.go(0) : this.go(step + 1),
+      prevName: step === 0 ? 'Back' : names[step - 1], nextName: isLast ? 'Start over' : names[step + 1],
+      prevStyle: navBtn(step === 0),
+      nextStyle: 'min-height: 48px; padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 700; ' + (isLast ? 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.ink : 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink),
+      dots: names.map((_, i) => 'display: block; height: 6px; border-radius: 999px; width: ' + (i === step ? 24 : 6) + 'px; background: ' + (i === step ? c.accent : i < step ? c.ink : c.rule) + '; transition: width .25s')
+    };
+  }
+}
+</script>
+</body>
+</html>

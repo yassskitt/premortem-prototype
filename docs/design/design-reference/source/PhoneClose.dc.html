@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Close — private answers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.4}
+input[type=range]{width:100%;height:40px;margin:0;cursor:pointer}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45; padding: 20px 22px 20px; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid {{c.ink}}; padding-bottom: 8px">
+    <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 17px">The Advance Edition</span>
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: {{c.accent}}">Corrected edition</span>
+  </div>
+
+  <sc-if value="{{editing}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">Off the record · Priya</span>
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 26px; line-height: 1.08">Two private questions.</h1>
+      <span style="font-size: 13px; color: {{c.ink2}}">Totals only. Never shown or exported on their own.</span>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 6px; border-top: 3px solid {{c.ink}}; padding-top: 10px">
+      <label for="pc-range" style="font-weight: 700; line-height: 1.3">Now, how confident are you this plan will succeed?</label>
+      <div style="display: flex; align-items: baseline; justify-content: space-between">
+        <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 48px; line-height: 1; color: {{c.accent}}">{{conf}}<span style="font-size: 22px">%</span></span>
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 17px; color: {{c.ink2}}">{{word}}</span>
+      </div>
+      <input id="pc-range" type="range" min="0" max="100" step="5" value="{{conf}}" onChange="{{onConf}}" aria-valuetext="{{confText}}" style="accent-color: {{c.ink}}">
+      <span style="font-size: 12px; color: {{c.dim}}">Your earlier answer isn't shown, so it can't anchor you.</span>
+    </section>
+
+    <section role="radiogroup" aria-labelledby="pc-pulse" style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid {{c.ink}}; padding-top: 10px">
+      <span id="pc-pulse" style="font-weight: 700; line-height: 1.3">Said everything? Did you say everything you wanted to about this plan?</span>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{scale}}" as="s" hint-placeholder-count="5">
+          <button type="button" role="radio" aria-checked="{{s.on}}" aria-label="{{s.aria}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.n}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: {{c.dim}}"><span>Held a lot back</span><span>Said it all</span></div>
+    </section>
+
+    <button type="button" onClick="{{submit}}" disabled="{{cantSubmit}}" style="margin-top: auto; min-height: 54px; background: {{c.accent}}; color: {{c.onAccent}}; border: none; border-radius: 999px; font-weight: 700; font-size: 16px">Seal my answers</button>
+  </sc-if>
+
+  <sc-if value="{{sealed}}" hint-placeholder-val="{{ false }}">
+    <section role="status" style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 8px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: {{c.dim}}">✓ Sealed</span>
+      <h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1.05">Thank you.</h1>
+      <div style="padding: 12px 14px; background: {{c.paper}}; border: 1px solid {{c.rule}}; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-family: 'Fraunces', serif; font-style: italic; font-size: 16px">Totals only.</span>
+        <span style="font-size: 13px; color: {{c.ink2}}">Your answers count toward the room total. They're never shown or exported on their own.</span>
+      </div>
+      <span style="font-size: 14px; font-weight: 700">5 of 6 sealed · watch the shared screen</span>
+      <button type="button" onClick="{{unseal}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; background: transparent; color: {{c.ink}}; border: 1px solid {{c.ink}}; border-radius: 999px">Change answers</button>
+    </section>
+  </sc-if>
+  <a href="PhoneJoin.dc.html" style="align-self: center; flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px dashed {{c.dim}}; border-radius: 999px; color: {{c.dim}}; font-size: 11px; text-decoration: none">Prototype · session ends · restart →</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { conf: 50, pulse: null, sealed: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const v = s.conf;
+    const word = v <= 20 ? 'Very unlikely' : v <= 40 ? 'Doubtful' : v <= 60 ? 'Toss-up' : v <= 80 ? 'Likely' : 'Near certain';
+    const scale = [1, 2, 3, 4, 5].map(n => {
+      const on = s.pulse === n;
+      return {
+        n, on: on ? 'true' : 'false',
+        aria: n + ' of 5' + (n === 1 ? ', held a lot back' : n === 5 ? ', said it all' : ''),
+        pick: () => this.setState({ pulse: n }),
+        style: 'height: 56px; border-radius: 999px; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 22px; ' + (on ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'background: transparent; color: ' + c.ink + '; border: 1px solid ' + c.rule)
+      };
+    });
+    return {
+      c, conf: v, word, confText: v + ' percent, ' + word,
+      onConf: e => this.setState({ conf: Number(e.target.value) }),
+      scale,
+      editing: !s.sealed, sealed: s.sealed,
+      cantSubmit: s.pulse === null,
+      submit: () => this.setState({ sealed: true }),
+      unseal: () => this.setState({ sealed: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

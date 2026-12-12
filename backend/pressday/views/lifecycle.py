@@ -1,0 +1,441 @@
+import secrets
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.http import FileResponse, Http404, HttpRequest, JsonResponse
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from config.http import json_object
+
+from ..models import (
+    FIRST_PHASE,
+    LAST_PHASE,
+    PHASES,
+    Contributor,
+    PressDay,
+    Question,
+    Seat,
+    Session,
+    new_join_code,
+    new_rejoin_code,
+    new_screen_token,
+    next_phase,
+)
+from .access import (
+    MOVED,
+    REMOVED_KEY,
+    _hold,
+    _own_press_day,
+    _own_press_day_printing,
+    _signed_in,
+    _this_browsers_contributor,
+)
+from .common import (
+    BOARD_PHASE,
+    CLOSING_PHASE,
+    CORRECTION_PHASE,
+    MAX_CONTRIBUTOR_NAME,
+    MAX_DECISION_NAME,
+    MAX_EMAIL,
+    MAX_STORY,
+    OWNER_PHASES,
+    SHARING_PHASE,
+    VOTING_PHASE,
+    WRITING_PHASE,
+    _active,
+    _edition_date,
+    _error,
+    _locked,
+    _seconds_left,
+    _text,
+    _whole_number,
+)
+from .phases.board import _build_board, _close_questions
+from .phases.closing import _metrics, _print_edition_items, _totals
+from .phases.correction import _missing, _top_items
+from .phases.round import ROUND_FIELDS, _delete_unshared, _move_on, _speaker_id, _start_round
+from .projections import (
+    _console_state,
+    _past_edition,
+    _past_edition_summary,
+    _phone_state,
+    _screen_state,
+    _summary,
+)
+
+
+@require_http_methods(["GET", "POST"])
+@_signed_in
+def collection(request: HttpRequest) -> JsonResponse:
+    if request.method == "GET":
+        own = PressDay.objects.filter(facilitator=request.user)
+        return JsonResponse({"press_days": [_summary(p) for p in own]})
+
+    data = json_object(request)
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    decision_name = _text(data.get("decision_name"), MAX_DECISION_NAME)
+    if decision_name is None:
+        return _error("decision_name must be 1-120 characters", 400)
+    edition_date = _edition_date(data.get("edition_date"))
+    if edition_date is None:
+        return _error("edition_date must be a date as YYYY-MM-DD", 400)
+    story = _text(data.get("story"), MAX_STORY)
+    if story is None:
+        return _error("story must be 1-5000 characters", 400)
+
+    with transaction.atomic():
+        press_day = PressDay.objects.create(
+            facilitator=request.user,
+            decision_name=decision_name,
+            edition_date=edition_date,
+            story=story,
+            screen_token=new_screen_token(),
+            phase_log=[_log_entry(FIRST_PHASE, timezone.now())],
+        )
+        Session.objects.create(press_day=press_day, join_code=new_join_code())
+    return JsonResponse(_console_state(press_day), status=201)
+
+
+def _log_entry(phase: str, started_at: datetime) -> dict:
+    return {"phase": phase, "started_at": started_at.isoformat()}
+
+
+@require_http_methods(["GET"])
+@_own_press_day
+def detail(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    showing = data.get("phase") if data else None
+    if not isinstance(showing, str) or showing not in PHASES:
+        return _error("phase must be one of " + ", ".join(PHASES), 400)
+    following = next_phase(showing)
+    if following is None:
+        return _error("this is the last phase", 409)
+    if showing == WRITING_PHASE and _seconds_left(press_day):
+        return _error("Writing time isn't over.", 409)
+    with transaction.atomic():
+        press_day = _locked(press_day)
+        session = press_day.session
+        if session.phase == showing == WRITING_PHASE and press_day.owner_id is None:
+            return _error("Mark the owner first.", 409)
+        if session.phase == showing == SHARING_PHASE and _speaker_id(session) is not None:
+            return _error("The sharing round isn't over.", 409)
+        if session.phase == showing == VOTING_PHASE:
+            if not session.revealed:
+                return _error("Reveal the votes first.", 409)
+            if session.top_items is None:
+                return _error("Break the tie first.", 409)
+        if session.phase == showing == CORRECTION_PHASE:
+            if any(_missing(item) for item in _top_items(press_day)):
+                return _error("Not ready to print.", 409)
+        now = timezone.now()
+        changes = {"phase": following, "phase_started_at": now}
+        if following == WRITING_PHASE:
+            changes["writing_started_at"] = now
+        # Conditional, so two requests from the same phase move the press day on only once.
+        moved = Session.objects.filter(press_day=press_day, phase=showing).update(**changes)
+        if not moved:
+            return _error("the press day has already moved on", 409)
+        press_day.phase_log = [*press_day.phase_log, _log_entry(following, now)]
+        press_day.save(update_fields=["phase_log"])
+        press_day.refresh_from_db()
+        if following == SHARING_PHASE:
+            _start_round(press_day)
+        if showing == SHARING_PHASE:
+            _delete_unshared(press_day)
+        if following == BOARD_PHASE:
+            _build_board(press_day)
+        if showing == BOARD_PHASE:
+            _close_questions(Question.objects.filter(piece__seat__session__press_day=press_day))
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def owner(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    data = json_object(request)
+    contributor_id = _whole_number(data.get("contributor") if data else None)
+    if contributor_id is None:
+        return _error("contributor must be a contributor's id", 400)
+    contributor = _active(press_day).filter(pk=contributor_id).first()
+    if contributor is None:
+        return _error("not found", 404)
+    # Conditional, so the owner can't change once an advance has started the sharing round.
+    marked = PressDay.objects.filter(pk=press_day.pk, session__phase__in=OWNER_PHASES).update(
+        owner=contributor
+    )
+    if not marked:
+        return _error("The owner is fixed once sharing starts.", 409)
+    press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day_printing
+def close(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    with transaction.atomic():
+        # Locked, so no answer lands between the totals and the print.
+        press_day = _locked(press_day, printed_ok=True)
+        if press_day.printed_at is not None:
+            return _error("The corrected edition is already printed.", 409)
+        if press_day.session.phase != CLOSING_PHASE:
+            return _error("The edition prints only at the corrected edition.", 409)
+        press_day.totals = _totals(press_day)
+        _print_edition_items(press_day)
+        printed_at = timezone.now()
+        press_day.metrics = _metrics(press_day, printed_at)
+        press_day.printed_at = printed_at
+        press_day.save(update_fields=["totals", "metrics", "printed_at"])
+        # Everything anyone typed or chose hangs off the session, and goes with it.
+        press_day.session.delete()
+    press_day = PressDay.objects.get(pk=press_day.pk)
+    return JsonResponse(_console_state(press_day))
+
+
+def _contributor_action(change: Callable[[Contributor], JsonResponse | dict | None]) -> Callable:
+    """A console action on one contributor. `change` refuses with a response, or returns what
+    to add to the console's state in the reply."""
+
+    @require_http_methods(["POST"])
+    @_own_press_day
+    def view(_request: HttpRequest, press_day: PressDay, contributor_id: int) -> JsonResponse:
+        contributor = _active(press_day).filter(pk=contributor_id).first()
+        if contributor is None:
+            return _error("not found", 404)
+        outcome = change(contributor)
+        if isinstance(outcome, JsonResponse):
+            return outcome
+        press_day.refresh_from_db()
+        return JsonResponse({**_console_state(press_day), **(outcome or {})})
+
+    return view
+
+
+def _remove(contributor: Contributor) -> None:
+    with transaction.atomic():
+        press_day = _locked(contributor.press_day)
+        contributor.removed = True
+        contributor.save(update_fields=["removed"])
+        _close_questions(Question.objects.filter(piece__seat__contributor=contributor))
+        if press_day.owner_id == contributor.id:
+            press_day.owner = None
+            press_day.save(update_fields=["owner"])
+        session = press_day.session
+        if _speaker_id(session) == contributor.id:
+            session.turn_number += 1  # their turn is skipped
+            _move_on(session, session.speaker_index + 1)
+            session.save(update_fields=ROUND_FIELDS)
+
+
+def _acknowledge(contributor: Contributor) -> JsonResponse | None:
+    if not contributor.joined_late:
+        return _error("there is no late join to acknowledge", 400)
+    with transaction.atomic():
+        # Locked, so the seat can't be deleted by a print while this writes it.
+        _locked(contributor.press_day)
+        Seat.objects.filter(contributor=contributor).update(late_acknowledged=True)
+    return None
+
+
+def _issue_rejoin_code(contributor: Contributor) -> dict:
+    """A new code, which unlocks the place and cuts off whichever browser holds it."""
+    code = new_rejoin_code()
+    with transaction.atomic():
+        # Locked, so the seat can't be deleted by a print while this writes it.
+        _locked(contributor.press_day)
+        Seat.objects.filter(contributor=contributor).update(rejoin_code=code, wrong_rejoin_codes=0)
+    # Only in this reply, so the console shows it once.
+    return {"issued_rejoin_code": {"name": contributor.name, "code": code}}
+
+
+remove = _contributor_action(_remove)
+
+
+acknowledge = _contributor_action(_acknowledge)
+
+
+rejoin_code = _contributor_action(_issue_rejoin_code)
+
+
+def _rejoin(request: HttpRequest, contributor: Contributor, code: str) -> JsonResponse:
+    seat = contributor.seat
+    if seat.locked:
+        return _error("Ask the facilitator for a new rejoin code", 409)
+    if not secrets.compare_digest(code.encode(), seat.rejoin_code.encode()):
+        Seat.objects.filter(pk=seat.pk).update(wrong_rejoin_codes=F("wrong_rejoin_codes") + 1)
+        return _error("That rejoin code doesn't match.", 400)
+    # Conditional, so the code works once: of two browsers sending it at once, one gets the place.
+    fresh = new_rejoin_code()
+    taken = Seat.objects.filter(pk=seat.pk, rejoin_code=code).update(rejoin_code=fresh)
+    if not taken:
+        return _error("That rejoin code doesn't match.", 400)
+    seat.rejoin_code = fresh
+    _hold(request, contributor)
+    return JsonResponse(_phone_state(contributor))
+
+
+@require_http_methods(["POST"])
+def join(request: HttpRequest) -> JsonResponse:
+    data = json_object(request)
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    code = data.get("code")
+    if not isinstance(code, str):
+        return _error("code must be text", 400)
+    name = _text(data.get("name"), MAX_CONTRIBUTOR_NAME)
+    if name is None:
+        return _error("name must be 1-40 characters", 400)
+    email = _email(data.get("email"))
+    if email is None:
+        return _error("email must be an email address", 400)
+    given_rejoin_code = data.get("rejoin_code")
+    if given_rejoin_code is not None and not isinstance(given_rejoin_code, str):
+        return _error("rejoin_code must be text", 400)
+    # A blank code field counts as no code, so a new email can still join.
+    given_rejoin_code = (given_rejoin_code or "").strip().upper() or None
+
+    press_day = (
+        PressDay.objects.select_related("session")
+        .filter(session__join_code=code.strip().upper())
+        .first()
+    )
+    if press_day is None:
+        return _error("No press day has that code.", 404)
+
+    current = _this_browsers_contributor(request)
+    if current is MOVED:
+        current = None
+    removed_from = set(request.session.get(REMOVED_KEY, []))
+    if current is not None and current.removed:
+        removed_from.add(current.press_day_id)
+    if press_day.id in removed_from:
+        return _error(REMOVED_ERROR, 403)
+    if current is not None and current.press_day_id == press_day.id:
+        return JsonResponse(_phone_state(current))
+
+    everyone = list(press_day.contributors.select_related("seat"))
+    holder = next((c for c in everyone if c.email == email), None)
+    # From any browser: the email is who the facilitator removed.
+    if holder is not None and holder.removed:
+        return _error(REMOVED_ERROR, 403)
+    if given_rejoin_code is not None and holder is None:
+        return _error("Nobody here has that email", 400)
+    if holder is not None and given_rejoin_code is None:
+        return _needs_rejoin_code()
+    # Remembered even after this browser joins another press day, so it can't come back here.
+    request.session[REMOVED_KEY] = sorted(removed_from)
+    if holder is not None:
+        return _rejoin(request, holder, given_rejoin_code)
+
+    if any(not c.removed and c.name.casefold() == name.casefold() for c in everyone):
+        return _error("Someone here already has that name. Add an initial.", 400)
+    if press_day.session.phase == LAST_PHASE:
+        return _error("This press day has finished.", 409)
+    try:
+        with transaction.atomic():
+            contributor = Contributor.objects.create(
+                press_day=press_day, name=name, email=email, joined_phase=press_day.session.phase
+            )
+            Seat.objects.create(
+                contributor=contributor, session=press_day.session, rejoin_code=new_rejoin_code()
+            )
+    except IntegrityError:
+        # Another browser joined with the same email after the lookup above.
+        return _needs_rejoin_code()
+    _hold(request, contributor)
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
+REMOVED_ERROR = "The facilitator removed you from this press day."
+
+
+def _needs_rejoin_code() -> JsonResponse:
+    return _error(
+        "That email already has a place here. If it's yours, enter your rejoin code.",
+        400,
+        needs_rejoin_code=True,
+    )
+
+
+def _email(value: object) -> str | None:
+    """The email trimmed and lower-cased, or None if it isn't one."""
+    if not isinstance(value, str):
+        return None
+    email = value.strip().lower()
+    if len(email) > MAX_EMAIL:
+        return None
+    try:
+        validate_email(email)
+    except ValidationError:
+        return None
+    return email
+
+
+@require_http_methods(["GET"])
+def phone(request: HttpRequest) -> JsonResponse:
+    contributor = _this_browsers_contributor(request)
+    if contributor is MOVED:
+        return JsonResponse({"moved": True})
+    if contributor is None:
+        return _error("not joined", 404)
+    return JsonResponse(_phone_state(contributor))
+
+
+def _editions_of(request: HttpRequest):
+    """The printed press days this browser's person took part in and wasn't removed from,
+    newest first; None for a browser that holds no contributor."""
+    contributor = _this_browsers_contributor(request)
+    if not isinstance(contributor, Contributor):
+        return None
+    return PressDay.objects.filter(
+        printed_at__isnull=False,
+        contributors__email=contributor.email,
+        contributors__removed=False,
+    ).order_by("-printed_at", "-id")
+
+
+@require_http_methods(["GET"])
+def editions(request: HttpRequest) -> JsonResponse:
+    press_days = _editions_of(request)
+    if press_days is None:
+        return _error("not joined", 404)
+    return JsonResponse({"editions": [_past_edition_summary(p) for p in press_days]})
+
+
+@require_http_methods(["GET"])
+def edition(request: HttpRequest, pk: int) -> JsonResponse:
+    press_days = _editions_of(request)
+    press_day = None if press_days is None else press_days.filter(pk=pk).first()
+    if press_day is None:
+        return _error("not found", 404)
+    return JsonResponse(_past_edition(press_day))
+
+
+@require_http_methods(["GET"])
+def screen(_request: HttpRequest, token: str) -> JsonResponse:
+    press_day = PressDay.objects.select_related("session").filter(screen_token=token).first()
+    if press_day is None:
+        return _error("No press day here.", 404)
+    return JsonResponse(_screen_state(press_day))
+
+
+@require_http_methods(["GET"])
+def app_page(_request: HttpRequest, **_route) -> FileResponse:
+    """The single-page app's HTML, for pages a browser may load or reload directly."""
+    root = getattr(settings, "WHITENOISE_ROOT", None)
+    if not root:
+        raise Http404("the frontend is served by Vite in development")
+    return FileResponse(open(Path(root) / "index.html", "rb"), content_type="text/html")

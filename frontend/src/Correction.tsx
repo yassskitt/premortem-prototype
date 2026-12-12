@@ -9,10 +9,13 @@ import type {
   CorrectionChange,
   CorrectionItem,
   CorrectionPart,
+  Metrics,
   OwnersCall,
+  PhaseTaken,
   Totals,
 } from "./api";
 import { Button, Chip, Field, Headline, Kicker, Title } from "./ui";
+import { voteCount } from "./Vote";
 
 /** A correction field saves this long after typing stops. */
 export const SAVE_AFTER_MS = 300;
@@ -245,7 +248,8 @@ export function RoomTotals({ totals }: { totals: Totals }) {
 interface EditionProps {
   decisionName: string;
   closing: Closing;
-  items: CorrectionItem[];
+  /** The console's items carry their votes, which it shows. */
+  items: (CorrectionItem | ConsoleCorrectionItem)[];
   /** lg on the shared screen. */
   size?: "md" | "lg";
 }
@@ -264,6 +268,7 @@ export function Edition({ decisionName, closing, items, size }: EditionProps) {
           {items.map((item) => (
             <div key={item.id} className="edition-item">
               <p className="result-title">{item.title}</p>
+              {"votes" in item && <p className="hint">{voteCount(item.votes)}</p>}
               <Fixes item={item} />
             </div>
           ))}
@@ -274,16 +279,98 @@ export function Edition({ decisionName, closing, items, size }: EditionProps) {
   );
 }
 
+/** A phase's time against its budget, with the overrun marked once it is a whole minute, as
+ * the console's live over-time check does. */
+function PhaseTime({ phase }: { phase: PhaseTaken }) {
+  const minutes = Math.floor(phase.seconds / 60);
+  const over = Math.floor((phase.seconds - phase.budget_minutes * 60) / 60);
+  return (
+    <>
+      {minutes} of {phase.budget_minutes} min
+      {over >= 1 && (
+        <>
+          {" "}
+          <Chip level="note">+{over} min</Chip>
+        </>
+      )}
+    </>
+  );
+}
+
+/** How the session went, kept at print: counts, and each phase's time against its budget. */
+export function HowItWent({ metrics }: { metrics: Metrics }) {
+  const { people, notes, board, ballots } = metrics;
+  const counts: [string, number][] = [
+    ["Joined", people.joined],
+    ["Joined late", people.joined_late],
+    ["Removed", people.removed],
+    ["Pieces shared", notes.shared],
+    ["Notes deleted unshared", notes.deleted_unshared],
+    ["Marked already said", notes.already_said],
+    ["Board items", board.items],
+    ["Questions asked", board.questions_asked],
+    ["Questions answered", board.questions_answered],
+    ["Ballots cast", ballots.cast],
+  ];
+  return (
+    <section aria-label="How it went">
+      <Kicker tone="dim">How it went</Kicker>
+      <ul className="rows">
+        {counts.map(([label, n]) => (
+          <li key={label}>
+            <span>{label}</span>
+            <span>{n}</span>
+          </li>
+        ))}
+      </ul>
+      <table className="phase-times" aria-label="Time taken">
+        <thead>
+          <tr>
+            <th scope="col">Phase</th>
+            <th scope="col">Time taken</th>
+          </tr>
+        </thead>
+        <tbody>
+          {metrics.phases.map((p) => (
+            <tr key={p.phase}>
+              <th scope="row">
+                {p.phase} {p.name}
+              </th>
+              <td>
+                <PhaseTime phase={p} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 interface ConsoleClosingProps {
   decisionName: string;
   closing: ConsoleClosing;
-  items: CorrectionItem[];
+  items: ConsoleCorrectionItem[];
+  /** Kept at print; null before. */
+  metrics: Metrics | null;
   onPrint: () => Promise<unknown>;
 }
 
-/** How many have answered each question, never what, then the printed edition. */
-export function ConsoleClosingPanel({ decisionName, closing, items, onPrint }: ConsoleClosingProps) {
-  if (closing.printed) return <Edition decisionName={decisionName} closing={closing} items={items} />;
+/** How many have answered each question, never what, then the printed edition beside how the
+ * session went. */
+export function ConsoleClosingPanel({ decisionName, closing, items, metrics, onPrint }: ConsoleClosingProps) {
+  if (closing.printed) {
+    return (
+      <div className="columns">
+        <Edition decisionName={decisionName} closing={closing} items={items} />
+        {metrics && (
+          <aside>
+            <HowItWent metrics={metrics} />
+          </aside>
+        )}
+      </div>
+    );
+  }
   return (
     <>
       <ul className="rows" aria-label="Answers in">

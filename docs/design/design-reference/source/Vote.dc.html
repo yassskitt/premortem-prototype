@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pre-mortem — choosing the lead</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.5}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.grow{transform-origin:left;animation:grow .8s cubic-bezier(.2,.7,0,1) both}
+@media (prefers-reduced-motion: reduce){.grow{animation:none}}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 14px clamp(16px, 4vw, 56px); border-bottom: 1px solid {{c.rule}}; font-size: 14px">
+    <span style="font-weight: 600">Pre-Mortem <span style="color: {{c.dim}}; font-weight: 400">· Press day · console</span></span>
+    <div style="display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap">
+      <span style="font-weight: 700; font-variant-numeric: tabular-nums">PM-4F2K · <span style="color: {{c.accent}}">● Live</span></span>
+      <span style="color: {{c.dim}}; font-variant-numeric: tabular-nums">T+ <span style="color: {{c.ink}}; font-weight: 700">00:33:50</span> · 26 min left of 60</span>
+      <span style="display: flex; align-items: center; gap: 10px">
+        <span style="{{avatar}}">K</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 700">Kitt</span><span style="font-size: 12px; color: {{c.dim}}">Facilitator · not a contributor</span></span>
+      </span>
+    </div>
+  </header>
+
+  <nav aria-label="Session phases" style="padding: 0 clamp(16px, 4vw, 56px); overflow-x: auto">
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); min-width: 1100px">
+      <sc-for list="{{track}}" as="t" hint-placeholder-count="10">
+        <li style="{{t.style}}"><span style="{{t.numStyle}}">{{t.glyph}}</span><span style="{{t.labelStyle}}">{{t.label}}</span><span style="font-size: 11px; color: {{c.dim}}">{{t.min}}</span></li>
+      </sc-for>
+    </ol>
+  </nav>
+
+  <main style="width: 100%; max-width: 1400px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 56px) 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+
+    <div style="flex: 999 1 680px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <section aria-labelledby="v-board" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">07 · Choosing the lead</span>
+            <h2 id="v-board" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1.02; letter-spacing: -0.02em">{{boardTitle}}</h2>
+          </div>
+          <span style="font-size: 13px; color: {{c.dim}}">3 votes each · max 2 per item · 6 items</span>
+        </div>
+
+        <sc-if value="{{hidden}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; border-top: 3px solid {{c.ink}}">
+            <sc-for list="{{rowsHidden}}" as="r" hint-placeholder-count="6">
+              <div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid {{c.rule2}}">
+                <span style="font-size: 12px; font-weight: 700; color: {{c.dim}}; width: 36px">{{r.id}}</span>
+                <span style="flex: 1; font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px">{{r.name}}</span>
+                <span aria-hidden="true" style="display: flex; gap: 3px"><span style="width: 18px; height: 8px; background: {{c.rule2}}"></span><span style="width: 18px; height: 8px; background: {{c.rule2}}"></span><span style="width: 18px; height: 8px; background: {{c.rule2}}"></span></span>
+                <span style="font-size: 12px; color: {{c.dim}}">hidden</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; font-size: 14px; color: {{c.ink2}}">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="9" width="13" height="9" rx="1.5"></rect><path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3"></path></svg>
+            Tallies stay hidden from everyone, you included, until all six have voted.
+          </div>
+        </sc-if>
+
+        <sc-if value="{{revealed}}" hint-placeholder-val="{{ false }}">
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 3px solid {{c.ink}}">
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+              <li style="{{r.rowStyle}}">
+                <span style="{{r.rankStyle}}">{{r.rank}}</span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+                  <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px">{{r.name}}</span><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">{{r.votes}}</span></span>
+                  <span aria-hidden="true" style="height: 6px; background: {{c.rule2}}; overflow: hidden; display: block"><span class="grow" style="{{r.barStyle}}"></span></span>
+                  <span style="font-size: 12px; color: {{c.dim}}">{{r.meta}}</span>
+                </span>
+                <span style="{{r.tagStyle}}">{{r.tag}}</span>
+              </li>
+            </sc-for>
+          </ol>
+        </sc-if>
+      </section>
+
+      <sc-if value="{{showTie}}" hint-placeholder-val="{{ false }}">
+        <section aria-labelledby="v-tie" style="display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+          <span style="display: flex; align-items: center; gap: 10px"><span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span><h2 id="v-tie" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">Tie at third place</h2></span>
+          <span style="color: {{c.ink2}}">“Sales and pricing out of sync” and “Metering we couldn't trust” both have 3 votes. You decide.</span>
+          <div role="radiogroup" aria-label="Tie-break" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px">
+            <button type="button" role="radio" aria-checked="{{carryOn}}" onClick="{{pickCarry}}" style="{{carryStyle}}">
+              <span style="font-weight: 700">Carry both</span>
+              <span style="font-size: 13px; color: {{c.ink2}}">Correct 4 items · adds ~6 min · {{carryFit}}</span>
+            </button>
+            <button type="button" role="radio" aria-checked="{{revoteOn}}" onClick="{{pickRevote}}" style="{{revoteStyle}}">
+              <span style="font-weight: 700">Quick revote</span>
+              <span style="font-size: 13px; color: {{c.ink2}}">1 vote each, between the two · ~30 sec</span>
+            </button>
+          </div>
+          <sc-if value="{{revoteRunning}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px">
+              <span>Revote on phones · hidden until all 6 vote</span>
+              <button type="button" onClick="{{finishRevote}}" style="min-height: 36px; padding: 0 14px; border-radius: 999px; background: transparent; color: {{c.dim}}; border: 1px dashed {{c.dim}}; font-size: 12px">Simulate result</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{revoteDone}}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 14px; font-weight: 700">✓ Revote: Sales and pricing out of sync 4 – 2. Metering moves to the watch list.</span>
+          </sc-if>
+        </section>
+      </sc-if>
+    </div>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px" aria-label="Voting status">
+      <section aria-labelledby="v-crew" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid {{c.ink}}; padding-top: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h2 id="v-crew" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 24px">Votes in</h2>
+          <span style="font-size: 13px; color: {{c.dim}}; font-variant-numeric: tabular-nums">1:40 / 3:00</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 52px; line-height: 1">{{votedCount}}</span><span style="color: {{c.ink2}}">of 6 locked in</span></div>
+        <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{crew}}" as="p" hint-placeholder-count="6">
+            <span style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <span style="{{p.style}}">{{p.initials}}</span>
+              <span style="{{p.labelStyle}}">{{p.label}}</span>
+            </span>
+          </sc-for>
+        </div>
+        <sc-if value="{{waiting}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{simulate}}" style="min-height: 36px; border-radius: 999px; background: transparent; color: {{c.dim}}; border: 1px dashed {{c.dim}}; font-size: 12px">Simulate Priya + Jo voting</button>
+        </sc-if>
+        <sc-if value="{{canReveal}}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{reveal}}" style="min-height: 48px; border-radius: 999px; background: {{c.ink}}; color: {{c.bg}}; border: none; font-weight: 700; font-size: 15px">Reveal results</button>
+        </sc-if>
+      </section>
+
+      <sc-if value="{{revealed}}" hint-placeholder-val="{{ false }}">
+        <section aria-labelledby="v-ratio" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+          <h2 id="v-ratio" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px">Inside the top three</h2>
+          <div aria-hidden="true" style="display: flex; height: 22px; gap: 3px">
+            <div style="flex: 7; background: {{c.ink}}; color: {{c.bg}}; padding-left: 8px; font-weight: 700; font-size: 11px; display: flex; align-items: center">7 from people</div>
+            <div style="flex: 2; border: 1px dashed {{c.dim}}; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: {{c.dim}}">2 accepted edits</div>
+          </div>
+          <span style="font-size: 13px; color: {{c.ink2}}">The lead includes the owner's own reasons and one accepted suggestion about who could stop the launch.</span>
+        </section>
+      </sc-if>
+
+      <section aria-labelledby="v-next" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid {{c.ink}}; padding-top: 12px">
+        <h2 id="v-next" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.dim}}">Next · 08 The correction</h2>
+        <sc-if value="{{blocked}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: {{c.paper}}; border: 1px solid {{c.rule}}; font-size: 14px"><span style="flex: none; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span><span>{{blockText}}</span></div>
+          <button type="button" disabled="disabled" style="min-height: 56px; border-radius: 999px; background: {{c.rule2}}; color: {{c.dim}}; border: none; font-weight: 700; font-size: 16px">Start the correction</button>
+        </sc-if>
+        <sc-if value="{{ready}}" hint-placeholder-val="{{ false }}">
+          <a href="Mitigate.dc.html" style="min-height: 56px; box-sizing: border-box; border-radius: 999px; background: {{c.accent}}; color: {{c.onAccent}}; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 12px">Start the correction <span aria-hidden="true">→</span></a>
+        </sc-if>
+        <button type="button" onClick="{{reset}}" style="min-height: 36px; border-radius: 999px; background: transparent; border: 1px dashed {{c.dim}}; color: {{c.dim}}; font-size: 12px">Reset demo</button>
+      </section>
+    </aside>
+  </main>
+
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 12px clamp(16px, 4vw, 56px); border-top: 1px solid {{c.rule}}; font-size: 12px; color: {{c.dim}}">
+    <span>● Synced · 6 phones · 1 shared screen · 1 remote</span>
+    <span>R reveal (when all in) · ⌘ Enter start the correction</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  state = { voted: 4, revealed: false, tie: null, revoteDone: false };
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const s = this.state;
+    const pill = 'flex: none; min-width: 96px; text-align: center; font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 22px; box-sizing: border-box; ';
+    const phases = [
+      ['01', 'Proofs', 'done'], ['02', 'The story', 'done'], ['03', 'Headline', 'done'], ['04', 'Off the record', 'done'],
+      ['05', 'On the record', 'done'], ['06', 'Putting it together', 'done'], ['07', 'The lead', '3m'],
+      ['08', 'The correction', '18m'], ['09', 'Success', 'off'], ['10', 'Corrected edition', '4m']
+    ];
+    const curIdx = 6;
+    const track = phases.map((p, i) => {
+      const done = i < curIdx, now = i === curIdx, off = p[0] === '09';
+      return {
+        glyph: done ? '✓' : p[0], label: p[1], min: p[2],
+        style: 'display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-top: ' + (now ? '3px solid ' + c.accent : done ? '3px solid ' + c.ink : off ? '1px dashed ' + c.rule : '1px solid ' + c.rule) + (i ? '; border-left: 1px solid ' + c.rule2 : ''),
+        numStyle: 'font-family: \'Fraunces\', serif; font-weight: 800; font-size: 18px; line-height: 1; color: ' + (now ? c.accent : done ? c.ink : c.dim),
+        labelStyle: 'font-size: 12px; white-space: nowrap; font-weight: ' + (now ? '700' : '500') + '; color: ' + (now || done ? c.ink : c.dim) + (off ? '; text-decoration: line-through' : '')
+      };
+    });
+
+    const items = [
+      { id: 'C2', name: 'Date held over pilot evidence', votes: 6, meta: '3 reasons · Dana ×2, suggested edit via Ade' },
+      { id: 'C1', name: 'Customers hit with bill shock', votes: 5, meta: '3 reasons · Priya, Marcus, suggested edit via Jo' },
+      { id: 'C3', name: 'Sales and pricing out of sync', votes: 3, meta: '3 reasons · Sam ×2, Marcus' },
+      { id: 'C4', name: 'Metering we couldn’t trust', votes: 3, meta: '2 reasons · Priya, Jo' },
+      { id: 'R12', name: 'No way to roll prices back', votes: 1, meta: '1 reason · Priya' },
+      { id: 'C5', name: 'Support not ready', votes: 0, meta: '2 reasons · Ade ×2' }
+    ];
+    const tieOpen = s.revealed && (s.tie === null || (s.tie === 'revote' && !s.revoteDone));
+    const statusFor = id => {
+      if (['C2', 'C1'].indexOf(id) >= 0) return 'mitigate';
+      if (id === 'C3') return (s.tie === 'carry' || s.revoteDone) ? 'mitigate' : 'tied';
+      if (id === 'C4') return s.tie === 'carry' ? 'mitigate' : s.revoteDone ? 'watch' : 'tied';
+      if (id === 'R12') return 'watch';
+      if (id === 'C5') return s.tie === 'carry' ? 'watch' : 'unranked';
+      return 'unranked';
+    };
+    const rankFor = id => ({ C2: '1', C1: '2', C3: '3', C4: s.revoteDone ? '4' : '3', R12: '5', C5: '6' })[id];
+    const tagMap = {
+      mitigate: ['The correction', 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink],
+      watch: ['Watch list', 'border: 1px solid ' + c.rule + '; color: ' + c.dim],
+      tied: ['Tied', 'border: 1px solid ' + c.accent + '; color: ' + c.accent],
+      unranked: ['Unranked', 'border: 1px solid transparent; color: ' + c.dim]
+    };
+    const rows = items.map(it => {
+      const st = statusFor(it.id);
+      const t = tagMap[st];
+      const lead = it.id === 'C2';
+      return {
+        name: it.name, votes: it.votes, meta: (lead ? 'The lead · ' : '') + it.meta, rank: rankFor(it.id),
+        tag: t[0],
+        tagStyle: pill + t[1],
+        rowStyle: 'display: flex; align-items: center; gap: 16px; padding: 14px ' + (st === 'tied' ? '12px' : '0') + '; border-bottom: 1px solid ' + c.rule2 + (st === 'tied' ? '; background: ' + c.paper : ''),
+        rankStyle: 'flex: none; width: 36px; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 30px; line-height: 1; color: ' + (st === 'mitigate' ? c.accent : c.dim),
+        barStyle: 'display: block; height: 100%; width: ' + Math.round(it.votes / 6 * 100) + '%; background: ' + (st === 'mitigate' ? c.ink : st === 'tied' ? c.accent : c.dim)
+      };
+    });
+
+    const people = [['SL', 'Sam'], ['PR', 'Priya'], ['MB', 'Marcus'], ['JT', 'Jo'], ['AO', 'Ade'], ['DO', 'Dana']];
+    const doneSet = s.voted >= 6 ? [0, 1, 2, 3, 4, 5] : [0, 2, 4, 5];
+    const crew = people.map((p, i) => {
+      const done = doneSet.indexOf(i) >= 0;
+      return {
+        initials: p[0], label: done ? 'in' : '…',
+        style: 'width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px; ' + (done ? 'background: ' + c.ink + '; color: ' + c.bg + '; border: 1px solid ' + c.ink : 'border: 1px dashed ' + c.dim + '; color: ' + c.dim),
+        labelStyle: 'font-size: 11px; font-weight: 700; color: ' + (done ? c.ink : c.dim)
+      };
+    });
+
+    const optStyle = on => 'min-height: 64px; padding: 10px 14px; text-align: left; display: flex; flex-direction: column; gap: 2px; color: ' + c.ink + '; background: ' + (on ? c.bg : 'transparent') + '; border: ' + (on ? '2px solid ' + c.ink : '1px solid ' + c.rule);
+    const blocked = !s.revealed || tieOpen;
+    return {
+      c,
+      avatar: 'width: 32px; height: 32px; border-radius: 50%; border: 1px solid ' + c.ink + '; display: grid; place-items: center; font-family: \'Fraunces\', serif; font-weight: 800; font-size: 13px',
+      track, rows, crew,
+      rowsHidden: items.map(it => ({ id: it.id, name: it.name })),
+      hidden: !s.revealed, revealed: s.revealed,
+      boardTitle: s.revealed ? 'The results.' : 'Voting. Results hidden.',
+      votedCount: Math.min(s.voted, 6),
+      waiting: s.voted < 6,
+      canReveal: s.voted >= 6 && !s.revealed,
+      simulate: () => this.setState({ voted: 6 }),
+      reveal: () => this.setState({ revealed: true }),
+      showTie: s.revealed,
+      carryOn: s.tie === 'carry' ? 'true' : 'false',
+      revoteOn: s.tie === 'revote' ? 'true' : 'false',
+      carryStyle: optStyle(s.tie === 'carry'),
+      revoteStyle: optStyle(s.tie === 'revote'),
+      carryFit: 'est. 61–64 of 60 min',
+      pickCarry: () => this.setState({ tie: 'carry', revoteDone: false }),
+      pickRevote: () => this.setState({ tie: 'revote', revoteDone: false }),
+      revoteRunning: s.tie === 'revote' && !s.revoteDone,
+      revoteDone: s.tie === 'revote' && s.revoteDone,
+      finishRevote: () => this.setState({ revoteDone: true }),
+      blocked,
+      blockText: !s.revealed ? 'Waiting for all votes, then reveal.' : 'Settle the tie at third place first.',
+      ready: !blocked,
+      reset: () => this.setState({ voted: 4, revealed: false, tie: null, revoteDone: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

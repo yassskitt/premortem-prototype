@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hold: decision already committed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 720px; height: 680px; box-sizing: border-box; background: {{c.bg}}; color: {{c.ink}}; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; padding: 28px 36px; display: flex; flex-direction: column; gap: 18px">
+  <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{c.accent}}">Step 2 · state · D6 Hold</span>
+
+  <span style="display: flex; flex-direction: column; gap: 8px">
+    <span id="hc-status" style="font-weight: 700">Where is the decision now?</span>
+    <span role="radiogroup" aria-labelledby="hc-status" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <button type="button" role="radio" aria-checked="false" style="{{off}}"><span style="font-weight: 700">Exploring</span><span style="font-size: 12px; color: {{c.dim}}">Options open</span></button>
+      <button type="button" role="radio" aria-checked="false" style="{{off}}"><span style="font-weight: 700">Drafted</span><span style="font-size: 12px; color: {{c.dim}}">Not approved</span></button>
+      <button type="button" role="radio" aria-checked="false" style="{{off}}"><span style="font-weight: 700">Approved</span><span style="font-size: 12px; color: {{c.dim}}">Not started</span></button>
+      <button type="button" role="radio" aria-checked="true" style="{{onWarn}}"><span style="font-weight: 700">Committed</span><span style="font-size: 12px; color: {{c.accent}}">Announced</span></button>
+    </span>
+  </span>
+
+  <div style="display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; background: {{c.paper}}; border: 1px solid {{c.rule}}">
+    <span style="display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; padding: 0 10px; border-radius: 999px; line-height: 20px; border: 1px solid {{c.accent}}; color: {{c.accent}}">Hold</span>
+      <span style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px">Already committed.</span>
+    </span>
+    <span style="color: {{c.ink2}}">People defend announced decisions. You can still test how you'll carry it out.</span>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button type="button" style="min-height: 84px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; background: {{c.bg}}; border: 2px solid {{c.ink}}; color: {{c.ink}}"><span style="font-weight: 700">Test how you'll carry it out</span><span style="font-size: 13px; color: {{c.ink2}}">Rewrites the sentence as “Roll out …”.</span></button>
+      <button type="button" style="min-height: 84px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; background: transparent; border: 1px solid {{c.rule}}; color: {{c.ink}}"><span style="font-weight: 700">Keep it as it is</span><span style="font-size: 13px; color: {{c.ink2}}">Give a reason; your facilitator sees it.</span></button>
+    </div>
+    <span style="display: flex; flex-direction: column; gap: 6px">
+      <label for="hc-reason" style="font-size: 14px; font-weight: 700">Why go ahead?</label>
+      <input id="hc-reason" type="text" value="Board can still reverse it until the Dec 15 check" style="min-height: 44px; padding: 0 2px; background: transparent; border: none; border-bottom: 2px solid {{c.ink}}; color: {{c.ink}}; font: inherit">
+    </span>
+    <button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border-radius: 999px; background: transparent; border: 1px solid {{c.accent}}; color: {{c.accent}}; font-weight: 700; font-size: 14px">Acknowledge</button>
+  </div>
+  <span style="font-size: 13px; color: {{c.dim}}">Then the chip reads Ack’d. The reason is saved with the draft and shown in proofs (P2).</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":720,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      light: { bg: '#F4F1EA', paper: '#FBF9F4', ink: '#16140F', ink2: '#3A362D', dim: '#5E5A50', rule: '#CFC8B8', rule2: '#DED8CB', accent: '#8C1C13', onAccent: '#F4F1EA' },
+      dark: { bg: '#15130F', paper: '#1E1B16', ink: '#EDE8DD', ink2: '#CFC8B8', dim: '#A39D90', rule: '#3A352C', rule2: '#2C2822', accent: '#E0705F', onAccent: '#15130F' }
+    };
+    const c = P[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const base = 'min-height: 60px; padding: 8px 10px; text-align: left; display: flex; flex-direction: column; color: ' + c.ink + '; ';
+    return { c, off: base + 'background: transparent; border: 1px solid ' + c.rule, onWarn: base + 'background: ' + c.paper + '; border: 2px solid ' + c.accent };
+  }
+}
+</script>
+</body>
+</html>

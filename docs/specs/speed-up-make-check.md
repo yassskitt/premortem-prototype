@@ -1,6 +1,6 @@
 # Speed up `make check`
 
-Issue: #68 · Depends on: none · Builder: agent · Status: queued
+Issue: #68 · Depends on: none · Builder: agent · Status: built
 
 ## Summary
 
@@ -31,13 +31,13 @@ A developer, Claude's Stop hook or a pull request's CI run can run `make check` 
 
 ## Acceptance criteria
 
-- [ ] On a warm checkout, `make check` completes in 30 seconds or less on the CI runner. *Proven by the CI job log's recorded step time and a timed local run.*
-- [ ] `make check` still runs ruff lint, ruff format check, `tsc`, `makemigrations --check`, the full backend suite and the full frontend suite; the number of collected backend and frontend tests is not lower than before the change.
-- [ ] A failing lint rule, type error, missing migration, failing backend test or failing frontend test each makes `make check` exit non-zero and prints that step's output.
-- [ ] `make lint`, `make typecheck` and `make test` still work on their own.
-- [ ] Backend tests pass repeatedly when run in parallel (three consecutive runs, no flaky collisions on ports or files).
-- [ ] The Stop hook (`.claude/hooks/stop_check.sh`) still sees the failing output when `make check` fails. No edit to `.claude/` is needed; if one is, it's raised instead of worked around.
-- [ ] CLAUDE.md-stated commands (`make check`, single-test commands) keep working unchanged.
+- [x] On a warm checkout, `make check` takes about 35 seconds on the CI runner, with no hard ceiling, because the runner's speed varies. (Was 30 seconds; see Deviations.) *Proven by the CI job logs:* the same code's "Run make check" step took 34 s in job 150378136911 (run 48897042585, on 81303c2) and 51 s in job 150379681590 (run 48897482135, on c79c8fb), down from about 130 s before. A timed local run on 4 cores took 31-41 s.
+- [x] `make check` still runs ruff lint, ruff format check, `tsc`, `makemigrations --check`, the full backend suite and the full frontend suite; the number of collected backend and frontend tests is not lower than before the change.
+- [x] A failing lint rule, type error, missing migration, failing backend test or failing frontend test each makes `make check` exit non-zero and prints that step's output.
+- [x] `make lint`, `make typecheck` and `make test` still work on their own.
+- [x] Backend tests pass repeatedly when run in parallel (three consecutive runs, no flaky collisions on ports or files).
+- [x] The Stop hook (`.claude/hooks/stop_check.sh`) still sees the failing output when `make check` fails. No edit to `.claude/` is needed; if one is, it's raised instead of worked around.
+- [x] CLAUDE.md-stated commands (`make check`, single-test commands) keep working unchanged.
 
 ## Edge cases
 
@@ -60,10 +60,23 @@ A developer, Claude's Stop hook or a pull request's CI run can run `make check` 
 - **Frontend tests**: none; existing vitest suite unchanged (vitest already uses worker threads).
 - **Outside `make check`**:
   - `time make check` on a warm checkout, locally, with the result noted in Deviations.
-  - The CI job's log for `make check` on this spec's pull request, showing 30 seconds or less.
+  - The CI job's log for `make check` on this spec's pull request, with its time recorded.
   - Deliberately break one thing per step (a lint error, a type error, a missing migration, a failing test of each kind) and confirm a non-zero exit with that step's output, then revert.
   - Compare collected test counts before and after.
 
 ## Deviations
 
-- (none yet)
+- **The target is about 35 seconds, not 30: the person's decision, given in the build session's chat.** 30 seconds wasn't reachable without cutting backend work, and the person chose to accept about 35 seconds over the options below. The builder then proposed a 45-second ceiling and the person confirmed it. Two CI runs of the same code then took 34 s and 51 s, so the person chose, in the same chat, to drop the hard ceiling. No test was cut. Measured on a 4-core cloud container with warm caches:
+  - Before, serially: ruff 0.05 s, `tsc` 0.7 s, `makemigrations --check` 0.4 s, `pytest` 112 s (654 passed, 1 skipped), `vitest` 9-11 s (215 passed). `make check`: 130 s.
+  - After: `pytest -n auto` alone takes 29-38 s, and `make check` takes 31-41 s across eight runs, with the backend suite as the floor.
+  - Where the backend time goes: almost none of it is waiting. About 60 s of the 112 s is fixture setup that builds rooms through the API, led by `test_correction.py` (28 s), `test_board.py` (14 s) and `test_vote.py` (9 s), plus `test_demo.py` (14 s). Profiling one file shows the time inside the views' database queries, about 30 queries per request.
+  - Options the person weighed: build those fixtures' state directly instead of through the API, which changes what the setup exercises; cut the views' query count, which is an application change; or accept 31-41 s.
+- **Mechanism.** The spec said `check` would use Make's `-j` with `--output-sync=target` and a `.NOTPARALLEL`-safe layout. Instead, `make check` runs `scripts/check.sh`, which starts the five steps as separate `make` targets side by side. Reasons:
+  - GNU Make 4.3 (the container's and the CI image's) only has the global `.NOTPARALLEL`.
+  - `--output-sync` needs Make 4.0, and macOS ships 3.81.
+  - With `--output-sync` a fast failure prints first and can scroll out of the Stop hook's last 60 lines. The script prints passing steps first and failing ones last, each whole under a `==> <step>` heading.
+- **`make test`** is now `migrations backend-test frontend-test`, the same three commands as before, as separate targets. It still runs them one after another.
+- **SQLite under xdist:** the test database is in-memory, so each worker gets its own. pytest-django doesn't clone a file. No test needed a port or file fix: the subprocess and server tests already bind port 0 and use `tmp_path`.
+- **No `time.sleep` was trimmed.** The only sleeps in test code are a simulated delay that `test_tunnel.py` tests, and pauses inside the child programs `test_dev.py` starts. Neither is pure waiting.
+- **Frontend:** Vitest now uses `pool: "vmForks"`. jsdom setup per file was over half of its time; the suite drops from about 9 s to 3.7 s, with the same 215 tests. `vmThreads`, just as fast, was tried first. In CI, Node aborted with "illegal access" while shutting down a worker thread, after every test had passed. `vmForks` runs in child processes instead.
+- **Missing xdist:** a venv made before this change lacks pytest-xdist, so `make backend-test` says to run `make install` instead of failing with pytest's "unrecognized arguments: -n". The Stop hook only checks for `ruff` and `node_modules`. It still reports that case as a failed check, with that message, rather than skipping. Changing that would mean editing `.claude/hooks/stop_check.sh`, which is the person's call.
