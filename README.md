@@ -89,7 +89,7 @@ npm --prefix frontend test -- src/App.test.tsx
 | `make check skipped: run make install` | Run `make container-install` on the host. |
 | Frontend tests time out in the container | Busy host. Run `make check` on the host before suspecting the code. |
 | `guardrails` red | PR touches guarded paths. Read the diff, add `guardrails-approved`. |
-| `spec-gate` red | PR adds a spec. Read it, add `spec-approved`. |
+| `spec-gate` red | PR adds a spec or changes an approved spec's acceptance criteria. Read it, add `spec-approved`. |
 | `review` red | A Fix now, or an empty result (fails closed). `make ci-review`, then `/build`. |
 
 ## Deploy gotchas
@@ -103,7 +103,8 @@ npm --prefix frontend test -- src/App.test.tsx
 
 1. Create the GitHub repo, add it as `origin`, and `gh auth login` on the host.
 2. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret. For `@claude`, set the variable `CLAUDE_ALLOWED_ACTORS` to your GitHub username.
-3. Turn on **Allow auto-merge** and **Allow squash merging**; create the labels `guardrails-approved`, `spec-approved`, `needs-spec`, `spec-in-review` and `spec-failed`, and for `/next` `queued`, `building`, `agent-build`, `needs-person` and `needs-hand-check`. An issue moves `spec-in-review` → `queued` when its spec merges, `building` while `/next` builds it, and loses `building` when the build merges; `agent-build` marks `/next`'s pull request, and `needs-person` marks one it handed over.
+3. Turn on **Allow auto-merge** and **Allow squash merging**; create the labels `guardrails-approved`, `spec-approved`, `needs-spec`, `spec-in-review` and `spec-failed`, and for `/next` `queued`, `building`, `agent-build`, `needs-person`, `needs-hand-check` and `backlog-status`. An issue moves `spec-in-review` → `queued` when its spec merges, `building` while `/next` builds it, and loses `building` when the build merges; `agent-build` marks `/next`'s pull request, and `needs-person` marks one it handed over.
+   For scheduled builds, open an issue titled "Backlog", label it `backlog-status` and pin it; each `/next` run rewrites its body. Then, in Claude Code, create a scheduled task on this repository that starts a new session each time it fires, with the prompt `/next`, in Auto mode, three times each weekday outside 06:00–09:00 Pacific, with notifications off. Hand-overs reach you on GitHub only: the `needs-person` label, its comments and the Backlog issue.
    For specs from issues, create a GitHub App with Contents, Pull requests and Issues set to write and Actions and Checks set to read, and install it on this repository only. Add its client ID and private key as the secrets `BACKLOG_APP_CLIENT_ID` and `BACKLOG_APP_PRIVATE_KEY`, and its slug as the variable `BACKLOG_APP_SLUG`. With the variable set, `@claude` also pushes with the App's token, so its pushes run the checks; without it, `@claude` uses the job's own token as before.
 4. **Settings → Actions → Policies**: allow `pull_request_target` for `guardrails.yml`, `spec-gate.yml` and `backlog-labels.yml` and set it **Active**. A repo-wide policy must also list `push`, `pull_request`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`.
 5. Protect `main`: require `check`, `review`, `guardrails` and `spec-gate`, but only once their workflow files are on `main`. `make pr` won't enable auto-merge until all four are required.
