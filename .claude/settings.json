@@ -12,7 +12,6 @@
       "Bash(git commit *)",
       "Bash(gh pr create *)",
       "Bash(git pull *)",
-
       "Read",
       "Edit",
       "Write",
@@ -42,10 +41,10 @@
       "Bash(gh pr comment *)",
       "Bash(gh pr edit *)",
       "Bash(npm test *)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(git push *)"
     ],
     "ask": [
-      "Bash(git push *)"
     ],
     "deny": [
       "Read(./.env)",
