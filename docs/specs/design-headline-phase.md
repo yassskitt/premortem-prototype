@@ -57,6 +57,6 @@ Strings are word for word. `<date>` is the edition date as `formatEditionDate` g
 
 ## Deviations
 
-- **One accent action, wrapping at 360 px in both themes** stays unticked: no test in `make check` renders layout or themes. What proves it is the walk through `make demo` at 360 px and 1440 px in both themes from the test plan, which needs the host. The accent half is tested: the console's 03 has exactly one primary button, and the screen's and phone's 03 have none.
+- **One accent action, wrapping at 360 px in both themes** stays unticked: no test in `make check` renders layout or themes. What proves it is the walk through `make demo` at 360 px and 1440 px in both themes from the test plan. The build session walked the console, the shared screen and a phone in 03 that way, in headless Chromium: no page scrolls sideways, and nothing is cut off. A person comparing each surface with its `--light.png` is still to do. The accent half is tested: the console's 03 has exactly one primary button, and the screen's and phone's 03 have none.
 - The step marked done shows a ✓ chip; step 2's reads "✓ Read" once Done is pressed.
 - "Alone, in silence, write every reason it failed." moved into `headline.ts` as `OFF_THE_RECORD`, shared by the console's script, the screen's now/then and the phone's 04 title, which already used it.
