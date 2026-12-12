@@ -46,8 +46,10 @@ class Person:
     # Votes by note key: they go on whichever board item holds that piece.
     votes: dict[str, int] = field(default_factory=dict)
     answer: str = FALLBACK_ANSWER
-    closing_confidence: int = 3
-    said_everything: bool = True
+    # Percent, as the slider takes it.
+    closing_confidence: int = 50
+    # 1 (held a lot back) to 5 (said it all).
+    said_everything: int = 4
     owner: bool = False
 
 
@@ -92,7 +94,7 @@ SCENARIO = Scenario(
     cast=(
         Person(
             "Ana",
-            confidence=3,
+            confidence=60,
             notes={
                 "a1": "We switched during the spring sales peak, so every glitch hit at the "
                 "worst time.",
@@ -100,11 +102,11 @@ SCENARIO = Scenario(
             },
             shares=("a1", "a2"),
             votes={"a1": 2, "b1": 1},
-            closing_confidence=4,
+            closing_confidence=75,
         ),
         Person(
             "Ben",
-            confidence=2,
+            confidence=35,
             notes={
                 "b1": "The provider's sandbox didn't match production, so our tests passed and "
                 "launch broke.",
@@ -113,11 +115,11 @@ SCENARIO = Scenario(
             },
             shares=("b1", "b2"),
             votes={"b1": 2, "a2": 1},
-            closing_confidence=3,
+            closing_confidence=50,
         ),
         Person(
             "Chloe",
-            confidence=3,
+            confidence=55,
             notes={
                 "c1": "Refunds broke because no one owned them end to end.",
                 "c2": "Fraud rules from the old provider weren't carried over, so chargebacks "
@@ -126,11 +128,11 @@ SCENARIO = Scenario(
             shares=("c2",),
             already_said={"c1": "a2"},
             votes={"a2": 2, "a1": 1},
-            closing_confidence=4,
+            closing_confidence=70,
         ),
         Person(
             "Dev",
-            confidence=2,
+            confidence=30,
             notes={
                 "d1": "We had no rollback plan.",
                 "d2": "We cut the parallel run to hit the date, so we never compared the two "
@@ -139,12 +141,12 @@ SCENARIO = Scenario(
             shares=("d2",),
             already_said={"d1": "b2"},
             votes={"a1": 2, "b1": 1},
-            closing_confidence=3,
-            said_everything=False,
+            closing_confidence=45,
+            said_everything=2,
         ),
         Person(
             "Ezra",
-            confidence=4,
+            confidence=70,
             notes={
                 "e1": "Finance found out about the fee change after launch, and margins dropped.",
                 "e2": "We only tested in the sandbox; production behaved differently.",
@@ -153,11 +155,11 @@ SCENARIO = Scenario(
             already_said={"e2": "b1"},
             votes={"e1": 2, "a1": 1},
             answer="The per-transaction fee went up for international cards.",
-            closing_confidence=4,
+            closing_confidence=80,
         ),
         Person(
             "Morgan",
-            confidence=4,
+            confidence=75,
             notes={
                 "m1": "I held the date because of the contract renewal, and nobody felt they "
                 "could push back.",
@@ -166,7 +168,7 @@ SCENARIO = Scenario(
             },
             shares=("m1", "m2"),
             votes={"b1": 1, "a2": 1, "c2": 1},
-            closing_confidence=3,
+            closing_confidence=40,
             owner=True,
         ),
     ),
@@ -427,12 +429,11 @@ class Member:
         closing = state["closing"]
         if closing["printed"]:
             return
-        if closing["ask_confidence"] and not closing["confidence_sealed"]:
-            body = {"confidence": self.person.closing_confidence}
-            self._write("POST", "/api/phone/closing/", body, "sealed a closing confidence")
-        elif not closing["said_sealed"]:
-            body = {"said_everything": self.person.said_everything}
-            self._write("POST", "/api/phone/closing/", body, "answered said everything")
+        if not closing["said_sealed"]:
+            body: dict = {"said_everything": self.person.said_everything}
+            if closing["ask_confidence"] and not closing["confidence_sealed"]:
+                body["confidence"] = self.person.closing_confidence
+            self._write("POST", "/api/phone/closing/", body, "sealed the closing answers")
         elif closing["call_made"] is False:
             body = {"call": self.demo.scenario.owners_call}
             self._write("POST", "/api/phone/owners-call/", body, "made the owner's call")

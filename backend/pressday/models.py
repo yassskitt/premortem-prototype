@@ -154,12 +154,12 @@ class Seat(models.Model):
     # Shown only on this contributor's own phone; another browser needs it to take the place.
     rejoin_code = models.CharField(max_length=REJOIN_CODE_LENGTH)
     wrong_rejoin_codes = models.PositiveSmallIntegerField(default=0)
-    # Private: only this contributor's own phone learns even whether it is set.
+    # Private, 0-100 percent: only this contributor's own phone learns even whether it is set.
     confidence = models.PositiveSmallIntegerField(null=True, blank=True)
     # Private, like confidence: asked in 10 only of those who answered confidence in 02.
     closing_confidence = models.PositiveSmallIntegerField(null=True, blank=True)
-    # Private: "Said everything?", Yes or "Not quite".
-    said_everything = models.BooleanField(null=True, blank=True)
+    # Private: "Said everything?", 1 (held a lot back) to 5 (said it all).
+    said_everything = models.PositiveSmallIntegerField(null=True, blank=True)
     # Notes deleted unshared at the end of the sharing round; only the count is kept.
     deleted_notes = models.PositiveSmallIntegerField(default=0)
 

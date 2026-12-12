@@ -22,10 +22,10 @@ from .vote import _item_votes
 MIN_FOR_TOTAL = 4
 
 
-def _average(values: list[int]) -> str:
-    """The mean to one decimal place, half up, as text, so no client re-rounds it."""
+def _average(values: list[int], places: str = "0.1") -> str:
+    """The mean to `places`, half up, as text, so no client re-rounds it."""
     mean = Decimal(sum(values)) / Decimal(len(values))
-    return str(mean.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+    return str(mean.quantize(Decimal(places), rounding=ROUND_HALF_UP))
 
 
 def _totals(press_day: PressDay) -> dict:
@@ -38,12 +38,13 @@ def _totals(press_day: PressDay) -> dict:
     said = [c.said_everything for c in everyone if c.said_everything is not None]
     return {
         "confidence": {
-            "before": _average([c.confidence for c in both]),
-            "after": _average([c.closing_confidence for c in both]),
+            "before": _average([c.confidence for c in both], "1"),
+            "after": _average([c.closing_confidence for c in both], "1"),
+            "scale": 100,
         }
         if len(both) >= MIN_FOR_TOTAL
         else None,
-        "said_everything": {"yes": sum(said), "of": len(said)}
+        "said_everything": {"average": _average(said), "yes": None, "of": len(said)}
         if len(said) >= MIN_FOR_TOTAL
         else None,
     }

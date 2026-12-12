@@ -83,11 +83,11 @@ class Correcting(Voting):
 
 class Closing(Correcting):
     """The correcting room with every top item complete, in 10. Ana (the owner), Ben and Cy
-    answered the opening confidence 2, 3 and 4."""
+    answered the opening confidence 25%, 50% and 75%."""
 
     def __init__(self, console, press_day, clock) -> None:
         super().__init__(console, press_day, clock)
-        for name, value in [("Ana", 2), ("Ben", 3), ("Cy", 4)]:
+        for name, value in [("Ana", 25), ("Ben", 50), ("Cy", 75)]:
             Seat.objects.filter(contributor__name=name).update(confidence=value)
         self.complete()
         assert self.advance_from("08").status_code == 200
@@ -338,77 +338,128 @@ def test_an_empty_correction_has_no_working_item(empty):
 # Closing answers
 
 
-def test_closing_answers_are_sealed_one_at_a_time(closing):
-    said = answer(closing.ben, {"said_everything": False})
-    assert said.status_code == 201
-    assert said.json()["closing"]["said_sealed"] is True
-    assert said.json()["closing"]["confidence_sealed"] is False
-    assert answer(closing.ben, {"confidence": 5}).status_code == 201
+def seal(phone: Client, said: int, confidence: int | None = None):
+    """Seals the closing answers; `confidence` only for a phone it is asked of."""
+    payload: dict = {"said_everything": said}
+    if confidence is not None:
+        payload["confidence"] = confidence
+    return answer(phone, payload)
+
+
+def test_closing_answers_are_sealed_together(closing):
+    sealed = seal(closing.ben, 2, 85)
+    assert sealed.status_code == 201
+    shown = sealed.json()["closing"]
+    assert (shown["said_sealed"], shown["confidence_sealed"]) == (True, True)
     ben = person("Ben").seat
-    assert (ben.said_everything, ben.closing_confidence, ben.confidence) == (False, 5, 3)
+    assert (ben.said_everything, ben.closing_confidence, ben.confidence) == (2, 85, 50)
+
+
+@pytest.mark.parametrize("value", [1, 5])
+def test_said_everything_takes_both_ends_of_its_scale(closing, value):
+    assert seal(closing.ben, value, 0).status_code == 201
+    assert seal(closing.cy, value, 100).status_code == 201
 
 
 @pytest.mark.parametrize(
     "payload",
     [
-        {"confidence": 0},
-        {"confidence": 6},
-        {"confidence": 3.0},
-        {"confidence": "3"},
-        {"confidence": True},
-        {"said_everything": "yes"},
-        {"said_everything": 1},
-        {"said_everything": None},
-        {"confidence": 3, "said_everything": True},
-        {"other": 3},
+        {"said_everything": 0, "confidence": 60},
+        {"said_everything": 6, "confidence": 60},
+        {"said_everything": 3.0, "confidence": 60},
+        {"said_everything": "3", "confidence": 60},
+        {"said_everything": True, "confidence": 60},
+        {"said_everything": None, "confidence": 60},
+        {"said_everything": 3, "confidence": 101},
+        {"said_everything": 3, "confidence": -5},
+        {"said_everything": 3, "confidence": 3.5},
+        {"said_everything": 3, "confidence": "70"},
+        {"said_everything": 3, "confidence": True},
+        {"said_everything": 3},
+        {"confidence": 60},
+        {"said_everything": 3, "confidence": 60, "other": 1},
         {},
         [],
     ],
 )
-def test_a_closing_answer_that_is_not_one_valid_answer_is_refused(closing, payload):
+def test_a_closing_seal_that_is_not_both_answers_is_refused(closing, payload):
     response = answer(closing.ben, payload)
     assert response.status_code == 400
-    assert "error" in response.json()
+    assert response.json() == {"error": actions.CLOSING_ERROR}
     ben = person("Ben").seat
     assert (ben.said_everything, ben.closing_confidence) == (None, None)
 
 
-def test_a_second_answer_to_the_same_question_is_refused(closing):
-    answer(closing.ben, {"confidence": 4})
-    answer(closing.ben, {"said_everything": True})
-    for payload in [{"confidence": 1}, {"said_everything": False}]:
-        refused = answer(closing.ben, payload)
-        assert refused.status_code == 409
-        assert refused.json()["error"] == "Your answer is already sealed."
+def test_the_closing_error_names_both_answers():
+    assert "said_everything" in actions.CLOSING_ERROR
+    assert "confidence" in actions.CLOSING_ERROR
+
+
+def test_a_late_joiner_seals_said_everything_alone(closing):
+    dee = closing.joins("Dee")
+    assert closing.phone_closing(dee)["ask_confidence"] is False
+    assert closing.phone_closing(closing.ben)["ask_confidence"] is True
+    assert seal(dee, 3, 60).status_code == 400
+    assert person("Dee").seat.said_everything is None
+    assert seal(dee, 3).status_code == 201
+    seat = person("Dee").seat
+    assert (seat.said_everything, seat.closing_confidence) == (3, None)
+
+
+def test_with_the_closing_confidence_already_sealed_only_said_everything_is_taken(closing):
+    Seat.objects.filter(contributor__name="Ben").update(closing_confidence=40)
+    assert closing.phone_closing(closing.ben)["confidence_sealed"] is True
+    assert seal(closing.ben, 5, 90).status_code == 400
+    assert seal(closing.ben, 5).status_code == 201
     ben = person("Ben").seat
-    assert (ben.closing_confidence, ben.said_everything) == (4, True)
+    assert (ben.said_everything, ben.closing_confidence) == (5, 40)
+
+
+@pytest.mark.parametrize(
+    "payload", [{"said_everything": 1, "confidence": 10}, {"said_everything": 1}, {}, []]
+)
+def test_a_second_seal_is_refused_whatever_it_sends(closing, payload):
+    seal(closing.ben, 4, 70)
+    refused = answer(closing.ben, payload)
+    assert refused.status_code == 409
+    assert refused.json()["error"] == "Your answers are already sealed."
+    ben = person("Ben").seat
+    assert (ben.closing_confidence, ben.said_everything) == (70, 4)
+
+
+def test_of_two_seals_at_once_the_second_is_refused(closing, monkeypatch):
+    """The first seal lands after the second request has read the seat."""
+    real = actions.json_object
+
+    def sealed_meanwhile(request):
+        Seat.objects.filter(contributor__name="Ben").update(said_everything=2)
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", sealed_meanwhile)
+    refused = seal(closing.ben, 5, 90)
+    assert refused.status_code == 409
+    assert refused.json()["error"] == "Your answers are already sealed."
+    ben = person("Ben").seat
+    assert (ben.said_everything, ben.closing_confidence) == (2, None)
 
 
 def test_closing_answers_are_refused_outside_10_and_after_printing(correcting):
-    assert answer(correcting.ben, {"said_everything": True}).status_code == 409
+    refused = seal(correcting.ben, 3)
+    assert refused.status_code == 409
+    assert refused.json()["error"] == "Answers are taken only before the corrected edition prints."
     correcting.complete()
     correcting.advance_from("08")
     assert correcting.print().status_code == 200
-    refused = answer(correcting.ben, {"said_everything": True})
+    refused = seal(correcting.ben, 3)
     assert refused.status_code == 409
     assert refused.json()["error"] == "The edition has printed."
     assert not Seat.objects.exists()
 
 
-def test_only_those_who_answered_at_the_start_are_asked_their_closing_confidence(closing):
-    dee = closing.joins("Dee")
-    assert closing.phone_closing(dee)["ask_confidence"] is False
-    assert closing.phone_closing(closing.ben)["ask_confidence"] is True
-    refused = answer(dee, {"confidence": 3})
-    assert refused.status_code == 409
-    assert person("Dee").seat.closing_confidence is None
-    assert answer(dee, {"said_everything": True}).status_code == 201
-
-
 def test_the_console_counts_answers_and_never_shows_them(closing):
-    closing.joins("Dee")
-    answer(closing.ana, {"confidence": 5})
-    answer(closing.ben, {"said_everything": True})
+    dee = closing.joins("Dee")
+    seal(closing.ana, 5, 100)
+    seal(dee, 2)
     shown = closing.closing()
     assert shown == {
         "printed": False,
@@ -416,15 +467,14 @@ def test_the_console_counts_answers_and_never_shows_them(closing):
         "totals": None,
         "confidence_in": 1,
         "confidence_of": 3,
-        "said_in": 1,
+        "said_in": 2,
         "said_of": 4,
         "call_made": False,
     }
 
 
 def test_an_answer_stays_counted_after_its_contributor_is_removed(closing):
-    answer(closing.cy, {"confidence": 5})
-    answer(closing.cy, {"said_everything": True})
+    seal(closing.cy, 5, 100)
     closing.remove("Cy")
     shown = closing.closing()
     assert (shown["confidence_in"], shown["confidence_of"]) == (1, 3)
@@ -520,21 +570,21 @@ def test_printing_is_refused_outside_10(correcting):
 
 
 def room_of_five(closing: Closing) -> list[Client]:
-    """Dee and Eve join the closing room, having answered the opening confidence 1 and 5."""
-    return [closing.joins("Dee", 1), closing.joins("Eve", 5)]
+    """Dee and Eve join the closing room, having answered the opening confidence 0 and 100."""
+    return [closing.joins("Dee", 0), closing.joins("Eve", 100)]
 
 
 def test_totals_appear_only_at_print(closing):
     dee, eve = room_of_five(closing)
-    for phone in [closing.ana, closing.ben, closing.cy, dee, eve]:
-        answer(phone, {"confidence": 4})
-        answer(phone, {"said_everything": True})
+    for phone, said in [(closing.ana, 4), (closing.ben, 4), (closing.cy, 3), (dee, 4), (eve, 4)]:
+        seal(phone, said, 80)
     assert closing.closing()["totals"] is None
     assert closing.screen()["closing"]["totals"] is None
     totals = closing.print().json()["closing"]["totals"]
+    # Before: 25, 50, 75, 0 and 100 is 50.
     assert totals == {
-        "confidence": {"before": "3.0", "after": "4.0"},
-        "said_everything": {"yes": 5, "of": 5},
+        "confidence": {"before": "50", "after": "80", "scale": 100},
+        "said_everything": {"average": "3.8", "yes": None, "of": 5},
     }
     assert closing.screen()["closing"]["totals"] == totals
     assert closing.phone_closing(dee)["totals"] == totals
@@ -543,37 +593,41 @@ def test_totals_appear_only_at_print(closing):
 def test_confidence_totals_cover_only_those_who_answered_both(closing):
     dee, eve = room_of_five(closing)
     late = closing.joins("Fay")
-    for phone, value in [(closing.ana, 3), (closing.ben, 3), (closing.cy, 4), (dee, 4)]:
-        answer(phone, {"confidence": value})
-    answer(late, {"said_everything": True})
+    for phone, value in [(closing.ana, 30), (closing.ben, 30), (closing.cy, 40), (dee, 40)]:
+        seal(phone, 3, value)
+    seal(late, 5)
     # Eve answered at the start but not at the close; Fay is a late joiner: both left out.
     totals = closing.print().json()["closing"]["totals"]
-    # Before: Ana 2, Ben 3, Cy 4, Dee 1 is 2.5; after: 3, 3, 4, 4 is 3.5.
-    assert totals["confidence"] == {"before": "2.5", "after": "3.5"}
-    assert totals["said_everything"] is None
+    # Before: Ana 25, Ben 50, Cy 75, Dee 0 is 37.5; after: 30, 30, 40, 40 is 35.
+    assert totals["confidence"] == {"before": "38", "after": "35", "scale": 100}
+    assert totals["said_everything"] == {"average": "3.4", "yes": None, "of": 5}
 
 
 @pytest.mark.parametrize(
-    ("before", "after", "expected"),
+    ("before", "after", "said", "expected"),
     [
-        ([1, 1, 1, 2], [3, 3, 4, 4], ("1.3", "3.5")),  # 1.25 rounds up
-        ([1, 2, 2, 2], [4, 4, 4, 3], ("1.8", "3.8")),  # 1.75 and 3.75 round up
+        # 10.5 rounds up to a whole percent, 20.25 down; 1.25 rounds up to one decimal.
+        ([10, 10, 11, 11], [20, 20, 20, 21], [1, 1, 1, 2], ("11", "20", "1.3")),
+        # 0.5 and 99.5 round up; 1.75 rounds up.
+        ([0, 0, 0, 2], [99, 100, 99, 100], [1, 2, 2, 2], ("1", "100", "1.8")),
     ],
 )
-def test_averages_round_half_up_to_one_decimal(closing, before, after, expected):
+def test_averages_round_half_up(closing, before, after, said, expected):
     phones = [closing.ana, closing.ben, closing.cy, closing.joins("Dee")]
     for name, value in zip(["Ana", "Ben", "Cy", "Dee"], before, strict=True):
         Seat.objects.filter(contributor__name=name).update(confidence=value)
-    for phone, value in zip(phones, after, strict=True):
-        answer(phone, {"confidence": value})
+    for phone, value, said_value in zip(phones, after, said, strict=True):
+        seal(phone, said_value, value)
     totals = closing.print().json()["closing"]["totals"]
-    assert (totals["confidence"]["before"], totals["confidence"]["after"]) == expected
+    confidence = totals["confidence"]
+    assert (confidence["before"], confidence["after"], totals["said_everything"]["average"]) == (
+        expected
+    )
 
 
 def test_a_total_over_fewer_than_four_people_is_null(closing):
     for phone in [closing.ana, closing.ben, closing.cy]:
-        answer(phone, {"confidence": 4})
-        answer(phone, {"said_everything": True})
+        seal(phone, 4, 60)
     printed = closing.print()
     assert printed.status_code == 200
     assert printed.json()["closing"]["totals"] == {"confidence": None, "said_everything": None}
@@ -581,20 +635,24 @@ def test_a_total_over_fewer_than_four_people_is_null(closing):
 
 def test_each_total_is_null_on_its_own(closing):
     dee = closing.joins("Dee")
-    for phone in [closing.ana, closing.ben, closing.cy, dee]:
-        answer(phone, {"said_everything": phone is not dee})
-    answer(closing.ana, {"confidence": 4})
+    for phone in [closing.ana, closing.ben, closing.cy]:
+        seal(phone, 5, 60)
+    seal(dee, 1)
     totals = closing.print().json()["closing"]["totals"]
-    assert totals == {"confidence": None, "said_everything": {"yes": 3, "of": 4}}
+    assert totals == {
+        "confidence": None,
+        "said_everything": {"average": "4.0", "yes": None, "of": 4},
+    }
 
 
 def test_a_contributor_removed_in_10_after_answering_stays_in_the_totals(closing):
     dee = closing.joins("Dee")
-    for phone in [closing.ana, closing.ben, closing.cy, dee]:
-        answer(phone, {"said_everything": False})
+    for phone in [closing.ana, closing.ben, closing.cy]:
+        seal(phone, 2, 60)
+    seal(dee, 4)
     closing.remove("Dee")
     totals = closing.print().json()["closing"]["totals"]
-    assert totals["said_everything"] == {"yes": 0, "of": 4}
+    assert totals["said_everything"] == {"average": "2.5", "yes": None, "of": 4}
 
 
 # Private values
@@ -602,11 +660,11 @@ def test_a_contributor_removed_in_10_after_answering_stays_in_the_totals(closing
 
 def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
     dee, eve = room_of_five(closing)
-    answers = {"Ana": 1, "Ben": 2, "Cy": 3, "Dee": 4, "Eve": 5}
+    answers = {"Ana": 15, "Ben": 35, "Cy": 55, "Dee": 70, "Eve": 95}
+    said = {"Ana": 1, "Ben": 2, "Cy": 3, "Dee": 4, "Eve": 5}
     phones = {"Ana": closing.ana, "Ben": closing.ben, "Cy": closing.cy, "Dee": dee, "Eve": eve}
     for name, phone in phones.items():
-        answer(phone, {"confidence": answers[name]})
-        answer(phone, {"said_everything": name != "Eve"})
+        seal(phone, said[name], answers[name])
     opening = {s.contributor.name: s.confidence for s in Seat.objects.select_related("contributor")}
 
     def surfaces() -> list[tuple[str | None, dict]]:
@@ -624,7 +682,7 @@ def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
                 ("confidence", answers[name]),
                 ("closing_confidence", answers[name]),
                 ("confidence", opening[name]),
-                ("said_everything", json.dumps(name != "Eve")),
+                ("said_everything", said[name]),
             ]
         )
 
@@ -641,14 +699,16 @@ def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
                 assert own["said_sealed"] is sealed
         if when == "before printing":
             closing.print()
-    # After printing the totals are shown, the confidence ones as text, never as one answer.
-    assert closing.closing()["totals"]["said_everything"] == {"yes": 4, "of": 5}
+    # After printing the totals are shown, as text, never as one answer.
+    assert closing.closing()["totals"] == {
+        "confidence": {"before": "50", "after": "54", "scale": 100},
+        "said_everything": {"average": "3.0", "yes": None, "of": 5},
+    }
 
 
 def test_the_null_totals_under_four_carry_nothing_either(closing):
-    for phone, value in [(closing.ana, 1), (closing.ben, 5), (closing.cy, 3)]:
-        answer(phone, {"confidence": value})
-        answer(phone, {"said_everything": value > 2})
+    for phone, said, value in [(closing.ana, 1, 10), (closing.ben, 5, 90), (closing.cy, 3, 40)]:
+        seal(phone, said, value)
     closing.print()
     for state in [closing.state(), closing.screen(), closing.ben.get("/api/phone/").json()]:
         assert state["closing"]["totals"] == {"confidence": None, "said_everything": None}
@@ -685,14 +745,14 @@ def test_correction_print_and_closing_writes_need_a_csrf_token(closing):
         assert response.status_code == 403, url
     phone = Client(enforce_csrf_checks=True)
     phone.cookies = closing.ana.cookies
-    assert answer(phone, {"said_everything": True}).status_code == 403
+    assert seal(phone, 3).status_code == 403
     assert call(phone, {"call": "go"}).status_code == 403
     day = PressDay.objects.get()
     assert (day.printed_at, day.owners_call, person("Ana").seat.said_everything) == (None, "", None)
 
 
 def test_a_browser_that_has_not_joined_cannot_answer_or_call(closing):
-    assert answer(Client(), {"said_everything": True}).status_code == 404
+    assert seal(Client(), 3).status_code == 404
     assert call(Client(), {"call": "go"}).status_code == 404
 
 
@@ -957,7 +1017,7 @@ def test_a_closing_answer_that_loses_the_race_with_printing_is_refused(closing, 
         return real(request)
 
     monkeypatch.setattr(actions, "json_object", printed_meanwhile)
-    assert printed_error(answer(closing.ben, {"said_everything": True}))
+    assert printed_error(seal(closing.ben, 3, 60))
 
 
 @pytest.mark.parametrize("action", ["remove", "acknowledge", "rejoin-code", "acknowledge reply"])
@@ -982,10 +1042,9 @@ def test_a_console_action_that_loses_the_race_with_printing_is_refused(
 
 
 def test_after_printing_no_surface_carries_more_than_its_allow_list(closing):
-    dee = closing.joins("Dee", 3)
+    dee = closing.joins("Dee", 30)
     for phone in [closing.ana, closing.ben, closing.cy, dee]:
-        answer(phone, {"confidence": 4})
-        answer(phone, {"said_everything": True})
+        seal(phone, 4, 60)
     closing.remove("Dee")
     closing.print()
     states = {
@@ -1005,7 +1064,7 @@ def test_after_printing_no_surface_carries_more_than_its_allow_list(closing):
 # What each surface may carry once printed, on top of what it may carry live.
 _EDITION = {
     "working", "items", "title", "pieces", "fix", "sign", "missing", "printed", "call", "totals",
-    "confidence", "before", "after", "said_everything", "yes", "of",
+    "confidence", "before", "after", "scale", "said_everything", "average", "yes", "of",
 }  # fmt: skip
 PRINTED_FIELDS = {
     "list": STATE_FIELDS["list"],
