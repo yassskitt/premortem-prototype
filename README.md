@@ -25,7 +25,7 @@ In Claude:
 Back on the host:
 
 ```sh
-make pr                      # push, open/update PR, enable auto-merge
+make pr                      # push to a draft PR; after /pr, mark it ready + auto-merge
 make deploy-staging          # build, run on localhost:8081, smoke-test
 make promote VERSION=x.y.z   # you confirm; same image to :8080, tags the release
 ```
@@ -63,7 +63,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 | `make demo [TO=<phase>]` | `make dev` on a fresh demo database, with six scripted contributors; `TO` plays the facilitator up to that phase |
 | `make claude` | Start Claude in the Podman sandbox |
 | `make container-install` | Install deps into the container's volumes |
-| `make pr` | Push, open or update the PR, enable auto-merge |
+| `make pr` | Push to a draft PR; after `/pr`, mark it ready and enable auto-merge |
 | `make backlog` | Approved specs on `main` in build order, and what blocks the rest |
 | `make ci-review` | Save a failed CI review for Claude, then run `/build` again (`/next` reads it itself) |
 | `make deploy-staging` | Build committed work, run on `:8081`, smoke-test (rolls back on failure) |

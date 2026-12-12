@@ -21,7 +21,9 @@ Read `docs/reviews/LEDGER.md` before any code. Anything under **Accepted risk**,
 
 Review `git diff main...HEAD` (locally, plus uncommitted changes), new dependencies and migrations. Don't re-audit the whole tree.
 
-**A re-review** is one where `.git/pr/<branch>-review.md` exists and names a commit that `HEAD` descends from. It reviews only `git diff <that commit>` (the change since then, uncommitted included) and the findings that file left open. Findings it ended stay ended, as the ledger's do. Raise something in the earlier code only if the new change makes it wrong. Locally, every review after the first on a branch is a re-review, including the one after a CI review.
+**A re-review** is one where `.git/pr/<branch>-review.md` exists and its `reviewed` line names a commit that `HEAD` descends from. It reviews only `git diff <that commit>` (the change since then, uncommitted included) and the findings that file left open. Findings it ended stay ended, as the ledger's do. Raise something in the earlier code only if the new change makes it wrong.
+
+Locally, `/review` runs once on a branch, after the build. Fixes after that, the builder's own and those for a failed CI review, go to the CI review on the next push, not back through a local review. A local re-review runs only when the person asks for one.
 
 Find the spec in `docs/specs/` that the branch implements and read it whole, including its **Deviations**: the code is measured against the spec plus those lines.
 
@@ -52,9 +54,15 @@ Then say what you couldn't assess (production config, real traffic, anything tha
 
 The reviewer's part ends with its report. The builder, the session that launched it:
 
-1. Answers each **Fix now**: fixed, with the fix, or declined, with the reason. It sends the answers to the same reviewer subagent, which judges each one against the code rather than the reply. If any **Fix now** is still open after that one round, the builder stops and hands it to the person.
+1. Fixes each **Fix now** and commits. It doesn't send the fixes back to the reviewer: the CI review checks them, and closes a fix only when the diff shows it. A **Fix now** the builder won't fix goes to the person, with the reason.
 2. Adds **Ledger** items to `docs/reviews/LEDGER.md` and closes entries the change resolved, appending nothing else, and commits the fixes and the ledger together.
-3. Only then saves the result to `.git/pr/<branch>-review.md` (`/` in the branch name becomes `-`): first line `reviewed <commit>` with the full hash of `HEAD`, second line `fix-now-open <n>`, then each finding in a line with how it ended and who ended it: the reviewer (a fix it confirmed, a Ledger or Dismiss it sorted, a decline it accepted) or the person. A re-review keeps the earlier findings' lines and adds its own, so the file stays the branch's whole record. Writing it last means it covers the commit that will be opened as a pull request. `/pr` reads this file, and any commit after it means the review is out of date.
+3. Only then saves the result to `.git/pr/<branch>-review.md` (`/` in the branch name becomes `-`):
+   - first line `reviewed <commit>`, the full hash of the commit the reviewer read;
+   - second line `fix-now-open <n>`, counting the **Fix now** findings that neither the builder fixed nor the person ended;
+   - third line `settled <commit>`, the full hash of `HEAD` once the fixes are committed;
+   - then each finding in a line with how it ended and who ended it: the builder (`fixed (builder)`), the reviewer (a Ledger or Dismiss it sorted) or the person.
+
+   A later review, or a fix for a failed CI review, keeps the earlier lines and adds its own, so the file stays the branch's whole record. `/pr` reads this file: a commit after `settled` means the file doesn't yet say what that commit did.
 
 ## In CI
 

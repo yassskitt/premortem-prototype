@@ -55,9 +55,10 @@ Run `/spec`'s step 4 on the spec: a fresh subagent given only its path checks ev
 Run `/build` on the spec, then `/review`, with these differences:
 
 - Work on the session's branch, not a branch named after the slug.
+- `git push` after each commit, so the draft from step 3 shows the work and runs `check` on it. `/build`'s note about `make pr` doesn't apply: there is no host.
 - Where `/build` says to ask the person about a cut or a spec that can't work as written: **hand over** instead.
 - A change under `.claude/`, `.github/workflows/` or to `CLAUDE.md` that the spec needs: **hand over**; those are the person's to commit.
-- A **Fix now** still open after `/review`'s one round of answers: **hand over**.
+- A **Fix now** the builder won't fix after `/review`: **hand over**.
 
 ## 6. Open
 
@@ -75,7 +76,7 @@ Run `/pr` steps 1 and 2. In the body's **What and why**, add `Closes #<n>` when 
 When `review` fails with a verdict, and at most twice:
 
 1. Run `python3 scripts/ci_review.py`; it saves the review to `.git/pr/<branch>-ci-review.md`.
-2. Fix it as `/build`'s "When the CI review fails" says, up to and including `/pr`'s step 2.
+2. Fix it as `/build`'s "When the CI review fails" says, with no local re-review, up to and including `/pr`'s step 2. A CI **Fix now** the builder won't fix: **hand over**.
 3. Push, then update the pull request: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<pr>" -f title=<line 1> -F body=@<file>`.
 
 **Hand over** on a third failed review, or when a required check fails with no review verdict to act on: a red `check`, `guardrails` or `spec-gate`, or a `review` that `ci_review.py` refuses as ended without a verdict or with no comment.
