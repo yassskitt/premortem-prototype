@@ -1583,6 +1583,23 @@ def test_a_move_that_loses_the_race_with_time_up_is_refused(ana, three_notes, cl
     assert texts(ana) == ["One", "Two", "Three"]
 
 
+def test_a_move_that_loses_the_race_with_the_end_of_04_is_refused(
+    writing, ana, three_notes, monkeypatch
+):
+    real = actions.json_object
+
+    def advanced_meanwhile(request):
+        Session.objects.filter(press_day_id=writing["id"]).update(phase="05")
+        return real(request)
+
+    monkeypatch.setattr(actions, "json_object", advanced_meanwhile)
+    refused = move(ana, three_notes[2], {"position": 1})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Writing time is over"}
+    monkeypatch.undo()
+    assert [n.position for n in Note.objects.order_by("id")] == [1, 2, 3]
+
+
 def test_the_phone_state_gives_no_position(ana, three_notes):
     for n in ana.get("/api/phone/").json()["notes"]:
         assert set(n) == {"id", "text", "shared", "already_said"}
