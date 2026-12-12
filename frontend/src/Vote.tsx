@@ -5,7 +5,7 @@ import { Button, Kicker, Title, VoteBars, VoteStepper } from "./ui";
 
 const MAX_ON_ONE = 2;
 
-function votes(n: number): string {
+export function voteCount(n: number): string {
   return n === 1 ? "1 vote" : `${n} votes`;
 }
 
@@ -162,7 +162,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
           {vote.mine.map((v) => (
             <li key={v.item}>
               <span>{titles.get(v.item)}</span>
-              <span>{votes(v.votes)}</span>
+              <span>{voteCount(v.votes)}</span>
             </li>
           ))}
         </ul>

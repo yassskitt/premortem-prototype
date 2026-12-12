@@ -41,6 +41,11 @@ import { tabTitle, useTabTitle } from "./title";
 import { ConsoleVotePanel } from "./Vote";
 import { Button, Chip, Field, Headline, Kicker, PhaseStrip, PhaseTimer, Piece, Title, TurnCard } from "./ui";
 
+/** The day an edition printed, in the facilitator's own time zone. */
+function printedDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium" });
+}
+
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
   const [decisionName, setDecisionName] = useState("");
@@ -115,7 +120,8 @@ export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
                 {p.decision_name}
                 <span className="hint">
                   {" "}
-                  · {formatEditionDate(p.edition_date)} · {p.phase.code} {p.phase.name}
+                  · {formatEditionDate(p.edition_date)} ·{" "}
+                  {p.printed_at ? `Printed ${printedDate(p.printed_at)}` : `${p.phase.code} ${p.phase.name}`}
                 </span>
               </span>
               <Button variant="secondary" onClick={() => onOpen(p.id)}>
@@ -133,7 +139,8 @@ interface PhaseTrackProps {
   state: ConsoleState;
   /** The finished phase being looked back at, or null on the live one. */
   viewing: string | null;
-  onLookBack: (code: string) => void;
+  /** Absent once printed: the earlier phases' data is gone. */
+  onLookBack?: (code: string) => void;
 }
 
 function PhaseTrack({ state, viewing, onLookBack }: PhaseTrackProps) {
@@ -170,7 +177,7 @@ function PublicAddress({ state }: { state: ConsoleState }) {
           Open the shared screen
         </a>
       </p>
-      {state.public_url && (
+      {state.public_url && state.join_code && (
         <p className="public-link">
           Phone link: <a href={`${base}/join/?code=${state.join_code}`}>{`${base}/join/?code=${state.join_code}`}</a>
         </p>
@@ -322,7 +329,10 @@ export function PressDayConsole({ id }: { id: number }) {
   const phaseShown = state.phases.find((p) => p.code === viewing) ?? state.phase;
   const previous = state.phases[order.indexOf(phaseShown.code) - 1];
   const next = state.phases[order.indexOf(phaseShown.code) + 1];
-  const late = state.contributors.filter((c) => c.joined_late);
+  // Once printed the session is gone: nothing to look back at, nobody to act on, and no check
+  // left open.
+  const printed = state.printed_at !== null;
+  const late = printed ? [] : state.contributors.filter((c) => c.joined_late);
   const locked = state.contributors.filter((c) => c.locked);
   const writing = live === "04";
   const secondsLeft = state.seconds_left ?? 0;
@@ -361,7 +371,7 @@ export function PressDayConsole({ id }: { id: number }) {
 
   return (
     <>
-      <PhaseTrack state={state} viewing={viewing} onLookBack={lookAt} />
+      <PhaseTrack state={state} viewing={viewing} onLookBack={printed ? undefined : lookAt} />
       {alert}
       <div className="columns">
         <section>
@@ -447,6 +457,7 @@ export function PressDayConsole({ id }: { id: number }) {
               decisionName={state.decision_name}
               closing={closing}
               items={state.correction?.items ?? []}
+              metrics={state.metrics}
               onPrint={() => act(() => printEdition(id))}
             />
           )}
@@ -470,7 +481,7 @@ export function PressDayConsole({ id }: { id: number }) {
             </>
           )}
           <p className="actions">
-            {previous && (
+            {previous && !printed && (
               <Button variant="secondary" onClick={() => lookAt(previous.code)}>
                 Previous phase
               </Button>
@@ -558,7 +569,7 @@ export function PressDayConsole({ id }: { id: number }) {
                   <Chip level={c.late_acknowledged ? "acked" : "hold"} />{" "}
                   L1 · {c.name} · Joined late
                 </span>
-                {!c.late_acknowledged && (
+                {!c.late_acknowledged && !printed && (
                   <Button
                     variant="secondary"
                     onClick={() => act(() => acknowledgeLateJoin(id, c.id))}
@@ -569,45 +580,48 @@ export function PressDayConsole({ id }: { id: number }) {
               </li>
             ))}
           </ul>
-          <Kicker tone="dim">In the room</Kicker>
+          <Kicker tone="dim">{printed ? "Who took part" : "In the room"}</Kicker>
           <ul className="rows room">
             {state.contributors.map((c) => (
               <li key={c.id}>
                 <span>
                   {c.name}
                   {c.owner && <span className="hint"> · Owner</span>}
+                  {c.removed && <span className="hint"> · Removed</span>}
                 </span>
-                <span className="actions">
-                  {ownerPhase && !c.owner && (
+                {!printed && (
+                  <span className="actions">
+                    {ownerPhase && !c.owner && (
+                      <Button
+                        variant="secondary"
+                        className="ae-btn-icon"
+                        aria-label={`Mark ${c.name} as the owner`}
+                        title={`Mark ${c.name} as the owner`}
+                        onClick={() => act(() => markOwner(id, c.id))}
+                      >
+                        <StarIcon />
+                      </Button>
+                    )}
                     <Button
                       variant="secondary"
                       className="ae-btn-icon"
-                      aria-label={`Mark ${c.name} as the owner`}
-                      title={`Mark ${c.name} as the owner`}
-                      onClick={() => act(() => markOwner(id, c.id))}
+                      aria-label={`New rejoin code for ${c.name}`}
+                      title={`New rejoin code for ${c.name}`}
+                      onClick={() => newRejoinCode(c.id)}
                     >
-                      <StarIcon />
+                      <KeyIcon />
                     </Button>
-                  )}
-                  <Button
-                    variant="secondary"
-                    className="ae-btn-icon"
-                    aria-label={`New rejoin code for ${c.name}`}
-                    title={`New rejoin code for ${c.name}`}
-                    onClick={() => newRejoinCode(c.id)}
-                  >
-                    <KeyIcon />
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    className="ae-btn-icon"
-                    aria-label={`Remove ${c.name}`}
-                    title={`Remove ${c.name}`}
-                    onClick={() => act(() => removeContributor(id, c.id))}
-                  >
-                    <CrossIcon />
-                  </Button>
-                </span>
+                    <Button
+                      variant="secondary"
+                      className="ae-btn-icon"
+                      aria-label={`Remove ${c.name}`}
+                      title={`Remove ${c.name}`}
+                      onClick={() => act(() => removeContributor(id, c.id))}
+                    >
+                      <CrossIcon />
+                    </Button>
+                  </span>
+                )}
               </li>
             ))}
           </ul>

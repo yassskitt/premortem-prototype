@@ -23,15 +23,20 @@ def _owing(press_day: PressDay) -> QuerySet[Contributor]:
     return _active(press_day).filter(seat__ballot__isnull=True)
 
 
-def _standing(press_day: PressDay) -> tuple[list[tuple[BoardItem, int]], list[list[int]]]:
-    """The items with their totals, highest first and in board order among equals, and for
-    each top place the items that may fill it: one, or the tied group when equal totals cross
-    first or third place."""
-    totals = dict(
+def _item_votes(press_day: PressDay) -> dict[int, int]:
+    """Each board item's total votes, by id; an item nobody voted for is left out."""
+    return dict(
         Vote.objects.filter(item__session__press_day=press_day)
         .values_list("item")
         .annotate(total=Sum("count"))
     )
+
+
+def _standing(press_day: PressDay) -> tuple[list[tuple[BoardItem, int]], list[list[int]]]:
+    """The items with their totals, highest first and in board order among equals, and for
+    each top place the items that may fill it: one, or the tied group when equal totals cross
+    first or third place."""
+    totals = _item_votes(press_day)
     ranked = sorted(
         ((item, totals.get(item.id, 0)) for item in _board_items(press_day)),
         key=lambda pair: -pair[1],

@@ -37,6 +37,7 @@ from .common import (
     _active,
     _error,
     _locked,
+    _printed_error,
     _text,
     _whole_number,
 )
@@ -93,11 +94,12 @@ def owner_replied(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
 @require_http_methods(["POST"])
 @_own_press_day
 def acknowledge_reply(_request: HttpRequest, press_day: PressDay, reply_id: int) -> JsonResponse:
-    reply = press_day.session.owner_replies.filter(pk=reply_id).first()
-    if reply is None:
+    with transaction.atomic():
+        # Locked, so the reply can't be deleted by a print while this writes it.
+        press_day = _locked(press_day)
+        acknowledged = press_day.session.owner_replies.filter(pk=reply_id).update(acknowledged=True)
+    if not acknowledged:
         return _error("not found", 404)
-    reply.acknowledged = True
-    reply.save(update_fields=["acknowledged"])
     return JsonResponse(_console_state(press_day))
 
 
@@ -340,6 +342,10 @@ def working(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     return JsonResponse(_console_state(press_day))
 
 
+def _has_printed(contributor: Contributor) -> bool:
+    return PressDay.objects.filter(pk=contributor.press_day_id, printed_at__isnull=False).exists()
+
+
 def _confidence(value: object) -> int | None:
     value = _whole_number(value)
     return value if value is not None and 1 <= value <= 5 else None
@@ -502,6 +508,8 @@ def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> 
         answered=True, answer=text
     )
     if not sent:
+        if _has_printed(contributor):
+            return _printed_error()
         question.refresh_from_db()
         if question.answered:
             return _error("You've already answered that question.", 409)
@@ -538,8 +546,11 @@ def closing(request: HttpRequest, contributor: Contributor) -> JsonResponse:
         pk=seat.pk,
         **{f"{field}__isnull": True},
         session__phase=CLOSING_PHASE,
-        session__press_day__printed=False,
+        session__press_day__printed_at__isnull=True,
     ).update(**{field: value})
+    # A print deletes the seat, so one that lost the race is told so before the seat is read.
+    if not sealed and _has_printed(contributor):
+        return _printed_error()
     seat.refresh_from_db()
     if not sealed:
         if getattr(seat, field) is not None:
@@ -563,7 +574,7 @@ def owners_call(request: HttpRequest, contributor: Contributor) -> JsonResponse:
         pk=press_day.pk,
         owner=contributor,
         session__phase=CLOSING_PHASE,
-        printed=False,
+        printed_at__isnull=True,
         owners_call="",
     ).update(owners_call=call)
     if not made:

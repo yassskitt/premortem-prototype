@@ -175,22 +175,19 @@ function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
   );
 }
 
-/** Corrected edition (10): the closing questions until the edition prints, then the edition. */
+/** Corrected edition (10), until the edition prints: the closing questions. */
 function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; closing: PhoneClosing; act: Act }) {
-  if (closing.printed) {
-    return <Edition decisionName={state.decision_name} closing={closing} items={state.correction?.items ?? []} />;
-  }
   return (
     <>
       <Title>Before the edition prints</Title>
       {closing.ask_confidence && (
         <Confidence
           decisionName={state.decision_name}
-          sealed={closing.confidence_sealed}
+          sealed={closing.confidence_sealed === true}
           onSeal={(confidence) => act(() => answerClosing({ confidence }))}
         />
       )}
-      <SaidEverything sealed={closing.said_sealed} act={act} />
+      <SaidEverything sealed={closing.said_sealed === true} act={act} />
       {closing.call_made !== null && <OwnersCallForm made={closing.call_made} act={act} />}
     </>
   );
@@ -519,6 +516,29 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
+  if (state.closing?.printed) {
+    // The press day is over: its codes are gone, and there is nothing left to rejoin.
+    return (
+      <>
+        <Kicker>
+          Phase {state.phase.code} · {state.phase.name}
+        </Kicker>
+        <Edition decisionName={state.decision_name} closing={state.closing} items={state.correction?.items ?? []} />
+        <p className="signed-in">Joined as {state.name}</p>
+        <p>
+          <a
+            href="/join/"
+            onClick={(event) => {
+              event.preventDefault();
+              onJoinAnother();
+            }}
+          >
+            Join another press day
+          </a>
+        </p>
+      </>
+    );
+  }
   const lostConnection = lost && (
     <p role="alert" className="error">
       Lost connection. Scan the new code on the shared screen, then rejoin with your name and code{" "}
@@ -548,7 +568,7 @@ function Joined({ initial, onJoined, onJoinAnother }: JoinedProps) {
         {alert}
         <Confidence
           decisionName={state.decision_name}
-          sealed={state.confidence_sealed}
+          sealed={state.confidence_sealed === true}
           onSeal={(confidence) => act(() => sealConfidence(confidence))}
         />
         <p className="hint">Waiting for the facilitator.</p>
@@ -677,7 +697,9 @@ export function Phone() {
       .then((state) => {
         // A link to another press day's code offers the join form, not the place this browser had.
         const code = linkCode().trim().toUpperCase();
-        const elsewhere = !state.removed && !state.moved && code && code !== state.join_code;
+        // A printed press day has no code left to match, and shows its edition whatever the link.
+        const live = !state.removed && !state.moved && !state.closing?.printed;
+        const elsewhere = live && code && code !== state.join_code;
         setJoined(elsewhere ? null : state);
       })
       .catch((e: Error) => (e instanceof ApiError && e.status === 404 ? setJoined(null) : setError(e.message)));
@@ -695,7 +717,7 @@ export function Phone() {
       {/* Keyed by press day, so joining another starts its polling afresh. */}
       {joined && (
         <Joined
-          key={joined.removed ? "removed" : joined.moved ? "moved" : joined.join_code}
+          key={joined.removed ? "removed" : joined.moved ? "moved" : (joined.join_code ?? `printed-${joined.id}`)}
           initial={joined}
           onJoined={setJoined}
           onJoinAnother={() => setJoined(null)}

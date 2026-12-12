@@ -1,5 +1,6 @@
 import secrets
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from django.conf import settings
@@ -12,6 +13,7 @@ from django.views.decorators.http import require_http_methods
 from config.http import json_object
 
 from ..models import (
+    FIRST_PHASE,
     LAST_PHASE,
     PHASES,
     Contributor,
@@ -29,6 +31,7 @@ from .access import (
     REMOVED_KEY,
     _hold,
     _own_press_day,
+    _own_press_day_printing,
     _signed_in,
     _this_browsers_contributor,
 )
@@ -52,7 +55,7 @@ from .common import (
     _whole_number,
 )
 from .phases.board import _build_board, _close_questions
-from .phases.closing import _totals
+from .phases.closing import _metrics, _print_edition_items, _totals
 from .phases.correction import _missing, _top_items
 from .phases.round import ROUND_FIELDS, _delete_unshared, _move_on, _speaker_id, _start_round
 from .projections import (
@@ -90,9 +93,14 @@ def collection(request: HttpRequest) -> JsonResponse:
             edition_date=edition_date,
             story=story,
             screen_token=new_screen_token(),
+            phase_log=[_log_entry(FIRST_PHASE, timezone.now())],
         )
         Session.objects.create(press_day=press_day, join_code=new_join_code())
     return JsonResponse(_console_state(press_day), status=201)
+
+
+def _log_entry(phase: str, started_at: datetime) -> dict:
+    return {"phase": phase, "started_at": started_at.isoformat()}
 
 
 @require_http_methods(["GET"])
@@ -136,6 +144,8 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         moved = Session.objects.filter(press_day=press_day, phase=showing).update(**changes)
         if not moved:
             return _error("the press day has already moved on", 409)
+        press_day.phase_log = [*press_day.phase_log, _log_entry(following, now)]
+        press_day.save(update_fields=["phase_log"])
         press_day.refresh_from_db()
         if following == SHARING_PHASE:
             _start_round(press_day)
@@ -169,18 +179,24 @@ def owner(request: HttpRequest, press_day: PressDay) -> JsonResponse:
 
 
 @require_http_methods(["POST"])
-@_own_press_day
+@_own_press_day_printing
 def close(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
     with transaction.atomic():
         # Locked, so no answer lands between the totals and the print.
-        press_day = _locked(press_day)
+        press_day = _locked(press_day, printed_ok=True)
+        if press_day.printed_at is not None:
+            return _error("The corrected edition is already printed.", 409)
         if press_day.session.phase != CLOSING_PHASE:
             return _error("The edition prints only at the corrected edition.", 409)
-        if press_day.printed:
-            return _error("The corrected edition is already printed.", 409)
-        press_day.printed = True
         press_day.totals = _totals(press_day)
-        press_day.save(update_fields=["printed", "totals"])
+        _print_edition_items(press_day)
+        printed_at = timezone.now()
+        press_day.metrics = _metrics(press_day, printed_at)
+        press_day.printed_at = printed_at
+        press_day.save(update_fields=["totals", "metrics", "printed_at"])
+        # Everything anyone typed or chose hangs off the session, and goes with it.
+        press_day.session.delete()
+    press_day = PressDay.objects.get(pk=press_day.pk)
     return JsonResponse(_console_state(press_day))
 
 
@@ -222,19 +238,22 @@ def _remove(contributor: Contributor) -> None:
 def _acknowledge(contributor: Contributor) -> JsonResponse | None:
     if not contributor.joined_late:
         return _error("there is no late join to acknowledge", 400)
-    contributor.seat.late_acknowledged = True
-    contributor.seat.save(update_fields=["late_acknowledged"])
+    with transaction.atomic():
+        # Locked, so the seat can't be deleted by a print while this writes it.
+        _locked(contributor.press_day)
+        Seat.objects.filter(contributor=contributor).update(late_acknowledged=True)
     return None
 
 
 def _issue_rejoin_code(contributor: Contributor) -> dict:
     """A new code, which unlocks the place and cuts off whichever browser holds it."""
-    seat = contributor.seat
-    seat.rejoin_code = new_rejoin_code()
-    seat.wrong_rejoin_codes = 0
-    seat.save(update_fields=["rejoin_code", "wrong_rejoin_codes"])
+    code = new_rejoin_code()
+    with transaction.atomic():
+        # Locked, so the seat can't be deleted by a print while this writes it.
+        _locked(contributor.press_day)
+        Seat.objects.filter(contributor=contributor).update(rejoin_code=code, wrong_rejoin_codes=0)
     # Only in this reply, so the console shows it once.
-    return {"issued_rejoin_code": {"name": contributor.name, "code": seat.rejoin_code}}
+    return {"issued_rejoin_code": {"name": contributor.name, "code": code}}
 
 
 remove = _contributor_action(_remove)
