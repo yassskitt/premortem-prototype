@@ -5,9 +5,15 @@ name: Claude review
 # status check so its result gates auto-merge. A PR runs its own copy of this file, so it
 # could edit this check away: guardrails.yml, which a PR can't change, stops that.
 # See docs/security.md for the threat model.
+#
+# Dependabot's runs get only Dependabot secrets, so they have no review token and fail. A
+# person adds the review-deps label instead: that run is theirs, gets the repository's
+# secrets, and reviews the same head commit. The label comes off again, so it can be re-added
+# after Dependabot rebases. Any other label changes nothing: a commit that already passed
+# stays passed, and one that didn't stays failed, without running the reviewer.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     # Only main is protected. A review against another base reads a different diff, and its
     # verdict on a shared head commit must never stand in for the review into main.
     branches: [main]
@@ -16,7 +22,9 @@ permissions: {}
 
 concurrency:
   group: claude-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Another label waits for a review in progress instead of cancelling it, then reports its
+  # result. Everything else, review-deps included, replaces what is running.
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'review-deps' }}
 
 jobs:
   review:
@@ -75,6 +83,38 @@ jobs:
             printf '%s\n' "$out" | tee -a "$GITHUB_OUTPUT"
           else
             printf 'mode=full\nbase=\ndocs_only=false\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      # A skipped job would count as passing, so other labels run this job but never review:
+      # the commit's verdict (skip, above) or a failure stands in for the last review's result.
+      - name: Leave the result as it was for other labels
+        if: >-
+          github.event.action == 'labeled' && github.event.label.name != 'review-deps'
+          && steps.scope.outputs.mode != 'skip'
+        run: |
+          echo "This commit hasn't passed the review. Only the review-deps label runs it." >&2
+          exit 1
+
+      - name: Refuse Dependabot's own runs
+        if: github.actor == 'dependabot[bot]' && steps.scope.outputs.mode != 'skip'
+        run: |
+          echo "Dependabot's runs get no review token. A maintainer adds review-deps to run it." >&2
+          exit 1
+
+      # As with spec-approved, only a person's label counts. Taking it off lets it be re-added.
+      - name: Take the review-deps label off
+        if: github.event.action == 'labeled' && github.event.label.name == 'review-deps'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+        run: |
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/review-deps" > /dev/null \
+            || echo "Couldn't take review-deps off; remove it by hand before adding it again."
+          if [ "$SENDER_TYPE" != User ]; then
+            echo "review-deps counts only when a person adds it." >&2
+            exit 1
           fi
 
       # The reviewer reads the change since the last verdict from this file. If GitHub won't
