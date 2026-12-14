@@ -1,6 +1,6 @@
 # Spec: test your decision (the story draft)
 
-Issue: none · Depends on: owner-pitch · Builder: agent · Status: queued
+Issue: none · Depends on: owner-pitch · Builder: agent · Status: built
 
 **Summary.** "Test your decision" opens the story form (design `02-O-decision` and its two variants): the decision's name, the failure headline it makes, the decision in one sentence, what success looks like, the commitment and edition dates, and where the decision is now. A "Before we go to print" panel checks the first three criteria as the owner types (checks D0–D7) and holds "Save the story" until nothing is Needed and any Hold is acknowledged. No account yet: the draft stays in this browser. The AI's suggested wording (D8) is cut for now, so the panel counts 8 checks, not 9.
 
