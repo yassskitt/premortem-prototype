@@ -4,13 +4,15 @@ export interface GroupBoardProps {
   label?: string;
   /** Groups. */
   children: ReactNode;
+  /** lg for the shared screen. */
+  size?: "md" | "lg";
   className?: string;
 }
 
 /** Putting it together: the groups side by side, between column rules. */
-export function GroupBoard({ label = "Board", children, className }: GroupBoardProps) {
+export function GroupBoard({ label = "Board", children, size = "md", className }: GroupBoardProps) {
   return (
-    <ol className={["ae-board", className].filter(Boolean).join(" ")} aria-label={label}>
+    <ol className={["ae-board", size === "lg" && "ae-board-lg", className].filter(Boolean).join(" ")} aria-label={label}>
       {children}
     </ol>
   );

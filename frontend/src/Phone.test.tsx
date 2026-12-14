@@ -189,7 +189,7 @@ test("in 02 the owner is welcomed first, then reads the story", async () => {
 
   expect(await screen.findByRole("heading", { name: "Hi Ana. Today you go last." })).toBeInTheDocument();
   for (const line of OWNER_WELCOME) expect(screen.getByText(line)).toBeInTheDocument();
-  expect(screen.getByText("Your ratings are private too.").closest(".paper")).not.toBeNull();
+  expect(screen.getByText("Your ratings are private too.").closest(".ae-paper")).not.toBeNull();
   const read = screen.getByRole("button", { name: "Read the story" });
   expect(screen.getAllByRole("button").filter((b) => b.classList.contains("ae-btn-primary"))).toEqual([read]);
   expect(screen.queryByText("We ship on the first.")).not.toBeInTheDocument();
@@ -469,7 +469,7 @@ test("in 02 the phone asks for confidence on a 0-100% slider and saves it once",
   expect(slider).toHaveAttribute("step", "5");
   expect(slider).toHaveValue("50");
   expect(slider).toHaveAttribute("aria-valuetext", "50 percent, Toss-up");
-  expect(document.querySelector(".confidence-figure")).toHaveTextContent("50%");
+  expect(document.querySelector(".ae-confidence-figure")).toHaveTextContent("50%");
   for (const end of ["Very unlikely", "Near certain"]) expect(screen.getByText(end)).toBeInTheDocument();
   expect(screen.getAllByText("Toss-up")).toHaveLength(2);
   expect(screen.getByText(SAVED_PRIVACY)).toBeInTheDocument();
@@ -478,7 +478,7 @@ test("in 02 the phone asks for confidence on a 0-100% slider and saves it once",
 
   fireEvent.change(slider, { target: { value: "70" } });
   expect(slider).toHaveAttribute("aria-valuetext", "70 percent, Likely");
-  expect(document.querySelector(".confidence-figure")).toHaveTextContent("70%");
+  expect(document.querySelector(".ae-confidence-figure")).toHaveTextContent("70%");
   await userEvent.click(screen.getByRole("button", { name: "Save my rating" }));
 
   const saved = await screen.findByRole("status");
@@ -510,7 +510,7 @@ test.each([
   const slider = await screen.findByRole("slider");
   fireEvent.change(slider, { target: { value: String(value) } });
   expect(slider).toHaveAttribute("aria-valuetext", `${value} percent, ${word}`);
-  expect(document.querySelector(".confidence-word")).toHaveTextContent(word);
+  expect(document.querySelector(".ae-confidence-word")).toHaveTextContent(word);
 });
 
 test("a phone whose confidence is saved shows it saved after a reload, not the question", async () => {
@@ -545,7 +545,7 @@ test("in 03 the phone shows the date, the headline, the standby card and what ma
     "Candid. Including decisions and how we made them.",
     "Joined as Ana",
   ]);
-  expect(screen.getByText(STANDBY).closest(".paper")).not.toBeNull();
+  expect(screen.getByText(STANDBY).closest(".ae-paper")).not.toBeNull();
   expect(within(screen.getByRole("list", { name: "Useful pieces are" })).getAllByRole("listitem")).toHaveLength(3);
   expect(screen.queryByText("Listen to the facilitator")).not.toBeInTheDocument();
   expect(main.querySelector(".ae-btn-primary")).toBeNull();
@@ -1090,7 +1090,7 @@ test("in 03 a late joiner gets the catch-up: the story, the headline, the missed
   expect(within(list).getByText("The story")).toBeInTheDocument();
   expect(within(list).getByText("· Launch in April")).toBeInTheDocument();
   expect(within(list).getByText("The headline")).toBeInTheDocument();
-  expect(within(list).getByText("Launch in April fails")).toHaveClass("paper");
+  expect(within(list).getByText("Launch in April fails")).toHaveClass("ae-paper");
   expect(within(list).getByText("Opening confidence")).toBeInTheDocument();
   expect(within(list).getByText("Missed. That's fine. Every reason you write still counts.")).toBeInTheDocument();
   expect(screen.getByText("Next · Off the record")).toBeInTheDocument();

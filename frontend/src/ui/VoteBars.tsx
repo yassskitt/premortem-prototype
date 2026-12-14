@@ -25,6 +25,8 @@ export type VoteBarsProps =
       revealed: true;
       /** Highest first; items in one row are tied and show side by side. */
       rows: VoteBar[][];
+      /** lg for the shared screen. */
+      size?: "md" | "lg";
       className?: string;
     };
 
@@ -46,7 +48,7 @@ export function VoteBars(props: VoteBarsProps) {
   }
   const most = Math.max(1, ...props.rows.flat().map((r) => r.votes));
   return (
-    <ol className={["ae-votes", props.className].filter(Boolean).join(" ")} aria-label="Results">
+    <ol className={["ae-votes", props.size === "lg" && "ae-votes-lg", props.className].filter(Boolean).join(" ")} aria-label="Results">
       {props.rows.map((row) => (
         <li key={row.map((r) => r.id).join("-")} className="ae-vote-row">
           {row.map((r) => (

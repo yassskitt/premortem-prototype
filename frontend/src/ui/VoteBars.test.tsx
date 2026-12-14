@@ -40,3 +40,8 @@ test("tied items share a row, each with the tie chip", () => {
   expect(within(row as HTMLElement).getAllByText("Tie: the facilitator decides")).toHaveLength(2);
   expect(screen.getByLabelText("No budget: 2 votes")).toHaveClass("ae-vote-tied");
 });
+
+test("lg sizes the results for the shared screen", () => {
+  render(<VoteBars revealed size="lg" rows={[[{ id: 1, name: "We hired late", votes: 4 }]]} />);
+  expect(screen.getByRole("list", { name: "Results" })).toHaveClass("ae-votes", "ae-votes-lg");
+});

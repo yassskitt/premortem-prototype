@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import type { ConsoleVote, PhoneVote as PhoneVoteState, Vote, VoteResult } from "./api";
-import { Button, Kicker, Title, VoteBars, VoteStepper } from "./ui";
+import { Button, Field, Kicker, Title, VoteBars, VoteStepper } from "./ui";
 
 const MAX_ON_ONE = 2;
 
@@ -24,14 +24,15 @@ function rows(results: VoteResult[]): VoteResult[][] {
   return grouped;
 }
 
-/** The results bars, highest first, the lead marked once it's settled. */
-export function Results({ vote }: { vote: Vote }) {
+/** The results bars, highest first, the lead marked once it's settled. lg on the shared screen. */
+export function Results({ vote, size }: { vote: Vote; size?: "md" | "lg" }) {
   const results = vote.results ?? [];
   if (results.length === 0) return <p className="hint">Nothing to vote on</p>;
   const lead = vote.top?.[0];
   return (
     <VoteBars
       revealed
+      size={size}
       rows={rows(results).map((row) =>
         row.map((r) => ({ id: r.id, name: r.title, votes: r.votes, lead: r.id === lead, tied: r.tied })),
       )}
@@ -41,7 +42,7 @@ export function Results({ vote }: { vote: Vote }) {
 
 /** The shared screen: how many have voted, then the results. */
 export function ScreenVote({ vote }: { vote: Vote }) {
-  if (vote.revealed) return <Results vote={vote} />;
+  if (vote.revealed) return <Results vote={vote} size="lg" />;
   if (vote.due === 0) return <p className="hint">Nothing to vote on</p>;
   return <VoteBars revealed={false} voted={vote.in} voters={vote.of} note="Results after everyone has voted" />;
 }
@@ -70,25 +71,23 @@ function TieBreak({ vote, places, onBreakTie }: TieBreakProps) {
           );
         }
         return (
-          <div key={place} className="field">
-            <label htmlFor={`place-${place}`}>{label}</label>
-            <select
-              id={`place-${place}`}
-              value={chosen[place] ?? ""}
-              onChange={(e) =>
-                setChosen((now) => now.map((id, i) => (i === place ? Number(e.target.value) : id)))
-              }
-            >
-              <option value="" disabled>
-                Choose
+          <Field
+            key={place}
+            select
+            id={`place-${place}`}
+            label={label}
+            value={chosen[place] ?? ""}
+            onChange={(e) => setChosen((now) => now.map((id, i) => (i === place ? Number(e.target.value) : id)))}
+          >
+            <option value="" disabled>
+              Choose
+            </option>
+            {choices.map((id) => (
+              <option key={id} value={id}>
+                {titles.get(id)}
               </option>
-              {choices.map((id) => (
-                <option key={id} value={id}>
-                  {titles.get(id)}
-                </option>
-              ))}
-            </select>
-          </div>
+            ))}
+          </Field>
         );
       })}
       <Button variant="primary" type="submit" disabled={!complete}>
@@ -157,7 +156,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
   const titles = new Map(vote.items.map((i) => [i.id, i.title]));
 
   if (vote.revealed) return <Results vote={vote} />;
-  if (vote.items.length === 0) return <p className="paper">There's nothing to vote on.</p>;
+  if (vote.items.length === 0) return <p className="ae-paper">There's nothing to vote on.</p>;
   if (vote.mine) {
     return (
       <>

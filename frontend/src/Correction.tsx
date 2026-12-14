@@ -14,7 +14,7 @@ import type {
   PhaseTaken,
   Totals,
 } from "./api";
-import { Button, Chip, Field, Headline, Kicker, Title } from "./ui";
+import { Button, Chip, Choices, Field, Headline, Kicker, Title } from "./ui";
 import { voteCount } from "./Vote";
 
 /** A correction field saves this long after typing stops. */
@@ -248,26 +248,16 @@ function SavedField({ id, label, value, maxLength, placeholder, hint, list, onSa
 
 /** "Fix it" or "Accept the risk"; the text typed stays either way. */
 function Response({ item, onChange }: { item: CorrectionItem; onChange: (accepted: boolean) => void }) {
-  const choices: [string, boolean][] = [
-    ["Fix it", false],
-    ["Accept the risk", true],
-  ];
   return (
-    <div role="radiogroup" aria-label="Response" className="response">
-      {choices.map(([label, accepted]) => (
-        <button
-          key={label}
-          type="button"
-          role="radio"
-          aria-checked={item.accepted === accepted}
-          onClick={() => {
-            if (item.accepted !== accepted) onChange(accepted);
-          }}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Choices
+      label="Response"
+      choices={[
+        { value: false, label: "Fix it" },
+        { value: true, label: "Accept the risk" },
+      ]}
+      value={item.accepted}
+      onChange={onChange}
+    />
   );
 }
 
@@ -332,7 +322,7 @@ export function ConsoleCorrection({
     return (
       <>
         {items.map((item, place) => (
-          <section key={item.id} className="paper correction-item" aria-label={item.title}>
+          <section key={item.id} className="ae-paper correction-item" aria-label={item.title}>
             <Kicker tone="dim">{rank(place)}</Kicker>
             <p className="result-title">{item.title}</p>
             <Pieces item={item} />
@@ -356,7 +346,7 @@ export function ConsoleCorrection({
   };
   return (
     <div className="columns">
-      <section key={item.id} className="paper correction-item" aria-label={item.title}>
+      <section key={item.id} className="ae-paper correction-item" aria-label={item.title}>
         <datalist id="in-the-room">
           {contributors.map((c) => (
             <option key={c.id} value={c.name} />

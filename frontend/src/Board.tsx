@@ -247,7 +247,7 @@ export function ScreenBoard({ board }: { board: Board<ScreenPiece> }) {
   }
   return (
     <>
-      <GroupBoard>
+      <GroupBoard size="lg">
         {board.items.map((item) => (
           <Group key={item.id} name={item.title}>
             {item.pieces.map((p) => (

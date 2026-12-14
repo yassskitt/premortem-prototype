@@ -411,7 +411,7 @@ test("in 02 the console has the script to read aloud, under the story", async ()
   render(<PressDayConsole id={7} />);
 
   const script = await screen.findByLabelText("Read aloud");
-  expect(script).toHaveClass("paper", "read-aloud");
+  expect(script).toHaveClass("ae-paper", "read-aloud");
   const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
   expect(lines).toEqual(["SayRead aloud · stay neutral", `“${BEFORE_WE_START_SCRIPT}”`]);
   const story = screen.getByText("We ship on the first.");
@@ -501,7 +501,8 @@ test("in 03 the console has the read-aloud script, with its pauses, in order", a
   render(<PressDayConsole id={7} />);
 
   const script = await screen.findByLabelText("Read aloud");
-  expect(script).toHaveClass("paper");
+  expect(script).toHaveClass("ae-paper");
+  expect(within(script).getByText("Launch in April fails").closest(".ae-headline")).toHaveClass("ae-headline-sm");
   const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
   expect(lines).toEqual([
     "The Advance EditionThursday, April 1, 2027",

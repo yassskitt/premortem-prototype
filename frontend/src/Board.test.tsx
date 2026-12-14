@@ -329,6 +329,7 @@ test("the screen shows the items as columns under their titles, with speakers an
   render(<SharedScreen token="tok" />);
 
   const board = await shown(() => screen.getByRole("list", { name: "Board" }));
+  expect(board).toHaveClass("ae-board-lg");
   expect(within(board).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Hiring", "Nobody tested"]);
   const hiring = within(screen.getByRole("list", { name: "Pieces: Hiring" })).getAllByRole("listitem");
   expect(hiring.map((li) => li.textContent)).toEqual(["Ben: We hired lateAlso said by 2", "Ana: No budget"]);

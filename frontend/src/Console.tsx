@@ -329,7 +329,7 @@ function WritingLive({ contributors, secondsLeft, writingSeconds, promptAt }: Wr
       </p>
       <WritingBar writingSeconds={writingSeconds} promptAt={promptAt} secondsLeft={secondsLeft} variant="console" />
       {sent && (
-        <div className="paper read-aloud" aria-label="On phones now">
+        <div className="ae-paper read-aloud" aria-label="On phones now">
           <Kicker tone="dim">On phones now</Kicker>
           <p>
             “<WritingPrompt />”
@@ -430,14 +430,14 @@ const CUE = "State it as fact, not a question. No “what if” or “imagine”
 function HeadlineScript({ state }: { state: ConsoleState }) {
   return (
     <>
-      <div className="paper read-aloud" aria-label="Read aloud">
+      <div className="ae-paper read-aloud" aria-label="Read aloud">
         <p className="read-aloud-dateline">
           <span>The Advance Edition</span>
           <span>{formatEditionDate(state.edition_date)}</span>
         </p>
         <p>It's {formatEditionDay(state.edition_date)}.</p>
         <Kicker className="pause">‖ Pause</Kicker>
-        <Headline name={state.decision_name} as="p" line="Each of you may hold a piece of why." />
+        <Headline name={state.decision_name} as="p" size="sm" line="Each of you may hold a piece of why." />
         <Kicker className="pause">‖ Pause · let it land</Kicker>
         <p className="read-aloud-instruction">{OFF_THE_RECORD}</p>
       </div>
@@ -839,7 +839,7 @@ export function PressDayConsole({ id }: { id: number }) {
                 </>
               )}
               {lobby && (
-                <div className="paper read-aloud" aria-label="Read aloud">
+                <div className="ae-paper read-aloud" aria-label="Read aloud">
                   <p className="read-aloud-head">
                     <span className="ae-kicker">Say</span>
                     <span className="hint">Read aloud · stay neutral</span>

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Decide how much of a pull request claude-review.yml reviews, and print it as GITHUB_OUTPUT.
 
-- `skip`: the head commit already has a trusted passing verdict.
+- `skip`: every changed file is a spec or design reference (`reason=reference`), or the head
+  commit already has a trusted passing verdict (`reason=passed`).
 - `incremental`: review only the change since `base`, the newest earlier commit with a trusted
   verdict.
 - `full`: anything else, including any failed call.
@@ -18,11 +19,13 @@ label other than review-deps, where the job never runs the reviewer and only rep
 verdict: a pull request that changes the workflow runs its own copy anyway, and guardrails.yml
 holds it for a person, so the condition would only turn its passed review red on every label.
 
-`docs_only` says whether every changed file is a spec under `docs/specs/`. The key keeps its name
-because claude-review.yml reads it. Only specs get the shorter review (fewer turns, the docs bar):
-the review gate on merge adds a human pass over a spec, and nothing runs against one. Other docs,
-such as `docs/adr/` and `docs/product/`, get the full review, and `docs/design/` is also read by a
-test.
+Specs (`docs/specs/`) and the design reference (`docs/design/`) get no review: spec-gate.yml holds
+new specs and changed acceptance criteria for a person, and the design reference is large and
+mostly reference material. `docs_bar` says whether every other changed file is documentation
+as the rubric's `bar-matches-stage` counts it (under `docs/`, or the README), to be judged by the
+docs bar. Skills and CLAUDE.md count as code.
+It is not called `docs_only`: a claude-review.yml that still reads `docs_only`
+skipped the review when it was true, and must see nothing rather than skip every doc.
 """
 
 from __future__ import annotations  # macOS ships Python 3.9, which needs this for `X | None`.
@@ -40,14 +43,16 @@ WORKFLOW = ".github/workflows/claude-review.yml"
 # GitHub lists at most 250 commits and 3000 files for a pull request; past that, the list is cut.
 COMMITS_LIMIT = 250
 FILES_LIMIT = 3000
-# Only specs skip the full review: a person approves each one at the merge gate. Other docs don't.
-SPECS = "docs/specs/"
+UNREVIEWED = ("docs/specs/", "docs/design/")
+DOCS = "docs/"
+README = "README.md"
 
 
 class Scope(NamedTuple):
     mode: str
     base: str
-    specs_only: bool
+    docs_bar: bool
+    reason: str
 
 
 def for_this_pull_request(run: dict[str, Any], number: int, base_ref: str) -> bool:
@@ -108,27 +113,39 @@ def review_mode(
     return "full", ""
 
 
-def is_specs_only(files: list[Any]) -> bool:
+def changed_paths(files: list[Any]) -> list[str] | None:
+    """Every path the pull request touches, old names of renamed files included, or None when
+    the list is empty or may have been cut short."""
     if not files or len(files) >= FILES_LIMIT:
-        return False
-    paths = [f["filename"] for f in files] + [
+        return None
+    return [f["filename"] for f in files] + [
         f["previous_filename"] for f in files if f.get("previous_filename")
     ]
-    return all(p.startswith(SPECS) for p in paths)
+
+
+def is_unreviewed(paths: list[str]) -> bool:
+    return all(p.startswith(UNREVIEWED) for p in paths)
+
+
+def is_docs(paths: list[str]) -> bool:
+    return all(p.startswith(DOCS) or p == README for p in paths)
 
 
 def scope(
     repo: str, number: int, head: str, base_sha: str, base_ref: str, any_workflow_copy: bool = False
 ) -> Scope:
     try:
+        paths = changed_paths(ci_review.all_pages(f"repos/{repo}/pulls/{number}/files"))
+    except CiReviewError:
+        paths = None
+    if paths is not None and is_unreviewed(paths):
+        return Scope("skip", "", False, "reference")
+    try:
         mode, base = review_mode(repo, number, head, base_sha, base_ref, any_workflow_copy)
     except CiReviewError:
         mode, base = "full", ""
-    try:
-        specs_only = is_specs_only(ci_review.all_pages(f"repos/{repo}/pulls/{number}/files"))
-    except CiReviewError:
-        specs_only = False
-    return Scope(mode, base, specs_only)
+    docs_bar = paths is not None and is_docs(paths)
+    return Scope(mode, base, docs_bar, "passed" if mode == "skip" else "")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,7 +162,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     result = scope(args.repo, args.pr, args.head, args.base, args.base_ref, args.any_workflow_copy)
-    print(f"mode={result.mode}\nbase={result.base}\ndocs_only={str(result.specs_only).lower()}")
+    print(
+        f"mode={result.mode}\nbase={result.base}\n"
+        f"docs_bar={str(result.docs_bar).lower()}\nreason={result.reason}"
+    )
     return 0
 
 
