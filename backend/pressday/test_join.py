@@ -238,6 +238,33 @@ def test_removed_contributor_sees_it_and_cannot_rejoin_from_that_browser(console
     assert join(phone, press_day["join_code"], "Ana").status_code == 403
 
 
+@pytest.mark.parametrize(
+    ("name", "email", "finished", "status", "remembered"),
+    [
+        ("Ben", "ben@example.com", False, 400, False),  # the email has a place here
+        ("Cleo", "cleo@example.com", False, 400, True),  # the name has a place here
+        ("Dan", "dan@example.com", True, 409, True),  # the press day has finished
+    ],
+)
+def test_a_refusal_stores_the_removed_list_only_after_the_email_checks(
+    console, press_day, name, email, finished, status, remembered
+):
+    phone = Client()
+    join(phone, press_day["join_code"], "Ana")
+    ana = Contributor.objects.get()
+    post(console, f"/api/press-days/{press_day['id']}/contributors/{ana.id}/remove/")
+    elsewhere = post(console, "/api/press-days/", VALID).json()
+    join(Client(), elsewhere["join_code"], "Ben")
+    join(Client(), elsewhere["join_code"], "Cleo", email="someone@example.com")
+    if finished:
+        advance_to(console, elsewhere, "10")
+
+    refused = join(phone, elsewhere["join_code"], name, email=email)
+    assert refused.status_code == status
+    stored = phone.session.get("removed_from")
+    assert stored == ([press_day["id"]] if remembered else [])
+
+
 def test_phone_without_a_place_is_not_found():
     assert Client().get("/api/phone/").status_code == 404
 

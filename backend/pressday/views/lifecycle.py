@@ -16,7 +16,6 @@ from config.http import json_object
 
 from ..models import (
     FIRST_PHASE,
-    LAST_PHASE,
     PHASES,
     Contributor,
     PressDay,
@@ -56,6 +55,14 @@ from .common import (
     _text,
     _waiting,
     _whole_number,
+)
+from .joining import (
+    EMAIL_TAKEN_ERROR,
+    AlreadyHere,
+    Member,
+    Refuse,
+    Rejoin,
+    join_decision,
 )
 from .phases.advance import advance_refusals
 from .phases.board import _build_board, _close_questions
@@ -315,29 +322,29 @@ def join(request: HttpRequest) -> JsonResponse:
     removed_from = set(request.session.get(REMOVED_KEY, []))
     if current is not None and current.removed:
         removed_from.add(current.press_day_id)
-    if press_day.id in removed_from:
-        return _error(REMOVED_ERROR, 403)
-    if current is not None and current.press_day_id == press_day.id:
-        return JsonResponse(_phone_state(current))
-
     everyone = list(press_day.contributors.select_related("seat"))
-    holder = next((c for c in everyone if c.email == email), None)
-    # From any browser: the email is who the facilitator removed.
-    if holder is not None and holder.removed:
-        return _error(REMOVED_ERROR, 403)
-    if given_rejoin_code is not None and holder is None:
-        return _error("Nobody here has that email", 400)
-    if holder is not None and given_rejoin_code is None:
-        return _needs_rejoin_code()
+    decision = join_decision(
+        press_day_id=press_day.id,
+        current_id=None if current is None else current.id,
+        removed_from=removed_from,
+        room=[Member(c.id, c.name, c.email, c.removed) for c in everyone],
+        phase=press_day.session.phase,
+        name=name,
+        email=email,
+        rejoin_code=given_rejoin_code,
+    )
+    if isinstance(decision, AlreadyHere):
+        return JsonResponse(_phone_state(current))
+    if isinstance(decision, Refuse) and not decision.remembers_removed:
+        return _refusal(decision)
     # Remembered even after this browser joins another press day, so it can't come back here.
     request.session[REMOVED_KEY] = sorted(removed_from)
-    if holder is not None:
+    if isinstance(decision, Refuse):
+        return _refusal(decision)
+    if isinstance(decision, Rejoin):
+        holder = next(c for c in everyone if c.id == decision.contributor_id)
         return _rejoin(request, holder, given_rejoin_code)
 
-    if any(not c.removed and c.name.casefold() == name.casefold() for c in everyone):
-        return _error("Someone here already has that name. Add an initial.", 400)
-    if press_day.session.phase == LAST_PHASE:
-        return _error("This press day has finished.", 409)
     try:
         with transaction.atomic():
             contributor = Contributor.objects.create(
@@ -353,15 +360,14 @@ def join(request: HttpRequest) -> JsonResponse:
     return JsonResponse(_phone_state(contributor), status=201)
 
 
-REMOVED_ERROR = "The facilitator removed you from this press day."
+def _refusal(refusal: Refuse) -> JsonResponse:
+    if refusal.needs_rejoin_code:
+        return _error(refusal.error, refusal.status, needs_rejoin_code=True)
+    return _error(refusal.error, refusal.status)
 
 
 def _needs_rejoin_code() -> JsonResponse:
-    return _error(
-        "That email already has a place here. If it's yours, enter your rejoin code.",
-        400,
-        needs_rejoin_code=True,
-    )
+    return _error(EMAIL_TAKEN_ERROR, 400, needs_rejoin_code=True)
 
 
 def _email(value: object) -> str | None:
