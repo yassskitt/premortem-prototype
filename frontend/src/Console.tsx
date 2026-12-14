@@ -4,13 +4,10 @@ import { type BoardActions, ConsoleBoard } from "./Board";
 import {
   ApiError,
   type ConsoleContributor,
-  type ConsolePiece,
   type ConsoleState,
   type PhaseClock,
   type PressDaySummary,
-  type Round,
   acknowledgeLateJoin,
-  acknowledgeOwnerReply,
   advance,
   askAuthor,
   breakTie,
@@ -21,8 +18,6 @@ import {
   listPressDays,
   markOwner,
   mergeItems,
-  nextSpeaker,
-  ownerReplied,
   printEdition,
   removeContributor,
   retitleItem,
@@ -33,10 +28,11 @@ import {
 } from "./api";
 import { ConsoleClosingPanel, ConsoleCorrection, READY_HINT, list, notReadyToPrint } from "./Correction";
 import { OFF_THE_RECORD, formatCountdown, formatEditionDate, formatEditionDay } from "./headline";
+import { PHASE_VIEWS } from "./phases";
+import { type Check, byCheckOrder } from "./phases/types";
 import { usePoll } from "./poll";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { tabTitle, useTabTitle } from "./title";
-import { railOf } from "./turns";
 import { ConsoleVotePanel } from "./Vote";
 import {
   Button,
@@ -47,10 +43,7 @@ import {
   Kicker,
   PhaseStrip,
   PhaseTimer,
-  Piece,
   Title,
-  TurnCard,
-  TurnRail,
   WritingBar,
   WritingPrompt,
 } from "./ui";
@@ -226,49 +219,12 @@ function PublicAddress({ state }: { state: ConsoleState }) {
 /** The owner can be marked until sharing starts. */
 const OWNER_PHASES = ["02", "03", "04"];
 
-export const ALSO_SAID_LEGEND = "Newest first · “+n” = others had it too";
-
-/** The record, newest first; a piece others also said carries "+n" and their notes. */
-function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
-  return (
-    <ol className="pieces" aria-label="On the record">
-      {[...pieces].reverse().map((p) => (
-        <li key={p.id}>
-          <Piece text={p.text} author={p.speaker}>
-            {p.also_said.length > 0 && (
-              <>
-                <span className="also-said-count">+{p.also_said.length}</span>
-                <ul className="also-said" aria-label={`Already said by others: ${p.text}`}>
-                  {p.also_said.map((a, i) => (
-                    <li key={i}>
-                      {a.name}: {a.text}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </Piece>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-interface SharingProps {
-  round: Round<ConsolePiece>;
-  onNext: () => void;
-  onOwnerReplied: () => void;
-  /** Looking back at a finished 05: the order and the record, and no controls. */
-  readOnly?: boolean;
-}
-
 export const VALUES_SEALED = "Values are sealed.";
 const BEFORE_WE_START_SCRIPT =
   "Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not the owner. The room only sees the total, at the end.";
 export const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
 export const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
 export const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
-export const NO_REPLIES = "No replies or rebuttals until the round ends, including from the owner.";
 
 /** Under the notes counts in 04: what the facilitator can't see, and what comes after. */
 function WritingRules() {
@@ -377,50 +333,6 @@ function RoomTotal({ contributors, promptSent }: { contributors: ConsoleContribu
       <p>notes written</p>
       {promptSent && <p>{since} since the prompt</p>}
     </section>
-  );
-}
-
-function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingProps) {
-  const piece = round.pieces.find((p) => p.id === round.piece);
-  return (
-    <>
-      <TurnRail people={railOf(round)} />
-      {round.speaker ? (
-        <TurnCard
-          name={round.speaker.name}
-          text={piece?.text}
-          status={round.chosen ? `${round.speaker.name} passed` : "Choosing a note…"}
-        >
-          <p className="actions">
-            {!round.chosen && (
-              <Button variant="secondary" onClick={onNext}>
-                Pass
-              </Button>
-            )}
-            <Button variant="primary" disabled={!round.chosen} onClick={onNext}>
-              Next speaker
-            </Button>
-          </p>
-        </TurnCard>
-      ) : (
-        <p role="status">Everyone has passed</p>
-      )}
-      {!readOnly && (
-        <Button variant="secondary" onClick={onOwnerReplied}>
-          Owner replied
-        </Button>
-      )}
-      <Kicker tone="dim">On the record</Kicker>
-      {round.pieces.length === 0 ? (
-        <p className="hint">Nothing shared yet.</p>
-      ) : (
-        <>
-          <p className="hint">{ALSO_SAID_LEGEND}</p>
-          <Pieces pieces={round.pieces} />
-        </>
-      )}
-      <p className="hint">{NO_REPLIES}</p>
-    </>
   );
 }
 
@@ -653,7 +565,7 @@ export function PressDayConsole({ id }: { id: number }) {
   const notRevealed = live === "07" && state.vote !== null && !state.vote.revealed;
   const tieOpen = live === "07" && state.vote !== null && state.vote.revealed && state.vote.top === null;
   const notReady = live === "08" && state.correction !== null ? notReadyToPrint(state.correction) : null;
-  const round = phaseShown.code === "05" ? state.round : null;
+  const PhaseView = PHASE_VIEWS[phaseShown.code]?.Console;
   const board = phaseShown.code === "06b" ? state.board : null;
   const version = board?.version ?? 0;
   const vote = phaseShown.code === "07" ? state.vote : null;
@@ -694,15 +606,16 @@ export function PressDayConsole({ id }: { id: number }) {
   const checks = printed ? [] : liveChecks();
 
   /** Every open check, most urgent first: the banner shows the first. */
-  function liveChecks(): { key: string; row: ReactNode; under?: ReactNode }[] {
+  function liveChecks(): Check[] {
     if (!state) return [];
-    const found: { key: string; row: ReactNode; under?: ReactNode }[] = [];
+    const found: Check[] = [];
     if (ownerNeeded) {
-      found.push({ key: "owner", row: <CheckRow banner level="needed" title="Mark the owner" /> });
+      found.push({ key: "owner", kind: "owner", row: <CheckRow banner level="needed" title="Mark the owner" /> });
     }
     if (notReady) {
       found.push({
         key: "L4",
+        kind: "L4",
         row: (
           <CheckRow
             banner
@@ -722,6 +635,7 @@ export function PressDayConsole({ id }: { id: number }) {
     for (const c of locked) {
       found.push({
         key: `locked-${c.id}`,
+        kind: "locked",
         row: <CheckRow banner level="hold" title={`Wrong rejoin codes for ${c.name}`} />,
       });
     }
@@ -729,6 +643,7 @@ export function PressDayConsole({ id }: { id: number }) {
     for (const c of late.filter((c) => !c.late_acknowledged && !hidden.includes(c.id))) {
       found.push({
         key: `L1-${c.id}`,
+        kind: "L1",
         row: (
           <CheckRow
             banner
@@ -750,43 +665,12 @@ export function PressDayConsole({ id }: { id: number }) {
         ),
       });
     }
-    if (live === "05") {
-      const owner = state.contributors.find((c) => c.owner && !c.removed)?.name;
-      const speaker = state.round?.speaker ?? null;
-      const order = state.round?.order ?? [];
-      const nextUp = speaker
-        ? order.slice(order.findIndex((o) => o.id === speaker.id) + 1).find((o) => !o.owner)
-        : undefined;
-      for (const r of state.owner_replies.filter((r) => !r.acknowledged)) {
-        found.push({
-          key: `L2-${r.id}`,
-          row: (
-            <CheckRow
-              banner
-              level="note"
-              checkId="L2"
-              title={
-                r.speaker
-                  ? `${owner ?? "The owner"} is responding to ${r.speaker}'s reason`
-                  : `${owner ?? "The owner"} replied between turns`
-              }
-              hint={`Cue: “${owner ?? "The owner"}, hold that until the round ends.”${nextUp ? ` Next up, ${nextUp.name}.` : ""}`}
-              action={
-                <Button variant="solid" onClick={() => act(() => acknowledgeOwnerReply(id, r.id))}>
-                  Cue {owner ?? "the owner"}
-                </Button>
-              }
-            />
-          ),
-          under: <p className="hint">Logs the time and whose turn it was, never what was said.</p>,
-        });
-      }
-    }
     if (state.over_time) {
       const { phase, minutes } = state.over_time;
       const canMoveOn = hasAdvance && blockedBy.length === 0;
       found.push({
         key: "L3",
+        kind: "L3",
         row: (
           <CheckRow
             banner
@@ -805,7 +689,8 @@ export function PressDayConsole({ id }: { id: number }) {
         ),
       });
     }
-    return found;
+    found.push(...(PHASE_VIEWS[live]?.consoleChecks?.({ id, state, act }) ?? []));
+    return byCheckOrder(found);
   }
   const shownCheck = checks[0];
   const moreChecks = checks.length - 1;
@@ -887,14 +772,7 @@ export function PressDayConsole({ id }: { id: number }) {
               promptAt={state.prompt_at_seconds_left}
             />
           )}
-          {round && (
-            <Sharing
-              round={round}
-              onNext={() => act(() => nextSpeaker(id, round.turn))}
-              onOwnerReplied={() => act(() => ownerReplied(id))}
-              readOnly={lookingBack}
-            />
-          )}
+          {PhaseView && <PhaseView id={id} state={state} act={act} readOnly={lookingBack} />}
           {board && <ConsoleBoard board={board} actions={boardActions} readOnly={lookingBack} />}
           {vote && (
             <ConsoleVotePanel

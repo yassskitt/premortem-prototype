@@ -1,24 +1,21 @@
 import { useCallback } from "react";
 
-import { ApiError, type Round, type ScreenPiece, type ScreenState, screenState, timeLeft } from "./api";
+import { ApiError, type ScreenState, screenState, timeLeft } from "./api";
 import { ScreenBoard } from "./Board";
 import { OFF_THE_RECORD, failureHeadline, formatCountdown, formatEditionDate, headlineLine } from "./headline";
+import { PHASE_VIEWS } from "./phases";
 import { usePoll } from "./poll";
 import { QrCode } from "./QrCode";
 import { Edition, ScreenCorrection } from "./Correction";
 import { tabTitle, useTabTitle } from "./title";
-import { upNext } from "./turns";
 import { ScreenVote } from "./Vote";
 import {
-  Chip,
   Headline,
   Kicker,
   Masthead,
   NOTES_DELETED,
   PhaseTimer,
-  Piece,
   Title,
-  TurnCard,
   WRITING_PROMPT_STANDFIRST,
   WritingBar,
   WritingPrompt,
@@ -56,54 +53,6 @@ function JoinCorner({ code }: { code: string }) {
       <p className="join-code">{code}</p>
       {onPublicAddress() && <JoinQr code={code} />}
     </aside>
-  );
-}
-
-export const ALSO_SAID_KEY = "+n = others had it too";
-
-/** The sharing round: speakers go on the record by name. */
-function OnTheRecord({ round }: { round: Round<ScreenPiece> }) {
-  const piece = round.pieces.find((p) => p.id === round.piece);
-  const after = upNext(round);
-  return (
-    <div className="columns">
-      <section>
-        {!round.over && <Chip level="status">No replies yet</Chip>}
-        {round.speaker ? (
-          <TurnCard name={round.speaker.name} kicker="Now on the record" text={piece?.text} size="lg" />
-        ) : (
-          <Title size="lg">Everyone has passed</Title>
-        )}
-        {after.length > 0 && (
-          <>
-            <Kicker tone="dim">Up next</Kicker>
-            <ol className="up-next" aria-label="Up next">
-              {after.map((p) => (
-                <li key={p.id}>
-                  {p.name}
-                  {p.owner && " · owner, always last"}
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-      </section>
-      <aside>
-        <div className="kicker-row">
-          <Kicker tone="dim">{`The pieces so far · ${round.pieces.length}`}</Kicker>
-          <p className="hint">{ALSO_SAID_KEY}</p>
-        </div>
-        <ol className="pieces" aria-label="On the record">
-          {round.pieces.map((p) => (
-            <li key={p.id}>
-              <Piece text={p.text} author={p.speaker}>
-                {p.also_said > 0 && <span className="also-said-count">+{p.also_said}</span>}
-              </Piece>
-            </li>
-          ))}
-        </ol>
-      </aside>
-    </div>
   );
 }
 
@@ -170,6 +119,7 @@ export function SharedScreen({ token }: { token: string }) {
   }
 
   const code = state.phase.code;
+  const PhaseView = PHASE_VIEWS[code]?.Screen;
   const content = (
     <>
       {state.phase.code === "03" && (
@@ -234,12 +184,7 @@ export function SharedScreen({ token }: { token: string }) {
           </aside>
         </div>
       )}
-      {state.phase.code === "05" && state.round && (
-        <>
-          <Kicker>On the record · pass {state.round.pass}</Kicker>
-          <OnTheRecord round={state.round} />
-        </>
-      )}
+      {PhaseView && <PhaseView state={state} />}
       {state.phase.code === "06b" && state.board && (
         <>
           <Kicker>Putting it together</Kicker>

@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 
-import type { ConsoleState, Phase, PhoneState } from "./api";
+import type { ConsoleState, Phase, PhoneState, Round } from "./api";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
@@ -147,3 +147,36 @@ export function consoleApi(
   });
   return { server, calls };
 }
+
+/** The sharing round's order as the console, phones and screen get it: Ana is the owner, so last. */
+export const ORDER_BEN = { id: 2, name: "Ben", owner: false };
+export const ORDER_CY = { id: 3, name: "Cy", owner: false };
+export const ORDER_ANA = { id: 1, name: "Ana", owner: true };
+
+export function round<Piece>(
+  pieces: Piece[],
+  changes: Partial<Round<Piece>> = {},
+): Round<Piece> {
+  return {
+    order: [ORDER_BEN, ORDER_CY, ORDER_ANA],
+    speaker: { id: 2, name: "Ben" },
+    pass: 1,
+    turn: 4,
+    chosen: false,
+    piece: null,
+    over: false,
+    pieces,
+    ...changes,
+  };
+}
+
+/** A console contributor's fields other than id, name and owner. */
+export const PERSON = {
+  email: "someone@example.com",
+  joined_late: false, removed: false,
+  late_acknowledged: false,
+  locked: false,
+  notes: 0,
+  notes_written: 0, notes_since_prompt: null,
+  confidence_sealed: true,
+};
