@@ -92,11 +92,11 @@ export const shortDate = (iso: string) =>
 export const longDay = (iso: string) =>
   format(iso, { month: "long", day: "numeric" });
 
-/** The sentence as a rollout: "Roll out " and the sentence, first letter lowercased. */
+/** The sentence as a rollout: "Roll out " and the sentence, first letter lowercased, cut to the sentence's limit. */
 export function rollOut(stmt: string): string {
   const text = stmt.trim();
   if (/^roll out\b/i.test(text)) return stmt;
-  return `Roll out ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  return `Roll out ${text.charAt(0).toLowerCase()}${text.slice(1)}`.slice(0, STMT_MAX);
 }
 
 /** The sentence as the headline prints it: with one full stop at the end. */

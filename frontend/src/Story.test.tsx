@@ -367,6 +367,17 @@ test("committed: testing the rollout rewrites the sentence and acknowledges the 
 
 // The draft in this browser
 
+test("testing the rollout of a sentence at its limit keeps the draft readable after a reload", async () => {
+  const long = `M${"a".repeat(299)}`;
+  const { user, unmount } = renderStory({ ...READY, stmt: long, status: "committed" });
+  await user.click(screen.getByRole("button", { name: /Test how you'll carry it out/ }));
+  expect(field("The decision, in one sentence").value).toHaveLength(300);
+  unmount();
+  renderStory();
+  expect(field("What does your team call it?")).toHaveValue("Usage pricing");
+  expect(field("The decision, in one sentence").value).toMatch(/^Roll out ma+$/);
+});
+
 test("the draft is kept in this browser and comes back on reload", async () => {
   const { user, unmount } = renderStory();
   await user.type(field("What does your team call it?"), "Pricing");
