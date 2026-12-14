@@ -67,8 +67,10 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
-      # skip: this commit already passed. incremental: only the change since the last trusted
-      # verdict. full: everything. The script comes from the base branch, never from the change;
+      # skip: this commit already passed, or the change touches only specs (spec-gate.yml holds
+      # new ones for a person) or the design reference. incremental: only the change since the
+      # last trusted verdict. full: everything. The script comes from the base branch, never from
+      # the change;
       # before it exists there, and whenever it fails, the review is full.
       - id: scope
         name: Work out how much to review
@@ -91,7 +93,7 @@ jobs:
                        --head "$HEAD_SHA" --base "$BASE_SHA" --base-ref "$BASE_REF" $ANY_COPY)"; then
             printf '%s\n' "$out" | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'mode=full\nbase=\ndocs_only=false\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'mode=full\nbase=\ndocs_bar=false\nreason=\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
       # A skipped job would count as passing, so other labels run this job but never review:
@@ -151,7 +153,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MODE: ${{ steps.scope.outputs.mode }}
           SINCE: ${{ steps.scope.outputs.base }}
-          DOCS_ONLY: ${{ steps.scope.outputs.docs_only }}
+          REASON: ${{ steps.scope.outputs.reason }}
         run: |
           # Documentation that no test reads gets no automated review; a person approves it.
           if [ "$MODE" != skip ] && [ "$DOCS_ONLY" = true ]; then
@@ -166,7 +168,11 @@ jobs:
               MODE=full
             fi
           fi
-          [ "$MODE" = skip ] && echo "This commit already passed the review; nothing to do."
+          if [ "$MODE" = skip ] && [ "$REASON" = reference ]; then
+            echo "Every changed file is a spec or design reference; these get no automated review."
+          elif [ "$MODE" = skip ]; then
+            echo "This commit already passed the review; nothing to do."
+          fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
       - id: review
@@ -187,13 +193,13 @@ jobs:
             settled is in the diff's ledger and the pull request body: read both, as the
             "In CI" section says, before reviewing.
             ${{ steps.mode.outputs.mode == 'incremental' && format('This is a CI re-review. The last trusted review was of {0}; the change since then is in .review/incremental.diff. Review that file, plus the Fix now findings the newest earlier review comment (`gh pr view {1} --comments`) left open, as the "In CI" section says for a re-review.', steps.scope.outputs.base, github.event.pull_request.number) || '' }}
-            ${{ steps.scope.outputs.docs_only == 'true' && 'Every file this change touches is documentation that no test reads: judge it by the docs bar in `bar-matches-stage`.' || '' }}
+            ${{ steps.scope.outputs.docs_bar == 'true' && 'Every file this change touches is documentation: judge it by the docs bar in `bar-matches-stage`.' || '' }}
             Post the report as one comment with `gh pr comment`, then return the number of
             open Fix now findings as fix_now.
           # Read-only tools plus one comment. --permission-mode default keeps this allowlist
           # strict instead of letting auto mode approve other commands.
           claude_args: |
-            --max-turns ${{ steps.scope.outputs.docs_only == 'true' && '15' || '30' }}
+            --max-turns 30
             --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
             --json-schema '{"type":"object","properties":{"fix_now":{"type":"integer","minimum":0}},"required":["fix_now"]}'

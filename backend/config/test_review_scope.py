@@ -78,7 +78,7 @@ def scope():
 
 
 def test_no_verdicts_means_a_full_review(github):
-    assert scope() == review_scope.Scope("full", "", False)
+    assert scope() == review_scope.Scope("full", "", False, "")
 
 
 def test_a_trusted_success_on_the_head_skips(github):
@@ -89,13 +89,13 @@ def test_a_trusted_success_on_the_head_skips(github):
 def test_a_trusted_failure_on_the_head_reviews_in_full(github):
     github.verdict(C3, "failure", 501)
     github.verdict(C1, "success", 401)
-    assert scope() == review_scope.Scope("full", "", False)
+    assert scope() == review_scope.Scope("full", "", False, "")
 
 
 @pytest.mark.parametrize("state", ["success", "failure"])
 def test_an_earlier_verdict_makes_it_incremental(github, state):
     github.verdict(C1, state, 401)
-    assert scope() == review_scope.Scope("incremental", C1, False)
+    assert scope() == review_scope.Scope("incremental", C1, False, "")
 
 
 def test_the_newest_earlier_verdict_is_the_base(github):
@@ -116,7 +116,7 @@ def test_250_commits_means_a_full_review(github):
 def test_a_failed_call_means_a_full_review(github):
     github.verdict(C1, "success", 401)
     del github.answers[f"{BASE}/actions/runs/401"]
-    assert scope() == review_scope.Scope("full", "", False)
+    assert scope() == review_scope.Scope("full", "", False, "")
 
 
 @pytest.mark.parametrize(
@@ -150,7 +150,7 @@ def test_a_failed_call_means_a_full_review(github):
 def test_a_status_whose_run_disagrees_is_ignored(github, forgery):
     github.verdict(C3, "success", 501, **forgery)
     github.verdict(C1, "success", 401)
-    assert scope() == review_scope.Scope("incremental", C1, False)
+    assert scope() == review_scope.Scope("incremental", C1, False, "")
 
 
 def test_a_status_from_a_changed_workflow_is_ignored(github):
@@ -194,52 +194,89 @@ def test_a_status_with_another_context_is_ignored(github):
     assert scope().mode == "full"
 
 
+SPEC = {"filename": "docs/specs/a.md"}
+TOKENS = {"filename": "docs/design/advance-edition/tokens.json"}
+
+
 @pytest.mark.parametrize(
-    ("files", "specs_only"),
+    "files",
     [
-        ([{"filename": "docs/specs/a.md"}, {"filename": "docs/specs/b.md"}], True),
-        ([{"filename": "docs/specs/a.md"}, {"filename": "docs/adr/b.md"}], False),
-        ([{"filename": "docs/product/plan.md"}], False),
-        ([{"filename": "docs/specs/a.md"}, {"filename": "scripts/x.py"}], False),
-        ([{"filename": "docs/design/advance-edition/tokens.json"}], False),
+        [SPEC, {"filename": "docs/specs/b.md"}],
+        [TOKENS, {"filename": "docs/design/design-reference/specs/Mitigate.md"}],
+        [SPEC, TOKENS],
+    ],
+    ids=["specs", "design reference", "specs and design reference"],
+)
+def test_specs_and_design_reference_are_not_reviewed(github, files):
+    github.answers[page(f"{BASE}/pulls/7/files")] = files
+    assert scope() == review_scope.Scope("skip", "", False, "reference")
+
+
+def test_specs_skip_even_when_the_head_failed(github):
+    github.verdict(C3, "failure", 501)
+    github.answers[page(f"{BASE}/pulls/7/files")] = [SPEC]
+    assert scope().mode == "skip"
+
+
+@pytest.mark.parametrize(
+    ("files", "docs_bar"),
+    [
+        ([SPEC, {"filename": "docs/adr/b.md"}], True),
+        ([{"filename": "docs/adr/b.md"}], True),
+        ([{"filename": "docs/product/plan.md"}, {"filename": "README.md"}], True),
+        ([{"filename": "CLAUDE.md"}], False),
+        ([{"filename": ".claude/skills/x/SKILL.md"}], False),
+        ([{"filename": "frontend/README.md"}], False),
+        ([SPEC, {"filename": "scripts/x.py"}], False),
         ([{"filename": "docs/specs/x.md", "previous_filename": "backend/x.md"}], False),
+        ([{"filename": "docs/adr/x.md", "previous_filename": "backend/x.md"}], False),
         ([], False),
     ],
     ids=[
-        "specs",
         "spec and adr",
-        "product doc",
+        "adr",
+        "product doc and readme",
+        "CLAUDE.md",
+        "skill",
+        "another readme",
         "spec and code",
-        "design tokens",
-        "renamed from code",
+        "renamed from code into specs",
+        "renamed from code into docs",
         "no files",
     ],
 )
-def test_specs_only(github, files, specs_only):
+def test_docs_are_judged_by_the_docs_bar(github, files, docs_bar):
     github.answers[page(f"{BASE}/pulls/7/files")] = files
-    assert scope().specs_only is specs_only
+    result = scope()
+    assert result.mode == "full"
+    assert result.docs_bar is docs_bar
 
 
-def test_specs_only_reads_every_page(github):
-    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/specs/a.md"}] * 100
+def test_every_page_of_files_counts(github):
+    github.answers[page(f"{BASE}/pulls/7/files")] = [SPEC] * 100
     github.answers[page(f"{BASE}/pulls/7/files", 2)] = [{"filename": "frontend/a.ts"}]
-    assert scope().specs_only is False
+    assert scope() == review_scope.Scope("full", "", False, "")
 
 
-def test_3000_files_are_not_specs_only(github, monkeypatch):
+def test_3000_files_are_neither_skipped_nor_docs(github, monkeypatch):
     monkeypatch.setattr(review_scope, "FILES_LIMIT", 2)
-    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/specs/a.md"}] * 2
-    assert scope().specs_only is False
+    github.answers[page(f"{BASE}/pulls/7/files")] = [SPEC] * 2
+    assert scope() == review_scope.Scope("full", "", False, "")
+
+
+def test_a_passed_head_says_so(github):
+    github.verdict(C3, "success", 501)
+    assert scope() == review_scope.Scope("skip", "", False, "passed")
 
 
 def test_main_prints_github_outputs(github, capsys):
     github.verdict(C1, "success", 401)
-    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/specs/a.md"}]
+    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/adr/a.md"}]
     code = review_scope.main(
         ["--repo", REPO, "--pr", "7", "--head", C3, "--base", BASE_SHA, "--base-ref", "main"]
     )
     assert code == 0
-    assert capsys.readouterr().out == f"mode=incremental\nbase={C1}\ndocs_only=true\n"
+    assert capsys.readouterr().out == f"mode=incremental\nbase={C1}\ndocs_bar=true\nreason=\n"
 
 
 def test_a_head_that_moved_since_the_event_is_reviewed_in_full(github):
@@ -247,6 +284,7 @@ def test_a_head_that_moved_since_the_event_is_reviewed_in_full(github):
     assert review_scope.scope(REPO, 7, C2, BASE_SHA, "main").mode == "full"
 
 
-def test_a_failed_files_call_is_not_specs_only(github):
+def test_a_failed_files_call_still_works_out_the_mode(github):
+    github.verdict(C1, "success", 401)
     del github.answers[page(f"{BASE}/pulls/7/files")]
-    assert scope().specs_only is False
+    assert scope() == review_scope.Scope("incremental", C1, False, "")
