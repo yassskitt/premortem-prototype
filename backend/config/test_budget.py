@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
-APPS = ("pressday", "accounts", "config")
+APPS = ("pressday", "premortems", "accounts", "config")
 MAX_FILE_LINES = 1110
 MAX_COMPLEXITY = 20
 
