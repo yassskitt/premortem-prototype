@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Phone } from "./Phone";
+import { HowSteps } from "./HowSteps";
 import { HowItWorks, Pitch } from "./Pitch";
 import { SharedScreen } from "./SharedScreen";
 import { Button, Field, Kicker, Masthead, Title } from "./ui";
@@ -136,5 +137,6 @@ export function App() {
   if (screen?.[1]) return <SharedScreen token={decodeURIComponent(screen[1])} />;
   if (/^\/console\/?$/.test(path) || pressDayIn(path) !== null) return <Facilitator />;
   if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
+  if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
   return <Pitch />;
 }

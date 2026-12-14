@@ -258,7 +258,7 @@ test("the front door is the pitch, with every line of its copy in order", () => 
 test("the pitch links to how it works, sign-in and the decision", () => {
   renderAt("/");
   const how = screen.getAllByRole("link", { name: /^How it works/ });
-  expect(how.map((a) => a.getAttribute("href"))).toEqual(["/how-it-works/", "/how-it-works/", "/how-it-works/"]);
+  expect(how.map((a) => a.getAttribute("href"))).toEqual(["/how-it-works/", "/how-it-works/steps/", "/how-it-works/"]);
   for (const a of how) expect(a).toHaveClass("ae-btn", "ae-btn-secondary");
   expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in/");
   expect(screen.getByRole("link", { name: "Sign in" })).not.toHaveClass("ae-btn");
