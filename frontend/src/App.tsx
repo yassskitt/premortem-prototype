@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 
+import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Phone } from "./Phone";
@@ -130,7 +131,7 @@ function Facilitator() {
 }
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
- * the room's screen at /screen/<token>/ and the owner's story at /story/. Any address the app doesn't know shows the pitch. */
+ * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/. Any address the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
   if (/^\/join\/?$/.test(path)) return <Phone />;
@@ -140,5 +141,6 @@ export function App() {
   if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
   if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
   if (/^\/story\/?$/.test(path)) return <Story />;
+  if (/^\/account\/?$/.test(path)) return <Account />;
   return <Pitch />;
 }
