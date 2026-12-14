@@ -39,7 +39,9 @@ Claim the spec at once, so that a later run refuses while this build is open:
 1. If the spec's `issue` is a number, label the issue `building` and remove `queued` or `spec-in-review`, whichever it has. Read its labels first, `GET issues/<n>/labels`, and delete only one that is there: `DELETE issues/<n>/labels/<name>` answers 404 for a label that isn't.
 2. Set the spec's header to `Status: built` and commit that alone.
 3. `git push -u origin HEAD`.
-4. Open the pull request as a draft: `gh api -X POST "repos/{owner}/{repo}/pulls" -f base=main -f head=<branch> -f title="Build <slug>" -f body="Building [<slug>](docs/specs/<slug>.md) in session https://claude.ai/code/session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}." -F draft=true`.
+4. Open the pull request as a draft:
+   `repo=$(gh api "repos/{owner}/{repo}" --jq .full_name)` then
+   `gh api -X POST "repos/{owner}/{repo}/pulls" -f base=main -f head=<branch> -f title="Build <slug>" -f body="Building [<slug>](https://github.com/${repo}/blob/main/docs/specs/<slug>.md) in session https://claude.ai/code/session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}." -F draft=true`.
 5. Label it: `gh api -X POST "repos/{owner}/{repo}/issues/<pr>/labels" -f "labels[]=agent-build"`.
 6. Update the Backlog issue.
 
