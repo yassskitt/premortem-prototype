@@ -20,6 +20,7 @@ In Claude:
 /build                   # implements it on its own branch
 /review                  # fresh-subagent review
 /pr                      # writes the PR body once review is clean
+/retro [period]           # dated retrospective page in docs/retro/
 ```
 
 Back on the host:
