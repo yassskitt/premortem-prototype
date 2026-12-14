@@ -7,6 +7,9 @@ export function confidenceWord(percent: number): string {
   return "Near certain";
 }
 
+/** Where the confidence slider starts, so it suggests no answer. */
+export const CONFIDENCE_START = 50;
+
 interface ConfidenceRatingProps {
   id: string;
   label: string;

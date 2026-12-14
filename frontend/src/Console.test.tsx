@@ -3,46 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { ConsoleState } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
-import { consoleData, phase, stubApi, useFakePolling, wait } from "./testApi";
-
-const ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: true };
-const BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: null };
-
-/** A server holding one press day; tests change `server.state` to stand for other people. */
-function consoleApi(initial: Partial<ConsoleState> = {}) {
-  const server = { state: consoleData(initial) };
-  const calls = stubApi({
-    "GET /api/press-days/7/": () => Response.json(server.state),
-    "POST /api/press-days/7/advance/": (body) => {
-      if ((body as { phase: string }).phase !== server.state.phase.code) {
-        return Response.json({ error: "the press day has already moved on" }, { status: 409 });
-      }
-      server.state = { ...server.state, phase: phase("03") };
-      return Response.json(server.state);
-    },
-    "POST /api/press-days/7/contributors/1/remove/": () => {
-      server.state = { ...server.state, here: 1, contributors: server.state.contributors.filter((c) => c.id !== 1) };
-      return Response.json(server.state);
-    },
-    "POST /api/press-days/7/contributors/1/rejoin-code/": () => {
-      const contributors = server.state.contributors.map((c) => (c.id === 1 ? { ...c, locked: false } : c));
-      server.state = { ...server.state, contributors };
-      return Response.json({ ...server.state, issued_rejoin_code: { name: "Ana", code: "N3W2CD" } });
-    },
-    "POST /api/press-days/7/owner/": (body) => {
-      const owner = (body as { contributor: number }).contributor;
-      const contributors = server.state.contributors.map((c) => ({ ...c, owner: c.id === owner }));
-      server.state = { ...server.state, contributors };
-      return Response.json(server.state);
-    },
-    "POST /api/press-days/7/contributors/2/acknowledge/": () => {
-      const contributors = server.state.contributors.map((c) => (c.id === 2 ? { ...c, late_acknowledged: true } : c));
-      server.state = { ...server.state, contributors };
-      return Response.json(server.state);
-    },
-  });
-  return { server, calls };
-}
+import { BEFORE_WE_START_SCRIPT, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleData, consoleServer, COUNTS_ONLY, CUE, phase, REPLIES_LOCKED, stubApi, useFakePolling, VALUES_SEALED, wait, WHO_NOT_WHAT } from "./testApi";
 
 beforeEach(() => {
   document.title = "Premortem Panel";
@@ -54,15 +15,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const VALUES_SEALED = "Values are sealed.";
-const BEFORE_WE_START_SCRIPT =
-  "Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not the owner. The room only sees the total, at the end.";
-const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
-const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
-const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
-
 test("phase 02 shows the track, the code, the screen link, the room and one accent action", async () => {
-  consoleApi({ here: 2, contributors: [ANA, BEN] });
+  consoleServer({ here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN] });
   const { container } = render(<PressDayConsole id={7} />);
 
   expect(await screen.findByText("ABC234")).toBeInTheDocument();
@@ -86,7 +40,7 @@ test("phase 02 shows the track, the code, the screen link, the room and one acce
 });
 
 test("advancing sends the phase on screen and shows the next one", async () => {
-  const { calls } = consoleApi();
+  const { calls } = consoleServer();
   render(<PressDayConsole id={7} />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Show the headline" }));
@@ -98,7 +52,7 @@ test("advancing sends the phase on screen and shows the next one", async () => {
 });
 
 test("an advance the server refuses shows why", async () => {
-  const { server } = consoleApi();
+  const { server } = consoleServer();
   render(<PressDayConsole id={7} />);
   const button = await screen.findByRole("button", { name: "Show the headline" });
 
@@ -109,7 +63,7 @@ test("an advance the server refuses shows why", async () => {
 });
 
 test("the last phase has nothing to advance to", async () => {
-  consoleApi({ phase: phase("10") });
+  consoleServer({ phase: phase("10") });
   render(<PressDayConsole id={7} />);
 
   expect(await screen.findByRole("heading", { name: "Corrected edition" })).toBeInTheDocument();
@@ -117,7 +71,7 @@ test("the last phase has nothing to advance to", async () => {
 });
 
 test("removing someone takes them out of the room", async () => {
-  consoleApi({ here: 2, contributors: [ANA, BEN] });
+  consoleServer({ here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Remove Ana" }));
@@ -145,7 +99,7 @@ function expectIconButton(name: string): HTMLElement {
 }
 
 test("in the room, each person's actions are icon buttons named and titled for that person", async () => {
-  consoleApi({ phase: phase("03"), here: 2, contributors: [{ ...ANA, owner: true }, BEN] });
+  consoleServer({ phase: phase("03"), here: 2, contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Remove Ben" });
 
@@ -166,7 +120,7 @@ test("in the room, each person's actions are icon buttons named and titled for t
 });
 
 test("the Mark owner icon marks that person as the owner", async () => {
-  const { calls } = consoleApi({ phase: phase("03"), here: 2, contributors: [ANA, BEN] });
+  const { calls } = consoleServer({ phase: phase("03"), here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Mark Ben as the owner" }));
@@ -176,7 +130,7 @@ test("the Mark owner icon marks that person as the owner", async () => {
 });
 
 test("outside the owner phases a row has only the rejoin code and Remove icons", async () => {
-  consoleApi({ phase: phase("05"), here: 2, contributors: [ANA, BEN] });
+  consoleServer({ phase: phase("05"), here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Remove Ben" });
 
@@ -188,7 +142,7 @@ test("outside the owner phases a row has only the rejoin code and Remove icons",
 });
 
 test("a late joiner waiting to join is a Hold in the banner until let in", async () => {
-  const { calls } = consoleApi({ phase: phase("03"), here: 1, contributors: [{ ...ANA, owner: true }, BEN] });
+  const { calls } = consoleServer({ phase: phase("03"), here: 1, contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
 
   const banner = await screen.findByRole("region", { name: "Live checks" });
@@ -212,7 +166,7 @@ test.each([
   ["05", null, "Missed the confidence rating and Off the record. Joining now lets them follow from here."],
   ["07", null, "Missed the confidence rating and Off the record. Joining now lets them follow from here."],
 ])("in %s with %s seconds of writing left, L1 explains what letting them in means", async (code, left, hint) => {
-  consoleApi({ phase: phase(code), seconds_left: left, contributors: [{ ...ANA, owner: true }, BEN] });
+  consoleServer({ phase: phase(code), seconds_left: left, contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
 
   const banner = await screen.findByRole("region", { name: "Live checks" });
@@ -222,8 +176,8 @@ test.each([
 
 test("Not now hides a waiting joiner's check, uncounted, until the live phase changes", async () => {
   useFakePolling();
-  const dee = { ...BEN, id: 4, name: "Dee" };
-  const { server, calls } = consoleApi({ phase: phase("03"), contributors: [{ ...ANA, owner: true }, BEN, dee] });
+  const dee = { ...CONSOLE_BEN, id: 4, name: "Dee" };
+  const { server, calls } = consoleServer({ phase: phase("03"), contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN, dee] });
   render(<PressDayConsole id={7} />);
   await wait(0);
   const banner = () => screen.queryByRole("region", { name: "Live checks" });
@@ -250,7 +204,7 @@ test("Not now hides a waiting joiner's check, uncounted, until the live phase ch
 
 test("the console shows another tab's advance within a second", async () => {
   useFakePolling();
-  const { server } = consoleApi();
+  const { server } = consoleServer();
   render(<PressDayConsole id={7} />);
   await wait(0);
   expect(screen.getByRole("heading", { name: "Before we start" })).toBeInTheDocument();
@@ -263,7 +217,7 @@ test("the console shows another tab's advance within a second", async () => {
 
 test("a refresh that fails says so instead of showing an old state as current", async () => {
   useFakePolling();
-  const { server } = consoleApi();
+  const { server } = consoleServer();
   render(<PressDayConsole id={7} />);
   await wait(0);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -278,12 +232,12 @@ test("a refresh that fails says so instead of showing an old state as current", 
 
 test("the console shows a new joiner within a second", async () => {
   useFakePolling();
-  const { server } = consoleApi();
+  const { server } = consoleServer();
   render(<PressDayConsole id={7} />);
   await wait(0);
   expect(screen.getByText("0 here")).toBeInTheDocument();
 
-  server.state = { ...server.state, here: 1, contributors: [ANA] };
+  server.state = { ...server.state, here: 1, contributors: [CONSOLE_ANA] };
   await wait(1000);
 
   expect(screen.getByText("1 here")).toBeInTheDocument();
@@ -291,7 +245,7 @@ test("the console shows a new joiner within a second", async () => {
 });
 
 test("the console shows the public address with the screen and phone links on it", async () => {
-  consoleApi({ public_url: "https://abc-def.trycloudflare.com", phase: phase("04") });
+  consoleServer({ public_url: "https://abc-def.trycloudflare.com", phase: phase("04") });
   render(<PressDayConsole id={7} />);
 
   expect(await screen.findByText("https://abc-def.trycloudflare.com")).toBeInTheDocument();
@@ -305,7 +259,7 @@ test("the console shows the public address with the screen and phone links on it
 });
 
 test("with no tunnel the console says how to start one and links the screen on the laptop", async () => {
-  consoleApi({ public_url: null });
+  consoleServer({ public_url: null });
   render(<PressDayConsole id={7} />);
 
   expect(await screen.findByText("No tunnel: run make tunnel ENV=…")).toBeInTheDocument();
@@ -315,7 +269,7 @@ test("with no tunnel the console says how to start one and links the screen on t
 
 test("the console shows a new tunnel address within a second", async () => {
   useFakePolling();
-  const { server } = consoleApi({ public_url: "https://abc-def.trycloudflare.com" });
+  const { server } = consoleServer({ public_url: "https://abc-def.trycloudflare.com" });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -327,7 +281,7 @@ test("the console shows a new tunnel address within a second", async () => {
 
 test("wrong rejoin codes are a Hold, and a new rejoin code is shown once and clears it", async () => {
   useFakePolling();
-  const { calls } = consoleApi({ here: 1, contributors: [{ ...ANA, locked: true, owner: true }] });
+  const { calls } = consoleServer({ here: 1, contributors: [{ ...CONSOLE_ANA, locked: true, owner: true }] });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -353,31 +307,10 @@ test("wrong rejoin codes are a Hold, and a new rejoin code is shown once and cle
 // Confidence, the headline and off the record
 
 test("in 02 the console counts sealed confidence answers, never the numbers", async () => {
-  consoleApi({ here: 2, contributors: [ANA, BEN], confidence_sealed: 1, confidence_expected: 2 });
+  consoleServer({ here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN], confidence_sealed: 1, confidence_expected: 2 });
   render(<PressDayConsole id={7} />);
 
   expect(await screen.findByText("1/2 confidence sealed")).toBeInTheDocument();
-});
-
-test("in 02 the console shows what success looks like between the story and the script", async () => {
-  consoleApi({ success: "Every checkout on the new provider by March." });
-  render(<PressDayConsole id={7} />);
-
-  const success = await screen.findByText("Every checkout on the new provider by March.");
-  const kicker = screen.getByText("Success looks like");
-  const story = screen.getByText("We ship on the first.");
-  const script = screen.getByLabelText("Read aloud");
-  expect(story.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(kicker.compareDocumentPosition(success) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(success.compareDocumentPosition(script) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-});
-
-test("in 02 with no success line the console shows no kicker for it", async () => {
-  consoleApi();
-  render(<PressDayConsole id={7} />);
-
-  await screen.findByText("We ship on the first.");
-  expect(screen.queryByText("Success looks like")).not.toBeInTheDocument();
 });
 
 test("the create form has an optional success field of at most 500 characters", async () => {
@@ -406,47 +339,15 @@ test("the create form has an optional success field of at most 500 characters", 
   });
 });
 
-test("in 02 the console has the script to read aloud, under the story", async () => {
-  consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 0 } });
-  render(<PressDayConsole id={7} />);
-
-  const script = await screen.findByLabelText("Read aloud");
-  expect(script).toHaveClass("ae-paper", "read-aloud");
-  const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
-  expect(lines).toEqual(["SayRead aloud · stay neutral", `“${BEFORE_WE_START_SCRIPT}”`]);
-  const story = screen.getByText("We ship on the first.");
-  expect(story.compareDocumentPosition(script) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-});
-
-test("in 02 the console's clock shows time left against the budget, and the time spent", async () => {
-  consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 132 } });
-  render(<PressDayConsole id={7} />);
-
-  const timer = await screen.findByRole("timer", { name: "Time left" });
-  expect(timer).toHaveTextContent("0:48");
-  expect(screen.getByText("budget 3:00")).toBeInTheDocument();
-  expect(screen.getByText("2:12 elapsed")).toBeInTheDocument();
-});
-
-test("past 02's budget the console's clock shows the overrun in accent", async () => {
-  consoleApi({ phase_clock: { budget_seconds: 180, elapsed_seconds: 220 } });
-  render(<PressDayConsole id={7} />);
-
-  const timer = await screen.findByRole("timer", { name: "Over budget" });
-  expect(timer).toHaveTextContent("+0:40");
-  expect(timer).toHaveClass("ae-timer-over");
-  expect(screen.getByText("3:40 elapsed")).toBeInTheDocument();
-});
-
 test.each([
   [["Ana"], "Moving on now marks Ana as missing the first confidence answer."],
   [["Ana", "Ben"], "Moving on now marks Ana and Ben as missing the first confidence answer."],
   [["Ana", "Ben", "Cy"], "Moving on now marks Ana, Ben and Cy as missing the first confidence answer."],
 ])("in 02 a Hold names who hasn't sealed: %j", async (names, sentence) => {
-  const contributors = names.map((name, i) => ({ ...ANA, id: i + 1, name, confidence_sealed: false }));
-  const sealed = { ...ANA, id: 9, name: "Dee", confidence_sealed: true };
-  const late = { ...BEN, id: 10, name: "Eve" };
-  consoleApi({ here: names.length + 2, contributors: [...contributors, sealed, late] });
+  const contributors = names.map((name, i) => ({ ...CONSOLE_ANA, id: i + 1, name, confidence_sealed: false }));
+  const sealed = { ...CONSOLE_ANA, id: 9, name: "Dee", confidence_sealed: true };
+  const late = { ...CONSOLE_BEN, id: 10, name: "Eve" };
+  consoleServer({ here: names.length + 2, contributors: [...contributors, sealed, late] });
   render(<PressDayConsole id={7} />);
 
   const hold = (await screen.findByText(/Moving on now marks/)).closest("p")!;
@@ -459,28 +360,12 @@ test.each([
   expect(button).toBeEnabled();
 });
 
-test("in 02 there is no Hold once everyone who can has sealed", async () => {
-  consoleApi({ here: 2, contributors: [ANA, BEN] });
-  render(<PressDayConsole id={7} />);
-
-  await screen.findByRole("button", { name: "Show the headline" });
-  expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
-});
-
-test("after 02 the console shows no Hold for someone who never sealed", async () => {
-  consoleApi({ phase: phase("03"), here: 1, contributors: [{ ...ANA, confidence_sealed: false }] });
-  render(<PressDayConsole id={7} />);
-
-  await screen.findByRole("heading", { name: "The headline" });
-  expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
-});
-
 test("looking back at 02 shows none of its script, clock, Hold or next step", async () => {
-  consoleApi({
+  consoleServer({
     phase: phase("03"),
     phase_clock: { budget_seconds: 60, elapsed_seconds: 10 },
     here: 1,
-    contributors: [{ ...ANA, confidence_sealed: false }],
+    contributors: [{ ...CONSOLE_ANA, confidence_sealed: false }],
   });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("heading", { name: "The headline" });
@@ -494,59 +379,8 @@ test("looking back at 02 shows none of its script, clock, Hold or next step", as
   expect(screen.queryByRole("button", { name: "Show the headline" })).not.toBeInTheDocument();
 });
 
-const CUE = "State it as fact, not a question. No “what if” or “imagine”. The room's job is to put the pieces together.";
-
-test("in 03 the console has the read-aloud script, with its pauses, in order", async () => {
-  consoleApi({ phase: phase("03") });
-  render(<PressDayConsole id={7} />);
-
-  const script = await screen.findByLabelText("Read aloud");
-  expect(script).toHaveClass("ae-paper");
-  expect(within(script).getByText("Launch in April fails").closest(".ae-headline")).toHaveClass("ae-headline-sm");
-  const lines = Array.from(script.querySelectorAll("p")).map((p) => p.textContent);
-  expect(lines).toEqual([
-    "The Advance EditionThursday, April 1, 2027",
-    "It's April 1, 2027.",
-    "‖ Pause",
-    "Launch in April fails",
-    "Each of you may hold a piece of why.",
-    "‖ Pause · let it land",
-    "Alone, in silence, write every reason it failed.",
-  ]);
-  for (const rule of [VALUES_SEALED, WHO_NOT_WHAT, COUNTS_ONLY, REPLIES_LOCKED]) {
-    expect(screen.queryByText(rule)).not.toBeInTheDocument();
-  }
-});
-
-test("in 03 the console cues how to state it, and what to say and avoid", async () => {
-  consoleApi({ phase: phase("03") });
-  render(<PressDayConsole id={7} />);
-
-  const cue = await screen.findByText(CUE, { exact: false });
-  expect(cue).toHaveTextContent(`Cue ${CUE}`);
-  expect(within(cue).getByText("Cue")).toHaveClass("ae-chip");
-  const frame = screen.getByRole("region", { name: "Hold the frame" });
-  expect(within(frame).getByRole("heading", { name: "Hold the frame" })).toBeInTheDocument();
-  expect(within(frame).getByText("Softening the frame is the first mistake Klein names")).toBeInTheDocument();
-  const say = within(frame).getByRole("list", { name: "Say" });
-  expect(within(say).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-    "“It failed.”",
-    "“Why did it fail?”",
-    "“What did we do, or not do?”",
-  ]);
-  expect(within(say).getByText("we").tagName).toBe("EM");
-  const avoid = within(frame).getByRole("list", { name: "Avoid" });
-  const struck = within(avoid).getAllByRole("listitem");
-  expect(struck.map((li) => li.textContent)).toEqual([
-    "“What could go wrong?”",
-    "“If it were to fail…”",
-    "“Any risks we should think about?”",
-  ]);
-  for (const li of struck) expect(li.firstElementChild?.tagName).toBe("DEL");
-});
-
 test("in 03 the sequence reminds to read aloud, then goes off the record", async () => {
-  const { calls } = consoleApi({ phase: phase("03"), writing_seconds: 90 });
+  const { calls } = consoleServer({ phase: phase("03"), writing_seconds: 90 });
   render(<PressDayConsole id={7} />);
 
   const sequence = await screen.findByRole("region", { name: "Sequence" });
@@ -582,19 +416,8 @@ test("in 03 the sequence reminds to read aloud, then goes off the record", async
   );
 });
 
-test("Go off the record works without reading aloud first", async () => {
-  const { calls } = consoleApi({ phase: phase("03") });
-  render(<PressDayConsole id={7} />);
-
-  await userEvent.click(await screen.findByRole("button", { name: "Go off the record" }));
-
-  await waitFor(() =>
-    expect(calls.find((c) => c.url === "/api/press-days/7/advance/")?.body).toEqual({ phase: "03" }),
-  );
-});
-
 test.each(["02", "04"])("in %s the console has none of 03's lines", async (code) => {
-  consoleApi({ phase: phase(code), seconds_left: 300 });
+  consoleServer({ phase: phase(code), seconds_left: 300 });
   render(<PressDayConsole id={7} />);
 
   await screen.findByRole("heading", { name: phase(code).name });
@@ -606,7 +429,7 @@ test.each(["02", "04"])("in %s the console has none of 03's lines", async (code)
 });
 
 test("the track marks the phases before the current one as done", async () => {
-  consoleApi({ phase: phase("03") });
+  consoleServer({ phase: phase("03") });
   render(<PressDayConsole id={7} />);
 
   const track = await screen.findByRole("list", { name: "Phases" });
@@ -616,113 +439,9 @@ test("the track marks the phases before the current one as done", async () => {
   expect(after).toHaveClass("ae-phase-later");
 });
 
-test("the script's month is the edition date's, even on the 1st west of UTC", async () => {
-  vi.stubEnv("TZ", "America/Los_Angeles");
-  consoleApi({ phase: phase("03"), edition_date: "2027-05-01" });
-  render(<PressDayConsole id={7} />);
-
-  expect(await screen.findByText("It's May 1, 2027.")).toBeInTheDocument();
-  expect(screen.getByText("Saturday, May 1, 2027")).toBeInTheDocument();
-});
-
-const WRITING: Partial<ConsoleState> = {
-  phase: phase("04"),
-  seconds_left: 151,
-  here: 2,
-  contributors: [
-    { ...ANA, notes: 3, notes_since_prompt: 0 },
-    { ...BEN, notes: 0, notes_since_prompt: 0 },
-  ],
-};
-
-function noteCounts(): string[] {
-  const list = screen.getByRole("list", { name: "Contributors · notes so far" });
-  return within(list)
-    .getAllByRole("listitem")
-    .map((li) => li.textContent ?? "");
-}
-
-function pips(name: string): string[] {
-  const row = within(screen.getByRole("list", { name: "Contributors · notes so far" }))
-    .getByText(name)
-    .closest("li")!;
-  return [...row.querySelectorAll(".pip")].map((pip) => pip.className.replace("pip ", ""));
-}
-
-test("in 04 before the prompt the console shows the time in two parts and each person's count", async () => {
-  consoleApi(WRITING);
-  render(<PressDayConsole id={7} />);
-
-  expect(await screen.findByLabelText("Time left")).toHaveTextContent("2:31");
-  expect(screen.getByText("left · 2:29 of 5:00")).toBeInTheDocument();
-  expect(screen.getByText("Open · 2:30")).toBeInTheDocument();
-  expect(screen.getByText("Prompt · 2:30")).toBeInTheDocument();
-  expect(screen.getByText("0:00")).toBeInTheDocument();
-  expect(screen.getByText("5:00")).toBeInTheDocument();
-  expect(screen.queryByText(/prompt sent/)).not.toBeInTheDocument();
-  expect(noteCounts()).toEqual(["Ana3", "Ben0"]);
-  expect(pips("Ana")).toEqual(["pip-before", "pip-before", "pip-before"]);
-  expect(pips("Ben")).toEqual([]);
-  expect(screen.getByText("Before the prompt")).toBeInTheDocument();
-  expect(screen.getByText("Since “what did we do”")).toBeInTheDocument();
-  expect(screen.getByText(COUNTS_ONLY)).toBeInTheDocument();
-  expect(screen.getByText(REPLIES_LOCKED)).toBeInTheDocument();
-  expect(screen.queryByText("Prompt live")).not.toBeInTheDocument();
-  expect(screen.queryByText("On phones now")).not.toBeInTheDocument();
-  expect(screen.queryByText(/since prompt/)).not.toBeInTheDocument();
-});
-
-test("from the prompt on the console says it is live, what the phones show and who wrote since", async () => {
-  useFakePolling();
-  const { server } = consoleApi(WRITING);
-  render(<PressDayConsole id={7} />);
-  await wait(0);
-
-  server.state = {
-    ...server.state,
-    seconds_left: 150,
-    contributors: [
-      { ...ANA, notes: 3, notes_since_prompt: 1 },
-      { ...BEN, notes: 2, notes_since_prompt: 0 },
-    ],
-  };
-  await wait(1000);
-
-  expect(screen.getByText("Prompt live")).toHaveClass("ae-chip-role");
-  const box = screen.getByLabelText("On phones now");
-  expect(box).toHaveTextContent("On phones now“Name something we did, or didn't do, that caused this.”");
-  expect(within(box).getByText("we").tagName).toBe("EM");
-  expect(screen.getByText("2:30 prompt sent ✓")).toBeInTheDocument();
-  expect(noteCounts()).toEqual(["Ana3 · +1 since prompt", "Ben2 · none since prompt"]);
-  expect(pips("Ana")).toEqual(["pip-before", "pip-before", "pip-since"]);
-  expect(pips("Ben")).toEqual(["pip-before", "pip-before"]);
-  expect(screen.queryByText("Read the prompt aloud")).not.toBeInTheDocument();
-});
-
-test("the console's two parts of writing time are the server's", async () => {
-  consoleApi({ ...WRITING, writing_seconds: 90, prompt_at_seconds_left: 45, seconds_left: 45 });
-  render(<PressDayConsole id={7} />);
-
-  expect(await screen.findByText("Open · 0:45")).toBeInTheDocument();
-  expect(screen.getByText("Prompt · 0:45")).toBeInTheDocument();
-  expect(screen.getByText("0:45 prompt sent ✓")).toBeInTheDocument();
-  expect(screen.getByText("left · 0:45 of 1:30")).toBeInTheDocument();
-  expect(screen.getByText("1:30")).toBeInTheDocument();
-});
-
-test("when writing time is over the prompt is no longer live but its box and counts stay", async () => {
-  consoleApi({ ...WRITING, seconds_left: 0, contributors: [{ ...ANA, notes: 2, notes_since_prompt: 2 }] });
-  render(<PressDayConsole id={7} />);
-
-  expect(await screen.findByLabelText("On phones now")).toBeInTheDocument();
-  expect(screen.queryByText("Prompt live")).not.toBeInTheDocument();
-  expect(screen.getByText("left · 5:00 of 5:00")).toBeInTheDocument();
-  expect(noteCounts()).toEqual(["Ana2 · +2 since prompt"]);
-});
-
 test("in 04 the aside totals the room's notes, and from the prompt how many came since", async () => {
   useFakePolling();
-  const { server } = consoleApi(WRITING);
+  const { server } = consoleServer(CONSOLE_WRITING);
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -734,8 +453,8 @@ test("in 04 the aside totals the room's notes, and from the prompt how many came
     ...server.state,
     seconds_left: 100,
     contributors: [
-      { ...ANA, notes: 4, notes_since_prompt: 1 },
-      { ...BEN, notes: 2, notes_since_prompt: 2 },
+      { ...CONSOLE_ANA, notes: 4, notes_since_prompt: 1 },
+      { ...CONSOLE_BEN, notes: 2, notes_since_prompt: 2 },
     ],
   };
   await wait(1000);
@@ -743,7 +462,7 @@ test("in 04 the aside totals the room's notes, and from the prompt how many came
 });
 
 test("with nobody in the room the console's totals read 0", async () => {
-  consoleApi({ ...WRITING, contributors: [], seconds_left: 10 });
+  consoleServer({ ...CONSOLE_WRITING, contributors: [], seconds_left: 10 });
   render(<PressDayConsole id={7} />);
 
   expect(await screen.findByRole("region", { name: "The room · total" })).toHaveTextContent(
@@ -752,7 +471,7 @@ test("with nobody in the room the console's totals read 0", async () => {
 });
 
 test("04's advance goes on the record and says the phones stop at the server's time", async () => {
-  consoleApi({ ...WRITING, writing_seconds: 240, seconds_left: 0, contributors: [{ ...ANA, owner: true }] });
+  consoleServer({ ...CONSOLE_WRITING, writing_seconds: 240, seconds_left: 0, contributors: [{ ...CONSOLE_ANA, owner: true }] });
   render(<PressDayConsole id={7} />);
 
   expect(await screen.findByRole("button", { name: "Go on the record" })).toBeEnabled();
@@ -763,7 +482,7 @@ test("04's advance goes on the record and says the phones stop at the server's t
 
 test("advance stays disabled in 04 until writing time is over", async () => {
   useFakePolling();
-  const { server } = consoleApi({ phase: phase("04"), seconds_left: 1, contributors: [{ ...ANA, owner: true }] });
+  const { server } = consoleServer({ phase: phase("04"), seconds_left: 1, contributors: [{ ...CONSOLE_ANA, owner: true }] });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -787,8 +506,8 @@ function inEight(): Partial<ConsoleState> {
     confidence_sealed: 1,
     confidence_expected: 1,
     contributors: [
-      { ...ANA, owner: true, notes: 0, notes_written: 2, notes_since_prompt: null },
-      { ...BEN, notes: 0, notes_written: null, notes_since_prompt: null },
+      { ...CONSOLE_ANA, owner: true, notes: 0, notes_written: 2, notes_since_prompt: null },
+      { ...CONSOLE_BEN, notes: 0, notes_written: null, notes_since_prompt: null },
     ],
     round: {
       order: [{ id: 1, name: "Ana", owner: true }],
@@ -869,7 +588,7 @@ function writingControls(): HTMLElement[] {
 }
 
 test("each finished phase is a look-back button; the live phase and later ones aren't", async () => {
-  consoleApi(inEight());
+  consoleServer(inEight());
   render(<PressDayConsole id={7} />);
 
   const track = await screen.findByRole("list", { name: "Phases" });
@@ -885,7 +604,7 @@ test("each finished phase is a look-back button; the live phase and later ones a
 });
 
 test("looking back shows each finished phase read-only, with no Advance", async () => {
-  consoleApi(inEight());
+  consoleServer(inEight());
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
 
@@ -929,7 +648,7 @@ test("looking back shows each finished phase read-only, with no Advance", async 
 });
 
 test("from 10, looking back at 08 shows each fix as text and nothing that writes", async () => {
-  consoleApi({ ...inEight(), phase: phase("10") });
+  consoleServer({ ...inEight(), phase: phase("10") });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Look back at 08 The correction" });
 
@@ -942,7 +661,7 @@ test("from 10, looking back at 08 shows each fix as text and nothing that writes
 });
 
 test("back to live returns to the live phase with its controls", async () => {
-  consoleApi(inEight());
+  consoleServer(inEight());
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
 
@@ -962,7 +681,7 @@ test("back to live returns to the live phase with its controls", async () => {
 });
 
 test("previous and next step through the phases and stop at the live one", async () => {
-  consoleApi(inEight());
+  consoleServer(inEight());
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
   const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
@@ -983,7 +702,7 @@ test("previous and next step through the phases and stop at the live one", async
 });
 
 test("in 02 there is nothing to look back at", async () => {
-  consoleApi();
+  consoleServer();
   render(<PressDayConsole id={7} />);
 
   const track = await screen.findByRole("list", { name: "Phases" });
@@ -992,7 +711,7 @@ test("in 02 there is nothing to look back at", async () => {
 });
 
 test("the sidebar stays live while looking back", async () => {
-  consoleApi(inEight());
+  consoleServer(inEight());
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
 
@@ -1011,7 +730,7 @@ test("the sidebar stays live while looking back", async () => {
 
 test("a live phase moved on elsewhere keeps the look back and renames Back to live", async () => {
   useFakePolling();
-  const { server } = consoleApi(inEight());
+  const { server } = consoleServer(inEight());
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -1026,7 +745,7 @@ test("a live phase moved on elsewhere keeps the look back and renames Back to li
 test("Advance's hints stay with Advance, on the live phase only", async () => {
   const state = inEight();
   const unready = { ...state.correction!.items[0]!, sign: "", missing: ["sign" as const] };
-  consoleApi({ ...state, correction: { working: 1, items: [unready] } });
+  consoleServer({ ...state, correction: { working: 1, items: [unready] } });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
   expect(within(mainColumn()).getByText("Not ready to print")).toBeInTheDocument();
@@ -1045,7 +764,7 @@ test("Advance's hints stay with Advance, on the live phase only", async () => {
 // The tab title
 
 test("the tab names the console, the live phase and the decision, and follows an advance", async () => {
-  consoleApi();
+  consoleServer();
   render(<PressDayConsole id={7} />);
   await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
 
@@ -1056,12 +775,12 @@ test("the tab names the console, the live phase and the decision, and follows an
 
 test("the tab follows another tab's advance, and nothing else that changes", async () => {
   useFakePolling();
-  const { server } = consoleApi({ phase: phase("02") });
+  const { server } = consoleServer({ phase: phase("02") });
   render(<PressDayConsole id={7} />);
   await wait(0);
   expect(document.title).toBe("Console · Before we start · Launch in April");
 
-  server.state = { ...server.state, here: 3, join_code: "XYZ789", contributors: [ANA] };
+  server.state = { ...server.state, here: 3, join_code: "XYZ789", contributors: [CONSOLE_ANA] };
   await wait(1000);
   expect(screen.getByText("3 here")).toBeInTheDocument();
   expect(document.title).toBe("Console · Before we start · Launch in April");
@@ -1073,7 +792,7 @@ test("the tab follows another tab's advance, and nothing else that changes", asy
 
 test("while the clock runs, the tab leads with the time left and counts down with the page's timer", async () => {
   useFakePolling();
-  const { server } = consoleApi({ phase: phase("04"), seconds_left: 272 });
+  const { server } = consoleServer({ phase: phase("04"), seconds_left: 272 });
   render(<PressDayConsole id={7} />);
   await wait(0);
   expect(document.title).toBe("4:32 · Console · Off the record · Launch in April");
@@ -1085,7 +804,7 @@ test("while the clock runs, the tab leads with the time left and counts down wit
 });
 
 test("when the time runs out, the tab says so", async () => {
-  consoleApi({ phase: phase("04"), seconds_left: 0 });
+  consoleServer({ phase: phase("04"), seconds_left: 0 });
   render(<PressDayConsole id={7} />);
 
   await waitFor(() => expect(document.title).toBe("Time's up · Console · Off the record · Launch in April"));
@@ -1093,7 +812,7 @@ test("when the time runs out, the tab says so", async () => {
 
 test("advancing out of the clock's phase takes the time off the tab", async () => {
   useFakePolling();
-  let state = consoleData({ phase: phase("04"), seconds_left: 0, contributors: [{ ...ANA, owner: true }] });
+  let state = consoleData({ phase: phase("04"), seconds_left: 0, contributors: [{ ...CONSOLE_ANA, owner: true }] });
   stubApi({
     "GET /api/press-days/7/": () => Response.json(state),
     "POST /api/press-days/7/advance/": () => {
@@ -1112,7 +831,7 @@ test("advancing out of the clock's phase takes the time off the tab", async () =
 });
 
 test("looking back while the clock runs keeps the time in the tab", async () => {
-  consoleApi({ phase: phase("04"), seconds_left: 272 });
+  consoleServer({ phase: phase("04"), seconds_left: 272 });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("timer", { name: "Time left" });
 
@@ -1125,7 +844,7 @@ test("looking back while the clock runs keeps the time in the tab", async () => 
 test("the time in the tab needs no timer of its own", async () => {
   useFakePolling();
   const setInterval = vi.spyOn(window, "setInterval");
-  consoleApi({ phase: phase("04"), seconds_left: 272 });
+  consoleServer({ phase: phase("04"), seconds_left: 272 });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -1136,7 +855,7 @@ test("the time in the tab needs no timer of its own", async () => {
 });
 
 test("looking back leaves the tab on the live phase", async () => {
-  consoleApi(inEight());
+  consoleServer(inEight());
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
 
@@ -1147,14 +866,14 @@ test("looking back leaves the tab on the live phase", async () => {
 });
 
 test("a blank decision name is left out of the tab rather than shown empty", async () => {
-  consoleApi({ decision_name: "" });
+  consoleServer({ decision_name: "" });
   render(<PressDayConsole id={7} />);
 
   await waitFor(() => expect(document.title).toBe("Console · Before we start"));
 });
 
 test("the tab keeps its own title until the press day loads, and gets it back on leaving", async () => {
-  consoleApi();
+  consoleServer();
   const { unmount } = render(<PressDayConsole id={7} />);
   expect(document.title).toBe("Premortem Panel");
   await waitFor(() => expect(document.title).toBe("Console · Before we start · Launch in April"));
@@ -1212,7 +931,7 @@ function printedState(): Partial<ConsoleState> {
 }
 
 test("a printed console has no look back, no phone link and nobody to act on", async () => {
-  consoleApi(printedState());
+  consoleServer(printedState());
   render(<PressDayConsole id={7} />);
   await screen.findByRole("article", { name: "Corrected edition" });
 
@@ -1229,7 +948,7 @@ test("a printed console has no look back, no phone link and nobody to act on", a
 });
 
 test("a printed console lists everyone who took part, marking who was removed", async () => {
-  consoleApi(printedState());
+  consoleServer(printedState());
   render(<PressDayConsole id={7} />);
   expect(await screen.findByText("Who took part")).toBeInTheDocument();
   const people = screen.getByText("Who took part").nextElementSibling as HTMLElement;
@@ -1241,7 +960,7 @@ test("a printed console lists everyone who took part, marking who was removed", 
 });
 
 test("a printed console shows how it went beside the edition, with each item's votes", async () => {
-  consoleApi(printedState());
+  consoleServer(printedState());
   render(<PressDayConsole id={7} />);
   const went = await screen.findByRole("region", { name: "How it went" });
   const counts = Object.fromEntries(
@@ -1292,7 +1011,7 @@ test("the list says when a press day printed, and the phase of one still running
 
 test("the banner sits right under the phase track, outside the columns, and shows only with a check open", async () => {
   useFakePolling();
-  const { server } = consoleApi({ here: 1, contributors: [ANA] });
+  const { server } = consoleServer({ here: 1, contributors: [CONSOLE_ANA] });
   const { container } = render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -1304,7 +1023,7 @@ test("the banner sits right under the phase track, outside the columns, and show
   expect(screen.queryByText("None.")).not.toBeInTheDocument();
   expect(within(container.querySelector("aside")!).queryByText("Live checks")).not.toBeInTheDocument();
 
-  server.state = { ...server.state, contributors: [{ ...ANA, owner: true }] };
+  server.state = { ...server.state, contributors: [{ ...CONSOLE_ANA, owner: true }] };
   await wait(1000);
   expect(screen.queryByRole("region", { name: "Live checks" })).not.toBeInTheDocument();
 });
@@ -1312,11 +1031,11 @@ test("the banner sits right under the phase track, outside the columns, and show
 test("the banner shows the most urgent check first and counts the rest", async () => {
   useFakePolling();
   const reply = { id: 5, speaker: "Ana", at: "2027-04-01T10:03:00+00:00", acknowledged: false };
-  const { server } = consoleApi({
+  const { server } = consoleServer({
     phase: phase("04"),
     seconds_left: 30,
     here: 2,
-    contributors: [{ ...ANA, locked: true }, BEN],
+    contributors: [{ ...CONSOLE_ANA, locked: true }, CONSOLE_BEN],
     over_time: { phase: phase("04"), minutes: 3 },
     owner_replies: [reply],
   });
@@ -1329,17 +1048,17 @@ test("the banner shows the most urgent check first and counts the rest", async (
   expect(title()).toBe("Mark the owner");
   expect(within(banner()).getByText("3 more after this")).toBeInTheDocument();
 
-  server.state = { ...server.state, contributors: [{ ...ANA, locked: true, owner: true }, BEN] };
+  server.state = { ...server.state, contributors: [{ ...CONSOLE_ANA, locked: true, owner: true }, CONSOLE_BEN] };
   await wait(1000);
   expect(title()).toBe("Wrong rejoin codes for Ana");
   expect(within(banner()).getByText("2 more after this")).toBeInTheDocument();
 
-  server.state = { ...server.state, contributors: [{ ...ANA, owner: true }, BEN] };
+  server.state = { ...server.state, contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN] };
   await wait(1000);
   expect(title()).toBe("Ben is waiting to join");
   expect(within(banner()).getByText("1 more after this")).toBeInTheDocument();
 
-  server.state = { ...server.state, contributors: [{ ...ANA, owner: true }, { ...BEN, late_acknowledged: true }] };
+  server.state = { ...server.state, contributors: [{ ...CONSOLE_ANA, owner: true }, { ...CONSOLE_BEN, late_acknowledged: true }] };
   await wait(1000);
   expect(title()).toBe("Off the record is 3 minutes over");
   expect(screen.queryByText(/more after this/)).not.toBeInTheDocument();
@@ -1347,9 +1066,9 @@ test("the banner shows the most urgent check first and counts the rest", async (
 
 test("in 05 an owner reply comes before over time, the oldest reply first", async () => {
   const at = "2027-04-01T10:03:00+00:00";
-  consoleApi({
+  consoleServer({
     phase: phase("05"),
-    contributors: [{ ...ANA, owner: true }],
+    contributors: [{ ...CONSOLE_ANA, owner: true }],
     round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [] },
     over_time: { phase: phase("05"), minutes: 3 },
     owner_replies: [
@@ -1366,9 +1085,9 @@ test("in 05 an owner reply comes before over time, the oldest reply first", asyn
 });
 
 test("an unacknowledged owner reply leaves the banner once 05 is over", async () => {
-  consoleApi({
+  consoleServer({
     phase: phase("06b"),
-    contributors: [{ ...ANA, owner: true }],
+    contributors: [{ ...CONSOLE_ANA, owner: true }],
     owner_replies: [{ id: 5, speaker: "Ben", at: "2027-04-01T10:03:00+00:00", acknowledged: false }],
   });
   render(<PressDayConsole id={7} />);
@@ -1378,10 +1097,10 @@ test("an unacknowledged owner reply leaves the banner once 05 is over", async ()
 });
 
 test("while writing time runs, L3 says why it can't move on and has no button", async () => {
-  consoleApi({
+  consoleServer({
     phase: phase("04"),
     seconds_left: 30,
-    contributors: [{ ...ANA, owner: true }],
+    contributors: [{ ...CONSOLE_ANA, owner: true }],
     over_time: { phase: phase("04"), minutes: 2 },
   });
   render(<PressDayConsole id={7} />);
@@ -1393,7 +1112,7 @@ test("while writing time runs, L3 says why it can't move on and has no button", 
 });
 
 test("the banner follows the live phase while looking back, and its actions still work", async () => {
-  consoleApi({ phase: phase("03"), here: 2, contributors: [{ ...ANA, owner: true }, BEN] });
+  consoleServer({ phase: phase("03"), here: 2, contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("region", { name: "Live checks" });
 
@@ -1408,19 +1127,19 @@ test("the banner follows the live phase while looking back, and its actions stil
 test("no banner button is the accent primary", async () => {
   const at = "2027-04-01T10:03:00+00:00";
   for (const state of [
-    { phase: phase("02"), contributors: [{ ...ANA, owner: true }, BEN] },
+    { phase: phase("02"), contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN] },
     {
       phase: phase("05"),
-      contributors: [{ ...ANA, owner: true }],
+      contributors: [{ ...CONSOLE_ANA, owner: true }],
       owner_replies: [{ id: 5, speaker: null, at, acknowledged: false }],
     },
     {
       phase: phase("06b"),
-      contributors: [{ ...ANA, owner: true }],
+      contributors: [{ ...CONSOLE_ANA, owner: true }],
       over_time: { phase: phase("06b"), minutes: 2 },
     },
   ]) {
-    consoleApi(state);
+    consoleServer(state);
     const { unmount } = render(<PressDayConsole id={7} />);
     const banner = await screen.findByRole("region", { name: "Live checks" });
     for (const button of within(banner).getAllByRole("button")) {
@@ -1431,10 +1150,10 @@ test("no banner button is the accent primary", async () => {
 });
 
 test("once printed there is no banner, even with a check left open", async () => {
-  consoleApi({
+  consoleServer({
     phase: phase("10"),
     printed_at: "2027-04-01T11:00:00+00:00",
-    contributors: [{ ...ANA, locked: true }],
+    contributors: [{ ...CONSOLE_ANA, locked: true }],
     over_time: { phase: phase("10"), minutes: 2 },
   });
   render(<PressDayConsole id={7} />);
@@ -1444,9 +1163,9 @@ test("once printed there is no banner, even with a check left open", async () =>
 });
 
 test("in 10, before printing, L3 has nothing to move on to", async () => {
-  consoleApi({
+  consoleServer({
     phase: phase("10"),
-    contributors: [{ ...ANA, owner: true }],
+    contributors: [{ ...CONSOLE_ANA, owner: true }],
     over_time: { phase: phase("10"), minutes: 1 },
   });
   render(<PressDayConsole id={7} />);
@@ -1457,9 +1176,9 @@ test("in 10, before printing, L3 has nothing to move on to", async () => {
 });
 
 test("in 05 a late join comes before an owner reply", async () => {
-  consoleApi({
+  consoleServer({
     phase: phase("05"),
-    contributors: [{ ...ANA, owner: true }, BEN],
+    contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN],
     round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [] },
     owner_replies: [{ id: 5, speaker: null, at: "2027-04-01T10:03:00+00:00", acknowledged: false }],
   });
@@ -1473,9 +1192,9 @@ test("in 05 a late join comes before an owner reply", async () => {
 test("in 08 not ready to print comes before wrong rejoin codes and a late join", async () => {
   const state = inEight();
   const unready = { ...state.correction!.items[0]!, sign: "", missing: ["sign" as const] };
-  consoleApi({
+  consoleServer({
     ...state,
-    contributors: [{ ...ANA, owner: true, locked: true }, BEN],
+    contributors: [{ ...CONSOLE_ANA, owner: true, locked: true }, CONSOLE_BEN],
     correction: { working: 1, items: [unready] },
   });
   render(<PressDayConsole id={7} />);

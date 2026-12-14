@@ -16,6 +16,7 @@ import type {
 } from "./api";
 import { Button, Chip, Choices, Field, Headline, Kicker, Title } from "./ui";
 import { voteCount } from "./Vote";
+import { list } from "./words";
 
 /** A correction field saves this long after typing stops. */
 export const SAVE_AFTER_MS = 300;
@@ -49,12 +50,6 @@ export function textLabel(item: CorrectionItem): string {
 function partName(item: CorrectionItem, part: CorrectionPart): string {
   if (part === "fix") return item.accepted ? "a reason to accept the risk" : "a fix";
   return part === "owner" ? "an owner" : "a sign to watch";
-}
-
-/** "A", "A and B", "A, B and C". */
-export function list(parts: string[]): string {
-  if (parts.length < 2) return parts.join("");
-  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
 export const READY_HINT = "Every top item needs a fix or an accepted risk, an owner and a sign to watch.";

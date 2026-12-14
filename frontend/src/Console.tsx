@@ -1,11 +1,10 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { type BoardActions, ConsoleBoard } from "./Board";
 import {
   ApiError,
   type ConsoleContributor,
   type ConsoleState,
-  type PhaseClock,
   type PressDaySummary,
   acknowledgeLateJoin,
   advance,
@@ -23,11 +22,10 @@ import {
   retitleItem,
   revealVotes,
   saveCorrection,
-  timeLeft,
   workOn,
 } from "./api";
-import { ConsoleClosingPanel, ConsoleCorrection, READY_HINT, list, notReadyToPrint } from "./Correction";
-import { OFF_THE_RECORD, formatCountdown, formatEditionDate, formatEditionDay } from "./headline";
+import { ConsoleClosingPanel, ConsoleCorrection, READY_HINT, notReadyToPrint } from "./Correction";
+import { formatCountdown, formatEditionDate } from "./headline";
 import { PHASE_VIEWS } from "./phases";
 import { type Check, byCheckOrder } from "./phases/types";
 import { usePoll } from "./poll";
@@ -37,15 +35,11 @@ import { ConsoleVotePanel } from "./Vote";
 import {
   Button,
   CheckRow,
-  Chip,
   Field,
-  Headline,
   Kicker,
   PhaseStrip,
-  PhaseTimer,
+  SUCCESS_LOOKS_LIKE,
   Title,
-  WritingBar,
-  WritingPrompt,
 } from "./ui";
 
 /** The day an edition printed, in the facilitator's own time zone. */
@@ -53,7 +47,6 @@ function printedDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
 
-export const SUCCESS_LOOKS_LIKE = "Success looks like";
 export const OPTIONAL = "Optional";
 /** L1's explainer: before writing ends a late joiner can still add to the round on the record. */
 export const LET_IN_BEFORE_WRITING = "Missed the confidence rating before. Joining now adds them to the round on the record.";
@@ -219,107 +212,9 @@ function PublicAddress({ state }: { state: ConsoleState }) {
 /** The owner can be marked until sharing starts. */
 const OWNER_PHASES = ["02", "03", "04"];
 
-export const VALUES_SEALED = "Values are sealed.";
-const BEFORE_WE_START_SCRIPT =
-  "Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not the owner. The room only sees the total, at the end.";
-export const WHO_NOT_WHAT = "You see who has rated, never what. The room sees only the total shift, at close.";
-export const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
-export const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
-
-/** Under the notes counts in 04: what the facilitator can't see, and what comes after. */
-function WritingRules() {
-  return (
-    <>
-      <p className="hint">{COUNTS_ONLY}</p>
-      <p className="hint">{REPLIES_LOCKED}</p>
-    </>
-  );
-}
-
-export const NOTES_SO_FAR = "Contributors · notes so far";
-
 /** Under 04's advance: the phones stop by themselves, the round doesn't start by itself. */
 export function writingOverCaption(writingSeconds: number): string {
   return `Phones show “Writing time is over” at ${formatCountdown(writingSeconds)}. You still start the round.`;
-}
-
-function sinceLine(since: number): string {
-  return since === 0 ? "none since prompt" : `+${since} since prompt`;
-}
-
-/** One pip per note: those before the prompt, then those since. */
-function Pips({ before, since }: { before: number; since: number }) {
-  return (
-    <span className="pips" aria-hidden="true">
-      {Array.from({ length: before }, (_, i) => (
-        <span key={`b${i}`} className="pip pip-before" />
-      ))}
-      {Array.from({ length: since }, (_, i) => (
-        <span key={`s${i}`} className="pip pip-since" />
-      ))}
-    </span>
-  );
-}
-
-interface WritingLiveProps {
-  contributors: ConsoleContributor[];
-  secondsLeft: number;
-  writingSeconds: number;
-  promptAt: number;
-}
-
-/** Live 04: the clock in its two parts, what the phones show, and each person's counts. */
-function WritingLive({ contributors, secondsLeft, writingSeconds, promptAt }: WritingLiveProps) {
-  const sent = secondsLeft <= promptAt;
-  const elapsed = writingSeconds - secondsLeft;
-  return (
-    <>
-      {sent && secondsLeft > 0 && (
-        <p>
-          <Chip level="role">Prompt live</Chip>
-        </p>
-      )}
-      <PhaseTimer secondsLeft={secondsLeft} />
-      <p className="hint">
-        left · {formatCountdown(elapsed)} of {formatCountdown(writingSeconds)}
-      </p>
-      <WritingBar writingSeconds={writingSeconds} promptAt={promptAt} secondsLeft={secondsLeft} variant="console" />
-      {sent && (
-        <div className="ae-paper read-aloud" aria-label="On phones now">
-          <Kicker tone="dim">On phones now</Kicker>
-          <p>
-            “<WritingPrompt />”
-          </p>
-        </div>
-      )}
-      <Kicker tone="dim">{NOTES_SO_FAR}</Kicker>
-      <ul className="rows" aria-label={NOTES_SO_FAR}>
-        {contributors.map((c) => {
-          const notes = c.notes ?? 0;
-          const since = c.notes_since_prompt ?? 0;
-          return (
-            <li key={c.id} className="note-count">
-              <span>{c.name}</span>
-              <Pips before={notes - since} since={since} />
-              <span>
-                {notes}
-                {sent && <span className="hint"> · {sinceLine(since)}</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="hint pip-legend">
-        <span>
-          <span className="pip pip-before" aria-hidden="true" /> Before the prompt
-        </span>
-        <span>
-          <span className="pip pip-since" aria-hidden="true" /> Since “what did we do”
-        </span>
-      </p>
-      <WritingRules />
-    </>
-  );
 }
 
 /** Live 04's aside: the room's notes, and how many came since the prompt. */
@@ -333,138 +228,6 @@ function RoomTotal({ contributors, promptSent }: { contributors: ConsoleContribu
       <p>notes written</p>
       {promptSent && <p>{since} since the prompt</p>}
     </section>
-  );
-}
-
-const CUE = "State it as fact, not a question. No “what if” or “imagine”. The room's job is to put the pieces together.";
-
-/** 03's script, to read aloud word for word, with its pauses marked. */
-function HeadlineScript({ state }: { state: ConsoleState }) {
-  return (
-    <>
-      <div className="ae-paper read-aloud" aria-label="Read aloud">
-        <p className="read-aloud-dateline">
-          <span>The Advance Edition</span>
-          <span>{formatEditionDate(state.edition_date)}</span>
-        </p>
-        <p>It's {formatEditionDay(state.edition_date)}.</p>
-        <Kicker className="pause">‖ Pause</Kicker>
-        <Headline name={state.decision_name} as="p" size="sm" line="Each of you may hold a piece of why." />
-        <Kicker className="pause">‖ Pause · let it land</Kicker>
-        <p className="read-aloud-instruction">{OFF_THE_RECORD}</p>
-      </div>
-      <p className="cue">
-        <Chip>Cue</Chip> {CUE}
-      </p>
-      <section className="hold-frame" aria-label="Hold the frame">
-        <div className="hold-frame-head">
-          <Title as="h2" size="sm">
-            Hold the frame
-          </Title>
-          <p className="hint">Softening the frame is the first mistake Klein names</p>
-        </div>
-        <div className="say-avoid">
-          <div>
-            <Kicker tone="ink">Say</Kicker>
-            <ul className="rows" aria-label="Say">
-              <li>“It failed.”</li>
-              <li>“Why did it fail?”</li>
-              <li>
-                “What did <em>we</em> do, or not do?”
-              </li>
-            </ul>
-          </div>
-          <div>
-            <Kicker>Avoid</Kicker>
-            <ul className="rows" aria-label="Avoid">
-              <li>
-                <del>“What could go wrong?”</del>
-              </li>
-              <li>
-                <del>“If it were to fail…”</del>
-              </li>
-              <li>
-                <del>“Any risks we should think about?”</del>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
-
-interface SequenceStepProps {
-  number: number;
-  title: string;
-  caption: string;
-  done?: boolean;
-  children?: ReactNode;
-}
-
-function SequenceStep({ number, title, caption, done = false, children }: SequenceStepProps) {
-  return (
-    <li className={done ? "step step-done" : "step"}>
-      <span className="step-number" aria-hidden="true">
-        {number}
-      </span>
-      <span className="step-text">
-        <strong>{title}</strong>
-        <span className="hint">{caption}</span>
-      </span>
-      {children}
-    </li>
-  );
-}
-
-/** 03's next steps: the reveal already happened, reading is a reminder, then the clock. */
-function HeadlineSequence({ writingSeconds, onGo }: { writingSeconds: number; onGo: () => void }) {
-  // A reminder for the facilitator only: not kept anywhere, so a reload asks again.
-  const [read, setRead] = useState(false);
-  return (
-    <section className="sequence" aria-label="Sequence">
-      <Title as="h2" size="sm">
-        Sequence
-      </Title>
-      <ol>
-        <SequenceStep number={1} title="Reveal on every screen" caption="Phones and the shared screen switch together" done>
-          <Chip level="clear" />
-        </SequenceStep>
-        <SequenceStep number={2} title="Read it aloud" caption="Slowly. Pause where marked." done={read}>
-          {read ? (
-            <Chip level="clear">✓ Read</Chip>
-          ) : (
-            <Button variant="secondary" onClick={() => setRead(true)}>
-              Done
-            </Button>
-          )}
-        </SequenceStep>
-        <SequenceStep
-          number={3}
-          title={`Start the ${formatCountdown(writingSeconds)} clock`}
-          caption="Phones open private notes"
-        />
-      </ol>
-      <Button variant="primary" onClick={onGo}>
-        Go off the record
-      </Button>
-      <p className="hint">
-        {read ? "Ready. The clock starts on every phone at once." : "You can start now, but read it aloud first."}
-      </p>
-    </section>
-  );
-}
-
-/** 02's clock: time left against the budget, then the budget and what's been spent. */
-function LobbyClock({ clock }: { clock: PhaseClock }) {
-  return (
-    <div className="lobby-clock">
-      <PhaseTimer secondsLeft={timeLeft(clock)} budget={clock.budget_seconds} />
-      <p className="hint">
-        <span>budget {formatCountdown(clock.budget_seconds)}</span>
-        <span>{formatCountdown(clock.elapsed_seconds)} elapsed</span>
-      </p>
-    </div>
   );
 }
 
@@ -571,8 +334,6 @@ export function PressDayConsole({ id }: { id: number }) {
   const vote = phaseShown.code === "07" ? state.vote : null;
   const correction = phaseShown.code === "08" ? state.correction : null;
   const closing = phaseShown.code === "10" ? state.closing : null;
-  const lobby = !lookingBack && live === "02";
-  const unsealed = state.contributors.filter((c) => c.confidence_sealed === false).map((c) => c.name);
 
   /** Steps the look back to `code`; reaching the live phase ends it. */
   function lookAt(code: string) {
@@ -711,67 +472,6 @@ export function PressDayConsole({ id }: { id: number }) {
           <Kicker>Phase {phaseShown.code}</Kicker>
           <Title>{phaseShown.name}</Title>
           {lookingBack && <p className="hint">Looking back · read-only · as the press day is now</p>}
-          {phaseShown.code === "02" && (
-            <>
-              <p className="label">Join code</p>
-              <p className="join-code">{state.join_code}</p>
-              <p className="label">{state.decision_name}</p>
-              <p className="story">{state.story}</p>
-              {state.success && (
-                <>
-                  <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
-                  <p className="story">{state.success}</p>
-                </>
-              )}
-              {lobby && (
-                <div className="ae-paper read-aloud" aria-label="Read aloud">
-                  <p className="read-aloud-head">
-                    <span className="ae-kicker">Say</span>
-                    <span className="hint">Read aloud · stay neutral</span>
-                  </p>
-                  <p>“{BEFORE_WE_START_SCRIPT}”</p>
-                </div>
-              )}
-              {lobby && state.phase_clock && <LobbyClock clock={state.phase_clock} />}
-              <p className="label">{VALUES_SEALED}</p>
-              <p className="hint">{WHO_NOT_WHAT}</p>
-            </>
-          )}
-          {lobby && unsealed.length > 0 && (
-            <p>
-              <Chip level="hold">Hold</Chip> Moving on now marks {list(unsealed)} as missing the first
-              confidence answer. They can still write, share and help choose the lead.
-            </p>
-          )}
-          {phaseShown.code === "03" && <HeadlineScript state={state} />}
-          {!lookingBack && live === "03" && (
-            <HeadlineSequence
-              writingSeconds={state.writing_seconds}
-              onGo={() => act(() => advance(id, state.phase.code))}
-            />
-          )}
-          {lookingBack && phaseShown.code === "04" && (
-            <>
-              <Kicker tone="dim">Notes written</Kicker>
-              <ul className="rows" aria-label="Notes written">
-                {state.contributors.map((c) => (
-                  <li key={c.id}>
-                    <span>{c.name}</span>
-                    <span>{c.notes_written ?? "Joined later"}</span>
-                  </li>
-                ))}
-              </ul>
-              <WritingRules />
-            </>
-          )}
-          {!lookingBack && writing && (
-            <WritingLive
-              contributors={state.contributors}
-              secondsLeft={secondsLeft}
-              writingSeconds={state.writing_seconds}
-              promptAt={state.prompt_at_seconds_left}
-            />
-          )}
           {PhaseView && <PhaseView id={id} state={state} act={act} readOnly={lookingBack} />}
           {board && <ConsoleBoard board={board} actions={boardActions} readOnly={lookingBack} />}
           {vote && (
