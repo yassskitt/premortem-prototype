@@ -97,6 +97,15 @@ def owners(request: HttpRequest) -> JsonResponse:
     )
 
 
+@require_http_methods(["GET"])
+def collection(request: HttpRequest) -> JsonResponse:
+    """The signed-in account's pre-mortems, newest first."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "sign in first"}, status=401)
+    pre_mortems = PreMortem.objects.filter(owner=request.user).order_by("-created_at", "-pk")
+    return JsonResponse({"pre_mortems": [pre_mortem_json(p) for p in pre_mortems]})
+
+
 def _own_pre_mortem(view: Callable) -> Callable:
     """Passes the signed-in owner's pre-mortem to the view; anyone else's is not found."""
 

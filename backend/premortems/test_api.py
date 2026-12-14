@@ -356,3 +356,66 @@ def test_agreeing_is_not_found_through_the_tunnel(settings, owner, pre_mortem):
     assert response.status_code == 404
     pre_mortem.refresh_from_db()
     assert pre_mortem.pledged_at is None
+
+
+def list_pre_mortems(client: Client):
+    return client.get("/api/pre-mortems/")
+
+
+def test_listing_signed_out_asks_to_sign_in(pre_mortem):
+    response = list_pre_mortems(Client())
+    assert response.status_code == 401
+    assert response.json() == {"error": "sign in first"}
+
+
+def test_lists_only_the_accounts_own():
+    theirs = other_owners_pre_mortem()
+    client = Client()
+    assert sign_up(client, VALID).status_code == 201
+    mine = PreMortem.objects.get(owner__username="dana@example.com")
+    response = list_pre_mortems(client)
+    assert response.status_code == 200
+    assert [p["id"] for p in response.json()["pre_mortems"]] == [mine.pk]
+    assert theirs.pk != mine.pk
+
+
+def test_newest_first_goes_by_creation_time_not_id():
+    client = Client()
+    assert sign_up(client, VALID).status_code == 201
+    older = PreMortem.objects.get()
+    newer = PreMortem.objects.create(
+        owner=older.owner, **{**STORY, "commitment_date": TODAY, "edition_date": TODAY}
+    )
+    # The row with the higher id is the older one.
+    PreMortem.objects.filter(pk=newer.pk).update(created_at=AGREED_AT)
+    PreMortem.objects.filter(pk=older.pk).update(created_at=LATER)
+    ids = [p["id"] for p in list_pre_mortems(client).json()["pre_mortems"]]
+    assert ids == [older.pk, newer.pk]
+
+
+def test_listed_pre_mortems_have_the_keys_sign_up_gives():
+    client = Client()
+    signed_up = sign_up(client, VALID).json()["pre_mortem"]
+    assert list_pre_mortems(client).json() == {"pre_mortems": [signed_up]}
+
+
+def test_an_account_with_none_gets_an_empty_list():
+    get_user_model().objects.create_user("facilitator", password=PASSWORD)
+    client = Client()
+    client.login(username="facilitator", password=PASSWORD)
+    response = list_pre_mortems(client)
+    assert response.status_code == 200
+    assert response.json() == {"pre_mortems": []}
+
+
+def test_an_owner_signs_in_with_their_email_as_username():
+    assert sign_up(Client(), VALID).status_code == 201
+    client = Client()
+    response = client.post(
+        "/api/auth/sign-in/",
+        data=json.dumps({"username": "dana@example.com", "password": PASSWORD}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json() == {"username": "dana@example.com"}
+    assert len(list_pre_mortems(client).json()["pre_mortems"]) == 1
