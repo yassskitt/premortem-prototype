@@ -1,6 +1,6 @@
 # Spec: the owner pledge
 
-Issue: none · Depends on: owner-account · Builder: agent · Status: queued
+Issue: none · Depends on: owner-account · Builder: agent · Status: built
 
 **Summary.** Right after creating an account, the owner makes two promises (design `03-O-pledge`, check A1): "I’ll go last." and "I won’t rebut." A preview shows what contributors will see: the failure headline, the owner's name, and whether they have agreed. Both must be ticked to go on to the pre-mortem. The app records when the owner agreed.
 
