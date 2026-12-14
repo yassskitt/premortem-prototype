@@ -9,8 +9,9 @@ Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: qu
 ## Acceptance criteria
 
 - [ ] **The route reads and writes.** `join` parses the body (its `400`s unchanged), loads the press day and its contributors, and reads this browser's contributor and removed list. Then it acts on the decision: answer with phone state, refuse, call `_rejoin`, or create the contributor and seat.
-- [ ] **A function decides.** It takes the browser's current contributor id, the ids this browser was removed from, the room's contributors as plain records (id, name, email, removed), the phase, and the parsed name, email and rejoin code. It returns one of: already here, refuse (status and text), rejoin (which contributor), or create. `_rejoin` keeps its own refusals and writes.
-- [ ] **Same answers.** Every status code, error text and session write (`REMOVED_KEY`, `_hold`) is unchanged.
+- [ ] **A function decides.** It takes the browser's current contributor id, the ids this browser was removed from, the room's contributors as plain records (id, name, email, removed), the phase, and the parsed name, email and rejoin code. It returns one of: already here, refuse, rejoin (which contributor), or create. `_rejoin` keeps its own refusals and writes.
+- [ ] **A refusal says when the session write comes.** Today the route writes `request.session[REMOVED_KEY]` after some refusals are checked and before others. A refusal carries its status, its text, `needs_rejoin_code` (true only for the taken-email answer) and `remembers_removed`: true when the route writes `REMOVED_KEY` before answering. It's false for the removed browser, the removed email, the unknown email and the taken email, and true for the name clash and the finished press day. Rejoin and create always write it first and already here never does, as today.
+- [ ] **Same answers.** Every status code, error text and session write (`REMOVED_KEY`, `_hold`) is unchanged, and happens in the same order. The `IntegrityError` answer stays in the route.
 - [ ] **Moves, not changes** (`move-or-change-not-both`). The name-clash race the ledger records stays as it is; step 8 fixes it.
 - [ ] **`make check` passes.**
 
@@ -25,9 +26,9 @@ Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: qu
 
 ## Test plan
 
-- Backend: the existing join tests pass unchanged, and new unit tests call the decision function for each outcome with plain values and no database.
+- Backend: the existing join tests pass unchanged, and new unit tests call the decision function for each outcome with plain values and no database, asserting `remembers_removed` for each refusal.
 - Review: `git diff --color-moved`.
 
 ## Deviations
 
-- (none yet)
+- **The spec was revised after a fact-check.** The route writes `REMOVED_KEY` between refusals, so each refusal now carries `remembers_removed`, and the taken-email refusal carries `needs_rejoin_code`, keeping every session write where it is.
