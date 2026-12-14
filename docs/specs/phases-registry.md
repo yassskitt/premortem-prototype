@@ -23,7 +23,7 @@ Issue: none · Depends on: split-backend-tests · Builder: agent · Status: buil
   - the `Phase 05 · On the record` kicker of the phone's 05 branch and the `On the record · pass n` kicker of the screen's.
 
   What stays: the 05 parts of Advance (step 6 moves them) and L3, which isn't specific to 05.
-- [ ] **Imports point one way.** A phase folder imports from `ui/`, `api.ts`, `phases/types.ts` and other shared modules. It never imports from another phase's folder, or from `Console.tsx`, `Phone.tsx` or `SharedScreen.tsx`, which import the registry. A frontend test reads each file under `phases/<folder>/` and fails on such an import.
+- [ ] **Imports point one way.** A phase folder imports from `ui/`, `api.ts`, `phases/types.ts` and other shared modules. It never imports from another phase's folder, or from `Console.tsx`, `Phone.tsx` or `SharedScreen.tsx`, which import the registry. A frontend test reads each app file under `phases/<folder>/` and fails on such an import. Test files are exempt, because a moved test still renders through `PressDayConsole`, `Phone` or `SharedScreen`, as it does today.
 - [ ] **Moves, not changes** (`move-or-change-not-both`). Moved bodies keep their logic; the only edits are imports, reading what they need from the props above, and the dispatch.
 - [ ] **Tests move with the code.** `Round.test.tsx`'s tests of 05's views (the phone, the screen, the console's `Sharing` and L2) move into the 05 folder. Its four tests of what stays stay in `Round.test.tsx`: the owner Needed in 04, the owner fixed from 05, and L3's two.
   - A fixture or helper that both files then use moves into `testApi.ts`: the `round()` builder, `PERSON`, and the turn-order entries for Ana, Ben and Cy.
