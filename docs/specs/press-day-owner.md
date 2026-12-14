@@ -10,14 +10,15 @@ Issue: none · Depends on: press-day-proofs · Builder: agent · Status: queued
 
 - Recognition compares the joining email with the pre-mortem owner's username (lower-cased emails, per `owner-account`). It applies only to a press day made from a pre-mortem, only while no owner is marked, and only in `OWNER_PHASES`. The facilitator can still mark someone else with the existing `owner` endpoint, as today.
 - An email typed by someone else is the risk `contributors-by-email` already accepted: emails are not confirmed. Here it would make that person the owner, and the facilitator corrects it with the existing marking. This is recorded in the ledger's Accepted risk alongside the earlier entry.
-- Strings not in the design, proposed here: on the owner home after print, until `next-editions-debrief` is built, "Press day is printed. Your debrief opens here." with the debrief disabled ("Not open yet in the alpha.").
+- **The story locks when the press day is created (a rule change).** From then on, the story, room, roles and schedule are read-only, and they stay so after print, as printed. This overrides `contributors-schedule`'s "You can move it later." and "Move the date" once proofs has created the press day; before that they still work.
+- Strings not in the design, proposed here: the console hint "Recognised by their account email."; the lock's error "Press day has started; the story is locked."; on the owner home after print, until `next-editions-debrief` is built, "Press day is printed. Your debrief opens here." with the debrief disabled ("Not open yet in the alpha.").
 
 ## Acceptance criteria
 
 - [ ] **Recognised on join.** `POST /api/join/` to a press day with a `pre_mortem`, whose email equals that pre-mortem's owner's username and with no owner marked during `OWNER_PHASES`, sets `press_day.owner` to the new contributor, with the same conditional update as the `owner` endpoint. A rejoin by that email keeps the marking. A late joiner, who needs letting in (`_waiting`), is marked only once let in, since the `owner` endpoint refuses a waiting contributor.
 - [ ] **Facilitator sees it.** The console's existing owner marking shows the recognised owner, and its hint reads "Recognised by their account email." The facilitator can change it as today.
-- [ ] **Phone welcome.** The existing `OwnerWelcome` gains the design's missing parts: "Contributors see you've agreed. Replies stay locked while others are on the record." under the pledge, and "Order on the record", listing the room's planned order from the pre-mortem's room list with "You" last. A press day without a pre-mortem shows the welcome as today, without the order.
-- [ ] **Owner home, press day.** From the moment the press day exists until it prints, `/home/` and `/pre-mortems/<id>/` show the copy of `docs/design/design-reference/specs/08-O-today.md`. That covers "Press day · today {10:00 AM}", "Today you're one of the contributors.", "{facilitator first} runs press day. You join on your phone with the same code as everyone else, write your own pieces, and go last.", "What changes for you today" with its three items, "Your pledge, agreed {Oct 16}" with the two promises and its caption, "After press day", "Your private debrief opens here as soon as {facilitator first} closes press day.", "Debrief · locked until close", and "Where this plan is" with Press day current. The story's Edit and the room, roles and schedule pages are read-only (their saves answer `409 {"error": "Press day has started; the story is locked."}`).
+- [ ] **Phone welcome.** The existing `OwnerWelcome` gains the design's missing parts: "Contributors see you've agreed. Replies stay locked while others are on the record." under the pledge, and "Order on the record", listing the room's planned order from the pre-mortem's room list with "You" last. The order reaches the phone as `owner_order` (a list of names), only in the marked owner's own phone state in 02, and is added to the phone's key allow-list. A press day without a pre-mortem shows the welcome as today, without the order.
+- [ ] **Owner home, press day.** From the moment the press day exists until it prints, `/home/` and `/pre-mortems/<id>/` show the copy of `docs/design/design-reference/specs/08-O-today.md`. That covers "Press day · today {10:00 AM}", "Today you're one of the contributors.", "{facilitator first} runs press day. You join on your phone with the same code as everyone else, write your own pieces, and go last.", "What changes for you today" with its three items, "Your pledge, agreed {Oct 16}" with the two promises and its caption, "After press day", "Your private debrief opens here as soon as {facilitator first} closes press day.", "Debrief · locked until close", and "Where this plan is" with Press day current. The story's Edit and the room, roles and schedule pages are read-only from the press day's creation, per Assumptions (their saves answer `409 {"error": "Press day has started; the story is locked."}`).
 - [ ] **No progress leaks.** The owner's pre-mortem endpoints return nothing about the press day but whether it exists and whether it has printed. No phase, no counts, no names.
 - [ ] **After print.** The home shows the Assumptions' line until the debrief exists.
 - [ ] **Both themes and 360 px.**
@@ -25,9 +26,9 @@ Issue: none · Depends on: press-day-proofs · Builder: agent · Status: queued
 ## Edge cases
 
 - **The owner joins before the facilitator opens the room.** They can't: the join code only exists once the press day is created, as today.
-- **The owner joins after 04.** The owner can't be marked once sharing starts, so they join as an ordinary contributor, as today, and the console shows no owner.
+- **The owner joins after 04.** Advance can't leave 04 without an owner marked ("Mark the owner first."), so someone else is already marked. The owner joins as an ordinary contributor, as today.
 - **Two contributors with the owner's email.** Not possible: one place per email per press day (`contributors-by-email`).
-- **The owner was removed and rejoins.** `403` by email, as today. The owner marking is `SET_NULL`'d by the existing rule.
+- **The owner was removed and rejoins.** `403` by email, as today. Removing them already clears the marking (`_remove`).
 
 ## Out of scope
 
@@ -36,7 +37,7 @@ Issue: none · Depends on: press-day-proofs · Builder: agent · Status: queued
 
 ## Test plan
 
-- **Backend (pytest):** marked on join by the owner's email, case-insensitively; not marked for another email, for a press day without a pre-mortem, when an owner is already marked, or after 04; a late owner marked once let in; locked saves `409`; the owner endpoints expose no phase or counts.
+- **Backend (pytest):** marked on join by the owner's email, case-insensitively; not marked for another email, for a press day without a pre-mortem, when an owner is already marked, or after 04; a late owner marked once let in; locked saves `409` from creation and after print; `owner_order` only on the owner's own phone; the owner endpoints expose no phase or counts.
 - **Frontend (Vitest):** the welcome's added strings and order, with and without a pre-mortem; the owner home's press-day and printed states; read-only pages.
 - **Outside `make check`:** on staging, the owner joins from a phone with their account email and sees the welcome; the console shows them marked.
 

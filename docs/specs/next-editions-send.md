@@ -13,14 +13,16 @@ Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: qu
   - **Share what you decided.** The call and each top item, its fix (or "accepted risk: {reason}") and its owner, in plain words.
   - **Hand off the fixes.** One paragraph per fix owner other than the owner, with their item and its sign to watch.
 - "To: everyone who was there ({n})" counts the contributors kept on the record. Hand-off's "To:" names the fix owners, as the edition does.
-- K1 is due at the end of print day + 1, in the server's date.
+- K1 is due at the end of the press date + 1 (the date `next-editions-debrief` shows), in the server's date.
+- "Other than the owner" compares a fix's `owner_name` with the marked owner contributor's join name, case-insensitively, as the debrief's "You own" does.
+- Strings not in the design, proposed here: the K1 Note "Follow-ups not sent yet", "Nothing to hand off: you own every fix.", and "Sent {date}".
 
 ## Acceptance criteria
 
 - [ ] **Schema.** `PreMortem` gains `follow_ups_sent_at` (null). One new migration.
 - [ ] **API.** `POST /api/pre-mortems/<id>/follow-ups/` sets `follow_ups_sent_at` if it is null and returns the debrief body. It answers `409` before print. Owner-only, CSRF.
 - [ ] **Page.** `/pre-mortems/<id>/follow-ups/` shows the copy of `docs/design/design-reference/specs/10-O-send.md`: "· Next editions · Step 10 of 11", "Send follow-ups · CTA 5 · by {Fri Dec 4}", "Close the loop while the room remembers.", "Three messages to paste where your team talks. Nothing is sent from here.", the three blocks (title, "To:", the why line, the message in a CopyBlock), "{k} of 3 copied", "Next editions" with the three remaining dates, "Download .ics" (one file with all three) with "One calendar file with all three. Each links back here.", "Done" (the page's only accent control), and "Not sent by {Dec 4}? Your home shows a Note (K1). The thank-you names people only by role in the plan, never who added a +1."
-- [ ] **No names beyond the edition.** The three messages use only the decision's name, counts, the call, and each item's title, fix, sign and fix owner. `raised_by` is never used here.
+- [ ] **No names beyond the edition.** The three messages use only the decision's name, counts, the call, and each top item's title, fix, sign and fix owner; watch-list items appear in the decision message as "Watching: {sign}". `raised_by` is never used here.
 - [ ] **Owner home.** The debrief's "Send follow-ups" is enabled. Once Done, the step-10 row reads "Sent {Dec 4}" ✓ and Next moves to "Follow-up edition · {Dec 17}". Past the due date without Done, the home shows a K1 Note "Follow-ups not sent yet".
 - [ ] **Both themes and 360 px.**
 
