@@ -31,6 +31,7 @@ This repo uses advisory rules for judgment and enforced rules for anything that 
 | One agent build at a time, and what it can't settle goes to a person | Advisory | `/next` refuses while a pull request labelled `agent-build` is open, builds one spec per session, and ends anything it can't settle in a draft pull request labelled `needs-person` ([ADR 0005](adr/0005-builds-in-a-cloud-session.md)). A scheduled task starts it three times each weekday, which caps the builds a day. Each run claims its spec at once with a draft `agent-build` pull request, so a later firing refuses; a firing that finds one open for more than four hours without `needs-person` hands it over. Each run updates the pinned Backlog issue ([ADR 0006](adr/0006-builds-on-a-schedule.md)) |
 | A feature issue's labels follow its spec | Enforced | `backlog-labels.yml` reads each merged spec's header line: a new queued spec moves its issue to `queued`, a built one takes `building` and `needs-person` off |
 | Review the diff, don't re-raise closed findings | Advisory | `/review` skill, the ledger, and in CI the pull request's Review section (only what a reviewer or the person ended counts as closed) |
+| Retrospective figures come from one script, and every claim is fact-checked | Advisory | `/retro` skill: numbers only from `scripts/retro_metrics.py`, which scores complexity the way `make check`'s budget does, and a fresh subagent checks the page against the repository ([docs/retro/README.md](retro/README.md)) |
 | Keep validation in views, no `csrf_exempt` | Advisory, backed by a test | `CLAUDE.md`; `test_every_write_refuses_a_request_without_a_csrf_token` and `test_phone_writes_need_a_csrf_token` fail if CSRF is disabled, and each phase's tests have their own |
 | Promote to production and tag a release | Human only | `make promote` waits for a typed `y`; the container has no Podman or GitHub credentials, so the agent can't run it. A cloud session has the person's GitHub access but no Podman, and `CLAUDE.md` forbids it to create release tags |
 
@@ -47,6 +48,6 @@ If you keep adding emphasis to an advisory line and the agent still misses it, p
 
 ## Deliberately not here
 
-- No orchestration or parallel sessions. A scheduled task does start `/next`, but one build runs at a time ([ADR 0006](adr/0006-builds-on-a-schedule.md)). Two subagents run, each for one reason: the spec fact-check and the review must not share the author's context.
+- No orchestration or parallel sessions. A scheduled task does start `/next`, but one build runs at a time ([ADR 0006](adr/0006-builds-on-a-schedule.md)). Three subagents run, each for one reason: the spec fact-check, the review and the retrospective's fact-check must not share the author's context.
 - No test-coverage target. The tests exist to pin behavior that matters, including a CSRF guardrail.
 - No custom framework or abstraction layers for the agent's benefit.
