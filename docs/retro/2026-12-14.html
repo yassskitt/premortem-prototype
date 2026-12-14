@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premortem prototype: the first twelve days</title>
+<meta name="claude:search" content="A retrospective of a Django and React prototype's first twelve days, written for the developer and a mentor. It tells the project's story as a dated timeline and shows code metrics as charts: daily code churn, codebase size, tests against app code, function complexity, hotspot files and how much of the work an AI agent did. It ends with lessons learned and questions for a mentor. It reads like a newspaper's long-form progress report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#eef2f4);--dim:light-dark(#555c60,#a3b0b7);
+--red:light-dark(#e3120b,#ff5a4e);--slate:light-dark(#2e6f8e,#7fb6d1);--panel:light-dark(#e3ecf0,#18262e);--rule:light-dark(#d5dde1,#2a3a43);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--grid:light-dark(#e6eaec,#22323b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.9em}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;max-width:20ch}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:.4em}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:.5em 0;max-width:70ch}
+a{color:var(--slate)}
+.w{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+header{border-bottom:1px solid var(--rule);padding:28px 0 32px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:18px}
+.lede{font-size:19px;color:var(--dim);max-width:62ch;margin-top:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-top:26px;border-top:2px solid var(--ink)}
+.fig{padding:14px 16px 6px 0;border-right:1px solid var(--rule);margin-right:16px}
+.fig:last-child{border:0}
+.fig b{display:block;font:600 34px/1.1 "Source Serif 4",Georgia,serif}
+.fig span{font-size:14px;color:var(--dim)}
+.hero{background:var(--panel);padding:28px 0 22px}
+.hero h2{font-size:24px}
+nav.scroll{display:flex;gap:6px;padding:10px 0;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--bg)}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-size:15px;padding:10px 12px;border-radius:4px}
+nav a:hover,nav a:focus-visible{background:var(--panel)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{padding:44px 0;border-bottom:1px solid var(--rule)}
+section.alt{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px 48px;align-items:start}
+.sub{color:var(--dim);font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--dim);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+svg.chart{display:block;width:100%;overflow:visible}
+svg text{fill:var(--dim);font:12px Inter,system-ui,sans-serif}
+svg .lab{fill:var(--ink);font-weight:500}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:8px 10px;border-radius:4px;max-width:280px;opacity:0;transition:opacity .1s;z-index:9}
+.steps{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:4px 24px;padding:18px 0;border-top:1px solid var(--rule)}
+.steps time{font-weight:600;color:var(--red);font-size:15px}
+.steps .n{font-size:14px;color:var(--dim)}
+@media(max-width:600px){.steps li{grid-template-columns:1fr}}
+.rows{display:grid;gap:8px;margin-top:10px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:14px}
+.row .bar{height:14px;background:var(--grid);border-radius:0 4px 4px 0}
+.row .bar i{display:block;height:100%;background:var(--slate);border-radius:0 4px 4px 0}
+.row .v{text-align:right;font-variant-numeric:tabular-nums}
+.row code{font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.lessons{counter-reset:l;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 40px;margin-top:18px}
+.lessons div{border-top:2px solid var(--ink);padding-top:12px}
+.lessons h3{font-size:21px}
+.lessons .ev{font-size:14px;color:var(--dim)}
+.q li{margin:.5em 0;max-width:70ch}
+details{margin-top:16px;font-size:14px}summary{cursor:pointer;color:var(--slate);padding:8px 0}
+.split{display:flex;height:34px;border-radius:4px;overflow:hidden;gap:2px;margin:10px 0}
+.split div{display:flex;align-items:center;padding:0 8px;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
+.note{font-size:13px;color:var(--dim)}
+footer{padding:28px 0 48px;font-size:14px;color:var(--dim)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.row{grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.5em}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="w">
+  <span class="tab">Retrospective · Dec 2 – Dec 14, 2026</span>
+  <h1>Twelve days in: the agent built Feature 1, then the work turned to rework and process</h1>
+  <p class="lede">Premortem prototype is a Django and React app that runs a team's press-day pre-mortem across a laptop console, a shared screen and phones. 93 commits in, most of the code has been written through the spec, build and review loop. The codebase has more test lines than app lines, and most of the recent work has changed existing code rather than adding new code.</p>
+  <div class="figs" id="figs"></div>
+ </div>
+</header>
+
+<div class="hero">
+ <div class="w">
+  <h2>Code churn came in two waves; on Dec 14 it fell back</h2>
+  <p class="sub">App and test lines added (above the line) and deleted (below it) on each active day. Dependabot commits are left out. The figure under each date is rework: deleted app lines as a share of added app lines.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Lines added</span><span><i style="background:var(--s2)"></i>Lines deleted</span></div>
+  <svg class="chart" id="daily" role="img" aria-label="Daily code churn: lines added and deleted per active day"></svg>
+  <details><summary>Show the numbers</summary><div class="scroll"><table class="stack" id="dailyT"></table></div></details>
+ </div>
+</div>
+
+<nav class="scroll w" aria-label="Sections">
+ <a href="#story">Timeline</a><a href="#method">Way of working</a><a href="#size">Size</a><a href="#churn">Change size</a><a href="#complexity">Complexity</a><a href="#who">Who did the work</a><a href="#quality">Quality</a><a href="#lessons">Lessons</a><a href="#next">What's next</a>
+</nav>
+
+<section id="story"><div class="w">
+ <h2>Timeline: six phases, from a starter kit to a backlog that builds itself</h2>
+ <ol class="steps">
+  <li><time>Dec 2</time><div><h3>An agent-ready starter</h3><p>The project started from a small Django and React app with one Tasks feature, already set up for an agent: a single <code>make check</code>, hooks guarding protected paths and a Podman container to run Claude Code in isolation.</p><span class="n">2 commits · initial commit and container</span></div></li>
+  <li><time>Dec 3, afternoon</time><div><h3>Proving the guardrails on live pull requests</h3><p>Before any product work, the deploy pipeline, release loop and branch ruleset were each tested on real PRs. A deliberately bad PR, with <code>@csrf_exempt</code> on PATCH, was blocked by review but still passed every test, which showed the CSRF test didn't cover PATCH. A test was added for it the same afternoon.</p><span class="n">PRs #1–#22 · ledger items closed: ruleset bypass, auto-merge, CSRF on PATCH</span></div></li>
+  <li><time>Dec 3 evening – Dec 4</time><div><h3>The Feature 1 sprint</h3><p>A brief was split into ten slices, and slices 0–7 merged in about 17 hours: sign-in, the press-day skeleton, the Cloudflare tunnel, the headline and off-the-record rounds, sharing, the board, the vote and the correction. The app was then moved onto The Advance Edition design system. This was the first churn peak, almost all of it new code.</p><span class="n">PRs #23–#47 · 8.8k code lines changed Dec 3, 9.3k on Dec 4</span></div></li>
+  <li><time>Dec 5 – Dec 9</time><div><h3>A quiet stretch</h3><p>Two changes: a read-only look back at earlier phases, and <code>make demo</code>, where a scripted cast runs a whole press day from one machine. The demo then became a rubric rule: every new phase has to show up in it.</p><span class="n">PRs #48–#49</span></div></li>
+  <li><time>Dec 11</time><div><h3>The big day: refactor, automated specs and ten design slices</h3><p>40 commits in one day. The architecture refactor was specced, and its rules (one-way imports, one home per decision, separate tables for data with different lifetimes) went into the rubric. Specs moved to GitHub, written by a bot and approved by a label. <code>/next</code> started building approved specs in cloud sessions, first when started by hand and then on a schedule. Views were split into a package, live session data moved into its own tables, and a 19k-line design reference was dropped in. Ten design-gap slices then merged in under two and a half hours.</p><span class="n">PRs #54–#97 · 16.1k code lines changed · rework 43%</span></div></li>
+  <li><time>Dec 14</time><div><h3>Settling down</h3><p>CI and review now skip docs-only changes, each design-system piece has one home, and the owner journey (pitch, sign-in, pledge, story, home) is specced and queued for the agent. Code churn dropped to 1.1k lines, and most of it reshaped existing code.</p><span class="n">PRs #98–#102 · rework 85%</span></div></li>
+ </ol>
+</div></section>
+
+<section id="method" class="alt"><div class="w">
+ <h2>The way of working changed six times, each time recorded as an ADR</h2>
+ <p>Process work matters as much as feature work in this repo. Each decision moved a rule from a written instruction to something enforced, or took the human out of a step that didn't need them.</p>
+ <div class="scroll"><table>
+  <thead><tr><th>ADR</th><th>Decision</th><th>Why it mattered</th></tr></thead>
+  <tbody id="adrs"></tbody>
+ </table></div>
+</div></section>
+
+<section id="size"><div class="w">
+ <div class="cols">
+  <div>
+   <h2>Tests overtook app code early and stayed ahead</h2>
+   <p class="sub">Lines of app code and test code after each commit (backend Python, frontend TypeScript and CSS; migrations and lockfiles left out).</p>
+   <svg class="chart" id="loc" role="img" aria-label="App and test lines over time"></svg>
+  </div>
+  <div>
+   <h3>What this tells a mentor</h3>
+   <p>The test-to-app ratio went from 0.46 in the starter kit to 1.33 now. It crossed 1.0 with the tunnel slice on the evening of Dec 3 and hasn't dropped below since. Each slice brought its own tests, as the rubric requires.</p>
+   <p>The Dec 11 refactor barely moves the app line. The views split (#76) changed 3,483 lines but added only 243 net, so it was a move, not a rewrite, as the rubric's <code>move-or-change-not-both</code> rule asks. Most growth that day came from tests and from the design slices that followed.</p>
+   <p>The ledger has a warning, though: 7 of its deferred findings are <code>tests-can-fail</code>, tests that stay green when the code they cover is deleted. Having more test lines doesn't mean every test checks something.</p>
+  </div>
+ </div>
+</div></section>
+
+<section id="churn" class="alt"><div class="w">
+ <h2>Big foundations, then a steady run of slices</h2>
+ <p class="sub">App and test lines changed by each commit, in merge order. Colour shows the commit's attribution; the dark line is the median of the last 7 changes. A change that touched only docs or tooling sits at zero.</p>
+ <div class="legend"><span><i style="background:var(--s1)"></i>Claude co-author trailer</span><span><i style="background:var(--s2)"></i>Person only</span><span><i style="background:var(--s3)"></i>Spec bot</span></div>
+ <svg class="chart" id="per" role="img" aria-label="Code lines changed per commit in merge order"></svg>
+ <p>The median change is <b>603 code lines</b> and the largest is 3,483 (the views split, #76, which mostly moved code). The pattern to watch: slices that each build one feature land at about 450–1,150 lines, while foundations (the skeleton, the tunnel, the design-system port, the refactor) run to 1.4k–3.5k. On Dec 11 the design-gap slices fell into a steady 460–1,150 band, the sign of a mature loop with work cut to a consistent size.</p>
+</div></section>
+
+<section id="complexity"><div class="w">
+ <div class="cols">
+  <div>
+   <h2>Complexity is low, apart from one component</h2>
+   <p class="sub">Complexity score of each app function, scored the way the budget in <code>make check</code> scores it (tests left out). 1–5 is simple, 6–10 moderate, above 10 worth a look.</p>
+   <div class="rows" id="dist"></div>
+   <h3 style="margin-top:28px">Average per function after each active day</h3>
+   <div class="rows" id="cxd"></div>
+  </div>
+  <div>
+   <h3>The functions most worth a look</h3>
+   <div class="scroll"><table id="top"></table></div>
+   <p class="note"><code>PressDayConsole</code> is the whole console: every phase's branches in one 477-line component. It grew with each phase: 33 on Dec 3, 55 on Dec 4, 69 on Dec 5 and 81 by Dec 11.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="alt"><div class="w">
+ <div class="cols">
+  <div>
+   <h2>Hotspots: the three surfaces change together</h2>
+   <p class="sub">Number of commits that touched each app or test file.</p>
+   <div class="rows" id="hot"></div>
+  </div>
+  <div>
+   <h3>Largest files today</h3>
+   <div class="rows" id="big"></div>
+   <p>Console, Phone and SharedScreen change together because most features show on all three surfaces. Console and Phone, and both their tests, are each over 1,000 lines. That makes them the next refactor target, and it's the same place the complexity score points.</p>
+  </div>
+ </div>
+</div></section>
+
+<section id="who"><div class="w">
+ <h2>Who did the work: nearly all code came through the agent loop</h2>
+ <p class="sub">Attribution comes from commit metadata: a Claude co-author trailer, the spec bot or Dependabot as the author, or none of these. Commits with no trailer aren't proven hand-written; they're commits that don't say Claude helped.</p>
+ <div class="cols">
+  <div><h3>Commits</h3><div class="split" id="kc"></div><div class="legend" id="kcl"></div></div>
+  <div><h3>App and test lines changed</h3><div class="split" id="kl"></div><div class="legend" id="kll"></div></div>
+ </div>
+ <p>The person's commits are small and almost all about direction: the Feature 1 brief and slice plan, Claude settings and allow lists, the design reference, a width tweak, keeping the docs-only check. That is the role ADR 0003 describes, where the agent proposes and a person approves. Eight commits have no PR number in their title, and two titles were merged twice (#31/#34 and #54/#55), so a few merges went outside the usual path.</p>
+</div></section>
+
+<section id="quality" class="alt"><div class="w">
+ <div class="cols">
+  <div>
+   <h2>The review ledger keeps memory, and it keeps growing</h2>
+   <p class="sub">Entries in <code>docs/reviews/LEDGER.md</code> by state.</p>
+   <div class="rows" id="led"></div>
+   <p>Nothing is open "Now", the bar for a demo. But 31 deferred items wait on a stated trigger, and most of those triggers say "before public release as a reference repo". That milestone will arrive with a long backlog of findings.</p>
+  </div>
+  <div>
+   <h3>Rubric rules the deferred findings cite most</h3>
+   <div class="rows" id="cite"></div>
+   <h3 style="margin-top:24px">Spending on the loop itself</h3>
+   <p>Three PRs made <code>make check</code> faster (#33, #70, #72: skip unchanged code, run steps side by side, split backend tests across cores). Four more tuned when CI and review run (#79, #83, #99, #102). About a quarter of all PRs changed the workflow rather than the product.</p>
+  </div>
+ </div>
+</div></section>
+
+<section id="lessons"><div class="w">
+ <h2>Lessons learned</h2>
+ <div class="lessons">
+  <div><h3>Test the guardrails by breaking them</h3><p>Opening PRs designed to fail found a real gap, the CSRF test that didn't cover PATCH. Reading the config wouldn't have found it.</p><p class="ev">Dec 3 · PR #12</p></div>
+  <div><h3>Build features first, then name the structure</h3><p>The rules for architecture (one-way imports, one home per decision) were written after Feature 1 existed, so the refactor could point at real code. The cost was a day when app lines deleted came to 43% of app lines added.</p><p class="ev">Dec 11 · PRs #54, #76, #78, #80</p></div>
+  <div><h3>Enforce a rule once you've had to repeat it</h3><p>Rules that mattered moved from <code>CLAUDE.md</code> into hooks and required checks: spec approval, locked acceptance criteria, guardrail labels. Prose stayed for judgment calls.</p><p class="ev">ADRs 0002, 0004, 0006</p></div>
+  <div><h3>Fast merging moves the bottleneck to attention</h3><p>Ten design slices merged in under two and a half hours. The person's job became approving specs and reading reviews. The open question is whether reading at that pace is real review.</p><p class="ev">Dec 11 · PRs #88–#97</p></div>
+  <div><h3>More test lines doesn't mean better tests</h3><p>Tests outnumber app code, yet <code>tests-can-fail</code> is the rubric rule the ledger cites most. The review is good at finding tests that can't fail, but fixing them keeps being deferred.</p><p class="ev">7 deferred ledger items</p></div>
+  <div><h3>Complexity collects where features meet</h3><p>Complexity stays low across 685 functions, apart from the console component, which every phase adds a branch to. Splitting it by phase is the obvious next structural step.</p><p class="ev">Console.tsx · complexity score 81, 25 commits</p></div>
+ </div>
+</div></section>
+
+<section id="next" class="alt"><div class="w">
+ <div class="cols">
+  <div>
+   <h2>What's next</h2>
+   <ul class="q">
+    <li><b>Owner journey, queued for the agent:</b> pitch, account, sign-in, pledge, story draft, owner home and how-it-works steps (7 specs).</li>
+    <li><b>Feature 1's last two slices aren't built:</b> slice 8 (suggested edits with AI) and slice 9 (the other ending).</li>
+    <li><b>Before public release:</b> 3 open ledger items, plus the deferred items whose trigger is public release.</li>
+    <li><b>Structural:</b> split the console component by phase, before the owner journey adds to it.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>Questions for the mentor</h2>
+   <ul class="q">
+    <li>At what rate of merges does a person's review stop being real review? Should the schedule's three builds a day be the cap?</li>
+    <li>Should a deferred <code>tests-can-fail</code> finding block the next slice that touches the same file?</li>
+    <li>Is a quarter of PRs going into the workflow the right share for a reference repo, or a sign of over-engineering?</li>
+    <li>What should change before "Demo" becomes "public reference repo": Postgres, retention, Cloudflare in the clear?</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<footer><div class="w">
+ <p><b>How these numbers were made.</b> Taken from the full git history of <code>main</code> on Dec 14, 2026 (93 commits, times in Pacific). App means <code>backend/**</code> and <code>frontend/src/**</code> Python, TypeScript and CSS; tests are <code>test_*.py</code> anywhere (the repo's script tests included), <code>conftest.py</code>, <code>*.test.ts(x)</code> and test helpers. Migrations, lockfiles, docs and tooling are left out of code figures. Complexity was scored on each active day's last commit: Python with ruff's mccabe score, TypeScript with the budget's own scorer (<code>frontend/src/complexity.ts</code>), which counts <code>&amp;&amp;</code>, <code>||</code> and <code>??</code> as branches. Every figure comes from <code>scripts/retro_metrics.py</code>. Attribution comes from commit metadata only. The docs folder (104k lines, 99k of them the design reference) is left out throughout.</p>
+</div></footer>
+
+<div class="tip" id="tip" role="status"></div>
+<script type="application/json" id="retro-data">{"ref": "3fa130e", "tz": "America/Los_Angeles", "head": "3fa130e", "from": "2026-12-02", "to": "2026-12-14", "missing": [], "figures": {"commits": 93, "active_days": 7, "app_lines": 11334, "test_lines": 15087, "test_ratio": 1.33, "avg_complexity": 2.3, "functions": 685, "median_change": 603, "largest_change": 3483, "files_over_size_limit": ["backend/pressday/test_api.py", "backend/pressday/test_correction.py", "frontend/src/Console.test.tsx", "frontend/src/Phone.test.tsx", "frontend/src/Phone.tsx"]}, "days": [{"day": "2026-12-02", "n": 2, "add": 410, "dl": 0, "appAdd": 281, "appDel": 0, "other": 982}, {"day": "2026-12-03", "n": 27, "add": 8193, "dl": 613, "appAdd": 3552, "appDel": 326, "other": 2634}, {"day": "2026-12-04", "n": 11, "add": 8269, "dl": 1076, "appAdd": 4313, "appDel": 922, "other": 2110}, {"day": "2026-12-05", "n": 1, "add": 594, "dl": 99, "appAdd": 251, "appDel": 94, "other": 60}, {"day": "2026-12-09", "n": 1, "add": 1146, "dl": 1, "appAdd": 730, "appDel": 0, "other": 118}, {"day": "2026-12-11", "n": 40, "add": 12722, "dl": 3427, "appAdd": 6102, "appDel": 2612, "other": 25384}, {"day": "2026-12-14", "n": 7, "add": 708, "dl": 405, "appAdd": 394, "appDel": 335, "other": 580}], "changes": [{"sha": "ae67e71", "pr": null, "s": "Initial commit: agent-ready starter", "k": "agent", "d": "2026-12-02T19:11", "code": 410, "other": 783}, {"sha": "ce9f410", "pr": null, "s": "Add Podman container for running Claude Code in isolation", "k": "agent", "d": "2026-12-02T19:53", "code": 0, "other": 199}, {"sha": "3895db0", "pr": null, "s": "Verify initial run", "k": "human", "d": "2026-12-03T13:28", "code": 0, "other": 7}, {"sha": "20fe1b3", "pr": 1, "s": "Deploy pipeline (#1)", "k": "agent", "d": "2026-12-03T14:54", "code": 122, "other": 655}, {"sha": "30c2a00", "pr": 2, "s": "Release loop (#2)", "k": "agent", "d": "2026-12-03T15:01", "code": 0, "other": 405}, {"sha": "cbc75b4", "pr": 3, "s": "Rename the prototype (#3)", "k": "human", "d": "2026-12-03T15:20", "code": 0, "other": 4}, {"sha": "5f3a54e", "pr": 6, "s": "Record guardrails verification in the ledger and README (#6)", "k": "agent", "d": "2026-12-03T15:38", "code": 0, "other": 22}, {"sha": "4447c70", "pr": 7, "s": "make pr: read required checks from rulesets too (#7)", "k": "agent", "d": "2026-12-03T15:43", "code": 0, "other": 11}, {"sha": "fb99910", "pr": 8, "s": "Record make pr and auto-merge as verified (#8)", "k": "agent", "d": "2026-12-03T15:51", "code": 0, "other": 9}, {"sha": "71b31b7", "pr": 9, "s": "Close the ruleset bypass item; log main's ruleset (#9)", "k": "agent", "d": "2026-12-03T16:00", "code": 0, "other": 8}, {"sha": "056a6e5", "pr": 12, "s": "Test CSRF on PATCH; record the blocking paths as verified (#12)", "k": "agent", "d": "2026-12-03T16:12", "code": 19, "other": 16}, {"sha": "2b4a311", "pr": 18, "s": "Record the deploy pipeline as verified on the host (#18)", "k": "agent", "d": "2026-12-03T17:12", "code": 0, "other": 24}, {"sha": "b622c9b", "pr": 22, "s": "Group Dependabot minor and patch updates per ecosystem (#22)", "k": "human", "d": "2026-12-03T17:16", "code": 0, "other": 17}, {"sha": "8e05be1", "pr": 23, "s": "Add the Feature 1 brief and its slice plan (#23)", "k": "human", "d": "2026-12-03T17:57", "code": 0, "other": 248}, {"sha": "3fc36ec", "pr": 24, "s": "Add facilitator sign-in and The Advance Edition look (#24)", "k": "human", "d": "2026-12-03T18:25", "code": 840, "other": 102}, {"sha": "c0e55f8", "pr": null, "s": "update claude settings", "k": "human", "d": "2026-12-03T18:39", "code": 0, "other": 9}, {"sha": "fb4d104", "pr": 25, "s": "Record slice 0's host checks in its spec (#25)", "k": "human", "d": "2026-12-03T18:42", "code": 0, "other": 6}, {"sha": "326e11e", "pr": 26, "s": "Let staging run any branch, and promote only from main (#26)", "k": "agent", "d": "2026-12-03T19:32", "code": 0, "other": 37}, {"sha": "1be8ddd", "pr": 27, "s": "Replace Tasks with the press-day skeleton (#27)", "k": "agent", "d": "2026-12-03T19:46", "code": 2475, "other": 137}, {"sha": "16def0c", "pr": null, "s": "update claude md reference", "k": "human", "d": "2026-12-03T19:47", "code": 0, "other": 2}, {"sha": "7ae7d02", "pr": 29, "s": "Add make ci-review and stop CI re-raising settled findings (#29)", "k": "agent", "d": "2026-12-03T20:31", "code": 0, "other": 94}, {"sha": "193a6ad", "pr": 30, "s": "Hold review to the ledger's stage with bar-matches-stage (#30)", "k": "agent", "d": "2026-12-03T20:49", "code": 0, "other": 4}, {"sha": "1be8532", "pr": 28, "s": "Spec slices 2-9 of Feature 1 (#28)", "k": "agent", "d": "2026-12-03T20:51", "code": 0, "other": 386}, {"sha": "5c36436", "pr": 31, "s": "Add the headline and off the record (#31)", "k": "agent", "d": "2026-12-03T21:14", "code": 1357, "other": 35}, {"sha": "1c4fc8a", "pr": 32, "s": "Put the app on a Cloudflare quick tunnel, with rejoin codes (#32)", "k": "agent", "d": "2026-12-03T22:13", "code": 1416, "other": 305}, {"sha": "b64f370", "pr": 33, "s": "Speed up make check and scope re-reviews to the new change (#33)", "k": "agent", "d": "2026-12-03T22:24", "code": 7, "other": 17}, {"sha": "ed7c948", "pr": 34, "s": "Add the headline and off the record (#34)", "k": "agent", "d": "2026-12-03T22:26", "code": 0, "other": 0}, {"sha": "32c1e0f", "pr": 35, "s": "Shorten Off the record's writing time on staging (#35)", "k": "agent", "d": "2026-12-03T22:52", "code": 143, "other": 41}, {"sha": "d76d56f", "pr": 36, "s": "Add the sharing round: owner, turns, already said, L2 and L3 (#36)", "k": "agent", "d": "2026-12-03T23:15", "code": 2427, "other": 33}, {"sha": "c912b09", "pr": 37, "s": "Add putting it together: the board, merging and asking an author (#37)", "k": "agent", "d": "2026-12-04T09:19", "code": 1786, "other": 20}, {"sha": "b250a3a", "pr": 38, "s": "Wait for tunnel DNS before smoke-testing; keep unreachable tunnels (#38)", "k": "agent", "d": "2026-12-04T09:47", "code": 0, "other": 46}, {"sha": "b700106", "pr": 39, "s": "Add choosing the lead: sealed votes, the reveal and the tie-break (#39)", "k": "agent", "d": "2026-12-04T09:58", "code": 1615, "other": 15}, {"sha": "617f059", "pr": 40, "s": "Show the join code on the shared screen in every phase but 10 (#40)", "k": "agent", "d": "2026-12-04T10:08", "code": 177, "other": 43}, {"sha": "a7e7d94", "pr": 42, "s": "Slim the README to a quick-start and add the workflow onboarding page (#42)", "k": "agent", "d": "2026-12-04T10:35", "code": 0, "other": 1024}, {"sha": "14e5821", "pr": 41, "s": "Add the correction and the corrected edition (#41)", "k": "agent", "d": "2026-12-04T10:44", "code": 2035, "other": 23}, {"sha": "d1791d2", "pr": 43, "s": "Commit without asking; the person checks after review (#43)", "k": "agent", "d": "2026-12-04T10:55", "code": 0, "other": 12}, {"sha": "538c545", "pr": 44, "s": "Enhance README with product and tech stack details (#44)", "k": "human", "d": "2026-12-04T10:59", "code": 0, "other": 4}, {"sha": "693a912", "pr": 45, "s": "Build the screens on The Advance Edition design system (#45)", "k": "agent", "d": "2026-12-04T11:19", "code": 1898, "other": 592}, {"sha": "8035f8f", "pr": 46, "s": "Add make dev: one auto-reloading local app, plus a dev facilitator (#46)", "k": "agent", "d": "2026-12-04T11:47", "code": 361, "other": 305}, {"sha": "ce5ebc8", "pr": 47, "s": "Port the press-day components from The Advance Edition (#47)", "k": "agent", "d": "2026-12-04T11:56", "code": 1473, "other": 26}, {"sha": "3968523", "pr": 48, "s": "Let the facilitator look back at earlier phases, read-only (#48)", "k": "agent", "d": "2026-12-05T10:22", "code": 693, "other": 60}, {"sha": "bd823dd", "pr": 49, "s": "Add make demo: a scripted cast runs a press day from one machine (#49)", "k": "agent", "d": "2026-12-09T21:48", "code": 1147, "other": 118}, {"sha": "8975dbb", "pr": 54, "s": "Spec the architecture refactor and add its rules to the rubric (#54)", "k": "agent", "d": "2026-12-11T11:17", "code": 0, "other": 352}, {"sha": "572228c", "pr": 55, "s": "Spec the architecture refactor and add its rules to the rubric (#55)", "k": "agent", "d": "2026-12-11T11:24", "code": 0, "other": 0}, {"sha": "f47d0b6", "pr": 56, "s": "Add the spec stream: specs written and approved on GitHub (#56)", "k": "agent", "d": "2026-12-11T12:10", "code": 219, "other": 790}, {"sha": "9d49da5", "pr": 58, "s": "Spec: icons for the console's \"In the room\" buttons (#58)", "k": "specbot", "d": "2026-12-11T12:43", "code": 0, "other": 51}, {"sha": "fdacad9", "pr": 60, "s": "Spec: tab titles that say which screen you're on (#60)", "k": "specbot", "d": "2026-12-11T12:54", "code": 0, "other": 57}, {"sha": "c4fa803", "pr": 61, "s": "Merge spec pull requests by hand after approving them (#61)", "k": "agent", "d": "2026-12-11T13:09", "code": 0, "other": 42}, {"sha": "f3df16c", "pr": 63, "s": "Spec: the console's tab title shows the time left (#63)", "k": "specbot", "d": "2026-12-11T13:16", "code": 0, "other": 53}, {"sha": "8179662", "pr": 64, "s": "Add /next: build approved specs in a cloud session (#64)", "k": "agent", "d": "2026-12-11T13:58", "code": 250, "other": 620}, {"sha": "c86af92", "pr": 65, "s": "Show the console's \"In the room\" actions as icon buttons (#65)", "k": "agent", "d": "2026-12-11T14:11", "code": 149, "other": 20}, {"sha": "1dcb6d9", "pr": 66, "s": "Title each tab by its surface: console, screen or phone (#66)", "k": "agent", "d": "2026-12-11T14:28", "code": 265, "other": 24}, {"sha": "de8bed8", "pr": 67, "s": "Show the time left in the console's tab title (#67)", "k": "agent", "d": "2026-12-11T14:40", "code": 84, "other": 22}, {"sha": "edcf795", "pr": 69, "s": "Spec: Speed up `make check` (#69)", "k": "specbot", "d": "2026-12-11T14:49", "code": 0, "other": 69}, {"sha": "78f31e3", "pr": 70, "s": "Stop re-running checks on code that hasn't changed (#70)", "k": "agent", "d": "2026-12-11T14:50", "code": 396, "other": 516}, {"sha": "811f336", "pr": 71, "s": "Spec: backlog phase 3, the builder on a schedule (#71)", "k": "agent", "d": "2026-12-11T15:14", "code": 0, "other": 131}, {"sha": "f5e21ce", "pr": 72, "s": "Run make check's steps side by side and the backend tests across cores (#72)", "k": "agent", "d": "2026-12-11T15:32", "code": 141, "other": 106}, {"sha": "64bd755", "pr": null, "s": "update spec to be built by agent", "k": "human", "d": "2026-12-11T15:35", "code": 0, "other": 2}, {"sha": "fdcb1f4", "pr": 74, "s": "Queue the five refactor specs in the backlog (#74)", "k": "agent", "d": "2026-12-11T15:46", "code": 0, "other": 10}, {"sha": "31e7d56", "pr": 73, "s": "Run /next on a schedule and lock approved acceptance criteria (#73)", "k": "agent", "d": "2026-12-11T16:02", "code": 216, "other": 444}, {"sha": "e54a9dd", "pr": 76, "s": "Split pressday views into a package by job (#76)", "k": "agent", "d": "2026-12-11T16:14", "code": 3483, "other": 24}, {"sha": "8cbf0f8", "pr": 77, "s": "update allow list for claude (#77)", "k": "human", "d": "2026-12-11T16:39", "code": 0, "other": 45}, {"sha": "3e80188", "pr": 78, "s": "Move the live press day into Session and Seat (#78)", "k": "agent", "d": "2026-12-11T17:07", "code": 1012, "other": 35}, {"sha": "2fe6954", "pr": 79, "s": "Fail CI and the Claude review on draft pull requests (#79)", "k": "agent", "d": "2026-12-11T17:08", "code": 0, "other": 19}, {"sha": "3e8b12f", "pr": 80, "s": "Keep the record and delete the session when the edition prints (#80)", "k": "agent", "d": "2026-12-11T17:37", "code": 1421, "other": 38}, {"sha": "55edc18", "pr": 81, "s": "Identify contributors by email and list their past editions (#81)", "k": "agent", "d": "2026-12-11T17:55", "code": 819, "other": 33}, {"sha": "60f27ec", "pr": 82, "s": "Trim the reference docs to pointers at the code (#82)", "k": "agent", "d": "2026-12-11T18:04", "code": 0, "other": 1042}, {"sha": "577086a", "pr": 83, "s": "Push to a draft as you build and review in full at Ready (#83)", "k": "agent", "d": "2026-12-11T18:12", "code": 130, "other": 179}, {"sha": "d0f4b61", "pr": 84, "s": "Design ref (#84)", "k": "human", "d": "2026-12-11T18:22", "code": 0, "other": 19308}, {"sha": "808364b", "pr": 85, "s": "Let a person's review-deps label run the review on Dependabot PRs (#85)", "k": "human", "d": "2026-12-11T18:54", "code": 19, "other": 103}, {"sha": "ca8e0bc", "pr": 86, "s": "Spec: say the rules where they apply (first pass at the design gap list) (#86)", "k": "agent", "d": "2026-12-11T19:36", "code": 265, "other": 108}, {"sha": "cbe85a8", "pr": 87, "s": "Specs for the next ten design gap slices (#87)", "k": "agent", "d": "2026-12-11T20:05", "code": 0, "other": 591}, {"sha": "64fd581", "pr": 88, "s": "Run Before we start from the console (#88)", "k": "agent", "d": "2026-12-11T20:24", "code": 413, "other": 51}, {"sha": "4a140ee", "pr": 89, "s": "Ask confidence on a slider and Said everything? on a 1-5 rating (#89)", "k": "agent", "d": "2026-12-11T20:43", "code": 1095, "other": 55}, {"sha": "b73421b", "pr": 90, "s": "Work the correction one item at a time, with Accept the risk (#90)", "k": "agent", "d": "2026-12-11T21:00", "code": 921, "other": 50}, {"sha": "aa2e09c", "pr": 91, "s": "Build the headline phase's full screens on every surface (#91)", "k": "agent", "d": "2026-12-11T21:15", "code": 604, "other": 58}, {"sha": "ffd133d", "pr": 92, "s": "Add a success line and the designed join, brief and owner welcome (#92)", "k": "agent", "d": "2026-12-11T21:27", "code": 492, "other": 58}, {"sha": "611beac", "pr": 93, "s": "Show live checks one at a time in a banner under the track (#93)", "k": "agent", "d": "2026-12-11T21:40", "code": 820, "other": 42}, {"sha": "9cd66b2", "pr": 94, "s": "Let late joiners in from L1 and catch them up on the phone (#94)", "k": "agent", "d": "2026-12-11T22:00", "code": 603, "other": 37}, {"sha": "383d247", "pr": 95, "s": "Let contributors order their notes, most important first (#95)", "k": "agent", "d": "2026-12-11T22:16", "code": 421, "other": 47}, {"sha": "ea82782", "pr": 96, "s": "Show whose turn it is on every surface in On the record (#96)", "k": "agent", "d": "2026-12-11T22:30", "code": 845, "other": 83}, {"sha": "993c42a", "pr": 97, "s": "Show Off the record's second prompt on every surface (#97)", "k": "agent", "d": "2026-12-11T22:48", "code": 1066, "other": 69}, {"sha": "25c11a7", "pr": null, "s": "increase width", "k": "human", "d": "2026-12-14T09:34", "code": 2, "other": 0}, {"sha": "c31faec", "pr": 99, "s": "Skip automated review for documentation-only changes (#99)", "k": "human", "d": "2026-12-14T10:32", "code": 0, "other": 6}, {"sha": "0e44242", "pr": 100, "s": "Update DOCS path to only include 'specs' directory (#100)", "k": "agent", "d": "2026-12-14T10:50", "code": 40, "other": 26}, {"sha": "d0e02a3", "pr": 101, "s": "Give each design-system piece one home (#101)", "k": "agent", "d": "2026-12-14T11:09", "code": 979, "other": 58}, {"sha": "38d1819", "pr": 102, "s": "Skip CI for Markdown-only changes; review docs, not specs (#102)", "k": "agent", "d": "2026-12-14T11:20", "code": 92, "other": 155}, {"sha": "56a9130", "pr": null, "s": "keep docs_only check", "k": "human", "d": "2026-12-14T11:20", "code": 0, "other": 1}, {"sha": "3fa130e", "pr": 98, "s": "Specs: the owner journey from the pitch to the owner home (#98)", "k": "agent", "d": "2026-12-14T11:21", "code": 0, "other": 334}], "loc": [{"d": "2026-12-02T19:11", "sha": "ae67e71", "app": 281, "test": 129}, {"d": "2026-12-02T19:53", "sha": "ce9f410", "app": 281, "test": 129}, {"d": "2026-12-03T13:28", "sha": "3895db0", "app": 281, "test": 129}, {"d": "2026-12-03T14:54", "sha": "20fe1b3", "app": 290, "test": 240}, {"d": "2026-12-03T15:01", "sha": "30c2a00", "app": 290, "test": 240}, {"d": "2026-12-03T15:20", "sha": "cbc75b4", "app": 290, "test": 240}, {"d": "2026-12-03T15:38", "sha": "5f3a54e", "app": 290, "test": 240}, {"d": "2026-12-03T15:43", "sha": "4447c70", "app": 290, "test": 240}, {"d": "2026-12-03T15:51", "sha": "fb99910", "app": 290, "test": 240}, {"d": "2026-12-03T16:00", "sha": "71b31b7", "app": 290, "test": 240}, {"d": "2026-12-03T16:12", "sha": "056a6e5", "app": 290, "test": 259}, {"d": "2026-12-03T17:12", "sha": "2b4a311", "app": 290, "test": 259}, {"d": "2026-12-03T17:16", "sha": "b622c9b", "app": 290, "test": 259}, {"d": "2026-12-03T17:57", "sha": "8e05be1", "app": 290, "test": 259}, {"d": "2026-12-03T18:25", "sha": "3fc36ec", "app": 661, "test": 620}, {"d": "2026-12-03T18:39", "sha": "c0e55f8", "app": 661, "test": 620}, {"d": "2026-12-03T18:42", "sha": "fb4d104", "app": 661, "test": 620}, {"d": "2026-12-03T19:32", "sha": "326e11e", "app": 661, "test": 620}, {"d": "2026-12-03T19:46", "sha": "1be8ddd", "app": 1641, "test": 1431}, {"d": "2026-12-03T19:47", "sha": "16def0c", "app": 1641, "test": 1431}, {"d": "2026-12-03T20:31", "sha": "7ae7d02", "app": 1641, "test": 1431}, {"d": "2026-12-03T20:49", "sha": "193a6ad", "app": 1641, "test": 1431}, {"d": "2026-12-03T20:51", "sha": "1be8532", "app": 1641, "test": 1431}, {"d": "2026-12-03T21:14", "sha": "5c36436", "app": 2212, "test": 2161}, {"d": "2026-12-03T22:13", "sha": "1c4fc8a", "app": 2603, "test": 3042}, {"d": "2026-12-03T22:24", "sha": "b64f370", "app": 2603, "test": 3049}, {"d": "2026-12-03T22:26", "sha": "ed7c948", "app": 2603, "test": 3049}, {"d": "2026-12-03T22:52", "sha": "32c1e0f", "app": 2611, "test": 3112}, {"d": "2026-12-03T23:15", "sha": "d76d56f", "app": 3507, "test": 4483}, {"d": "2026-12-04T09:19", "sha": "c912b09", "app": 4235, "test": 5403}, {"d": "2026-12-04T09:47", "sha": "b250a3a", "app": 4235, "test": 5403}, {"d": "2026-12-04T09:58", "sha": "b700106", "app": 4874, "test": 6327}, {"d": "2026-12-04T10:08", "sha": "617f059", "app": 4952, "test": 6394}, {"d": "2026-12-04T10:35", "sha": "a7e7d94", "app": 4952, "test": 6394}, {"d": "2026-12-04T10:44", "sha": "14e5821", "app": 5848, "test": 7507}, {"d": "2026-12-04T10:55", "sha": "d1791d2", "app": 5848, "test": 7507}, {"d": "2026-12-04T10:59", "sha": "538c545", "app": 5848, "test": 7507}, {"d": "2026-12-04T11:19", "sha": "693a912", "app": 6385, "test": 7726}, {"d": "2026-12-04T11:47", "sha": "8035f8f", "app": 6385, "test": 8087}, {"d": "2026-12-04T11:56", "sha": "ce5ebc8", "app": 6898, "test": 8285}, {"d": "2026-12-05T10:22", "sha": "3968523", "app": 7055, "test": 8623}, {"d": "2026-12-09T21:48", "sha": "bd823dd", "app": 7785, "test": 9038}, {"d": "2026-12-11T11:17", "sha": "8975dbb", "app": 7785, "test": 9038}, {"d": "2026-12-11T11:24", "sha": "572228c", "app": 7785, "test": 9038}, {"d": "2026-12-11T12:10", "sha": "f47d0b6", "app": 7785, "test": 9257}, {"d": "2026-12-11T12:43", "sha": "9d49da5", "app": 7785, "test": 9257}, {"d": "2026-12-11T12:54", "sha": "fdacad9", "app": 7785, "test": 9257}, {"d": "2026-12-11T13:09", "sha": "c4fa803", "app": 7785, "test": 9257}, {"d": "2026-12-11T13:16", "sha": "f3df16c", "app": 7785, "test": 9257}, {"d": "2026-12-11T13:58", "sha": "8179662", "app": 7785, "test": 9507}, {"d": "2026-12-11T14:11", "sha": "c86af92", "app": 7855, "test": 9578}, {"d": "2026-12-11T14:28", "sha": "1dcb6d9", "app": 7886, "test": 9804}, {"d": "2026-12-11T14:40", "sha": "de8bed8", "app": 7894, "test": 9868}, {"d": "2026-12-11T14:49", "sha": "edcf795", "app": 7894, "test": 9868}, {"d": "2026-12-11T14:50", "sha": "78f31e3", "app": 7894, "test": 10264}, {"d": "2026-12-11T15:14", "sha": "811f336", "app": 7894, "test": 10264}, {"d": "2026-12-11T15:32", "sha": "f5e21ce", "app": 7894, "test": 10405}, {"d": "2026-12-11T15:35", "sha": "64bd755", "app": 7894, "test": 10405}, {"d": "2026-12-11T15:46", "sha": "fdcb1f4", "app": 7894, "test": 10405}, {"d": "2026-12-11T16:02", "sha": "31e7d56", "app": 7894, "test": 10621}, {"d": "2026-12-11T16:14", "sha": "e54a9dd", "app": 8137, "test": 10623}, {"d": "2026-12-11T16:39", "sha": "8cbf0f8", "app": 8137, "test": 10623}, {"d": "2026-12-11T17:07", "sha": "3e80188", "app": 8204, "test": 10682}, {"d": "2026-12-11T17:08", "sha": "2fe6954", "app": 8204, "test": 10682}, {"d": "2026-12-11T17:37", "sha": "3e8b12f", "app": 8630, "test": 11311}, {"d": "2026-12-11T17:55", "sha": "55edc18", "app": 8886, "test": 11732}, {"d": "2026-12-11T18:04", "sha": "60f27ec", "app": 8886, "test": 11732}, {"d": "2026-12-11T18:12", "sha": "577086a", "app": 8886, "test": 11862}, {"d": "2026-12-11T18:22", "sha": "d0f4b61", "app": 8886, "test": 11862}, {"d": "2026-12-11T18:54", "sha": "808364b", "app": 8886, "test": 11881}, {"d": "2026-12-11T18:57", "sha": "f6d2837", "app": 8886, "test": 11881}, {"d": "2026-12-11T18:59", "sha": "a17975a", "app": 8886, "test": 11881}, {"d": "2026-12-11T19:00", "sha": "9647210", "app": 8886, "test": 11881}, {"d": "2026-12-11T19:02", "sha": "7fd52c8", "app": 8886, "test": 11881}, {"d": "2026-12-11T19:36", "sha": "ca8e0bc", "app": 8973, "test": 12005}, {"d": "2026-12-11T20:05", "sha": "cbe85a8", "app": 8973, "test": 12005}, {"d": "2026-12-11T20:24", "sha": "64fd581", "app": 9120, "test": 12203}, {"d": "2026-12-11T20:43", "sha": "4a140ee", "app": 9349, "test": 12461}, {"d": "2026-12-11T21:00", "sha": "b73421b", "app": 9586, "test": 12813}, {"d": "2026-12-11T21:15", "sha": "aa2e09c", "app": 9919, "test": 13018}, {"d": "2026-12-11T21:27", "sha": "ffd133d", "app": 10071, "test": 13318}, {"d": "2026-12-11T21:40", "sha": "611beac", "app": 10247, "test": 13698}, {"d": "2026-12-11T22:00", "sha": "9cd66b2", "app": 10459, "test": 13999}, {"d": "2026-12-11T22:16", "sha": "383d247", "app": 10538, "test": 14297}, {"d": "2026-12-11T22:30", "sha": "ea82782", "app": 10853, "test": 14459}, {"d": "2026-12-11T22:48", "sha": "993c42a", "app": 11275, "test": 14843}, {"d": "2026-12-14T09:34", "sha": "25c11a7", "app": 11275, "test": 14843}, {"d": "2026-12-14T10:32", "sha": "c31faec", "app": 11275, "test": 14843}, {"d": "2026-12-14T10:50", "sha": "0e44242", "app": 11275, "test": 14853}, {"d": "2026-12-14T11:09", "sha": "d0e02a3", "app": 11334, "test": 15049}, {"d": "2026-12-14T11:20", "sha": "38d1819", "app": 11334, "test": 15087}, {"d": "2026-12-14T11:20", "sha": "56a9130", "app": 11334, "test": 15087}, {"d": "2026-12-14T11:21", "sha": "3fa130e", "app": 11334, "test": 15087}], "kinds": {"agent": 69, "human": 16, "specbot": 4, "dependabot": 4}, "kindCode": {"agent": 36802, "human": 861, "specbot": 0}, "cx": [{"day": "2026-12-02", "n": 26, "avg": 1.46, "over20": 0, "max": 3}, {"day": "2026-12-03", "n": 249, "avg": 2.15, "over20": 1, "max": 33}, {"day": "2026-12-04", "n": 457, "avg": 2.18, "over20": 2, "max": 55}, {"day": "2026-12-05", "n": 465, "avg": 2.22, "over20": 2, "max": 69}, {"day": "2026-12-09", "n": 512, "avg": 2.28, "over20": 2, "max": 69}, {"day": "2026-12-11", "n": 677, "avg": 2.3, "over20": 4, "max": 81}, {"day": "2026-12-14", "n": 685, "avg": 2.3, "over20": 4, "max": 81}], "dist": {"1-5": 640, "6-10": 33, "11-20": 8, "21+": 4}, "nfuncs": 685, "top": [{"name": "PressDayConsole", "file": "frontend/src/Console.tsx", "ccn": 81}, {"name": "Joined", "file": "frontend/src/Phone.tsx", "ccn": 37}, {"name": "SharedScreen", "file": "frontend/src/SharedScreen.tsx", "ccn": 31}, {"name": "liveChecks", "file": "frontend/src/Console.tsx", "ccn": 24}, {"name": "join", "file": "backend/pressday/views/lifecycle.py", "ccn": 18}, {"name": "Field", "file": "frontend/src/ui/Field.tsx", "ccn": 18}, {"name": "advance", "file": "backend/pressday/views/lifecycle.py", "ccn": 17}, {"name": "OnTheRecord", "file": "frontend/src/Phone.tsx", "ccn": 15}], "hot": [["frontend/src/Console.tsx", 25], ["frontend/src/Phone.tsx", 24], ["frontend/src/Phone.test.tsx", 23], ["frontend/src/styles.css", 22], ["frontend/src/Console.test.tsx", 22], ["frontend/src/api.ts", 21], ["backend/pressday/test_api.py", 21], ["frontend/src/SharedScreen.tsx", 19], ["frontend/src/Round.test.tsx", 19], ["frontend/src/SharedScreen.test.tsx", 17]], "big": [["backend/pressday/test_api.py", 1845], ["frontend/src/Console.test.tsx", 1486], ["frontend/src/Phone.tsx", 1228], ["backend/pressday/test_correction.py", 1186], ["frontend/src/Phone.test.tsx", 1181], ["frontend/src/ui/ui.css", 1103], ["frontend/src/Console.tsx", 1041], ["frontend/src/Round.test.tsx", 927]], "ledger": {"sections": {"Open: Before public release": 3, "Deferred: trigger stated": 31, "Accepted risk": 2, "Closed": 14, "Not applicable: do not re-raise": 2, "Product": 1, "Decisions logged": 2}, "cites": [["tests-can-fail", 7], ["reuse-before-adding", 3], ["guards-need-a-path", 1], ["scope-exact-both-ways", 1], ["decide-inside-the-lock", 1], ["internal-ids-stay-internal", 1]]}, "specs": {"built_person": 5, "built_agent": 22, "no_header": 17, "queued_agent": 7}}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('retro-data').textContent);
+const ADRS=[
+ ["0001","One check command: make check runs lint, typecheck and both test suites, and the Stop hook, CI and docs all use it.","An agent needs something that returns pass or fail, or a person becomes the test suite."],
+ ["0002","Hooks over prose: rules with no exceptions are enforced by hooks and deny rules.","A line in CLAUDE.md is advice the model can decide doesn't apply."],
+ ["0003","In CI the agent proposes and CI verifies.","An agent that reads untrusted text gets no shell beyond read-only gh."],
+ ["0004","Specs are written by a bot from a GitHub issue and approved with a label.","Approving specs no longer waits for someone to be at the keyboard to build them."],
+ ["0005","Approved specs are built by /next in a cloud session a person starts.","Specs were collecting faster than one person could build them."],
+ ["0006","A scheduled task runs /next three times each weekday; approved acceptance criteria are locked.","Builds run with no one watching, so the spec becomes the contract."]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n>=1000?(n/1000).toFixed(1)+'k':String(n);
+const md=d=>{const [y,m,dd]=d.slice(0,10).split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+(+dd)};
+const tip=$('tip');
+function show(e,h){tip.innerHTML=h;tip.style.opacity=1;const x=Math.min(e.clientX+14,innerWidth-290);tip.style.left=x+'px';tip.style.top=(e.clientY+14)+'px'}
+function hide(){tip.style.opacity=0}
+function bindTips(svg){svg.querySelectorAll('[data-t]').forEach(el=>{el.addEventListener('pointermove',e=>show(e,el.dataset.t));el.addEventListener('pointerleave',hide)})}
+
+const F=D.figures,SP=D.specs,sum=p=>Object.entries(SP).filter(([k])=>k.startsWith(p)).reduce((a,[,v])=>a+v,0);
+$('figs').innerHTML=[[F.commits,`commits over ${F.active_days} active days`],[fmt(F.app_lines),'lines of app code'],[fmt(F.test_lines),`lines of tests: ${F.test_ratio} per app line`],[F.avg_complexity.toFixed(1),'average complexity per function'],[`${sum('built')} / ${sum('queued')}`,'specs built / queued'],[(D.ledger.sections||{})['Open: Now']||0,'review findings marked Fix now']].map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+$('adrs').innerHTML=ADRS.map(a=>`<tr><td>${a[0]}</td><td>${esc(a[1])}</td><td>${esc(a[2])}</td></tr>`).join('');
+
+function daily(){
+ const svg=$('daily'),W=svg.clientWidth,H=Math.max(260,Math.min(340,W*.42));svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const ds=D.days,top=24,bot=46,maxA=Math.max(...ds.map(d=>d.add)),maxD=Math.max(...ds.map(d=>d.dl)),k=(H-top-bot-8)/(maxA+maxD),mid=top+maxA*k;
+ const L=44,bw=(W-L)/ds.length,b=Math.min(64,bw*.55);
+ let s='';
+ [0,5000,10000,15000].forEach(v=>{if(v<=maxA){const y=mid-v*k;s+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`}});
+ ds.forEach((d,i)=>{const x=L+bw*i+(bw-b)/2,ha=d.add*k,hd=d.dl*k,rw=d.appAdd?Math.round(100*d.appDel/d.appAdd):0;
+  const t=esc(`<b>${md(d.day)}</b> · ${d.n} commits<br>${d.add.toLocaleString()} added · ${d.dl.toLocaleString()} deleted<br>Rework ${rw}%`);
+  s+=`<g data-t="${t}"><rect x="${x-4}" y="${top}" width="${b+8}" height="${H-top-bot+4}" fill="transparent"/>`;
+  s+=`<path d="M${x},${mid-1} v${-Math.max(ha-4,0)} q0,-4 4,-4 h${b-8} q4,0 4,4 v${Math.max(ha-4,0)} z" fill="var(--s1)"/>`;
+  if(hd>0)s+=`<path d="M${x},${mid+1} v${Math.max(hd-4,0)} q0,4 4,4 h${b-8} q4,0 4,-4 v${-Math.max(hd-4,0)} z" fill="var(--s2)"/>`;
+  s+=`<text class="lab" x="${x+b/2}" y="${mid-ha-6}" text-anchor="middle">${fmt(d.add)}</text>`;
+  s+=`<text x="${x+b/2}" y="${H-24}" text-anchor="middle" class="lab">${md(d.day)}</text><text x="${x+b/2}" y="${H-8}" text-anchor="middle">${rw}%</text></g>`});
+ s+=`<line x1="${L}" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--dim)"/>`;
+ svg.innerHTML=s;bindTips(svg);
+}
+$('dailyT').innerHTML='<thead><tr><th>Day</th><th class="num">Commits</th><th class="num">Code added</th><th class="num">Code deleted</th><th class="num">Rework</th><th class="num">Docs and tooling lines</th></tr></thead><tbody>'+D.days.map(d=>`<tr><td>${md(d.day)}</td><td class="num">${d.n}</td><td class="num">${d.add.toLocaleString()}</td><td class="num">${d.dl.toLocaleString()}</td><td class="num">${d.appAdd?Math.round(100*d.appDel/d.appAdd):0}%</td><td class="num">${d.other.toLocaleString()}</td></tr>`).join('')+'</tbody>';
+
+function loc(){
+ const svg=$('loc'),W=svg.clientWidth,H=280;svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const P=D.loc,L=40,R=W-58,T=14,B=H-30,max=16000,x=i=>L+(R-L)*i/(P.length-1),y=v=>B-(B-T)*v/max;
+ let s='';[0,5000,10000,15000].forEach(v=>s+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`);
+ const seen=new Set();P.forEach((p,i)=>{const d=p.d.slice(0,10);if(!seen.has(d)&&['2026-12-02','2026-12-04','2026-12-11','2026-12-14'].includes(d)){s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${md(d)}</text>`}seen.add(d)});
+ const line=(k,c)=>`<path d="${P.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(p[k]).toFixed(1)).join('')}" fill="none" stroke="var(${c})" stroke-width="2"/>`;
+ s+=line('app','--s1')+line('test','--s2');
+ const e=P[P.length-1];s+=`<text class="lab" x="${R+6}" y="${y(e.test)+4}">Tests</text><text class="lab" x="${R+6}" y="${y(e.app)+4}">App</text>`;
+ s+=`<line id="xh" y1="${T}" y2="${B}" stroke="var(--dim)" opacity="0"/><rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" fill="transparent" id="lh"/>`;
+ svg.innerHTML=s;
+ const r=$('lh'),xh=$('xh');
+ r.addEventListener('pointermove',ev=>{const bb=svg.getBoundingClientRect(),i=Math.max(0,Math.min(P.length-1,Math.round((ev.clientX-bb.left-L)/(R-L)*(P.length-1)))),p=P[i];xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('opacity',.5);
+  show(ev,`<b>${md(p.d)}</b> · ${esc(p.sha)}<br>App ${p.app.toLocaleString()} · Tests ${p.test.toLocaleString()}<br>Ratio ${(p.test/p.app).toFixed(2)}`)});
+ r.addEventListener('pointerleave',()=>{hide();xh.setAttribute('opacity',0)});
+}
+
+function per(){
+ const svg=$('per'),W=svg.clientWidth,H=280;svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const C=D.changes,L=40,T=10,B=H-28,max=3600,bw=(W-L)/C.length,g=bw>5?2:.5,y=v=>B-(B-T)*v/max;
+ const col={agent:'--s1',human:'--s2',specbot:'--s3'},who={agent:'Claude co-author',human:'Person only',specbot:'Spec bot'};
+ let s='';[0,1000,2000,3000].forEach(v=>s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`);
+ const seen=new Set();
+ C.forEach((c,i)=>{const x=L+i*bw,h=Math.max(B-y(c.code),c.code?2:0),d=c.d.slice(0,10);
+  if(!seen.has(d)&&['2026-12-03','2026-12-04','2026-12-11','2026-12-14'].includes(d)){s+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${B+4}" stroke="var(--rule)"/><text x="${x+3}" y="${H-8}">${md(d)}</text>`}seen.add(d);
+  const t=esc(`<b>${c.pr?'#'+c.pr:c.sha}</b> · ${md(c.d)} · ${who[c.k]}<br>${c.s}<br>${c.code.toLocaleString()} code lines · ${c.other.toLocaleString()} docs and tooling lines`);
+  s+=`<g data-t="${t}"><rect x="${x}" y="${T}" width="${bw}" height="${B-T}" fill="transparent"/>${h?`<rect x="${x+g/2}" y="${B-h}" width="${Math.max(bw-g,1)}" height="${h}" rx="${Math.min(3,bw/3)}" fill="var(${col[c.k]})"/>`:''}</g>`});
+ const med=C.map((c,i)=>{const w=C.slice(Math.max(0,i-6),i+1).map(z=>z.code).sort((a,b)=>a-b);return w[Math.floor(w.length/2)]});
+ s+=`<path d="${med.map((m,i)=>(i?'L':'M')+(L+i*bw+bw/2).toFixed(1)+','+y(m).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="2" pointer-events="none"/>`;
+ s+=`<line x1="${L}" x2="${W}" y1="${B}" y2="${B}" stroke="var(--dim)"/>`;
+ svg.innerHTML=s;bindTips(svg);
+}
+
+const rows=(id,items,max,fmtV=v=>v,col='var(--slate)')=>$(id).innerHTML=items.map(([l,v])=>`<div class="row"><span>${l}</span><div class="bar"><i style="width:${(100*v/max).toFixed(1)}%;background:${col}"></i></div><span class="v">${fmtV(v)}</span></div>`).join('');
+const DL=[['1–5 (simple)','1-5'],['6–10 (moderate)','6-10'],['11–20 (complex)','11-20'],['21+ (refactor)','21+']];
+rows('dist',DL.map(([l,k])=>[l,D.dist[k]||0]),D.nfuncs);
+rows('cxd',D.cx.map(c=>[`${md(c.day)} · ${c.n} functions`,c.avg]),Math.max(...D.cx.map(c=>c.avg))*1.15,v=>v.toFixed(2));
+$('top').innerHTML='<thead><tr><th>Function</th><th>File</th><th class="num">Complexity</th></tr></thead><tbody>'+D.top.map(t=>`<tr><td><code>${esc(t.name)}</code></td><td><code>${esc(t.file.replace(/^(backend\/pressday|frontend\/src)\//,''))}</code></td><td class="num">${t.ccn}</td></tr>`).join('')+'</tbody>';
+const short=p=>`<code>${esc(p.replace(/^backend\/pressday\//,'pressday/').replace(/^frontend\/src\//,''))}</code>`;
+rows('hot',D.hot.map(([p,n])=>[short(p),n]),D.hot[0][1]);
+rows('big',D.big.map(([p,n])=>[short(p),n]),D.big[0][1],v=>fmt(v));
+const LS=D.ledger.sections||{},LK=[['Open now','Open: Now'],['Open before public release','Open: Before public release'],['Deferred with a trigger','Deferred: trigger stated'],['Accepted risk','Accepted risk'],['Closed','Closed']].map(([l,k])=>[l,LS[k]||0]);
+rows('led',LK,Math.max(1,...LK.map(x=>x[1])));
+rows('cite',(D.ledger.cites||[]).slice(0,6).map(([k,n])=>[`<code>${esc(k)}</code>`,n]),Math.max(1,...(D.ledger.cites||[[0,1]]).map(x=>x[1])));
+
+function stack(id,lid,parts){const tot=parts.reduce((a,p)=>a+p[1],0);
+ $(id).innerHTML=parts.filter(p=>p[1]).map(p=>`<div style="flex:${p[1]};background:var(${p[2]})" title="${p[0]}: ${p[1]}">${p[1]/tot>.08?Math.round(100*p[1]/tot)+'%':''}</div>`).join('');
+ $(lid).innerHTML=parts.map(p=>`<span><i style="background:var(${p[2]})"></i>${p[0]}: ${p[1].toLocaleString()} (${(100*p[1]/tot).toFixed(1)}%)</span>`).join('')}
+stack('kc','kcl',[['Claude co-author',D.kinds.agent,'--s1'],['Person only',D.kinds.human,'--s2'],['Spec bot',D.kinds.specbot,'--s3'],['Dependabot',D.kinds.dependabot,'--dim']]);
+stack('kl','kll',[['Claude co-author',D.kindCode.agent,'--s1'],['Person only',D.kindCode.human,'--s2']]);
+
+const draw=()=>{daily();loc();per()};
+const ro=new ResizeObserver(draw);['daily','loc','per'].forEach(i=>ro.observe($(i)));
+}
+</script>
+</body>
+</html>
