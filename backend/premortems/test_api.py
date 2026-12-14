@@ -126,6 +126,7 @@ INVALID = [
     (with_story(success="s" * 501), "story.success must be 1-500 characters"),
     (with_story(commitment_date="15/01/2027"), "story.commitment_date must be a date"),
     (with_story(commitment_date="2027-02-30"), "story.commitment_date must be a date"),
+    (with_story(commitment_date="20270115"), "story.commitment_date must be a date"),
     (with_story(edition_date=20270401), "story.edition_date must be a date"),
     (with_story(status="shipped"), "story.status must be one of"),
     (with_story(status=None), "story.status must be one of"),
