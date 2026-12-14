@@ -27,11 +27,14 @@ def test_04_lists_the_writing_time_before_the_owner(console, press_day, clock):
     assert refused.json() == {"error": "Writing time isn't over"}
 
 
-def test_a_phase_the_press_day_has_left_has_no_refusals(console, press_day, clock):
+def test_a_phase_the_press_day_is_not_in_has_no_refusals(console, press_day, clock):
     join(Client(), press_day["join_code"], "Ana")
     advance_to(console, press_day, "04")
     assert advance_refusals(PressDay.objects.get(), "04")
-    assert advance_refusals(PressDay.objects.get(), "03") == []
+    assert advance_refusals(PressDay.objects.get(), "07") == []
+    refused = post(console, f"/api/press-days/{press_day['id']}/advance/", {"phase": "07"})
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "the press day has already moved on"}
 
 
 def test_the_last_phase_cannot_move_on_and_nothing_blocks_it(closing):
