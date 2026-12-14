@@ -1,6 +1,6 @@
 # Spec: split the join route into parsing and rules (refactor step 7 of 8)
 
-Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: queued
+Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: built
 
 **Summary.** `join` in `views/lifecycle.py` is the backend's most complex function: ruff scores it 18, within budget but the highest in the backend. One body parses the request, reads this browser's session, loads the room, decides between joining, rejoining and refusing, and writes the rows. This step leaves the reading and writing in the route and moves the decision into a function that takes plain values, so who may join can be read and tested on its own (`logic-without-transport`). Nothing a phone sees changes.
 
