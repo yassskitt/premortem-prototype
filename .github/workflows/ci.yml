@@ -27,7 +27,8 @@ jobs:
     steps:
       # Two cases pass without running the app's checks, and report success under the same
       # name, so branch protection doesn't change:
-      # - a pull request that touches only docs no test reads (docs/design/ is read by a test);
+      # - a pull request that changes only Markdown (*.md), which no test reads (a test that
+      #   starts reading a .md file needs this rule changed);
       # - a push to main whose tree is exactly the merged pull request's head, which passed.
       # Inline on purpose: a pull request runs its own copy of scripts/, but a change to this
       # file needs guardrails-approved. Any failed call means the full run.
@@ -46,12 +47,10 @@ jobs:
             if listed="$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
                  --jq '.[] | "F \(.filename)", (.previous_filename // empty | "P \(.)")')"; then
               files="$(grep -c '^F ' <<<"$listed" || true)"
-              outside="$(cut -c3- <<<"$listed" | grep -v '^docs/' | grep -c . || true)"
-              tested="$(cut -c3- <<<"$listed" | grep -c '^docs/design/' || true)"
-              if [ "$files" -gt 0 ] && [ "$files" -lt 3000 ] \
-                 && [ "$outside" -eq 0 ] && [ "$tested" -eq 0 ]; then
+              outside="$(cut -c3- <<<"$listed" | grep -v '\.md$' | grep -c . || true)"
+              if [ "$files" -gt 0 ] && [ "$files" -lt 3000 ] && [ "$outside" -eq 0 ]; then
                 skip=true
-                echo "Every changed file is documentation that no test reads."
+                echo "Every changed file is Markdown, which no test reads."
               fi
             fi
           elif head="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq "[.[] | select(.merged_at != null
