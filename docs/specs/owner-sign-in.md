@@ -1,6 +1,6 @@
 # Spec: sign in as a returning owner
 
-Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent · Status: queued
+Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent · Status: built
 
 **Summary.** "Sign in" on the pitch and the story form opens the returning owner's page (design `03-O-signin`): "Welcome back.", work email and password, and a way to test a decision first for someone new. An owner lands on their home; an account with no pre-mortems (a facilitator) lands on the console. With passwords chosen over passkeys, the recovery-code mode of the design is dropped.
 
