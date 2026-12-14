@@ -356,7 +356,7 @@ def join(request: HttpRequest) -> JsonResponse:
     except Printed:
         return _printed_error()
     except IntegrityError:
-        # Another browser joined with the same email: the unique email, not the lock, stops it.
+        # A backstop: under the lock the room already holds any earlier join with this email.
         return _needs_rejoin_code()
     if isinstance(decision, AlreadyHere):
         return JsonResponse(_phone_state(current))

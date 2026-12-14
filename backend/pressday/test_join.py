@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from django.db import connection
 from django.test import Client
 
 from .conftest import (
@@ -367,6 +368,26 @@ def test_a_name_taken_while_a_join_waits_for_the_lock_is_refused(press_day, monk
     assert lost.status_code == 400
     assert lost.json() == {"error": "Someone here already has that name. Add an initial."}
     assert list(Contributor.objects.values_list("name", flat=True)) == ["Ana"]
+
+
+def test_a_join_creates_its_contributor_before_letting_go_of_the_lock(press_day, monkeypatch):
+    real_locked = lifecycle._locked
+    real_create = Contributor.objects.create
+    held = []
+
+    def locking(day, **options):
+        locked = real_locked(day, **options)
+        held.append(connection.savepoint_ids[-1])
+        return locked
+
+    def creating(**fields):
+        assert held and held[-1] in connection.savepoint_ids, "created after the lock was let go"
+        return real_create(**fields)
+
+    monkeypatch.setattr(lifecycle, "_locked", locking)
+    monkeypatch.setattr(Contributor.objects, "create", creating)
+    assert join(Client(), press_day["join_code"], "Ana").status_code == 201
+    assert Contributor.objects.count() == 1
 
 
 def test_a_print_that_lands_before_a_join_takes_the_lock_is_refused(press_day, monkeypatch):

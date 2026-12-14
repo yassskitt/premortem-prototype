@@ -181,8 +181,8 @@ PRINTED_ERROR = "The edition has printed."
 
 
 class Printed(Exception):
-    """The press day printed, so its session is gone; the write is refused with PRINTED_ERROR.
-    `_own_press_day` and `_phone_write` turn it into the reply."""
+    """The press day printed, so its session is gone; the write is refused with PRINTED_ERROR,
+    by whichever view or wrapper took the lock."""
 
 
 def _printed_error() -> JsonResponse:
