@@ -1,36 +1,37 @@
-# Spec: a complexity and size budget in make check (refactor step 7 of 7)
+# Spec: a complexity and size budget in make check (refactor step 1 of 7)
 
-Issue: none · Depends on: refactor-follow-ups · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: queued
 
-**Summary.** Steps 1–6 bring every function and file down to size. This step makes sure they stay there. `make check` fails if any app function has a complexity score above 20, or any app file reaches 1,111 lines. A limit that matters is enforced, not written down (ADR 0002). Passing this check is how the refactor proves it worked.
+**Summary.** `make check` gets a budget: no function may score above 20 for complexity, and no app file may reach 1,111 lines. Today four frontend functions and one file are over it. They go on a list of named exceptions, each capped at its current score. The list can only shrink, and steps 4 and 5 empty it. From this step on, every step can show it made the code simpler, and nothing new can grow past the limits.
 
-**Goal.** No change can merge that pushes a function past a complexity score of 20 or a file to 1,111 lines or more.
+**Goal.** No change can merge that adds a function scoring above 20 or a file of 1,111 lines or more, or that makes a listed exception worse.
 
 ## Acceptance criteria
 
-- [ ] **Python complexity.** `backend/pyproject.toml` selects ruff's `C901` with `max-complexity = 20`, so `make lint` fails on a Python function scoring 21 or more. Migrations stay excluded, as now.
-- [ ] **TypeScript complexity.** `frontend/src/budget.test.ts` parses every app file under `frontend/src` with `@babel/parser` (TypeScript and JSX) and fails naming each function, arrow function included, whose score is above 20. The score is 1, plus 1 for each `if`, `?:`, non-default `case`, `for`, `for…in`, `for…of`, `while`, `do`, `catch`, `&&`, `||` and `??`. A nested function is scored on its own, not as part of the function around it. `@babel/parser` is added to `devDependencies`.
-- [ ] **File size.** A backend test, `backend/config/test_budget.py`, fails naming each app file of 1,111 lines or more, in both halves.
-- [ ] **What counts as app code.** Python under `backend/` and TypeScript, TSX and CSS under `frontend/src/`. Not counted: tests (`test_*.py`, `conftest.py`, `*.test.ts(x)`, `setupTests.ts`, `testApi.ts`) and migrations.
+- [ ] **Python complexity.** `backend/pyproject.toml` selects ruff's `C901` with `max-complexity = 20`. `make lint` already runs ruff over `backend/` and `scripts/`, tests included, and every function there scores 20 or less today (`join` is highest, at 18).
+- [ ] **TypeScript complexity.** `frontend/src/budget.test.ts` reads every app `.ts` and `.tsx` file under `frontend/src` through `import.meta.glob` with `?raw`, parses it with `@babel/parser` (TypeScript and JSX), and fails naming each function or arrow function that scores above its limit. The score is 1, plus 1 for each `if`, `?:`, non-default `case`, `for`, `for…in`, `for…of`, `while`, `do`, `catch`, `&&`, `||` and `??`. A nested function is scored on its own. This is how ESLint's `complexity` rule counts. Python's figure is mccabe's, which skips `and`/`or`, so the two halves aren't directly comparable. `@babel/parser` is added to `devDependencies`.
+- [ ] **File size.** The same test fails naming each app file under `frontend/src` (`.ts`, `.tsx`, `.css`) of 1,111 lines or more. `backend/config/test_budget.py` does the same for Python files under `backend/pressday`, `backend/accounts` and `backend/config`.
+- [ ] **App code** means everything except tests (`test_*.py`, `conftest.py`, `*.test.ts(x)`, `setupTests.ts`, `testApi.ts`) and migrations. Ruff's `C901` is the exception: it also covers tests and scripts, which already pass.
+- [ ] **Exceptions, capped and shrinking.** `frontend/src/budget.ts` lists the frontend's exceptions with today's figures: `PressDayConsole` 81, `Joined` 37, `SharedScreen` 31, `liveChecks` 24, and the file `Phone.tsx` at 1,228 lines. The test fails if a listed item goes over its cap, and also if it comes within budget while still listed, so the list must shrink when the code does. The budget's own figures come from this test, not from lizard, which misreads TSX.
 - [ ] **Each check can fail.** Each of the three checks has a test that feeds it a known over-budget sample and expects the failure.
-- [ ] **The rubric names the rule.** A row `stays-in-budget` in `docs/rubric.md` states the two limits and why. This rule was asked for by a person, so `rules-trace-to-a-mandate` holds.
-- [ ] **`make check` passes on `main` as it stands after step 6.**
+- [ ] **The rubric names the rule.** A row `stays-in-budget` in `docs/rubric.md` states the two limits and the shrinking-exceptions rule. A person asked for these limits, so `rules-trace-to-a-mandate` holds.
+- [ ] **`make check` passes.** `make install` (or `make container-install`) picks up the new dev dependency.
 
 ## Edge cases
 
-- **A generated or vendored file.** None exists under `frontend/src` today. If one is added, it's excluded by name in the budget test, with a comment saying why.
-- **A function that can't be split sensibly.** The budget has no per-function exceptions. A person can raise the limit in the rubric and the checks.
+- **`ui/ui.css` is 1,103 lines,** 8 under the limit. A change that grows it past the limit has to split it.
+- **A function that can't sensibly be split.** No new exceptions can be added. A person can raise the limit in the rubric and the checks.
 
 ## Out of scope
 
-- **Budgets for test files.** Test files aren't counted. Including them would mean splitting `test_api.py` (1,845 lines) and `test_correction.py` (1,186 lines) first.
-- **lizard.** The retrospective used it, but it misreads TSX: it reports `PressDayList` at 673 lines and misses Phone's `Joined`. It isn't used here.
+- **Size limits for test files.** Including them would mean splitting `test_api.py` (1,845 lines) and `test_correction.py` (1,186) first.
+- **Bringing the exceptions under budget.** Steps 4 and 5 do that.
 
 ## Test plan
 
-- Backend: `test_budget.py` with its own failing-sample test; `make lint` with `C901` on.
-- Frontend: `budget.test.ts` with its failing-sample test.
-- Outside `make check`: re-run the retrospective's metrics on `main` after this merges, and confirm the top hotspots (`Console.tsx`, `Phone.tsx`) each changed less per feature during the owner journey than they did before. Record the numbers under Deviations.
+- Frontend: `budget.test.ts` and its failing-sample tests.
+- Backend: `test_budget.py` and its failing-sample test; `make lint` with `C901` on.
+- Outside `make check`: none.
 
 ## Deviations
 

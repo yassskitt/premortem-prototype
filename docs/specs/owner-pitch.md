@@ -1,6 +1,6 @@
 # Spec: the pitch and How it works, in full
 
-Issue: none · Depends on: complexity-budget · Builder: agent · Status: queued
+Issue: none · Depends on: refactor-follow-ups · Builder: agent · Status: queued
 
 **Summary.** The app's front door becomes the pitch (design `01-O-pitch--short`): what a pre-mortem is, the three steps, the six things a decision needs, and "Test your decision". A second page, "How it works, in full" (`01-O-how`), tells the whole method on one long page. Both are static: nothing is stored and no account is needed. The facilitator console, which sits at `/` today, moves to `/console/` so the pitch can have `/`. This spec also registers every page route the owner journey uses, so later specs only add screens.
 
