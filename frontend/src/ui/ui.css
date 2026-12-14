@@ -1166,3 +1166,36 @@
   color: var(--accent);
   font-weight: 700;
 }
+
+/* PersonRow */
+.ae-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ae-person .ae-monogram {
+  width: 32px;
+  height: 32px;
+  font-family: var(--font-display);
+  font-size: var(--text-caption);
+  font-weight: 800;
+}
+
+.ae-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ae-person-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.ae-person-role {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 400;
+}

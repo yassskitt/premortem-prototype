@@ -101,6 +101,27 @@ export function createOwner(owner: {
   return post<NewOwner>("/api/owners/", owner);
 }
 
+export interface Owner {
+  username: string | null;
+  name: string | null;
+}
+
+/** Who is signed in on this browser, with the name they gave; both null when nobody is. */
+export function signedInOwner(): Promise<Owner> {
+  return request<Owner>("/api/auth/me/");
+}
+
+/** One of the signed-in owner's pre-mortems. */
+export async function getPreMortem(id: number): Promise<PreMortem> {
+  return (await request<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/`)).pre_mortem;
+}
+
+/** Record that the owner agreed to go last and not to rebut. */
+export async function pledge(id: number): Promise<PreMortem> {
+  const body = { go_last: true, no_rebuttal: true };
+  return (await post<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/pledge/`, body)).pre_mortem;
+}
+
 export interface Phase {
   code: string;
   name: string;
