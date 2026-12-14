@@ -1,8 +1,10 @@
 """The Cloudflare quick tunnel: what it may reach, and the public address it gives the app.
 
-Through the tunnel, the console, sign-in, sign-out and every /api/press-days/ endpoint answer 404,
-so nobody on the internet can try the facilitator's password. Every other path answers, so a new
-facilitator endpoint outside /api/press-days/ must be added to LAPTOP_ONLY_PATHS or
+Through the tunnel, the console, sign-in, sign-out, every /api/press-days/ endpoint and the owner's
+pages (the pitch at /, how it works, the story, sign-in, account, home and every /pre-mortems/ page
+and /api/pre-mortems/ endpoint) answer 404, so nobody on the internet can try the facilitator's
+password, and owners use the deploy's own address. Every other path answers, so a new facilitator
+or owner endpoint outside those prefixes must be added to LAPTOP_ONLY_PATHS or
 LAPTOP_ONLY_PREFIXES.
 """
 
@@ -20,8 +22,19 @@ from django.utils.http import is_same_domain
 
 # Matched the way ALLOWED_HOSTS matches ".trycloudflare.com": the domain and any subdomain.
 TUNNEL_DOMAIN = ".trycloudflare.com"
-LAPTOP_ONLY_PATHS = {"/", "/api/auth/sign-in/", "/api/auth/sign-out/"}
-LAPTOP_ONLY_PREFIXES = ("/press-days/", "/api/press-days/")
+LAPTOP_ONLY_PATHS = {
+    "/",
+    "/console/",
+    "/how-it-works/",
+    "/how-it-works/steps/",
+    "/story/",
+    "/sign-in/",
+    "/account/",
+    "/home/",
+    "/api/auth/sign-in/",
+    "/api/auth/sign-out/",
+}
+LAPTOP_ONLY_PREFIXES = ("/press-days/", "/api/press-days/", "/pre-mortems/", "/api/pre-mortems/")
 
 METRICS_TIMEOUT_SECONDS = 1
 PUBLIC_URL_CACHE_SECONDS = 5
@@ -37,9 +50,10 @@ def laptop_only(path: str) -> bool:
 
 
 class LaptopOnlyMiddleware:
-    """Answers 404 through the tunnel for the console and everything only a facilitator uses.
+    """Answers 404 through the tunnel for the console, the owner's pages and everything only a
+    facilitator uses.
 
-    Placed before WhiteNoise, which would serve the console's page at "/", and before the CSRF
+    Placed before WhiteNoise, which would serve the app's page at "/", and before the CSRF
     check, so a sign-in through the tunnel is not found rather than refused for its token.
     """
 
