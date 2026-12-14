@@ -4,39 +4,21 @@ import {
   ApiError,
   type EditionSummary,
   type JoinedPhoneState,
-  type PhoneQuestion,
   type PhoneState,
-  type OwnersCall,
   type PastEdition,
-  type PhoneClosing,
-  answerClosing,
-  answerQuestion,
-  castVotes,
   getEdition,
   join,
   listEditions,
-  makeCall,
   phoneState,
   primeCsrf,
 } from "./api";
-import { CALLS, Edition, PhoneCorrection } from "./Correction";
+import { Edition } from "./edition";
 import { OFF_THE_RECORD, failureHeadline, formatEditionDate } from "./headline";
-import { PHASE_VIEWS } from "./phases";
-import type { PhoneAct as Act } from "./phases/types";
+import { PHASE_VIEWS, hasPhaseData } from "./phases";
+import type { PhoneAct as Act, PhoneChrome } from "./phases/types";
 import { usePoll } from "./poll";
 import { tabTitle, useTabTitle } from "./title";
-import { PhoneVote } from "./Vote";
-import {
-  Button,
-  Choices,
-  CONFIDENCE_START,
-  ConfidenceRating,
-  Field,
-  Kicker,
-  Masthead,
-  Piece,
-  Title,
-} from "./ui";
+import { Button, Field, Kicker, Masthead, Title } from "./ui";
 
 export const FILLED_FROM_LINK = "✓ Filled from your link";
 export const NAME_SHOWN_ON_RECORD = "Shown next to what you share on the record.";
@@ -149,155 +131,6 @@ function JoinForm({ onJoined, title }: { onJoined: OnJoined; title: string }) {
           {line}
         </p>
       ))}
-    </form>
-  );
-}
-
-export const MERGED_KEEP_NAMES = "Merged reasons keep your name and their +1s. Choosing the lead is next.";
-export const READ_ONLY = "Read-only. Ideas? Say them out loud; the facilitator captures them.";
-export const CALL_ON_THE_RECORD = "On the record: shown on the shared screen.";
-export const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";
-
-export const TOTALS_ONLY = "Totals only. Never shown or exported on their own.";
-export const ANSWERS_COUNT = "Your answers count toward the room total. They're never shown or exported on their own.";
-
-const SAID_ENDS: Record<number, string> = { 1: ", held a lot back", 5: ", said it all" };
-
-/** "Said everything?" as a 1-5 rating. */
-function SaidEverything({ value, onChange }: { value: number | undefined; onChange: (value: number) => void }) {
-  return (
-    <div className="said">
-      <p id="said-everything" className="ae-confidence-question">
-        Said everything? Did you say everything you wanted to about this plan?
-      </p>
-      <Choices
-        compact
-        labelledBy="said-everything"
-        choices={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: n, ariaLabel: `${n} of 5${SAID_ENDS[n] ?? ""}` }))}
-        value={value}
-        onChange={onChange}
-      />
-      <p className="ae-scale-ends" aria-hidden="true">
-        <span>Held a lot back</span>
-        <span>Said it all</span>
-      </p>
-    </div>
-  );
-}
-
-interface ClosingFormProps {
-  /** Whether the closing confidence is asked: answered at the start, not yet sealed. */
-  askConfidence: boolean;
-  act: Act;
-}
-
-/** 10's private questions, sealed together. */
-function ClosingForm({ askConfidence, act }: ClosingFormProps) {
-  const [confidence, setConfidence] = useState(CONFIDENCE_START);
-  const [said, setSaid] = useState<number>();
-
-  return (
-    <form
-      className="closing-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (said === undefined) return;
-        void act(() => answerClosing(askConfidence ? { said_everything: said, confidence } : { said_everything: said }));
-      }}
-    >
-      {askConfidence && (
-        <section className="ae-paper">
-          <ConfidenceRating
-            id="closing-confidence"
-            label="Now, how confident are you this plan will succeed?"
-            value={confidence}
-            onChange={setConfidence}
-          />
-          <p className="hint">{NOT_ANCHORED}</p>
-        </section>
-      )}
-      <section className="ae-paper">
-        <SaidEverything value={said} onChange={setSaid} />
-      </section>
-      <Button variant="primary" type="submit" disabled={said === undefined}>
-        Seal my answers
-      </Button>
-    </form>
-  );
-}
-
-/** The owner's call, made once. */
-function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
-  if (made) return <p className="ae-paper">Your call is in</p>;
-  return (
-    <div className="ae-paper">
-      <p className="label">Your call, as the owner</p>
-      <p className="hint">{CALL_ON_THE_RECORD}</p>
-      <p className="actions">
-        {(Object.keys(CALLS) as OwnersCall[]).map((call) => (
-          <Button variant="secondary" key={call} onClick={() => void act(() => makeCall(call))}>
-            {CALLS[call]}
-          </Button>
-        ))}
-      </p>
-    </div>
-  );
-}
-
-/** Corrected edition (10), until the edition prints: the closing questions. */
-function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; closing: PhoneClosing; act: Act }) {
-  const askConfidence = closing.ask_confidence === true && closing.confidence_sealed !== true;
-  return (
-    <>
-      {closing.said_sealed ? (
-        <section role="status">
-          <Kicker tone="dim">✓ Sealed</Kicker>
-          <Title>Thank you.</Title>
-          <div className="ae-paper">
-            <p className="sealed-line">Totals only.</p>
-            <p className="hint">{ANSWERS_COUNT}</p>
-          </div>
-        </section>
-      ) : (
-        <>
-          <Kicker tone="dim">Off the record · {state.name}</Kicker>
-          <Title>{askConfidence ? "Two private questions." : "One private question."}</Title>
-          <p className="hint">{TOTALS_ONLY}</p>
-          <ClosingForm askConfidence={askConfidence} act={act} />
-        </>
-      )}
-      {closing.call_made !== null && <OwnersCallForm made={closing.call_made} act={act} />}
-    </>
-  );
-}
-
-function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
-  const [text, setText] = useState("");
-  return (
-    <form
-      className="ae-paper"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        // The answer stays in its field if it is refused, so nothing typed is lost.
-        if (await act(() => answerQuestion(question.id, text))) setText("");
-      }}
-    >
-      <p className="label">The facilitator asks about your piece:</p>
-      <Piece text={question.piece} />
-      <p>{question.text}</p>
-      <Field
-        className="field-wide"
-        label="Your answer"
-        id="answer"
-        multiline
-        rows={4}
-        maxLength={280}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <Button variant="primary" type="submit">
-        Send answer
-      </Button>
     </form>
   );
 }
@@ -470,22 +303,8 @@ interface JoinedProps {
 
 function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
   const { data, lost, replace } = usePoll(phoneState);
-  // Remembered for the page's life only, so a reload or a rejoin shows the catch-up again.
-  const [caughtUp, setCaughtUp] = useState(false);
-  // Someone back on their rejoin code in time for the catch-up gets it, even if they came on time.
-  const [rejoinedForCatchUp] = useState(
-    () => rejoined && !initial.removed && !initial.moved && catchUpPhase(initial),
-  );
   const [error, setError] = useState<string | null>(null);
   const state = data ?? initial;
-  const editions = useEditions(!state.removed && !state.moved && state.closing?.printed === true);
-  const [showEditions, setShowEditions] = useState(false);
-  const isOwner = !state.removed && !state.moved && state.owner;
-  // The owner's welcome is read once per marking: unmarked, and marked again, it shows again.
-  const [readWelcome, setReadWelcome] = useState(false);
-  useEffect(() => {
-    if (!isOwner) setReadWelcome(false);
-  }, [isOwner]);
 
   /** Run a write and show the state it returns; false, with the reason shown, if it was refused. */
   const act: Act = async (action) => {
@@ -521,10 +340,61 @@ function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
+  const lostConnection = lost && (
+    <p role="alert" className="error">
+      Lost connection. Scan the new code on the shared screen, then rejoin with your email and code{" "}
+      {state.rejoin_code}.
+    </p>
+  );
+  const alert = error && (
+    <p role="alert" className="error">
+      {error}
+    </p>
+  );
+  const joinedAs = <p className="signed-in">Joined as {state.name}</p>;
+  return (
+    <InThePressDay
+      state={state}
+      initial={initial}
+      rejoined={rejoined}
+      act={act}
+      chrome={{ lostConnection, alert, joinedAs }}
+      onJoinAnother={onJoinAnother}
+    />
+  );
+}
+
+interface InThePressDayProps {
+  state: JoinedPhoneState;
+  initial: PhoneState;
+  rejoined: boolean;
+  act: Act;
+  /** The footer is added here, since it holds the editions button. */
+  chrome: Omit<PhoneChrome, "footer">;
+  onJoinAnother: () => void;
+}
+
+/** What a phone in the press day shows: its past editions, the printed edition, the waiting list,
+ * the catch-up, the owner's welcome, or the phase's own view. */
+function InThePressDay({ state, initial, rejoined, act, chrome, onJoinAnother }: InThePressDayProps) {
+  const { lostConnection, alert, joinedAs } = chrome;
+  // Remembered for the page's life only, so a reload or a rejoin shows the catch-up again.
+  const [caughtUp, setCaughtUp] = useState(false);
+  // Someone back on their rejoin code in time for the catch-up gets it, even if they came on time.
+  const [rejoinedForCatchUp] = useState(
+    () => rejoined && !initial.removed && !initial.moved && catchUpPhase(initial),
+  );
+  const editions = useEditions(state.closing?.printed === true);
+  const [showEditions, setShowEditions] = useState(false);
+  // The owner's welcome is read once per marking: unmarked, and marked again, it shows again.
+  const [readWelcome, setReadWelcome] = useState(false);
+  useEffect(() => {
+    if (!state.owner) setReadWelcome(false);
+  }, [state.owner]);
+
   if (showEditions) {
     return <YourEditions editions={editions} onClose={() => setShowEditions(false)} />;
   }
-  const joinedAs = <p className="signed-in">Joined as {state.name}</p>;
   const editionsButton = <EditionsButton count={editions.length} onOpen={() => setShowEditions(true)} />;
   if (state.closing?.printed) {
     // The press day is over: its codes are gone, and there is nothing left to rejoin.
@@ -550,12 +420,6 @@ function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
-  const lostConnection = lost && (
-    <p role="alert" className="error">
-      Lost connection. Scan the new code on the shared screen, then rejoin with your email and code{" "}
-      {state.rejoin_code}.
-    </p>
-  );
   const footer = (
     <>
       <p className="hint rejoin-code">Rejoin code: {state.rejoin_code}</p>
@@ -564,11 +428,6 @@ function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
       </Button>
       {editionsButton}
     </>
-  );
-  const alert = error && (
-    <p role="alert" className="error">
-      {error}
-    </p>
   );
   if (state.waiting) {
     return (
@@ -597,74 +456,9 @@ function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
       </>
     );
   }
-  const PhaseView = PHASE_VIEWS[state.phase.code]?.Phone;
+  const PhaseView = hasPhaseData(state, state.phase.code) ? PHASE_VIEWS[state.phase.code]?.Phone : undefined;
   if (PhaseView) {
     return <PhaseView state={state} act={act} chrome={{ lostConnection, alert, footer, joinedAs }} />;
-  }
-  if (state.phase.code === "06b") {
-    return (
-      <>
-        {lostConnection}
-        <Kicker>
-          Phase {state.phase.code} · {state.phase.name}
-        </Kicker>
-        {alert}
-        {state.question ? (
-          // Keyed, so the next question starts with an empty answer.
-          <Question key={state.question.id} question={state.question} act={act} />
-        ) : (
-          <>
-            <p className="ae-paper">The facilitator is putting the pieces together.</p>
-            <p className="hint">{MERGED_KEEP_NAMES}</p>
-          </>
-        )}
-        {joinedAs}
-        {footer}
-      </>
-    );
-  }
-  if (state.phase.code === "07" && state.vote) {
-    return (
-      <>
-        {lostConnection}
-        <Kicker>
-          Phase {state.phase.code} · {state.phase.name}
-        </Kicker>
-        {alert}
-        <PhoneVote vote={state.vote} onVote={(votes) => act(() => castVotes(votes))} />
-        {joinedAs}
-        {footer}
-      </>
-    );
-  }
-  if (state.phase.code === "08" && state.correction) {
-    return (
-      <>
-        {lostConnection}
-        <Kicker>
-          Phase {state.phase.code} · {state.phase.name}
-        </Kicker>
-        <Kicker tone="dim">Follow along</Kicker>
-        <p className="hint">{READ_ONLY}</p>
-        <PhoneCorrection correction={state.correction} />
-        {joinedAs}
-        {footer}
-      </>
-    );
-  }
-  if (state.phase.code === "10" && state.closing) {
-    return (
-      <>
-        {lostConnection}
-        <Kicker>
-          Phase {state.phase.code} · {state.phase.name}
-        </Kicker>
-        {alert}
-        <ClosingQuestions state={state} closing={state.closing} act={act} />
-        {joinedAs}
-        {footer}
-      </>
-    );
   }
   return (
     <>

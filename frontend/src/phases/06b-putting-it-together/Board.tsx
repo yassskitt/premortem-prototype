@@ -6,8 +6,8 @@ import type {
   BoardQuestion,
   ConsoleBoardPiece,
   ScreenPiece,
-} from "./api";
-import { Button, Field, Group, GroupBoard, Piece } from "./ui";
+} from "../../api";
+import { Button, Field, Group, GroupBoard, Piece } from "../../ui";
 
 export const QUESTIONS_CLARIFY = "Questions clarify. They don't debate whether a reason counts.";
 export const QUESTIONS_ONLY =

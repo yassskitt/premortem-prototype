@@ -1,14 +1,12 @@
 import { useCallback } from "react";
 
 import { ApiError, screenState } from "./api";
-import { ScreenBoard } from "./Board";
+import { Edition } from "./edition";
 import { failureHeadline, formatEditionDate } from "./headline";
 import { JoinQr, onPublicAddress } from "./joinQr";
-import { PHASE_VIEWS } from "./phases";
+import { PHASE_VIEWS, hasPhaseData } from "./phases";
 import { usePoll } from "./poll";
-import { Edition, ScreenCorrection } from "./Correction";
 import { tabTitle, useTabTitle } from "./title";
-import { ScreenVote } from "./Vote";
 import { Kicker, Masthead, Title } from "./ui";
 
 export const BEFORE_WE_START_LINE = "Press day · Before we start · ";
@@ -49,28 +47,10 @@ export function SharedScreen({ token }: { token: string }) {
   }
 
   const code = state.phase.code;
-  const PhaseView = PHASE_VIEWS[code]?.Screen;
+  const PhaseView = hasPhaseData(state, code) ? PHASE_VIEWS[code]?.Screen : undefined;
   const content = (
     <>
       {PhaseView && <PhaseView state={state} />}
-      {state.phase.code === "06b" && state.board && (
-        <>
-          <Kicker>Putting it together</Kicker>
-          <ScreenBoard board={state.board} />
-        </>
-      )}
-      {state.phase.code === "07" && state.vote && (
-        <>
-          <Kicker>Choosing the lead</Kicker>
-          <ScreenVote vote={state.vote} />
-        </>
-      )}
-      {state.phase.code === "08" && state.correction && (
-        <>
-          <Kicker>The correction</Kicker>
-          <ScreenCorrection correction={state.correction} />
-        </>
-      )}
       {state.closing?.printed && (
         <Edition
           decisionName={state.decision_name}
@@ -79,7 +59,7 @@ export function SharedScreen({ token }: { token: string }) {
           size="lg"
         />
       )}
-      {!["02", "03", "04", "05", "06b", "07", "08"].includes(state.phase.code) && !state.closing?.printed && (
+      {!PhaseView && !state.closing?.printed && (
         <>
           <Kicker>Phase {state.phase.code}</Kicker>
           <Title size="lg">{state.phase.name}</Title>

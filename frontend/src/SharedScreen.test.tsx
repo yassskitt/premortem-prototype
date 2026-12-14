@@ -225,3 +225,14 @@ test("a screen with no press day keeps the tab's own title", async () => {
   expect(await screen.findByText("There's no press day here.")).toBeInTheDocument();
   await waitFor(() => expect(document.title).toBe("Premortem Panel"));
 });
+
+test.each([
+  ["07", "Choosing the lead"],
+  ["08", "The correction"],
+])("in %s with nothing to draw yet the screen shows the phase's name", async (code, name) => {
+  roomScreenApi({ ...SCREEN_ROOM, phase: phase(code) });
+  render(<SharedScreen token="tok" />);
+
+  expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
+  expect(screen.getByText(`Phase ${code}`)).toBeInTheDocument();
+});

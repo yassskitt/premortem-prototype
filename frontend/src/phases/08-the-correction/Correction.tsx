@@ -1,22 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
 import type {
-  Closing,
-  ConsoleClosing,
   ConsoleContributor,
   ConsoleCorrectionItem,
   Correction,
   CorrectionChange,
   CorrectionItem,
   CorrectionPart,
-  Metrics,
-  OwnersCall,
-  PhaseTaken,
-  Totals,
-} from "./api";
-import { Button, Chip, Choices, Field, Headline, Kicker, Title } from "./ui";
-import { voteCount } from "./Vote";
-import { list } from "./words";
+} from "../../api";
+import { Fixes, textLabel } from "../../edition";
+import { Button, Chip, Choices, Field, Kicker, Title, voteCount } from "../../ui";
 
 /** A correction field saves this long after typing stops. */
 export const SAVE_AFTER_MS = 300;
@@ -24,55 +17,12 @@ const MAX_FIX = 280;
 const MAX_SIGN = 280;
 const MAX_OWNER = 40;
 
-export const REVISED_HEADLINE = "Plan revised before launch";
-export const PRIVACY = "Nobody sees your number. The room sees only the total.";
-export const TOO_FEW = "Too few answers to show";
 export const ONE_OWNER = "One person, not a team.";
 
-export const CALLS: Record<OwnersCall, string> = {
-  go: "Go ahead with the corrections",
-  hold: "Hold until the corrections are in",
-  rethink: "Rethink the decision",
-};
-
-export const FIX_LABEL = "What we'll do differently";
-export const REASON_LABEL = "Why we accept this risk";
 export const NO_SIGN_ON_SCREEN = "What would tell us early that this is happening anyway?";
 export const NO_SIGN_ON_PHONE = "No sign to watch yet. What would tell us early?";
 export const READY_RULE =
   "The corrected edition prints only when each top item has a fix or an accepted risk, a named owner and a sign to watch.";
-
-/** The label over an item's text: its fix, or the reason the risk is accepted. */
-export function textLabel(item: CorrectionItem): string {
-  return item.accepted ? REASON_LABEL : FIX_LABEL;
-}
-
-function partName(item: CorrectionItem, part: CorrectionPart): string {
-  if (part === "fix") return item.accepted ? "a reason to accept the risk" : "a fix";
-  return part === "owner" ? "an owner" : "a sign to watch";
-}
-
-export const READY_HINT = "Every top item needs a fix or an accepted risk, an owner and a sign to watch.";
-
-/** The order a missing part is filled in, and so the field "Go to" focuses first. */
-const PART_ORDER: CorrectionPart[] = ["fix", "owner", "sign"];
-
-/** L4: the first top item still missing a part, its place (the lead is 1), what it needs, and the
- * field to fill first; null when the edition is ready to print. */
-export function notReadyToPrint(
-  correction: Correction,
-): { place: number; item: CorrectionItem; needs: string; field: string } | null {
-  const index = correction.items.findIndex((i) => i.missing.length > 0);
-  if (index < 0) return null;
-  const item = correction.items[index]!;
-  const missing = PART_ORDER.filter((p) => item.missing.includes(p));
-  return {
-    place: index + 1,
-    item,
-    needs: list(missing.map((p) => partName(item, p))),
-    field: `${missing[0]}-${item.id}`,
-  };
-}
 
 /** "The lead" for the first top item, "No. N" for the others. */
 function rank(place: number): string {
@@ -101,26 +51,6 @@ function Pieces({ item }: { item: CorrectionItem }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A top item's fix (or reason), owner and sign to watch, read-only. */
-function Fixes({ item, sign = ["Sign to watch", "Not yet"] }: { item: CorrectionItem; sign?: [string, string] }) {
-  const [signLabel, noSign] = sign;
-  const rows: [string, string, string][] = [
-    [textLabel(item), item.fix, "Not yet"],
-    ["Owner", item.owner, "Not yet"],
-    [signLabel, item.sign, noSign],
-  ];
-  return (
-    <dl className="fixes" aria-label={`Correction for ${item.title}`}>
-      {rows.map(([label, value, empty]) => (
-        <div key={label}>
-          <dt className="label">{label}</dt>
-          <dd>{value || <span className="hint">{empty}</span>}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -397,188 +327,5 @@ export function ConsoleCorrection({
       </section>
       <Readiness items={items} />
     </div>
-  );
-}
-
-function confidenceShift({ before, after, scale }: NonNullable<Totals["confidence"]>): string {
-  const unit = scale === 100 ? "%" : "";
-  return `${before}${unit} before, ${after}${unit} after`;
-}
-
-function saidEverything(said: NonNullable<Totals["said_everything"]>): string {
-  return said.average === null ? `${said.yes} of ${said.of} said yes` : `${said.average} of 5`;
-}
-
-/** The room totals with the privacy sentence; each one too few answered says so. */
-export function RoomTotals({ totals }: { totals: Totals }) {
-  const { confidence, said_everything: said } = totals;
-  return (
-    <section aria-label="Room totals">
-      <Kicker tone="dim">The room</Kicker>
-      <ul className="rows">
-        <li>
-          <span>Confidence</span>
-          <span>{confidence ? confidenceShift(confidence) : TOO_FEW}</span>
-        </li>
-        <li>
-          <span>Said everything?</span>
-          <span>{said ? saidEverything(said) : TOO_FEW}</span>
-        </li>
-      </ul>
-      <p className="hint">{PRIVACY}</p>
-    </section>
-  );
-}
-
-interface EditionProps {
-  decisionName: string;
-  closing: Closing;
-  /** The console's items carry their votes, which it shows. */
-  items: (CorrectionItem | ConsoleCorrectionItem)[];
-  /** lg on the shared screen. */
-  size?: "md" | "lg";
-}
-
-/** The corrected edition, once printed: the failure headline struck, the revised one above it,
- * the owner's call, the top items with their fixes, and the room totals. */
-export function Edition({ decisionName, closing, items, size }: EditionProps) {
-  return (
-    <article className="edition" aria-label="Corrected edition">
-      <Headline name={decisionName} revised={REVISED_HEADLINE} size={size} />
-      <Kicker tone="dim">The owner's call</Kicker>
-      <p className="call">{closing.call ? CALLS[closing.call] : "The owner hasn't made the call"}</p>
-      {items.length > 0 && (
-        <section aria-label="The correction">
-          <Kicker tone="dim">The correction</Kicker>
-          {items.map((item) => (
-            <div key={item.id} className="edition-item">
-              <p className="result-title">{item.title}</p>
-              {"votes" in item && <p className="hint">{voteCount(item.votes)}</p>}
-              <Fixes item={item} />
-            </div>
-          ))}
-        </section>
-      )}
-      {closing.totals && <RoomTotals totals={closing.totals} />}
-    </article>
-  );
-}
-
-/** A phase's time against its budget, with the overrun marked once it is a whole minute, as
- * the console's live over-time check does. */
-function PhaseTime({ phase }: { phase: PhaseTaken }) {
-  const minutes = Math.floor(phase.seconds / 60);
-  const over = Math.floor((phase.seconds - phase.budget_minutes * 60) / 60);
-  return (
-    <>
-      {minutes} of {phase.budget_minutes} min
-      {over >= 1 && (
-        <>
-          {" "}
-          <Chip level="note">+{over} min</Chip>
-        </>
-      )}
-    </>
-  );
-}
-
-/** How the session went, kept at print: counts, and each phase's time against its budget. */
-export function HowItWent({ metrics }: { metrics: Metrics }) {
-  const { people, notes, board, ballots } = metrics;
-  const counts: [string, number][] = [
-    ["Joined", people.joined],
-    ["Joined late", people.joined_late],
-    ["Removed", people.removed],
-    ["Pieces shared", notes.shared],
-    ["Notes deleted unshared", notes.deleted_unshared],
-    ["Marked already said", notes.already_said],
-    ["Board items", board.items],
-    ["Questions asked", board.questions_asked],
-    ["Questions answered", board.questions_answered],
-    ["Ballots cast", ballots.cast],
-  ];
-  return (
-    <section aria-label="How it went">
-      <Kicker tone="dim">How it went</Kicker>
-      <ul className="rows">
-        {counts.map(([label, n]) => (
-          <li key={label}>
-            <span>{label}</span>
-            <span>{n}</span>
-          </li>
-        ))}
-      </ul>
-      <table className="phase-times" aria-label="Time taken">
-        <thead>
-          <tr>
-            <th scope="col">Phase</th>
-            <th scope="col">Time taken</th>
-          </tr>
-        </thead>
-        <tbody>
-          {metrics.phases.map((p) => (
-            <tr key={p.phase}>
-              <th scope="row">
-                {p.phase} {p.name}
-              </th>
-              <td>
-                <PhaseTime phase={p} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-interface ConsoleClosingProps {
-  decisionName: string;
-  closing: ConsoleClosing;
-  items: ConsoleCorrectionItem[];
-  /** Kept at print; null before. */
-  metrics: Metrics | null;
-  onPrint: () => Promise<unknown>;
-}
-
-/** How many have answered each question, never what, then the printed edition beside how the
- * session went. */
-export function ConsoleClosingPanel({ decisionName, closing, items, metrics, onPrint }: ConsoleClosingProps) {
-  if (closing.printed) {
-    return (
-      <div className="columns">
-        <Edition decisionName={decisionName} closing={closing} items={items} />
-        {metrics && (
-          <aside>
-            <HowItWent metrics={metrics} />
-          </aside>
-        )}
-      </div>
-    );
-  }
-  return (
-    <>
-      <ul className="rows" aria-label="Answers in">
-        <li>
-          <span>Closing confidence</span>
-          <span>
-            {closing.confidence_in} of {closing.confidence_of}
-          </span>
-        </li>
-        <li>
-          <span>Said everything?</span>
-          <span>
-            {closing.said_in} of {closing.said_of}
-          </span>
-        </li>
-        <li>
-          <span>The owner's call</span>
-          <span>{closing.call_made ? "Made" : "Not yet"}</span>
-        </li>
-      </ul>
-      <Button variant="primary" onClick={() => void onPrint()}>
-        Print the corrected edition
-      </Button>
-    </>
   );
 }

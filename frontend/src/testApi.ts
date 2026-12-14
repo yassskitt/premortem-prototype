@@ -1,6 +1,6 @@
-import { act } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import type { ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { ConsoleCorrectionItem, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
@@ -334,3 +334,230 @@ export function roomScreenApi(state: ScreenState | null) {
 }
 
 export const NOTES_DELETED = "Unshared notes are deleted after the sharing round. Only the count is kept.";
+
+export const CONSOLE_ROOM = [
+  { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2, notes_since_prompt: null, confidence_sealed: true },
+  { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1, notes_since_prompt: null, confidence_sealed: true },
+];
+
+export function correctionItem(id: number, title: string, changes: Partial<ConsoleCorrectionItem> = {}): ConsoleCorrectionItem {
+  const filled = { fix: "", accepted: false, owner: "", owner_id: null, sign: "", votes: 0, ...changes };
+  const missing = (["fix", "owner", "sign"] as const).filter((part) => !filled[part]);
+  return {
+    id,
+    title,
+    pieces: [{ id: id * 10, speaker: "Ben", text: `${title}, said Ben` }],
+    missing,
+    ...filled,
+  };
+}
+
+export const ITEM_HIRED = correctionItem(1, "We hired late");
+export const ITEM_TESTED = correctionItem(2, "Nobody tested", {
+  fix: "Test in March",
+  owner: "Ben",
+  owner_id: 2,
+  sign: "No test plan by March 1",
+});
+
+export const ITEM_LATE = correctionItem(3, "The lease ran late", {
+  fix: "Sign by June",
+  accepted: true,
+  owner: "Dee",
+});
+
+export function sent(calls: { url: string; method: string; body: unknown }[], url: string) {
+  return calls.filter((c) => c.url === url && c.method !== "GET").map((c) => c.body);
+}
+
+export const SCREEN_IN_08: ScreenState = {
+  decision_name: "Launch in April",
+  edition_date: "2027-04-01",
+  story: "We ship on the first.",
+  success: "",
+  join_code: "ABC234",
+  phase: phase("08"),
+  seconds_left: null,
+  phase_clock: null,
+  writing_seconds: 300,
+  prompt_at_seconds_left: 150,
+  notes_so_far: null,
+  here: 2,
+  round: null,
+  board: null,
+  vote: null,
+  correction: { working: 1, items: [ITEM_HIRED, ITEM_TESTED] },
+  closing: null,
+};
+
+export function visitScreen(state: ScreenState) {
+  visit("/screen/tok/");
+  const server = { state };
+  stubApi({ "GET /api/screen/tok/": () => Response.json(server.state) });
+  return server;
+}
+
+export const BENS_PHONE_IN_08: JoinedPhoneState = {
+  removed: false,
+  id: 2,
+  joined_late: false,
+  waiting: false,
+  join_code: "ABC234",
+  name: "Ben",
+  rejoin_code: "K7M4QZ",
+  decision_name: "Launch in April",
+  edition_date: "2027-04-01",
+  story: "We ship on the first.",
+  success: "",
+  phase: phase("08"),
+  seconds_left: null,
+  phase_clock: null,
+  prompt_at_seconds_left: 150,
+  confidence_sealed: true,
+  confidence_count: null,
+  owner: false,
+  round: null,
+  question: null,
+  vote: null,
+  correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED] },
+  closing: null,
+  notes: [],
+};
+
+/** A press day in 08 with every earlier phase's record filled in. Ben joined in 05. */
+export function inEight(): Partial<ConsoleState> {
+  return {
+    phase: phase("08"),
+    here: 2,
+    confidence_sealed: 1,
+    confidence_expected: 1,
+    contributors: [
+      { ...CONSOLE_ANA, owner: true, notes: 0, notes_written: 2, notes_since_prompt: null },
+      { ...CONSOLE_BEN, notes: 0, notes_written: null, notes_since_prompt: null },
+    ],
+    round: {
+      order: [{ id: 1, name: "Ana", owner: true }],
+      speaker: null,
+      pass: 2,
+      turn: 3,
+      chosen: false,
+      piece: null,
+      over: true,
+      pieces: [{ id: 20, speaker: "Ana", text: "We hired late", also_said: [] }],
+    },
+    board: {
+      version: 2,
+      items: [
+        {
+          id: 1,
+          title: "Hiring",
+          pieces: [
+            {
+              id: 20,
+              speaker: "Ana",
+              text: "We hired late",
+              also_said: [],
+              questions: [{ id: 5, text: "How late?", answer: "Two months", closed: false }],
+            },
+          ],
+        },
+      ],
+    },
+    vote: {
+      due: 2,
+      in: 1,
+      of: 1,
+      revealed: true,
+      results: [{ id: 1, title: "Hiring", votes: 2, tied: false }],
+      top: [1],
+      voted: ["Ana"],
+    },
+    correction: {
+      working: 1,
+      items: [
+        {
+          id: 1,
+          title: "Hiring",
+          pieces: [{ id: 20, speaker: "Ana", text: "We hired late" }],
+          fix: "Hire in January",
+          accepted: false,
+          owner: "Ana",
+          owner_id: 1,
+          votes: 2,
+          sign: "No offers out by February",
+          missing: [],
+        },
+      ],
+    },
+  };
+}
+
+
+/** The main column, which shows the phase looked at; the sidebar is outside it. */
+export function mainColumn(): HTMLElement {
+  return screen.getByRole("heading", { level: 1 }).closest("section")!;
+}
+
+export function lookBack(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Look back at ${name}` }));
+}
+
+/** Every control in the main column but the look-back navigation itself. */
+export function writingControls(): HTMLElement[] {
+  const column = within(mainColumn());
+  const navigation = /^(Previous phase|Next phase|Back to live: .*)$/;
+  return [
+    ...column.queryAllByRole("button").filter((b) => !navigation.test(b.textContent ?? "")),
+    ...column.queryAllByRole("textbox"),
+    ...column.queryAllByRole("checkbox"),
+    ...column.queryAllByRole("combobox"),
+  ];
+}
+
+
+/** A press day printed at the end of the demo: Ben removed, Dee joined late, 05 ran over. */
+export function printedState(): Partial<ConsoleState> {
+  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null, notes_since_prompt: null, confidence_sealed: null };
+  return {
+    phase: phase("10"),
+    printed_at: "2027-04-01T12:00:00+00:00",
+    join_code: null,
+    public_url: "https://room.example",
+    here: 2,
+    confidence_sealed: null,
+    confidence_expected: null,
+    contributors: [
+      { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, owner: true, ...seatless },
+      { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: true, owner: false, ...seatless },
+      { id: 4, name: "Dee", email: "dee@example.com", joined_late: true, removed: false, owner: false, ...seatless },
+    ],
+    correction: {
+      working: null,
+      items: [
+        { id: 31, title: "Hiring", pieces: [], fix: "Hire in January", accepted: false, owner: "Ana", owner_id: null, sign: "No offers", missing: [], votes: 5 },
+        { id: 32, title: "Testing", pieces: [], fix: "Test in March", accepted: false, owner: "Dee", owner_id: null, sign: "No plan", missing: [], votes: 1 },
+      ],
+    },
+    closing: {
+      printed: true,
+      call: "go",
+      totals: { confidence: null, said_everything: null },
+      confidence_in: null,
+      confidence_of: null,
+      said_in: null,
+      said_of: null,
+      call_made: null,
+    },
+    metrics: {
+      people: { joined: 3, joined_late: 1, removed: 1 },
+      notes: { shared: 7, deleted_unshared: 2, already_said: 1 },
+      board: { items: 4, questions_asked: 2, questions_answered: 1 },
+      ballots: { cast: 3 },
+      phases: [
+        { phase: "02", name: "Before we start", budget_minutes: 3, seconds: 179 },
+        { phase: "05", name: "On the record", budget_minutes: 15, seconds: 1020 },
+        { phase: "10", name: "Corrected edition", budget_minutes: 5, seconds: 359 },
+      ],
+    },
+  };
+}
