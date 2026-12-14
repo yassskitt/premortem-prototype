@@ -6,6 +6,7 @@ export type ChipLevel =
   | "acked"
   | "note"
   | "clear"
+  | "wait"
   | "ai"
   | "owner"
   | "role"
@@ -16,9 +17,10 @@ export type ChipLevel =
 const WORDS: Partial<Record<ChipLevel, string>> = {
   needed: "Needed",
   hold: "Hold",
-  acked: "Ack'd",
+  acked: "Ack’d",
   note: "Note",
   clear: "✓",
+  wait: "—",
   ai: "Suggested edit · AI",
 };
 

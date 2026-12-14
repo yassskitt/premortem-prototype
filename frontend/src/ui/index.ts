@@ -12,6 +12,7 @@ export { NOTES_DELETED, OffRecordCard } from "./OffRecordCard";
 export { PhaseStrip } from "./PhaseStrip";
 export { PhaseTimer } from "./PhaseTimer";
 export { Piece } from "./Piece";
+export { ownerSteps, type Step, StepTrack } from "./StepTrack";
 export { Title } from "./Title";
 export { TurnCard } from "./TurnCard";
 export { type RailPerson, TurnRail } from "./TurnRail";

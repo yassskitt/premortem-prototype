@@ -6,6 +6,7 @@ import { Phone } from "./Phone";
 import { HowSteps } from "./HowSteps";
 import { HowItWorks, Pitch } from "./Pitch";
 import { SharedScreen } from "./SharedScreen";
+import { Story } from "./Story";
 import { Button, Field, Kicker, Masthead, Title } from "./ui";
 
 function SignIn({ onSignedIn }: { onSignedIn: (username: string | null) => void }) {
@@ -128,8 +129,8 @@ function Facilitator() {
   );
 }
 
-/** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/ and
- * the room's screen at /screen/<token>/. Any address the app doesn't know shows the pitch. */
+/** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
+ * the room's screen at /screen/<token>/ and the owner's story at /story/. Any address the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
   if (/^\/join\/?$/.test(path)) return <Phone />;
@@ -138,5 +139,6 @@ export function App() {
   if (/^\/console\/?$/.test(path) || pressDayIn(path) !== null) return <Facilitator />;
   if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
   if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
+  if (/^\/story\/?$/.test(path)) return <Story />;
   return <Pitch />;
 }

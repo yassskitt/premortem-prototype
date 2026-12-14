@@ -5,7 +5,8 @@ import { Chip } from "./Chip";
 test.each([
   ["needed", "Needed"],
   ["hold", "Hold"],
-  ["acked", "Ack'd"],
+  ["acked", "Ack’d"],
+  ["wait", "—"],
   ["note", "Note"],
   ["clear", "✓"],
   ["ai", "Suggested edit · AI"],
