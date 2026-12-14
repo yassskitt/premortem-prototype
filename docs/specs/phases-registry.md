@@ -1,6 +1,6 @@
 # Spec: the phase registry, piloted on On the record (refactor step 3 of 8)
 
-Issue: none · Depends on: split-backend-tests · Builder: agent · Status: queued
+Issue: none · Depends on: split-backend-tests · Builder: agent · Status: built
 
 **Summary.** The console, the phone and the shared screen each decide what to show with a chain of phase-code checks inside one large component (`PressDayConsole`, Phone's `Joined`, `SharedScreen`). Those are the repo's top hotspots and three of its budget exceptions. This step adds a registry with one entry per phase, naming what each surface shows, and moves the first phase, 05 On the record, into its own folder. Nothing anyone sees changes. Steps 4 and 5 move the other phases.
 
