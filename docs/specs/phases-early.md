@@ -1,6 +1,6 @@
 # Spec: move phases 02–04 into the registry (refactor step 4 of 8)
 
-Issue: none · Depends on: phases-registry · Builder: agent · Status: queued
+Issue: none · Depends on: phases-registry · Builder: agent · Status: built
 
 **Summary.** The first three phases, 02 Before we start, 03 The headline and 04 Off the record, move into their own folders and register their views, as 05 did in step 3. Nothing anyone sees changes.
 
