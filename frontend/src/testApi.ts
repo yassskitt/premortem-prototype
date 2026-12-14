@@ -58,6 +58,11 @@ export function phase(code: string): Phase {
   return found;
 }
 
+/** The console state's `advance` when the server refuses to move on, with its hints. */
+export function blocked(...hints: string[]): ConsoleState["advance"] {
+  return { allowed: false, blocked_by: hints };
+}
+
 export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
   return {
     id: 7,
@@ -87,6 +92,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     metrics: null,
     owner_replies: [],
     contributors: [],
+    advance: { allowed: true, blocked_by: [] },
     ...changes,
   };
 }

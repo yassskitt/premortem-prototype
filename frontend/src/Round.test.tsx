@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { PressDayConsole } from "./Console";
-import { PERSON, consoleApi, phase, round, shown, useFakePolling, wait } from "./testApi";
+import { PERSON, blocked, consoleApi, phase, round, shown, useFakePolling, wait } from "./testApi";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -15,10 +15,12 @@ test("until an owner is marked the console shows a Needed and can't leave 04", a
       phase: phase("04"),
       seconds_left: 0,
       contributors: [{ id: 1, name: "Ana", owner: false, ...PERSON }],
+      advance: blocked("Mark the owner first"),
     },
     {
       "POST /api/press-days/7/owner/": () => ({
         contributors: [{ id: 1, name: "Ana", owner: true, ...PERSON }],
+        advance: { allowed: true, blocked_by: [] },
       }),
     },
   );
@@ -78,6 +80,7 @@ test("a phase over its budget is an L3 Note that can't move on while the round r
     phase: phase("05"),
     round: round([]),
     over_time: { phase: phase("05"), minutes: 2 },
+    advance: blocked("The sharing round isn't over"),
   });
   render(<PressDayConsole id={7} />);
   await wait(0);
@@ -93,6 +96,23 @@ test("a phase over its budget is an L3 Note that can't move on while the round r
   expect(
     within(banner).getByText("The sharing round isn't over"),
   ).toBeInTheDocument();
+  expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("in 03, where the server allows moving on, L3 still has no Move on", async () => {
+  useFakePolling();
+  consoleApi({
+    phase: phase("03"),
+    contributors: [{ id: 1, name: "Ana", owner: true, ...PERSON }],
+    over_time: { phase: phase("03"), minutes: 1 },
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  const banner = await shown(() =>
+    screen.getByRole("region", { name: "Live checks" }),
+  );
+  expect(within(banner).getByText("L3")).toBeInTheDocument();
   expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
 });
 

@@ -1,5 +1,5 @@
 import { complexities, lineCount } from "./complexity";
-import { COMPLEXITY_EXCEPTIONS, FILE_LINE_EXCEPTIONS, MAX_COMPLEXITY, MAX_FILE_LINES } from "./budget";
+import { MAX_COMPLEXITY, MAX_FILE_LINES } from "./budget";
 
 const SOURCES = import.meta.glob<string>("./**/*.{ts,tsx}", {
   query: "?raw",
@@ -13,28 +13,11 @@ const FILES = Object.fromEntries(Object.entries(SOURCES).map(([path, text]) => [
 const isTestCode = (path: string) =>
   /\.test\.tsx?$/.test(path) || path === "setupTests.ts" || path === "testApi.ts";
 
-// Measures against a limit with capped exceptions: an unlisted figure over the limit fails, a
-// listed one fails when it passes its cap, or when it is back within the limit but still listed.
-export function overBudget(
-  figures: Record<string, number>,
-  limit: number,
-  exceptions: Record<string, number>,
-): string[] {
-  const problems: string[] = [];
-  for (const [key, figure] of Object.entries(figures)) {
-    const cap = exceptions[key];
-    if (cap === undefined) {
-      if (figure > limit) problems.push(`${key} is ${figure}, over the limit of ${limit}`);
-    } else if (figure > cap) {
-      problems.push(`${key} is ${figure}, over its cap of ${cap}`);
-    } else if (figure <= limit) {
-      problems.push(`${key} is ${figure}, within the limit of ${limit}: remove its exception`);
-    }
-  }
-  for (const key of Object.keys(exceptions)) {
-    if (!(key in figures)) problems.push(`${key} is listed as an exception but no longer exists`);
-  }
-  return problems;
+// Each figure over the limit, as a problem to report.
+export function overBudget(figures: Record<string, number>, limit: number): string[] {
+  return Object.entries(figures)
+    .filter(([, figure]) => figure > limit)
+    .map(([key, figure]) => `${key} is ${figure}, over the limit of ${limit}`);
 }
 
 function functionFigures(files: Record<string, string>): Record<string, number> {
@@ -59,12 +42,12 @@ test("the glob reads app and test files", () => {
   expect(FILES).toHaveProperty(["Console.test.tsx"]);
 });
 
-test("no function scores above the complexity limit, beyond its capped exception", () => {
-  expect(overBudget(functionFigures(FILES), MAX_COMPLEXITY, COMPLEXITY_EXCEPTIONS)).toEqual([]);
+test("no function scores above the complexity limit", () => {
+  expect(overBudget(functionFigures(FILES), MAX_COMPLEXITY)).toEqual([]);
 });
 
-test("no file reaches 1,111 lines, beyond its capped exception", () => {
-  expect(overBudget(lineFigures(FILES), MAX_FILE_LINES, FILE_LINE_EXCEPTIONS)).toEqual([]);
+test("no file reaches 1,111 lines", () => {
+  expect(overBudget(lineFigures(FILES), MAX_FILE_LINES)).toEqual([]);
 });
 
 test("each branch, loop, catch, non-default case and logical operator adds one", () => {
@@ -100,7 +83,7 @@ test("a nested function is scored on its own", () => {
 test("a function over the complexity limit fails the budget", () => {
   const branches = Array.from({ length: MAX_COMPLEXITY }, (_, i) => `if (a === ${i}) {}`).join("\n");
   const files = { "Sample.tsx": `export function Sample(a: number) {\n${branches}\n}` };
-  expect(overBudget(functionFigures(files), MAX_COMPLEXITY, {})).toEqual([
+  expect(overBudget(functionFigures(files), MAX_COMPLEXITY)).toEqual([
     `Sample.tsx:Sample is ${MAX_COMPLEXITY + 1}, over the limit of ${MAX_COMPLEXITY}`,
   ]);
 });
@@ -113,16 +96,7 @@ test("test code is left out of the complexity limit", () => {
 
 test("a file of 1,111 lines fails the budget, and one of 1,110 doesn't", () => {
   const files = { "Long.test.tsx": "x\n".repeat(1111), "Short.ts": "x\n".repeat(1110) };
-  expect(overBudget(lineFigures(files), MAX_FILE_LINES, {})).toEqual([
+  expect(overBudget(lineFigures(files), MAX_FILE_LINES)).toEqual([
     "Long.test.tsx is 1111, over the limit of 1110",
-  ]);
-});
-
-test("an exception fails past its cap, and once back within the limit", () => {
-  const exceptions = { over: 30, within: 30, held: 30, gone: 30 };
-  expect(overBudget({ over: 31, within: 20, held: 30 }, 20, exceptions)).toEqual([
-    "over is 31, over its cap of 30",
-    "within is 20, within the limit of 20: remove its exception",
-    "gone is listed as an exception but no longer exists",
   ]);
 });

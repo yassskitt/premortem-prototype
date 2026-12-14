@@ -6,6 +6,7 @@ import { Phone } from "../../Phone";
 import { SharedScreen } from "../../SharedScreen";
 import {
   BENS_PHONE_IN_08,
+  blocked,
   CONSOLE_ROOM,
   consoleApi,
   consoleServer,
@@ -264,7 +265,7 @@ test("until every top item is complete the console shows Not ready to print, nam
     accepted: true,
     owner: "Dee",
   });
-  consoleApi(correcting([partly, ITEM_TESTED, accepting]), {
+  consoleApi({ ...correcting([partly, ITEM_TESTED, accepting]), advance: blocked("Not ready to print") }, {
     "PATCH /api/press-days/7/correction/1/": () => ({
       correction: {
         working: 1,
@@ -292,6 +293,8 @@ test("until every top item is complete the console shows Not ready to print, nam
     within(banner).getByText("Every top item needs a fix or an accepted risk, an owner and a sign to watch."),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Advance to 10 Corrected edition" })).toHaveClass("ae-btn-secondary");
+  expect(screen.getByText("Not ready to print")).toBeInTheDocument();
 
   type("Sign to watch", "No offer");
   await wait(300);

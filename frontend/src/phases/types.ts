@@ -71,4 +71,10 @@ export interface PhaseViews {
   consoleChecks?: (props: ConsoleChecksProps) => Check[];
   Phone?: ComponentType<PhoneViewProps>;
   Screen?: ComponentType<ScreenViewProps>;
+  /** Advance's text; without it, "Advance to [code] [name]" of the next phase. */
+  advanceLabel?: ReactNode;
+  /** The line under Advance. */
+  advanceCaption?: (state: ConsoleState) => ReactNode;
+  /** Whether a dim "Next · [code] [name]" kicker sits above Advance. */
+  advanceNextKicker?: boolean;
 }
