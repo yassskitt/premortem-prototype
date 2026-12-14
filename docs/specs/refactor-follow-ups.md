@@ -1,6 +1,6 @@
 # Spec: fixes the refactor left for after the moves (refactor step 8 of 8)
 
-Issue: none · Depends on: join-domain · Builder: agent · Status: queued
+Issue: none · Depends on: join-domain · Builder: agent · Status: built
 
 **Summary.** Steps 2–7 moved code, and step 6 changed only Advance's refusal texts and blocked style, so three findings in the moved code were left for later. This step fixes them. Two people joining at the same moment with the same new name can both get in. "Success looks like" is written out four times, and the vote count's wording three.
 
