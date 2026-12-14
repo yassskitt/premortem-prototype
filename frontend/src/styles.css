@@ -12,7 +12,7 @@ body {
 }
 
 .page {
-  max-width: 960px;
+  max-width: 1460px;
   margin: 0 auto;
   padding: var(--space-5);
 }
