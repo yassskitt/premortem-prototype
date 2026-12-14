@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import type { Board, BoardItem, BoardQuestion, ConsoleBoardPiece, JoinedPhoneState, ScreenPiece, ScreenState } from "./api";
+import type { Board, BoardItem, BoardQuestion, ConsoleBoardPiece, JoinedPhoneState, ScreenPiece, ScreenState } from "../../api";
+import { PressDayConsole } from "../../Console";
+import { POLL_MS } from "../../poll";
+import { Phone } from "../../Phone";
+import { SharedScreen } from "../../SharedScreen";
+import { consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit, wait } from "../../testApi";
 import { ConsoleBoard } from "./Board";
-import { PressDayConsole } from "./Console";
-import { POLL_MS } from "./poll";
-import { Phone } from "./Phone";
-import { SharedScreen } from "./SharedScreen";
-import { consoleApi, phase, phoneApi, shown, stubApi, useFakePolling, visit, wait } from "./testApi";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -37,10 +37,6 @@ function asked(questions: BoardQuestion[]): Board<ConsoleBoardPiece> {
 
 function onBoard(board: Board<ConsoleBoardPiece> = BOARD) {
   return { phase: phase("06b"), board };
-}
-
-function sent(calls: { url: string; method: string; body: unknown }[], url: string) {
-  return calls.filter((c) => c.url === url && c.method !== "GET").map((c) => c.body);
 }
 
 test("the console shows the board as columns with already-said notes and Advance as the accent action", async () => {

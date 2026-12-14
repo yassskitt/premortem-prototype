@@ -5,6 +5,10 @@ import type { ConsoleState, JoinedPhoneState, PhoneState, ScreenState } from "..
 /** The console's write: shows the state it returns, or the refusal. */
 export type ConsoleAct = (action: () => Promise<ConsoleState>) => Promise<void>;
 
+/** The console's write on the board: true if it landed. Refused because the board changed
+ * elsewhere, it also reloads, so the board shows as it is now. */
+export type BoardAct = (action: () => Promise<ConsoleState>) => Promise<boolean>;
+
 /** A phone's write: shows the state it returns; false, with the reason shown, if it was refused. */
 export type PhoneAct = (action: () => Promise<PhoneState>) => Promise<boolean>;
 
@@ -12,6 +16,7 @@ export interface ConsoleViewProps {
   id: number;
   state: ConsoleState;
   act: ConsoleAct;
+  boardAct: BoardAct;
   /** Looking back at the phase once it has finished: no controls. */
   readOnly: boolean;
 }
@@ -38,6 +43,8 @@ export interface ConsoleChecksProps {
   id: number;
   state: ConsoleState;
   act: ConsoleAct;
+  /** Back to the live phase, with this correction item worked on and this field focused. */
+  goTo: (item: number, field: string) => void;
 }
 
 /** The pieces every phone branch places around its own content, each in the branch's own order. */

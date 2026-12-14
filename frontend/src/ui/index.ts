@@ -1,7 +1,7 @@
 export { Button } from "./Button";
 export { CheckRow } from "./CheckRow";
 export { Chip } from "./Chip";
-export { SUCCESS_LOOKS_LIKE } from "./copy";
+export { SUCCESS_LOOKS_LIKE, voteCount } from "./copy";
 export { type Choice, Choices } from "./Choices";
 export { CONFIDENCE_START, ConfidenceRating } from "./ConfidenceRating";
 export { Field } from "./Field";

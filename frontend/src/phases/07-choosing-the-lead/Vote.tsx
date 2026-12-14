@@ -1,16 +1,12 @@
 import { type FormEvent, useState } from "react";
 
-import type { ConsoleVote, PhoneVote as PhoneVoteState, Vote, VoteResult } from "./api";
-import { Button, Field, Kicker, Title, VoteBars, VoteStepper } from "./ui";
+import type { ConsoleVote, PhoneVote as PhoneVoteState, Vote, VoteResult } from "../../api";
+import { Button, Field, Kicker, Title, VoteBars, VoteStepper, voteCount } from "../../ui";
 
 const MAX_ON_ONE = 2;
 
 export const TALLIES_HIDDEN = "Tallies stay hidden from everyone, you included, until everyone has voted.";
 export const VOTES_PRIVATE = "Your votes are private. Totals show once everyone's in.";
-
-export function voteCount(n: number): string {
-  return n === 1 ? "1 vote" : `${n} votes`;
-}
 
 /** Consecutive results, with each run of tied items together, so they show side by side. */
 function rows(results: VoteResult[]): VoteResult[][] {

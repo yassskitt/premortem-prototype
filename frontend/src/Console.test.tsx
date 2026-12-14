@@ -1,9 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { ConsoleState } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
-import { BEFORE_WE_START_SCRIPT, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleData, consoleServer, COUNTS_ONLY, CUE, phase, REPLIES_LOCKED, stubApi, useFakePolling, VALUES_SEALED, wait, WHO_NOT_WHAT } from "./testApi";
+import { BEFORE_WE_START_SCRIPT, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleData, consoleServer, COUNTS_ONLY, CUE, inEight, lookBack, mainColumn, phase, printedState, REPLIES_LOCKED, stubApi, useFakePolling, VALUES_SEALED, wait, WHO_NOT_WHAT, writingControls } from "./testApi";
 
 beforeEach(() => {
   document.title = "Premortem Panel";
@@ -498,95 +497,6 @@ test("advance stays disabled in 04 until writing time is over", async () => {
 
 // Looking back at finished phases
 
-/** A press day in 08 with every earlier phase's record filled in. Ben joined in 05. */
-function inEight(): Partial<ConsoleState> {
-  return {
-    phase: phase("08"),
-    here: 2,
-    confidence_sealed: 1,
-    confidence_expected: 1,
-    contributors: [
-      { ...CONSOLE_ANA, owner: true, notes: 0, notes_written: 2, notes_since_prompt: null },
-      { ...CONSOLE_BEN, notes: 0, notes_written: null, notes_since_prompt: null },
-    ],
-    round: {
-      order: [{ id: 1, name: "Ana", owner: true }],
-      speaker: null,
-      pass: 2,
-      turn: 3,
-      chosen: false,
-      piece: null,
-      over: true,
-      pieces: [{ id: 20, speaker: "Ana", text: "We hired late", also_said: [] }],
-    },
-    board: {
-      version: 2,
-      items: [
-        {
-          id: 1,
-          title: "Hiring",
-          pieces: [
-            {
-              id: 20,
-              speaker: "Ana",
-              text: "We hired late",
-              also_said: [],
-              questions: [{ id: 5, text: "How late?", answer: "Two months", closed: false }],
-            },
-          ],
-        },
-      ],
-    },
-    vote: {
-      due: 2,
-      in: 1,
-      of: 1,
-      revealed: true,
-      results: [{ id: 1, title: "Hiring", votes: 2, tied: false }],
-      top: [1],
-      voted: ["Ana"],
-    },
-    correction: {
-      working: 1,
-      items: [
-        {
-          id: 1,
-          title: "Hiring",
-          pieces: [{ id: 20, speaker: "Ana", text: "We hired late" }],
-          fix: "Hire in January",
-          accepted: false,
-          owner: "Ana",
-          owner_id: 1,
-          votes: 2,
-          sign: "No offers out by February",
-          missing: [],
-        },
-      ],
-    },
-  };
-}
-
-/** The main column, which shows the phase looked at; the sidebar is outside it. */
-function mainColumn(): HTMLElement {
-  return screen.getByRole("heading", { level: 1 }).closest("section")!;
-}
-
-function lookBack(name: string) {
-  fireEvent.click(screen.getByRole("button", { name: `Look back at ${name}` }));
-}
-
-/** Every control in the main column but the look-back navigation itself. */
-function writingControls(): HTMLElement[] {
-  const column = within(mainColumn());
-  const navigation = /^(Previous phase|Next phase|Back to live: .*)$/;
-  return [
-    ...column.queryAllByRole("button").filter((b) => !navigation.test(b.textContent ?? "")),
-    ...column.queryAllByRole("textbox"),
-    ...column.queryAllByRole("checkbox"),
-    ...column.queryAllByRole("combobox"),
-  ];
-}
-
 test("each finished phase is a look-back button; the live phase and later ones aren't", async () => {
   consoleServer(inEight());
   render(<PressDayConsole id={7} />);
@@ -645,19 +555,6 @@ test("looking back shows each finished phase read-only, with no Advance", async 
   expect(screen.getByText(VALUES_SEALED)).toBeInTheDocument();
   lookBack("06b Putting it together");
   expect(mainColumn()).toHaveTextContent("Two months");
-});
-
-test("from 10, looking back at 08 shows each fix as text and nothing that writes", async () => {
-  consoleServer({ ...inEight(), phase: phase("10") });
-  render(<PressDayConsole id={7} />);
-  await screen.findByRole("button", { name: "Look back at 08 The correction" });
-
-  lookBack("08 The correction");
-
-  expect(within(mainColumn()).getByLabelText("Correction for Hiring")).toHaveTextContent("What we'll do differentlyHire in JanuaryOwnerAnaSign to watchNo offers out by February");
-  expect(writingControls()).toEqual([]);
-  // The screen has moved on to 10, so the working item isn't marked as on it.
-  expect(screen.queryByText("On the screen and phones")).not.toBeInTheDocument();
 });
 
 test("back to live returns to the live phase with its controls", async () => {
@@ -883,53 +780,6 @@ test("the tab keeps its own title until the press day loads, and gets it back on
   expect(document.title).toBe("Premortem Panel");
 });
 
-/** A press day printed at the end of the demo: Ben removed, Dee joined late, 05 ran over. */
-function printedState(): Partial<ConsoleState> {
-  const seatless = { late_acknowledged: null, locked: null, notes: null, notes_written: null, notes_since_prompt: null, confidence_sealed: null };
-  return {
-    phase: phase("10"),
-    printed_at: "2027-04-01T12:00:00+00:00",
-    join_code: null,
-    public_url: "https://room.example",
-    here: 2,
-    confidence_sealed: null,
-    confidence_expected: null,
-    contributors: [
-      { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, owner: true, ...seatless },
-      { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: true, owner: false, ...seatless },
-      { id: 4, name: "Dee", email: "dee@example.com", joined_late: true, removed: false, owner: false, ...seatless },
-    ],
-    correction: {
-      working: null,
-      items: [
-        { id: 31, title: "Hiring", pieces: [], fix: "Hire in January", accepted: false, owner: "Ana", owner_id: null, sign: "No offers", missing: [], votes: 5 },
-        { id: 32, title: "Testing", pieces: [], fix: "Test in March", accepted: false, owner: "Dee", owner_id: null, sign: "No plan", missing: [], votes: 1 },
-      ],
-    },
-    closing: {
-      printed: true,
-      call: "go",
-      totals: { confidence: null, said_everything: null },
-      confidence_in: null,
-      confidence_of: null,
-      said_in: null,
-      said_of: null,
-      call_made: null,
-    },
-    metrics: {
-      people: { joined: 3, joined_late: 1, removed: 1 },
-      notes: { shared: 7, deleted_unshared: 2, already_said: 1 },
-      board: { items: 4, questions_asked: 2, questions_answered: 1 },
-      ballots: { cast: 3 },
-      phases: [
-        { phase: "02", name: "Before we start", budget_minutes: 3, seconds: 179 },
-        { phase: "05", name: "On the record", budget_minutes: 15, seconds: 1020 },
-        { phase: "10", name: "Corrected edition", budget_minutes: 5, seconds: 359 },
-      ],
-    },
-  };
-}
-
 test("a printed console has no look back, no phone link and nobody to act on", async () => {
   consoleServer(printedState());
   render(<PressDayConsole id={7} />);
@@ -957,38 +807,6 @@ test("a printed console lists everyone who took part, marking who was removed", 
     "Ben · ben@example.com · Removed",
     "Dee · dee@example.com",
   ]);
-});
-
-test("a printed console shows how it went beside the edition, with each item's votes", async () => {
-  consoleServer(printedState());
-  render(<PressDayConsole id={7} />);
-  const went = await screen.findByRole("region", { name: "How it went" });
-  const counts = Object.fromEntries(
-    within(went)
-      .getAllByRole("listitem")
-      .map((li) => [li.firstChild?.textContent, li.lastChild?.textContent]),
-  );
-  expect(counts).toEqual({
-    Joined: "3",
-    "Joined late": "1",
-    Removed: "1",
-    "Pieces shared": "7",
-    "Notes deleted unshared": "2",
-    "Marked already said": "1",
-    "Board items": "4",
-    "Questions asked": "2",
-    "Questions answered": "1",
-    "Ballots cast": "3",
-  });
-  const times = within(within(went).getByRole("table", { name: "Time taken" })).getAllByRole("row");
-  expect(times.slice(1).map((row) => row.textContent)).toEqual([
-    "02 Before we start2 of 3 min",
-    "05 On the record17 of 15 min +2 min",
-    "10 Corrected edition5 of 5 min",
-  ]);
-  const edition = screen.getByRole("article", { name: "Corrected edition" });
-  expect(within(edition).getByText("5 votes")).toBeInTheDocument();
-  expect(within(edition).getByText("1 vote")).toBeInTheDocument();
 });
 
 test("the list says when a press day printed, and the phase of one still running", async () => {

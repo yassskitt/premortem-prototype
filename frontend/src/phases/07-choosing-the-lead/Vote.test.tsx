@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import type { ConsoleVote, JoinedPhoneState, PhoneVote, ScreenState, Vote } from "./api";
-import { PressDayConsole } from "./Console";
-import { Phone } from "./Phone";
-import { SharedScreen } from "./SharedScreen";
-import { consoleApi, phase, phoneApi, shown, stubApi, useFakePolling, visit } from "./testApi";
+import type { ConsoleVote, JoinedPhoneState, PhoneVote, ScreenState, Vote } from "../../api";
+import { PressDayConsole } from "../../Console";
+import { Phone } from "../../Phone";
+import { SharedScreen } from "../../SharedScreen";
+import { consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit } from "../../testApi";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -44,10 +44,6 @@ const TIED: ConsoleVote = {
   top: null,
   places: [[1, 2], [1, 2], [3]],
 };
-
-function sent(calls: { url: string; method: string; body: unknown }[], url: string) {
-  return calls.filter((c) => c.url === url && c.method !== "GET").map((c) => c.body);
-}
 
 // The phone
 

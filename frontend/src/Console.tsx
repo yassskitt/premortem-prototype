@@ -1,6 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { type BoardActions, ConsoleBoard } from "./Board";
 import {
   ApiError,
   type ConsoleContributor,
@@ -8,30 +7,21 @@ import {
   type PressDaySummary,
   acknowledgeLateJoin,
   advance,
-  askAuthor,
-  breakTie,
   consoleState,
   createPressDay,
   issueRejoinCode,
-  keepSeparate,
   listPressDays,
   markOwner,
-  mergeItems,
-  printEdition,
   removeContributor,
-  retitleItem,
-  revealVotes,
-  saveCorrection,
   workOn,
 } from "./api";
-import { ConsoleClosingPanel, ConsoleCorrection, READY_HINT, notReadyToPrint } from "./Correction";
 import { formatCountdown, formatEditionDate } from "./headline";
 import { PHASE_VIEWS } from "./phases";
 import { type Check, byCheckOrder } from "./phases/types";
 import { usePoll } from "./poll";
+import { notReadyToPrint } from "./readiness";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { tabTitle, useTabTitle } from "./title";
-import { ConsoleVotePanel } from "./Vote";
 import {
   Button,
   CheckRow,
@@ -329,23 +319,12 @@ export function PressDayConsole({ id }: { id: number }) {
   const tieOpen = live === "07" && state.vote !== null && state.vote.revealed && state.vote.top === null;
   const notReady = live === "08" && state.correction !== null ? notReadyToPrint(state.correction) : null;
   const PhaseView = PHASE_VIEWS[phaseShown.code]?.Console;
-  const board = phaseShown.code === "06b" ? state.board : null;
-  const version = board?.version ?? 0;
-  const vote = phaseShown.code === "07" ? state.vote : null;
-  const correction = phaseShown.code === "08" ? state.correction : null;
-  const closing = phaseShown.code === "10" ? state.closing : null;
 
   /** Steps the look back to `code`; reaching the live phase ends it. */
   function lookAt(code: string) {
     setViewing(code === live ? null : code);
   }
 
-  const boardActions: BoardActions = {
-    merge: (items) => boardAct(() => mergeItems(id, version, items)),
-    keepSeparate: (piece) => boardAct(() => keepSeparate(id, version, piece)),
-    retitle: (item, title) => boardAct(() => retitleItem(id, version, item, title)),
-    ask: (piece, question) => boardAct(() => askAuthor(id, piece, question)),
-  };
   // Why Advance is disabled, in the order its hints read; empty when it can move on.
   const blockedBy = [
     writingOpen && "Writing time isn't over",
@@ -372,26 +351,6 @@ export function PressDayConsole({ id }: { id: number }) {
     const found: Check[] = [];
     if (ownerNeeded) {
       found.push({ key: "owner", kind: "owner", row: <CheckRow banner level="needed" title="Mark the owner" /> });
-    }
-    if (notReady) {
-      found.push({
-        key: "L4",
-        kind: "L4",
-        row: (
-          <CheckRow
-            banner
-            level="needed"
-            checkId="L4"
-            title={`Not ready to print: ${notReady.place} · ${notReady.item.title} needs ${notReady.needs}`}
-            hint={READY_HINT}
-            action={
-              <Button variant="fix" onClick={() => goTo(notReady.item.id, notReady.field)}>
-                Go to {notReady.place}
-              </Button>
-            }
-          />
-        ),
-      });
     }
     for (const c of locked) {
       found.push({
@@ -450,7 +409,7 @@ export function PressDayConsole({ id }: { id: number }) {
         ),
       });
     }
-    found.push(...(PHASE_VIEWS[live]?.consoleChecks?.({ id, state, act }) ?? []));
+    found.push(...(PHASE_VIEWS[live]?.consoleChecks?.({ id, state, act, goTo }) ?? []));
     return byCheckOrder(found);
   }
   const shownCheck = checks[0];
@@ -472,33 +431,7 @@ export function PressDayConsole({ id }: { id: number }) {
           <Kicker>Phase {phaseShown.code}</Kicker>
           <Title>{phaseShown.name}</Title>
           {lookingBack && <p className="hint">Looking back · read-only · as the press day is now</p>}
-          {PhaseView && <PhaseView id={id} state={state} act={act} readOnly={lookingBack} />}
-          {board && <ConsoleBoard board={board} actions={boardActions} readOnly={lookingBack} />}
-          {vote && (
-            <ConsoleVotePanel
-              vote={vote}
-              onReveal={() => act(() => revealVotes(id))}
-              onBreakTie={(top) => act(() => breakTie(id, top))}
-            />
-          )}
-          {correction && (
-            <ConsoleCorrection
-              correction={correction}
-              contributors={state.contributors}
-              onSave={(item, change) => act(() => saveCorrection(id, item, change))}
-              onWorkOn={(item) => act(() => workOn(id, item))}
-              readOnly={lookingBack}
-            />
-          )}
-          {closing && (
-            <ConsoleClosingPanel
-              decisionName={state.decision_name}
-              closing={closing}
-              items={state.correction?.items ?? []}
-              metrics={state.metrics}
-              onPrint={() => act(() => printEdition(id))}
-            />
-          )}
+          {PhaseView && <PhaseView id={id} state={state} act={act} boardAct={boardAct} readOnly={lookingBack} />}
           {!lookingBack && hasAdvance && live === "05" && (
             <Kicker tone="dim">{`Next · ${following.code} ${following.name}`}</Kicker>
           )}
