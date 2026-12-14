@@ -1,10 +1,9 @@
 import { timeLeft } from "../../api";
 import { JoinQr, onPublicAddress } from "../../joinQr";
-import { Kicker, PhaseTimer } from "../../ui";
+import { Kicker, PhaseTimer, SuccessLine } from "../../ui";
 import type { ScreenViewProps } from "../types";
 
 export const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
-export const SUCCESS_LOOKS_LIKE = "Success looks like";
 export const JOIN_ON_YOUR_PHONE = "Join on your phone";
 export const NO_ACCOUNT_NAME_AND_EMAIL = "No account. Just your name and email.";
 
@@ -23,12 +22,7 @@ export function BeforeWeStartScreen({ state }: ScreenViewProps) {
         )}
         <Kicker>{state.decision_name}</Kicker>
         <p className="story">{state.story}</p>
-        {state.success && (
-          <>
-            <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
-            <p className="story">{state.success}</p>
-          </>
-        )}
+        {state.success && <SuccessLine>{state.success}</SuccessLine>}
         <p className="hint">{RATE_PRIVATELY}</p>
       </section>
       <aside aria-label="Join">

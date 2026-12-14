@@ -1,6 +1,6 @@
 import { type PhaseClock, timeLeft } from "../../api";
 import { formatCountdown } from "../../headline";
-import { Chip, Kicker, PhaseTimer, SUCCESS_LOOKS_LIKE } from "../../ui";
+import { Chip, PhaseTimer, SuccessLine } from "../../ui";
 import { list } from "../../words";
 import type { ConsoleViewProps } from "../types";
 
@@ -38,12 +38,7 @@ export function BeforeWeStartConsole({ state, readOnly }: ConsoleViewProps) {
       <p className="join-code">{state.join_code}</p>
       <p className="label">{state.decision_name}</p>
       <p className="story">{state.story}</p>
-      {state.success && (
-        <>
-          <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
-          <p className="story">{state.success}</p>
-        </>
-      )}
+      {state.success && <SuccessLine>{state.success}</SuccessLine>}
       {!readOnly && (
         <div className="ae-paper read-aloud" aria-label="Read aloud">
           <p className="read-aloud-head">

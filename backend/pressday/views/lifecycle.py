@@ -47,11 +47,13 @@ from .common import (
     OWNER_PHASES,
     SHARING_PHASE,
     WRITING_PHASE,
+    Printed,
     _active,
     _edition_date,
     _error,
     _locked,
     _optional_text,
+    _printed_error,
     _text,
     _waiting,
     _whole_number,
@@ -59,6 +61,7 @@ from .common import (
 from .joining import (
     EMAIL_TAKEN_ERROR,
     AlreadyHere,
+    Create,
     Member,
     Refuse,
     Rejoin,
@@ -322,17 +325,39 @@ def join(request: HttpRequest) -> JsonResponse:
     removed_from = set(request.session.get(REMOVED_KEY, []))
     if current is not None and current.removed:
         removed_from.add(current.press_day_id)
-    everyone = list(press_day.contributors.select_related("seat"))
-    decision = join_decision(
-        press_day_id=press_day.id,
-        current_id=None if current is None else current.id,
-        removed_from=removed_from,
-        room=[Member(c.id, c.name, c.email, c.removed) for c in everyone],
-        phase=press_day.session.phase,
-        name=name,
-        email=email,
-        rejoin_code=given_rejoin_code,
-    )
+    try:
+        with transaction.atomic():
+            # Locked, so the room decided on is the room the contributor joins: of two joins
+            # with one new name, the second sees the first and is refused.
+            press_day = _locked(press_day)
+            everyone = list(press_day.contributors.select_related("seat"))
+            decision = join_decision(
+                press_day_id=press_day.id,
+                current_id=None if current is None else current.id,
+                removed_from=removed_from,
+                room=[Member(c.id, c.name, c.email, c.removed) for c in everyone],
+                phase=press_day.session.phase,
+                name=name,
+                email=email,
+                rejoin_code=given_rejoin_code,
+            )
+            if isinstance(decision, Create):
+                contributor = Contributor.objects.create(
+                    press_day=press_day,
+                    name=name,
+                    email=email,
+                    joined_phase=press_day.session.phase,
+                )
+                Seat.objects.create(
+                    contributor=contributor,
+                    session=press_day.session,
+                    rejoin_code=new_rejoin_code(),
+                )
+    except Printed:
+        return _printed_error()
+    except IntegrityError:
+        # A backstop: under the lock the room already holds any earlier join with this email.
+        return _needs_rejoin_code()
     if isinstance(decision, AlreadyHere):
         return JsonResponse(_phone_state(current))
     if isinstance(decision, Refuse) and not decision.remembers_removed:
@@ -344,18 +369,6 @@ def join(request: HttpRequest) -> JsonResponse:
     if isinstance(decision, Rejoin):
         holder = next(c for c in everyone if c.id == decision.contributor_id)
         return _rejoin(request, holder, given_rejoin_code)
-
-    try:
-        with transaction.atomic():
-            contributor = Contributor.objects.create(
-                press_day=press_day, name=name, email=email, joined_phase=press_day.session.phase
-            )
-            Seat.objects.create(
-                contributor=contributor, session=press_day.session, rejoin_code=new_rejoin_code()
-            )
-    except IntegrityError:
-        # Another browser joined with the same email after the lookup above.
-        return _needs_rejoin_code()
     _hold(request, contributor)
     return JsonResponse(_phone_state(contributor), status=201)
 

@@ -13,7 +13,7 @@ import {
   today,
   withFullStop,
 } from "./storyDraft";
-import { Button, Field, Headline, Kicker, ownerSteps, StepTrack } from "./ui";
+import { Button, Field, Headline, Kicker, ownerSteps, StepTrack, SuccessLine } from "./ui";
 
 const STORY = "/story/";
 const SIGN_IN = "/sign-in/";
@@ -83,8 +83,7 @@ function DraftCard({ draft }: { draft: Draft }) {
       <Headline name={draft.name.trim()} size="sm" as="h2" />
       <p className="story-front-stmt">{withFullStop(draft.stmt)}</p>
       <div className="account-success">
-        <Kicker tone="ink">Success looks like</Kicker>
-        <p>{draft.success.trim()}</p>
+        <SuccessLine tone="ink">{draft.success.trim()}</SuccessLine>
       </div>
       <dl className="account-facts">
         <div>

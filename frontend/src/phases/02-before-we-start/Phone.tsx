@@ -1,11 +1,10 @@
 import { useState } from "react";
 
 import { type ConfidenceCount, sealConfidence, timeLeft } from "../../api";
-import { Button, CONFIDENCE_START, ConfidenceRating, Kicker, PhaseTimer, Title } from "../../ui";
+import { Button, CONFIDENCE_START, ConfidenceRating, Kicker, PhaseTimer, SuccessLine, Title } from "../../ui";
 import type { PhoneViewProps } from "../types";
 
 export const BRIEF_KICKER = "02 · The story · ";
-export const SUCCESS_LOOKS_LIKE = "Success looks like";
 export const OFF_THE_RECORD_KICKER = "Off the record";
 export const ONLY_YOU_SEE_THIS = "Only you see this";
 export const SAVED_PRIVACY = "Nobody sees your number. The room sees only the total shift at the end.";
@@ -80,12 +79,7 @@ export function BeforeWeStartPhone({ state, act, chrome }: PhoneViewProps) {
         />
       )}
       <p className="story">{state.story}</p>
-      {state.success && (
-        <>
-          <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
-          <p className="story">{state.success}</p>
-        </>
-      )}
+      {state.success && <SuccessLine>{state.success}</SuccessLine>}
       {chrome.alert}
       <OpeningConfidence
         sealed={state.confidence_sealed === true}
