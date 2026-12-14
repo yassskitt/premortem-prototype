@@ -36,7 +36,7 @@ WORKFLOW = ".github/workflows/claude-review.yml"
 # GitHub lists at most 250 commits and 3000 files for a pull request; past that, the list is cut.
 COMMITS_LIMIT = 250
 FILES_LIMIT = 3000
-DOCS = "docs/"
+DOCS = "docs/specs/"
 # frontend/src/tokens.test.ts reads the design tokens, so a change there can fail a test.
 TESTED_DOCS = "docs/design/"
 
