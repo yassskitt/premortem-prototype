@@ -29,15 +29,16 @@ export function OwnerSignIn() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    signedInOwner()
-      .then(async ({ username }) => {
+    signedInOwner().then(
+      ({ username }) => {
         setSignedIn(username !== null);
-        if (username !== null) await goOn();
-      })
-      .catch((e: Error) => {
+        if (username !== null) goOn().catch((e: Error) => setError(e.message));
+      },
+      (e: Error) => {
         setSignedIn(false);
         setError(e.message);
-      });
+      },
+    );
   }, []);
 
   async function onSubmit(event: FormEvent) {

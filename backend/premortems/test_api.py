@@ -7,6 +7,8 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import Client
 
+from accounts.test_api import sign_in
+
 from .models import PreMortem
 from .views import AGREE_TO_BOTH, ALREADY_SIGNED_IN, EMAIL_TAKEN, pre_mortem_json
 
@@ -358,11 +360,6 @@ def test_agreeing_is_not_found_through_the_tunnel(settings, owner, pre_mortem):
     assert pre_mortem.pledged_at is None
 
 
-def sign_in(client: Client, username: str):
-    body = json.dumps({"username": username, "password": PASSWORD})
-    return client.post("/api/auth/sign-in/", data=body, content_type="application/json")
-
-
 def test_listing_signed_out_asks_to_sign_in():
     response = Client().get("/api/pre-mortems/")
     assert response.status_code == 401
@@ -398,7 +395,9 @@ def test_listed_pre_mortems_have_the_same_keys_as_sign_ups():
 
 def test_an_owner_signs_in_with_their_email_lowercased_and_trimmed():
     assert sign_up(Client(), {**VALID, "email": " Dana@Example.com "}).status_code == 201
-    assert sign_in(Client(), " Dana@Example.com ").status_code == 401
+    raw = {"username": " Dana@Example.com ", "password": PASSWORD}
+    assert sign_in(Client(), raw).status_code == 401
     client = Client()
-    assert sign_in(client, " Dana@Example.com ".strip().lower()).status_code == 200
+    as_the_page_sends = {**raw, "username": raw["username"].strip().lower()}
+    assert sign_in(client, as_the_page_sends).status_code == 200
     assert me(client)["username"] == "dana@example.com"

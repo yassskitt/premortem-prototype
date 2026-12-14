@@ -159,6 +159,16 @@ test("a failed list after signing in shows the error and stays", async () => {
   expect(screen.getByRole("button", { name: /Sign in/ })).toBeEnabled();
 });
 
+test("already signed in, a failed list shows the error without the form", async () => {
+  renderSignIn({
+    "GET /api/auth/me/": () => Response.json({ username: "dana@example.com", name: "Dana" }),
+    "GET /api/pre-mortems/": () => Response.json({ error: "server down" }, { status: 500 }),
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent("server down");
+  expect(screen.queryByLabelText("Work email")).not.toBeInTheDocument();
+  expect(goTo).not.toHaveBeenCalled();
+});
+
 test.each([
   ["with pre-mortems", ONE_PRE_MORTEM, "/home/"],
   ["without pre-mortems", { pre_mortems: [] }, "/console/"],

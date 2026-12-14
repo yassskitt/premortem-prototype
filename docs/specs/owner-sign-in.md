@@ -46,7 +46,7 @@ Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent 
 ## Deviations
 
 - Revised after a fact-check against the code: the list endpoint is named as a new URL with its order (`-created_at`, `-pk`); the page primes CSRF, gets its own `/sign-in/` route and a name apart from the console's `SignIn`; a facilitator's capitalised email username is an accepted edge case, and a facilitator with pre-mortems finds the console through home's "Console" link; the backend sign-in test signs up first; the themes-and-widths criterion moved to "Outside `make check`", to stay unticked as in `owner-pitch` and `owner-pledge`.
-- Built: the page renders nothing until `GET /api/auth/me/` answers, so the form doesn't flash up for someone already signed in, as the console does. While a signed-in visitor is sent on, the page shows only the Masthead (and the error, if the list request fails).
+- Built: the page renders nothing until `GET /api/auth/me/` answers, so the form doesn't flash up for someone already signed in, as the console does. While a signed-in visitor is sent on, the page shows only the Masthead, and the error if the list request fails.
 - Built: "Sign in" carries the design's trailing arrow (`Button arrow`). The Masthead isn't a link to the pitch, as in the design frame, because the shared `Masthead` component has none.
 - Built: the existing pitch test that `/sign-in/` falls through to the pitch now leaves `/sign-in/` out, since the address has its own page.
 - Not proven in `make check`: both themes, 360 px, 44 px controls and the 720 px column (Test plan, "Outside `make check`"). The page's `.signin` column is `max-width: 720px` with the design's 80 px side padding from 720 px up; checking it on staging in Chrome is left to a person.
