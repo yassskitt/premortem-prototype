@@ -3,10 +3,12 @@ import { useEffect } from "react";
 import { Button, Headline, Kicker, Masthead } from "./ui";
 
 /** Where "Test your decision" starts the owner's story. */
-const START = "/story/";
-const HOW = "/how-it-works/";
+export const START = "/story/";
+export const HOW = "/how-it-works/";
+export const HOW_STEPS = "/how-it-works/steps/";
 
-function SiteBar({ onHowPage = false }: { onHowPage?: boolean }) {
+/** The site bar. On a How it works page, "How it works" is the current page's text link. */
+export function SiteBar({ here }: { here?: "how" | "steps" }) {
   const brand = (
     <>
       Pre-Mortem <span className="site-dim">· early alpha</span>
@@ -14,7 +16,7 @@ function SiteBar({ onHowPage = false }: { onHowPage?: boolean }) {
   );
   return (
     <header className="site-bar">
-      {onHowPage ? (
+      {here ? (
         <a href="/" className="site-link">
           {brand}
         </a>
@@ -22,14 +24,14 @@ function SiteBar({ onHowPage = false }: { onHowPage?: boolean }) {
         <span>{brand}</span>
       )}
       <nav aria-label="Site" className="site-nav">
-        {onHowPage ? (
-          <a href={HOW} aria-current="page" className="site-link site-current">
+        {here ? (
+          <a href={here === "how" ? HOW : HOW_STEPS} aria-current="page" className="site-link site-current">
             How it works
           </a>
         ) : (
           <Button href={HOW}>How it works</Button>
         )}
-        {onHowPage && (
+        {here === "how" && (
           <a href="#privacy" className="site-link">
             Privacy
           </a>
@@ -88,7 +90,7 @@ export function Pitch() {
               <Button variant="primary" arrow href={START}>
                 Test your decision
               </Button>
-              <Button href={HOW} className="site-big">
+              <Button href={HOW_STEPS} className="site-big">
                 How it works
               </Button>
               <span className="site-note">Free during alpha. No account until you save.</span>
@@ -271,7 +273,7 @@ export function HowItWorks() {
 
   return (
     <div className="site">
-      <SiteBar onHowPage />
+      <SiteBar here="how" />
       <main className="site-main">
         <div>
           <Masthead date="Printed in advance · Dated the day it might fail" className="site-masthead" />
