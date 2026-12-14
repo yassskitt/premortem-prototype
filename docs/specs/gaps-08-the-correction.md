@@ -1,0 +1,81 @@
+# Spec: the watch list, and L3's and L4's actions (press-day gaps, 08 The correction)
+
+Issue: none · Depends on: gaps-07-choosing-the-lead · Builder: agent · Status: queued
+
+**Summary.** This closes the open P2 rows of 08 on the gap list and the two open L3/L4 rows of the live checks. The two items ranked after the top items become the watch list. Each gets a sign to watch but no owner and no fix. The console edits it, the shared screen lists it under the rail, phones show it under the ranked list, and it's kept at print. The L4 banner gains "Accept risk". The L3 banner gains "Close round" in 05 and a line on how much of the correction's time is left. The views live in `phases/08-the-correction/` and `phases/05-on-the-record/`; L3 stays in the shared check list.
+
+**Goal.** The room leaves with the next risks watched as well as the top ones, and the live checks offer the design's actions.
+
+## Assumptions
+
+- **Watch list.** It holds up to two items, the first after the top items in results order with at least one vote. Ranks follow on from the top items, so it's ranks 4–5, or 5–6 after "Carry both". An item gets one sign to watch, as top items do.
+- **"Accept risk" on L4 doesn't let a press day print incomplete.** The design's own rule is "Every top-three item needs a fix or accepted risk, an owner and a sign to watch." So the banner's "Accept risk" switches the named item to "Accept the risk", as the toggle on the item does, and focuses its reason field. It's offered only when that item lacks its fix and isn't already accepted. **Decision for the person:** the other reading lets the facilitator print with an item still missing a part. Built that way, `EditionItem` would gain `waived` (the parts missing at print). The edition would show "Printed without {parts}" under the item, and the export's `status` would read `incomplete`. This spec doesn't build that.
+- **"Close round" keeps the owner last.** It makes the current pass the last one: the round ends at the end of this pass, after the owner's turn, rather than starting another pass. Closing at once would skip the owner.
+- **The correction's minutes.** The correction has its 15-minute budget minus the minutes every earlier phase has run over so far, counted as L3 counts them, and never less than 0. Time saved in a phase doesn't add to it. The line shows only before 08.
+- **"Extending takes time from the correction first." and "+2 min" are dropped.** There is no way to extend a phase.
+- Copy not in the design, proposed here: "Round closes after this pass."; "Watch list · rank {n}", used when there is one item; "A watch-list item takes only a sign to watch."; and the console's sign field label "Sign to watch: {title}".
+
+## Acceptance criteria
+
+- [ ] **Watch-list rule, in one place.** `_watch_items(press_day)` in `views/phases/correction.py` returns the watch list once the top items are settled, and none before.
+- [ ] **Saving a sign.** `PATCH /api/press-days/<id>/correction/<item>/` accepts a watch-list item:
+  - with `{"sign": "…"}`, checked as a top item's sign is;
+  - any other field on a watch-list item is `400` "A watch-list item takes only a sign to watch.";
+  - an item that is neither top nor watch stays `404`;
+  - the existing `409` after 08 applies.
+- [ ] **State.** Each surface's `correction` gains `watch`: `[{id, rank, title, sign}]`, plus `votes` on the console, and is `[]` when the list is empty. `api.ts`, the fixtures and the per-surface allow-lists gain it. L4 and `_missing` ignore the watch list.
+- [ ] **Console.** Below the item editor, under "Watch list · ranks {a}–{b}" and "Signs to watch only. No owner, no fix.", each item shows:
+  - "{rank} · {title}" and its votes;
+  - a saved field labelled "Sign to watch: {title}", with the placeholder "Add a sign to watch…" and a 300 ms save, like the top items' fields.
+
+  Looking back, it's read-only.
+- [ ] **Shared screen.** Under the rail, a "Watch list" kicker lists each title. The tie caption from `gaps-07` now ends "The lead and two more get a correction; the next two go on the watch list."
+- [ ] **Phone.** Under the ranked list, "Watch list · no owner" lists "{rank} · {title}" with "Watch: {sign}", or "Sign to watch to come" when there is none.
+- [ ] **Revote line.** When the revote's losing item is on the watch list, the console's "✓ Revote: …" line adds "{title} moves to the watch list.".
+- [ ] **Kept at print.**
+  - `EditionItem` gains `watch` (bool, default false) in one new migration. At print, `close` writes each watch-list item after the top items with its rank, title, sign and votes, with `fix` and `owner_name` empty.
+  - After print, `correction.items` reads the rows with `watch` false and `correction.watch` reads the rest.
+  - Past editions on phones list top items only, as today.
+- [ ] **L4 "Accept risk".** When the first incomplete item lacks its fix and isn't accepted, the banner shows "Accept risk" beside "Go to {n}". It sends `{"accepted": true}` for that item, as the toggle does, and focuses its reason field. The banner then reads "needs a reason to accept the risk".
+- [ ] **L3 "Close round".**
+  - `POST /api/press-days/<id>/round/close/` (CSRF, no body) sets a new `Session.last_pass` (bool, in the same migration). `_move_on` then ends the round at the end of the current pass instead of starting another.
+  - It answers `409` outside 05, once the round is over, or when it's already set. It runs under `_locked`.
+  - The L3 banner in 05 shows "Close round" while the round is on and `last_pass` is false, and "Round closes after this pass." once it's set. "Move on" shows as today, when Advance is allowed.
+- [ ] **L3 correction line.** `over_time` gains `correction_minutes` (`{left, of}`) before 08, and null from 08 on. The banner adds "The correction has {left} of {of} minutes left if you close now." It's computed from `phase_log` and the clock (`time-is-injectable`).
+- [ ] **Demo.** `demo.py`'s facilitator writes a sign for one watch-list item. `test_demo.py` finds it on the printed edition's `watch`.
+- [ ] **`make check` passes**, within the complexity budget.
+
+## Edge cases
+
+- **Fewer than four voted items.** The watch list is short or empty, and its heading is hidden when it's empty.
+- **"Carry both" took the fourth item.** The watch list starts at rank 5.
+- **A tie inside the watch list.** Results order (board order among equals) decides, with no tie-break, because the watch list gets no fix.
+- **"Close round" when nobody else has notes.** `_move_on` ends the round as it would anyway.
+- **Accept risk raced by a fix save in another tab.** Each save names one field, so both land, as today.
+
+## Out of scope
+
+- **P3 rows stay on the gap list**, the live checks' heading lede among them.
+- **Printing with an incomplete item:** a decision for the person (see Assumptions).
+- **Extending a phase, and a session length:** the app has neither.
+- **The watch list on the printed edition's page** ("Watching:", the "Watch list" rail): these are P3 rows.
+
+## Test plan
+
+- Backend:
+  - `_watch_items` with 0–6 voted items and after a carry;
+  - a sign save on a watch-list item, each `400` and `404`, and the lock after 08;
+  - `watch` in each state, with the console-only votes in the privacy walk;
+  - print writes the watch rows and the after-print states split them;
+  - the round ending after the owner's turn with `last_pass`, and each `409`;
+  - `correction_minutes` under `clock` with earlier overruns, never below 0, and null in 08.
+- Frontend (Vitest, fake timers):
+  - the console's watch list saving after 300 ms, and read-only looking back;
+  - the screen's and phone's watch lists;
+  - L4's "Accept risk" shown only when the fix is missing, and its request;
+  - L3's "Close round", its after-state and the correction line.
+- Outside `make check`: `make demo`.
+
+## Deviations
+
+- (none yet)
