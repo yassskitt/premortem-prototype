@@ -115,6 +115,11 @@ export async function getPreMortem(id: number): Promise<PreMortem> {
   return (await request<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/`)).pre_mortem;
 }
 
+/** The signed-in account's pre-mortems, newest first. */
+export async function listPreMortems(): Promise<PreMortem[]> {
+  return (await request<{ pre_mortems: PreMortem[] }>("/api/pre-mortems/")).pre_mortems;
+}
+
 /** Record that the owner agreed to go last and not to rebut. */
 export async function pledge(id: number): Promise<PreMortem> {
   const body = { go_last: true, no_rebuttal: true };

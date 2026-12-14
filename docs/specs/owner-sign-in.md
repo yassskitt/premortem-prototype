@@ -1,6 +1,6 @@
 # Spec: sign in as a returning owner
 
-Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent · Status: queued
+Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent · Status: built
 
 **Summary.** "Sign in" on the pitch and the story form opens the returning owner's page (design `03-O-signin`): "Welcome back.", work email and password, and a way to test a decision first for someone new. An owner lands on their home; an account with no pre-mortems (a facilitator) lands on the console. With passwords chosen over passkeys, the recovery-code mode of the design is dropped.
 
@@ -15,13 +15,13 @@ Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent 
 
 ## Acceptance criteria
 
-- [ ] **List endpoint.** `GET /api/pre-mortems/` is a new URL in `config/urls.py` (today there are only `<int:pk>/` and `<int:pk>/pledge/`); the Django route, the app's page and the tunnel already cover the prefix. It returns `200 {"pre_mortems": [...]}`, the signed-in account's pre-mortems newest first (`order_by("-created_at", "-pk")`), each built by `pre_mortem_json`, so with the same keys `owner-account`'s `pre_mortem` has; another account's never appear. Signed out: `401 {"error": "sign in first"}`, as the press-day endpoints answer. Other methods: `405`.
-- [ ] **Route.** `App.tsx` gains a `/sign-in/` route; today that address falls through to the pitch. The page is a new component with a name distinct from `App.tsx`'s facilitator `SignIn` (for example `OwnerSignIn` in `OwnerSignIn.tsx`); the console's form stays as it is.
-- [ ] **Page.** `/sign-in/` shows the Masthead, "Welcome back.", "For owners and facilitators. Contributing to a session? Use your facilitator's code.", "Work email" (`type="text"`, `inputmode="email"`, `autocomplete="username"`), "Password" (`autocomplete="current-password"`), "Sign in" as the page's only accent-filled control, and "New here? Test a decision first. You'll create an account after." with "Test a decision first" linking to `/story/`.
-- [ ] **Submit.** "Sign in" calls `primeCsrf()`, then `POST /api/auth/sign-in/` with the username as Assumptions say. The button is disabled while the request runs.
-- [ ] **Where it leads.** After a `200`, the page fetches `/api/pre-mortems/` and goes to `/home/` when the list isn't empty, else to `/console/`.
-- [ ] **Wrong details.** A `401` or `400` shows "Email or password is wrong.", keeps the email and clears the password.
-- [ ] **Already signed in.** Opening `/sign-in/` while signed in goes straight where a sign-in would lead.
+- [x] **List endpoint.** `GET /api/pre-mortems/` is a new URL in `config/urls.py` (today there are only `<int:pk>/` and `<int:pk>/pledge/`); the Django route, the app's page and the tunnel already cover the prefix. It returns `200 {"pre_mortems": [...]}`, the signed-in account's pre-mortems newest first (`order_by("-created_at", "-pk")`), each built by `pre_mortem_json`, so with the same keys `owner-account`'s `pre_mortem` has; another account's never appear. Signed out: `401 {"error": "sign in first"}`, as the press-day endpoints answer. Other methods: `405`.
+- [x] **Route.** `App.tsx` gains a `/sign-in/` route; today that address falls through to the pitch. The page is a new component with a name distinct from `App.tsx`'s facilitator `SignIn` (for example `OwnerSignIn` in `OwnerSignIn.tsx`); the console's form stays as it is.
+- [x] **Page.** `/sign-in/` shows the Masthead, "Welcome back.", "For owners and facilitators. Contributing to a session? Use your facilitator's code.", "Work email" (`type="text"`, `inputmode="email"`, `autocomplete="username"`), "Password" (`autocomplete="current-password"`), "Sign in" as the page's only accent-filled control, and "New here? Test a decision first. You'll create an account after." with "Test a decision first" linking to `/story/`.
+- [x] **Submit.** "Sign in" calls `primeCsrf()`, then `POST /api/auth/sign-in/` with the username as Assumptions say. The button is disabled while the request runs.
+- [x] **Where it leads.** After a `200`, the page fetches `/api/pre-mortems/` and goes to `/home/` when the list isn't empty, else to `/console/`.
+- [x] **Wrong details.** A `401` or `400` shows "Email or password is wrong.", keeps the email and clears the password.
+- [x] **Already signed in.** Opening `/sign-in/` while signed in goes straight where a sign-in would lead.
 
 ## Edge cases
 
@@ -46,3 +46,7 @@ Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent 
 ## Deviations
 
 - Revised after a fact-check against the code: the list endpoint is named as a new URL with its order (`-created_at`, `-pk`); the page primes CSRF, gets its own `/sign-in/` route and a name apart from the console's `SignIn`; a facilitator's capitalised email username is an accepted edge case, and a facilitator with pre-mortems finds the console through home's "Console" link; the backend sign-in test signs up first; the themes-and-widths criterion moved to "Outside `make check`", to stay unticked as in `owner-pitch` and `owner-pledge`.
+- Built: the page renders nothing until `GET /api/auth/me/` answers, so the form doesn't flash up for someone already signed in, as the console does. While a signed-in visitor is sent on, the page shows only the Masthead, and the error if the list request fails.
+- Built: "Sign in" carries the design's trailing arrow (`Button arrow`). The Masthead isn't a link to the pitch, as in the design frame, because the shared `Masthead` component has none.
+- Built: the existing pitch test that `/sign-in/` falls through to the pitch now leaves `/sign-in/` out, since the address has its own page.
+- Not proven in `make check`: both themes, 360 px, 44 px controls and the 720 px column (Test plan, "Outside `make check`"). The page's `.signin` column is `max-width: 720px` with the design's 80 px side padding from 720 px up; checking it on staging in Chrome is left to a person.

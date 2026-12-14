@@ -1,11 +1,13 @@
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from unittest import mock
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import Client
+
+from accounts.test_api import sign_in
 
 from .models import PreMortem
 from .views import AGREE_TO_BOTH, ALREADY_SIGNED_IN, EMAIL_TAKEN, pre_mortem_json
@@ -356,3 +358,46 @@ def test_agreeing_is_not_found_through_the_tunnel(settings, owner, pre_mortem):
     assert response.status_code == 404
     pre_mortem.refresh_from_db()
     assert pre_mortem.pledged_at is None
+
+
+def test_listing_signed_out_asks_to_sign_in():
+    response = Client().get("/api/pre-mortems/")
+    assert response.status_code == 401
+    assert response.json() == {"error": "sign in first"}
+
+
+def test_listing_refuses_other_methods(owner):
+    assert owner.post("/api/pre-mortems/").status_code == 405
+
+
+def test_lists_only_the_accounts_own_newest_first(owner):
+    other_owners_pre_mortem()
+    first = PreMortem.objects.get(owner__username="dana@example.com")
+    same_instant = PreMortem.objects.create(
+        owner=first.owner, **{**STORY, "commitment_date": TODAY, "edition_date": TODAY}
+    )
+    newest = PreMortem.objects.create(
+        owner=first.owner, **{**STORY, "commitment_date": TODAY, "edition_date": TODAY}
+    )
+    PreMortem.objects.filter(pk=same_instant.pk).update(created_at=first.created_at)
+    PreMortem.objects.filter(pk=newest.pk).update(created_at=first.created_at + timedelta(hours=1))
+    response = owner.get("/api/pre-mortems/")
+    assert response.status_code == 200
+    ids = [p["id"] for p in response.json()["pre_mortems"]]
+    assert ids == [newest.pk, same_instant.pk, first.pk]
+
+
+def test_listed_pre_mortems_have_the_same_keys_as_sign_ups():
+    client = Client()
+    signed_up = sign_up(client, VALID).json()["pre_mortem"]
+    assert client.get("/api/pre-mortems/").json() == {"pre_mortems": [signed_up]}
+
+
+def test_an_owner_signs_in_with_their_email_lowercased_and_trimmed():
+    assert sign_up(Client(), {**VALID, "email": " Dana@Example.com "}).status_code == 201
+    raw = {"username": " Dana@Example.com ", "password": PASSWORD}
+    assert sign_in(Client(), raw).status_code == 401
+    client = Client()
+    as_the_page_sends = {**raw, "username": raw["username"].strip().lower()}
+    assert sign_in(client, as_the_page_sends).status_code == 200
+    assert me(client)["username"] == "dana@example.com"

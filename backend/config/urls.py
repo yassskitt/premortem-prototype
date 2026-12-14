@@ -17,6 +17,7 @@ urlpatterns = [
     path("api/auth/sign-in/", accounts.sign_in),
     path("api/auth/sign-out/", accounts.sign_out),
     path("api/owners/", premortems.owners),
+    path("api/pre-mortems/", premortems.collection),
     path("api/pre-mortems/<int:pk>/", premortems.detail),
     path("api/pre-mortems/<int:pk>/pledge/", premortems.pledge),
     path("api/press-days/", pressday.collection),

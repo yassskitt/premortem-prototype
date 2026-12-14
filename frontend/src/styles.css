@@ -2607,3 +2607,54 @@ body {
   font-size: var(--text-hint);
   font-weight: 700;
 }
+
+/* Sign in: one 720px column, as the design's frame. */
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 720px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 36px var(--space-4);
+}
+
+@media (min-width: 720px) {
+  .signin {
+    padding-inline: 80px;
+  }
+}
+
+.signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.signin-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.signin-lede {
+  margin: 0;
+  color: var(--ink2);
+}
+
+.signin-new {
+  margin: auto 0 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-hair) solid var(--rule);
+  color: var(--dim);
+  font-size: var(--text-hint);
+}
+
+.signin-new a {
+  color: var(--ink);
+  font-weight: 700;
+}
