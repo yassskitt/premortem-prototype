@@ -1,6 +1,8 @@
 export { Button } from "./Button";
 export { CheckRow } from "./CheckRow";
 export { Chip } from "./Chip";
+export { type Choice, Choices } from "./Choices";
+export { ConfidenceRating } from "./ConfidenceRating";
 export { Field } from "./Field";
 export { Group, GroupBoard } from "./GroupBoard";
 export { Headline } from "./Headline";

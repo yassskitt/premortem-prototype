@@ -26,3 +26,17 @@ test("multiline is a textarea, and display sets the display face", () => {
   expect(screen.getByLabelText("The story").tagName).toBe("TEXTAREA");
   expect(container.firstChild).toHaveClass("ae-field", "ae-field-display");
 });
+
+test("select is a list of choices under the same label and underline", () => {
+  const { container } = render(
+    <Field label="Lead story" select hint="Pick one." value="2" onChange={() => {}}>
+      <option value="1">We hired late</option>
+      <option value="2">Nobody tested</option>
+    </Field>,
+  );
+  const select = screen.getByLabelText("Lead story");
+  expect(select.tagName).toBe("SELECT");
+  expect(select).toHaveValue("2");
+  expect(select).toHaveAccessibleDescription("Pick one.");
+  expect(container.firstChild).toHaveClass("ae-field");
+});

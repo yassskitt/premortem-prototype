@@ -1,7 +1,7 @@
 /* The Advance Edition components. Every colour, space, radius and border is a token from
    tokens.css; transitions follow --motion, which reduced motion turns off. */
 
-:where(.ae-btn, .ae-field input, .ae-field textarea, .ae-phase-select):focus-visible {
+:where(.ae-btn, .ae-field input, .ae-field textarea, .ae-field select, .ae-phase-select):focus-visible {
   outline: var(--border-field) solid currentColor;
   outline-offset: 3px;
 }
@@ -19,7 +19,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-ui);
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -46,7 +46,7 @@
   border-color: var(--accent);
   background: var(--accent);
   color: var(--onAccent);
-  font-size: 16px;
+  font-size: var(--text-body);
 }
 
 .ae-btn-solid {
@@ -90,7 +90,7 @@
   border: var(--border-hair) solid transparent;
   border-radius: var(--radius-pill);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 700;
   font-style: normal;
   letter-spacing: 0.04em;
@@ -159,12 +159,97 @@
   color: var(--onAccent);
 }
 
+/* Choices: one of a few, as pill radios. The chosen one is filled ink. */
+.ae-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.ae-choices button {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: var(--border-hair) solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: 400 var(--text-body)/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.ae-choices button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* Compact: a short scale, equal pills in one row. */
+.ae-choices-compact {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0 0 var(--space-2);
+}
+
+.ae-choices-compact button {
+  padding: 0;
+  font-weight: 700;
+}
+
+/* ConfidenceRating: the private 0-100% slider, its figure and word above it. */
+.ae-confidence-question {
+  display: block;
+  margin: 0 0 var(--space-2);
+  font: 600 18px/1.3 var(--font-display);
+}
+
+.ae-confidence-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.ae-confidence-figure {
+  font: 800 52px/1 var(--font-display);
+  color: var(--accent);
+}
+
+.ae-confidence-figure small {
+  font-size: 24px;
+}
+
+.ae-confidence-word {
+  font: italic 400 17px/1.3 var(--font-display);
+  color: var(--ink2);
+}
+
+.ae-confidence input[type="range"] {
+  width: 100%;
+  min-height: var(--touch-min);
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.ae-scale-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-caption);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
 /* Kicker */
 .ae-kicker {
   margin: 0;
   color: var(--accent);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-kicker);
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.14em;
@@ -242,7 +327,7 @@
 
 .ae-masthead-date {
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--text-hint);
 }
 
 /* Headline */
@@ -265,6 +350,11 @@
 
 .ae-headline-lg .ae-headline-text {
   font-size: 112px;
+}
+
+/* sm: a headline read aloud inside a script box. */
+.ae-headline-sm .ae-headline-text {
+  font-size: 40px;
 }
 
 .ae-headline-struck {
@@ -308,17 +398,22 @@
 }
 
 .ae-field input,
+.ae-field select,
 .ae-field textarea {
   box-sizing: border-box;
   width: 100%;
   min-height: 48px;
-  padding: 0 2px;
   border: none;
   border-bottom: var(--border-field) solid var(--ink);
   border-radius: var(--radius-none);
   background: transparent;
   color: var(--ink);
   font: inherit;
+}
+
+.ae-field input,
+.ae-field select {
+  padding: 0 2px;
   font-size: 17px;
 }
 
@@ -337,6 +432,7 @@
 }
 
 .ae-field[data-invalid="true"] input,
+.ae-field[data-invalid="true"] select,
 .ae-field[data-invalid="true"] textarea {
   border-bottom-color: var(--accent);
 }
@@ -346,7 +442,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--text-hint);
 }
 
 .ae-field-count {
@@ -401,7 +497,7 @@
 
 .ae-phase-num {
   color: var(--dim);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -468,7 +564,7 @@
 }
 
 .ae-timer-lg .ae-timer-value {
-  font-size: 112px;
+  font-size: 160px;
   letter-spacing: -0.02em;
 }
 
@@ -524,7 +620,7 @@
 }
 
 .ae-writing-label {
-  font: 600 13px/1.3 var(--font-sans);
+  font: 600 var(--text-hint)/1.3 var(--font-sans);
   color: var(--ink2);
 }
 
@@ -544,7 +640,7 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
   margin: 0;
-  font: 400 13px/1.3 var(--font-sans);
+  font: 400 var(--text-hint)/1.3 var(--font-sans);
   color: var(--dim);
 }
 
@@ -569,7 +665,7 @@
 .ae-piece-author {
   color: var(--ink2);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-hint);
   font-weight: 700;
 }
 
@@ -663,6 +759,15 @@
   list-style: none;
 }
 
+/* lg: the shared screen, read from the back of the room. */
+.ae-board-lg .ae-group-name {
+  font-size: 28px;
+}
+
+.ae-board-lg .ae-piece-text {
+  font-size: 20px;
+}
+
 /* VoteBars */
 .ae-votes {
   display: flex;
@@ -731,6 +836,15 @@
 
 .ae-vote-tied .ae-vote-bar {
   background: var(--ink2);
+}
+
+/* lg: the shared screen, read from the back of the room. */
+.ae-votes-lg .ae-vote-name {
+  font-size: 32px;
+}
+
+.ae-votes-lg .ae-vote-track {
+  height: 28px;
 }
 
 .ae-votes-hidden {
@@ -902,7 +1016,7 @@
 
 .ae-check-id {
   color: var(--dim);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -917,7 +1031,7 @@
   border: var(--border-hair) solid var(--ink);
   border-radius: var(--radius-round);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--text-ui);
   font-weight: 700;
   line-height: 1;
 }
@@ -954,7 +1068,7 @@
   min-width: 0;
   max-width: 96px;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-hint);
 }
 
 .ae-rail-name {
