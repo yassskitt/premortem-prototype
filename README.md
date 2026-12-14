@@ -76,7 +76,7 @@ Without the container: `make install`, then `make dev` for the app at http://loc
 One test while iterating:
 
 ```sh
-cd backend && .venv/bin/pytest pressday/test_api.py -k <name>
+cd backend && .venv/bin/pytest pressday/test_press_days.py -k <name>
 npm --prefix frontend test -- src/App.test.tsx
 ```
 
