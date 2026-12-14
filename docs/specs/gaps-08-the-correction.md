@@ -35,13 +35,16 @@ Issue: none · Depends on: gaps-07-choosing-the-lead · Builder: agent · Status
 - [ ] **Kept at print.**
   - `EditionItem` gains `watch` (bool, default false) in one new migration. At print, `close` writes each watch-list item after the top items with its rank, title, sign and votes, with `fix` and `owner_name` empty.
   - After print, `correction.items` reads the rows with `watch` false and `correction.watch` reads the rest.
-  - Past editions on phones list top items only, as today.
+  - `_past_edition` and the printed `_correction` branch filter on `watch`, so past editions on phones list top items only, as today.
+  - **A change to `record-at-print`:** the record now keeps the watch list too (titles, signs and votes, no names), and `EditionItem`'s docstring says so.
 - [ ] **L4 "Accept risk".** When the first incomplete item lacks its fix and isn't accepted, the banner shows "Accept risk" beside "Go to {n}". It sends `{"accepted": true}` for that item, as the toggle does, and focuses its reason field. The banner then reads "needs a reason to accept the risk".
 - [ ] **L3 "Close round".**
   - `POST /api/press-days/<id>/round/close/` (CSRF, no body) sets a new `Session.last_pass` (bool, in the same migration). `_move_on` then ends the round at the end of the current pass instead of starting another.
   - It answers `409` outside 05, once the round is over, or when it's already set. It runs under `_locked`.
+  - A round closed this way ends without everyone passing in a row, so `gaps-05`'s complete block reads "The round is closed." and "Discussion and clarifying questions are now unlocked." (proposed here), and its panel shows the frozen count, not "{N}/{N}".
   - The L3 banner in 05 shows "Close round" while the round is on and `last_pass` is false, and "Round closes after this pass." once it's set. "Move on" shows as today, when Advance is allowed.
 - [ ] **L3 correction line.** `over_time` gains `correction_minutes` (`{left, of}`) before 08, and null from 08 on. The banner adds "The correction has {left} of {of} minutes left if you close now." It's computed from `phase_log` and the clock (`time-is-injectable`).
+- [ ] **The gap list.** Rows 164, 167, 170, 200 and 201 are ticked, each with a note of what was built.
 - [ ] **Demo.** `demo.py`'s facilitator writes a sign for one watch-list item. `test_demo.py` finds it on the printed edition's `watch`.
 - [ ] **`make check` passes**, within the complexity budget.
 

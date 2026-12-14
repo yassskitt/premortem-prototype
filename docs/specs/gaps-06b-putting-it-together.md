@@ -30,7 +30,7 @@ Issue: none · Depends on: gaps-05-on-the-record · Builder: agent · Status: qu
 - [ ] **Screen chip [140].** A "Questions open" status chip beside the existing "The facilitator may ask…" line.
 - [ ] **Phone question [141, 143].** The kicker reads "The facilitator has a question · {own name}". "Your reason" sits above the piece, and the question is the title. "Send answer" becomes "Send" (primary), with "I'll say it" (secondary) beside it, which sends `{"aloud": true}`.
 - [ ] **No new names.** The screen gains only counts. The phone sees only its own question. Nothing is added before 05.
-- [ ] **Demo.** A cast member asked an unprepared question taps "I'll say it" (`FALLBACK_ANSWER` is deleted). `test_demo.py` reaches a built group and an aloud answer.
+- [ ] **Demo.** The demo still answers its one question in text (Ezra's prepared answer; `FALLBACK_ANSWER` stays), so the fast-forward facilitator, which waits for a text answer, is unchanged. `test_demo.py` reaches a built group. The aloud path is covered by the backend and phone tests.
 - [ ] **The gap list.** Lines 126, 127, 129, 132, 135, 137, 138, 140, 141 and 143 are ticked `[x]`, with 127 noting the changed line.
 - [ ] **Both themes and 360 px.** One accent-filled control per screen: Advance on the console, "Send" on the phone.
 - [ ] **`make check` passes, within the complexity budget.**
