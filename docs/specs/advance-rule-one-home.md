@@ -1,6 +1,6 @@
 # Spec: the backend decides whether Advance is allowed (refactor step 6 of 8)
 
-Issue: none · Depends on: phases-late · Builder: agent · Status: queued
+Issue: none · Depends on: phases-late · Builder: agent · Status: built
 
 **Summary.** Two places decide whether the facilitator may move on. The `advance` route refuses ("Reveal the votes first" and the like), and the console works out the same refusals again (`roundOn`, `notRevealed`, `tieOpen`, `notReady`) to grey out Advance and give its hint. This step gives the rule one home in the backend (`one-home-per-decision`), and the console shows what it's told. The console's top component comes within budget, which empties the exceptions lists, and they're deleted. Two visible changes: the route's refusals lose their final full stop, so they match the hints, and a blocked Advance is secondary in 04, 07 and 08, as it already is in 05.
 
