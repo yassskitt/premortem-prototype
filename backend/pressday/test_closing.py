@@ -506,7 +506,7 @@ def test_the_phase_log_starts_at_create_and_grows_on_each_advance_that_moves(con
 
 def test_a_refused_advance_logs_nothing(correcting):
     before = PressDay.objects.get().phase_log
-    assert correcting.advance_from("08").json()["error"] == "Not ready to print."
+    assert correcting.advance_from("08").json()["error"] == "Not ready to print"
     assert PressDay.objects.get().phase_log == before
 
 

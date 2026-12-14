@@ -11,6 +11,7 @@ from .conftest import (
     join,
     let_in,
     post,
+    refusals,
     seal,
 )
 from .models import Contributor, Note, OwnerReply, PressDay, Session
@@ -147,12 +148,14 @@ def test_advancing_from_04_needs_an_owner(console, press_day, clock):
     join(Client(), press_day["join_code"], "Ana")
     advance_to(console, press_day, "04")
     clock.at(300)
+    assert refusals(console, press_day) == ["Mark the owner first"]
     refused = post(console, f"{base(press_day)}/advance/", {"phase": "04"})
     assert refused.status_code == 409
-    assert refused.json() == {"error": "Mark the owner first."}
+    assert refused.json() == {"error": "Mark the owner first"}
     assert Session.objects.get().phase == "04"
 
     mark_owner(console, press_day, person("Ana").id)
+    assert refusals(console, press_day) == []
     assert post(console, f"{base(press_day)}/advance/", {"phase": "04"}).status_code == 200
 
 
@@ -338,14 +341,16 @@ def test_passes_repeat_until_one_shares_nothing(sharing):
     state = console_state(sharing.console, sharing.press_day)["round"]
     # Pass 2: Ben and Cy have nothing left; only Ana goes.
     assert (state["pass"], state["speaker"]["name"]) == (2, "Ana")
+    assert refusals(sharing.console, sharing.press_day) == ["The sharing round isn't over"]
     refused = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
     assert refused.status_code == 409
-    assert refused.json() == {"error": "The sharing round isn't over."}
+    assert refused.json() == {"error": "The sharing round isn't over"}
 
     pass_turn(sharing.ana, sharing.turn())
     sharing.next()
     state = console_state(sharing.console, sharing.press_day)["round"]
     assert (state["over"], state["speaker"]) == (True, None)
+    assert refusals(sharing.console, sharing.press_day) == []
     advanced = post(sharing.console, f"{base(sharing.press_day)}/advance/", {"phase": "05"})
     assert advanced.status_code == 200
 

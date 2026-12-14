@@ -16,6 +16,7 @@ from ..models import (
     PressDay,
     Question,
     Seat,
+    next_phase,
 )
 from .common import (
     BOARD_PHASE,
@@ -33,6 +34,7 @@ from .common import (
     _seconds_left,
     _waiting,
 )
+from .phases.advance import advance_refusals
 from .phases.board import _board_items
 from .phases.correction import _missing, _top_items, _working_item
 from .phases.round import _pieces, _speaker_id
@@ -414,7 +416,15 @@ def _console_state(press_day: PressDay) -> dict:
         "metrics": press_day.metrics,
         "owner_replies": live["owner_replies"],
         "contributors": live["contributors"],
+        "advance": _advance(press_day),
     }
+
+
+def _advance(press_day: PressDay) -> dict:
+    """Whether the facilitator may move on from the live phase, and if not, why."""
+    live = _phase_code(press_day)
+    blocked_by = advance_refusals(press_day, live) if next_phase(live) else []
+    return {"allowed": next_phase(live) is not None and not blocked_by, "blocked_by": blocked_by}
 
 
 def _summary(press_day: PressDay) -> dict:

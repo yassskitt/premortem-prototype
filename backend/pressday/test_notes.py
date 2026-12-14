@@ -4,7 +4,7 @@ import pytest
 from django.test import Client
 from django.utils import timezone
 
-from .conftest import add, advance_to, join, let_in, post, printed, texts
+from .conftest import add, advance_to, join, let_in, post, printed, refusals, texts
 from .models import Contributor, Note, PressDay, Session
 from .views import actions
 
@@ -58,12 +58,14 @@ def test_advancing_from_04_waits_for_the_writing_time(console, writing, clock):
         {"contributor": Contributor.objects.get().id},
     )
     clock.at(299.9)
+    assert refusals(console, writing) == ["Writing time isn't over"]
     refused = post(console, url, {"phase": "04"})
     assert refused.status_code == 409
-    assert refused.json() == {"error": "Writing time isn't over."}
+    assert refused.json() == {"error": "Writing time isn't over"}
     assert Session.objects.get().phase == "04"
 
     clock.at(300)
+    assert refusals(console, writing) == []
     assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
 
 

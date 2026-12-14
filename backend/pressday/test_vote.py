@@ -5,7 +5,7 @@ import json
 import pytest
 from django.test import Client
 
-from .conftest import PASSWORD, Clock, advance_to, facilitator_client, join, let_in, post
+from .conftest import PASSWORD, Clock, advance_to, facilitator_client, join, let_in, post, refusals
 from .models import Ballot, BoardItem, Contributor, PressDay, Seat, Session, Vote
 from .test_board import Board, elsewhere
 from .test_round import Room, base, console_state, person
@@ -388,10 +388,12 @@ def test_removing_a_voter_after_the_reveal_changes_nothing(voting):
 
 def test_advancing_from_07_waits_for_the_reveal(voting):
     voting.everyone_votes()
+    assert refusals(voting.console, voting.press_day) == ["Reveal the votes first"]
     refused = voting.advance()
     assert refused.status_code == 409
-    assert refused.json()["error"] == "Reveal the votes first."
+    assert refused.json()["error"] == "Reveal the votes first"
     voting.reveal()
+    assert refusals(voting.console, voting.press_day) == []
     assert voting.advance().status_code == 200
     assert Session.objects.get().phase == "08"
 
@@ -566,10 +568,12 @@ def test_advancing_from_07_waits_for_the_tie_to_be_broken(tally):
     room = tally([5, 5, 3])
     room.reveal()
     url = f"{base(room.press_day)}/advance/"
+    assert refusals(room.console, room.press_day) == ["Break the tie first"]
     refused = post(room.console, url, {"phase": "07"})
     assert refused.status_code == 409
-    assert refused.json()["error"] == "Break the tie first."
+    assert refused.json()["error"] == "Break the tie first"
     room.tie_break(room.top("bac"))
+    assert refusals(room.console, room.press_day) == []
     assert post(room.console, url, {"phase": "07"}).status_code == 200
 
 
