@@ -7,6 +7,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
 
+from .conftest import VALID, join, post
 from .models import (
     Ballot,
     BoardItem,
@@ -19,7 +20,6 @@ from .models import (
     Session,
     Vote,
 )
-from .test_api import VALID, join, post
 
 pytestmark = pytest.mark.django_db
 

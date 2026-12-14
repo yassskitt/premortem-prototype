@@ -13,10 +13,7 @@ MAX_FILE_LINES = 1110
 MAX_COMPLEXITY = 20
 
 # Keyed by path under backend/.
-FILE_LINE_EXCEPTIONS = {
-    "pressday/test_api.py": 1845,
-    "pressday/test_correction.py": 1186,
-}
+FILE_LINE_EXCEPTIONS: dict[str, int] = {}
 
 
 def line_figures(root: Path) -> dict[str, int]:

@@ -5,9 +5,8 @@ import json
 import pytest
 from django.test import Client
 
-from .conftest import Clock
+from .conftest import PASSWORD, Clock, advance_to, facilitator_client, join, let_in, post
 from .models import Ballot, BoardItem, Contributor, PressDay, Seat, Session, Vote
-from .test_api import PASSWORD, advance_to, facilitator_client, join, let_in, post
 from .test_board import Board
 from .test_round import Room, base, console_state, person
 from .views import actions
