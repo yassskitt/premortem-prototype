@@ -37,6 +37,10 @@ test("text sizes with a token use it, outside the display face", () => {
 
 test("a field's textarea has one rule of its own, and the shared rule leaves its padding and size alone", () => {
   expect(RULES.filter((r) => r.selector === ".ae-field textarea")).toHaveLength(1);
+  const own = body(".ae-field textarea");
+  expect(own).toContain("padding: var(--space-2) 2px;");
+  expect(own).toContain("font-family: var(--font-display);");
+  expect(own).toContain("font-size: 19px;");
   const parts = (r: { selector: string }) => r.selector.split(",").map((s) => s.trim()).sort().join(",");
   const shared = RULES.filter((r) => parts(r) === ".ae-field input,.ae-field select,.ae-field textarea");
   expect(shared).toHaveLength(1);
