@@ -122,7 +122,8 @@
   color: var(--ink2);
 }
 
-.ae-chip-clear {
+.ae-chip-clear,
+.ae-chip-wait {
   padding: 0;
   color: var(--dim);
 }
@@ -546,6 +547,70 @@
 
 .ae-phases li[aria-current="page"] {
   border-bottom-color: var(--ink2);
+}
+
+/* StepTrack: the owner's journey, one equal column per step. */
+.ae-steps {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  min-width: 980px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ae-steps-scroll {
+  overflow-x: auto;
+}
+
+.ae-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) 10px 10px;
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.ae-step + .ae-step {
+  border-left: var(--border-hair) solid var(--rule2);
+}
+
+.ae-step-num {
+  color: var(--dim);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ae-step-label {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ae-step-done {
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.ae-step-done .ae-step-num,
+.ae-step-done .ae-step-label {
+  color: var(--ink);
+}
+
+.ae-step-now {
+  border-top: var(--border-heavy) solid var(--accent);
+}
+
+.ae-step-now .ae-step-num {
+  color: var(--accent);
+}
+
+.ae-step-now .ae-step-label {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 /* PhaseTimer */
@@ -1100,4 +1165,37 @@
 .ae-rail-now .ae-rail-name {
   color: var(--accent);
   font-weight: 700;
+}
+
+/* PersonRow */
+.ae-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ae-person .ae-monogram {
+  width: 32px;
+  height: 32px;
+  font-family: var(--font-display);
+  font-size: var(--text-caption);
+  font-weight: 800;
+}
+
+.ae-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ae-person-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.ae-person-role {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 400;
 }

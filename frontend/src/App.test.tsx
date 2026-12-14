@@ -39,7 +39,7 @@ function facilitatorApi(signedIn: string | null) {
 beforeEach(() => {
   document.title = "Premortem Panel";
   document.cookie = "csrftoken=first";
-  visit("/");
+  visit("/console/");
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -144,7 +144,7 @@ test("loading a press day's address opens its console", async () => {
 
   expect(await screen.findByText("ABC234")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "All press days" }));
-  expect(window.location.pathname).toBe("/");
+  expect(window.location.pathname).toBe("/console/");
   expect(await screen.findByRole("heading", { name: "Set the story" })).toBeInTheDocument();
 });
 

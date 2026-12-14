@@ -1,0 +1,132 @@
+from collections.abc import Callable
+from functools import wraps
+
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
+from django.http import HttpRequest, JsonResponse
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
+from config.http import json_object
+
+from .models import PreMortem
+from .story import clean_story
+
+AGREE_TO_BOTH = "agree to both promises"
+EMAIL_TAKEN = "An account with this email already exists. Sign in instead."
+ALREADY_SIGNED_IN = "You're already signed in."
+
+
+def _error(message: str) -> JsonResponse:
+    return JsonResponse({"error": message}, status=400)
+
+
+def _email(value: object) -> str | None:
+    """The email trimmed and lower-cased, or None if it isn't one that fits a username."""
+    if not isinstance(value, str):
+        return None
+    email = get_user_model().normalize_username(value.strip()).lower()
+    if len(email) > MAX_USERNAME_LENGTH:
+        return None
+    try:
+        validate_email(email)
+    except ValidationError:
+        return None
+    return email
+
+
+def pre_mortem_json(pre_mortem: PreMortem) -> dict:
+    return {
+        "id": pre_mortem.pk,
+        "name": pre_mortem.name,
+        "decision": pre_mortem.decision,
+        "success": pre_mortem.success,
+        "commitment_date": pre_mortem.commitment_date.isoformat(),
+        "edition_date": pre_mortem.edition_date.isoformat(),
+        "status": pre_mortem.status,
+        "committed_reason": pre_mortem.committed_reason,
+        "pledged_at": pre_mortem.pledged_at.isoformat() if pre_mortem.pledged_at else None,
+        "created_at": pre_mortem.created_at.isoformat(),
+    }
+
+
+@require_http_methods(["POST"])
+def owners(request: HttpRequest) -> JsonResponse:
+    """Creates an owner's account and saves their story to it, then signs them in."""
+    if request.user.is_authenticated:
+        return _error(ALREADY_SIGNED_IN)
+    data = json_object(request)
+    if data is None:
+        return _error("body must be a JSON object")
+    name = data.get("name")
+    name = name.strip() if isinstance(name, str) else ""
+    if not 1 <= len(name) <= MAX_USERNAME_LENGTH:
+        return _error(f"name must be 1-{MAX_USERNAME_LENGTH} characters")
+    email = _email(data.get("email"))
+    if email is None:
+        return _error(f"email must be an email address of at most {MAX_USERNAME_LENGTH} characters")
+    password = data.get("password")
+    if not isinstance(password, str) or not 1 <= len(password) <= MAX_PASSWORD_LENGTH:
+        return _error(f"password must be 1-{MAX_PASSWORD_LENGTH} characters")
+    User = get_user_model()  # noqa: N806
+    try:
+        validate_password(password, User(username=email, email=email, first_name=name))
+    except ValidationError as refused:
+        return _error(" ".join(refused.messages))
+    story = clean_story(data.get("story"), timezone.localdate())
+    if isinstance(story, str):
+        return _error(story)
+    if User.objects.filter(username__iexact=email).exists():
+        return _error(EMAIL_TAKEN)
+
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(email, email=email, password=password, first_name=name)
+            pre_mortem = PreMortem.objects.create(owner=user, **story)
+    except IntegrityError:
+        # Another request took the email after the lookup above.
+        return _error(EMAIL_TAKEN)
+    login(request, user)
+    return JsonResponse(
+        {"username": user.get_username(), "name": name, "pre_mortem": pre_mortem_json(pre_mortem)},
+        status=201,
+    )
+
+
+def _own_pre_mortem(view: Callable) -> Callable:
+    """Passes the signed-in owner's pre-mortem to the view; anyone else's is not found."""
+
+    @wraps(view)
+    def wrapper(request: HttpRequest, pk: int, *args, **kwargs) -> JsonResponse:
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "sign in first"}, status=401)
+        pre_mortem = PreMortem.objects.filter(pk=pk, owner=request.user).first()
+        if pre_mortem is None:
+            return JsonResponse({"error": "not found"}, status=404)
+        return view(request, pre_mortem, *args, **kwargs)
+
+    return wrapper
+
+
+@require_http_methods(["GET"])
+@_own_pre_mortem
+def detail(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})
+
+
+@require_http_methods(["POST"])
+@_own_pre_mortem
+def pledge(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """Records that the owner agreed to go last and not to rebut; the first time agreed stays."""
+    data = json_object(request)
+    if data is None or data.get("go_last") is not True or data.get("no_rebuttal") is not True:
+        return _error(AGREE_TO_BOTH)
+    PreMortem.objects.filter(pk=pre_mortem.pk, pledged_at__isnull=True).update(
+        pledged_at=timezone.now()
+    )
+    pre_mortem.refresh_from_db()
+    return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})

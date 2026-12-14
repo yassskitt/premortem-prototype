@@ -1,3 +1,5 @@
+import type { Status } from "./storyDraft";
+
 /** An error response from the API: the server's message, and the status it came with. */
 export class ApiError extends Error {
   constructor(
@@ -53,9 +55,18 @@ interface SignedIn {
   username: string | null;
 }
 
+/** Who is signed in on this browser, with the name they gave; both null when nobody is. */
+export interface Owner extends SignedIn {
+  name: string | null;
+}
+
+export function signedInOwner(): Promise<Owner> {
+  return request<Owner>("/api/auth/me/");
+}
+
 /** The facilitator signed in on this browser, or null. */
 export async function whoIsSignedIn(): Promise<string | null> {
-  return (await request<SignedIn>("/api/auth/me/")).username;
+  return (await signedInOwner()).username;
 }
 
 export async function signIn(username: string, password: string): Promise<string | null> {
@@ -64,6 +75,50 @@ export async function signIn(username: string, password: string): Promise<string
 
 export async function signOut(): Promise<void> {
   await post<SignedIn>("/api/auth/sign-out/");
+}
+
+/** A story as the owner saves it: the draft's fields under the API's names. */
+export interface StoryFields {
+  name: string;
+  decision: string;
+  success: string;
+  commitment_date: string;
+  edition_date: string;
+  status: Status;
+  committed_reason: string;
+}
+
+export interface PreMortem extends StoryFields {
+  id: number;
+  pledged_at: string | null;
+  created_at: string;
+}
+
+export interface NewOwner {
+  username: string;
+  name: string;
+  pre_mortem: PreMortem;
+}
+
+/** Create the owner's account with their story saved to it; the browser is then signed in. */
+export function createOwner(owner: {
+  name: string;
+  email: string;
+  password: string;
+  story: Omit<StoryFields, "status"> & { status: Status | null };
+}): Promise<NewOwner> {
+  return post<NewOwner>("/api/owners/", owner);
+}
+
+/** One of the signed-in owner's pre-mortems. */
+export async function getPreMortem(id: number): Promise<PreMortem> {
+  return (await request<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/`)).pre_mortem;
+}
+
+/** Record that the owner agreed to go last and not to rebut. */
+export async function pledge(id: number): Promise<PreMortem> {
+  const body = { go_last: true, no_rebuttal: true };
+  return (await post<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/pledge/`, body)).pre_mortem;
 }
 
 export interface Phase {

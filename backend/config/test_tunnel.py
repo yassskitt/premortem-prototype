@@ -113,6 +113,15 @@ def laptop_only_requests(press_day: dict) -> list[tuple[str, str]]:
     base = f"/api/press-days/{press_day['id']}"
     return [
         ("get", "/"),
+        ("get", "/console/"),
+        ("get", "/how-it-works/"),
+        ("get", "/how-it-works/steps/"),
+        ("get", "/story/"),
+        ("get", "/sign-in/"),
+        ("get", "/account/"),
+        ("get", "/home/"),
+        ("get", "/pre-mortems/3/"),
+        ("get", "/pre-mortems/3/crew/"),
         ("get", f"/press-days/{press_day['id']}/"),
         ("post", "/api/auth/sign-in/"),
         ("get", "/api/auth/sign-in/"),
@@ -149,6 +158,44 @@ def test_the_same_requests_reach_the_app_on_the_laptop(frontend, console, press_
     assert Client().get(f"/press-days/{press_day['id']}/").status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/api/pre-mortems/", "/api/pre-mortems/3/"])
+def test_owner_endpoints_are_not_found_through_the_tunnel(path):
+    assert tunnel.laptop_only(path)
+    assert through(Client(), "post", path).status_code == 404
+    assert tunnel.laptop_only("/api/pre-mortemsx/") is False
+
+
+def test_owner_sign_up_is_not_found_through_the_tunnel():
+    # A sign-up the laptop would accept, so only the block can explain a 404.
+    payload = {
+        "name": "Dana",
+        "email": "dana@example.com",
+        "password": PASSWORD,
+        "story": {
+            "name": "Pricing",
+            "decision": "Move to usage pricing",
+            "success": "Churn flat",
+            "commitment_date": "2999-01-15",
+            "edition_date": "2999-04-01",
+            "status": "approved",
+            "committed_reason": "",
+        },
+    }
+    response = Client().post(
+        "/api/owners/",
+        data=payload,
+        content_type="application/json",
+        HTTP_HOST=TUNNEL_HOST,
+        HTTP_X_FORWARDED_PROTO="https",
+    )
+    assert response.status_code == 404
+    assert not get_user_model().objects.exists()
+    assert (
+        Client().post("/api/owners/", data=payload, content_type="application/json").status_code
+        == 201
+    )
+
+
 def test_sign_in_on_the_laptop_still_needs_its_csrf_token():
     response = Client(enforce_csrf_checks=True).post(
         "/api/auth/sign-in/", data="{}", content_type="application/json"
@@ -159,7 +206,7 @@ def test_sign_in_on_the_laptop_still_needs_its_csrf_token():
 def test_contributors_and_the_screen_work_through_the_tunnel(frontend, press_day):
     assert join_through_tunnel(press_day, HTTP_ORIGIN=f"https://{TUNNEL_HOST}").status_code == 201
     assert through(Client(), "get", f"/api{press_day['screen_url']}").status_code == 200
-    assert through(Client(), "get", "/api/auth/me/").json() == {"username": None}
+    assert through(Client(), "get", "/api/auth/me/").json() == {"username": None, "name": None}
     for page in ("/join/", press_day["screen_url"], "/assets/app.js", "/healthz", "/api/csrf/"):
         assert through(Client(), "get", page).status_code == 200, page
 

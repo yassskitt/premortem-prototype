@@ -1,9 +1,14 @@
 import { type FormEvent, useEffect, useState } from "react";
 
+import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Phone } from "./Phone";
+import { Pledge } from "./Pledge";
+import { HowSteps } from "./HowSteps";
+import { HowItWorks, Pitch } from "./Pitch";
 import { SharedScreen } from "./SharedScreen";
+import { Story } from "./Story";
 import { Button, Field, Kicker, Masthead, Title } from "./ui";
 
 function SignIn({ onSignedIn }: { onSignedIn: (username: string | null) => void }) {
@@ -78,7 +83,7 @@ function Facilitator() {
   }, []);
 
   function open(id: number | null) {
-    window.history.pushState(null, "", id === null ? "/" : `/press-days/${id}/`);
+    window.history.pushState(null, "", id === null ? "/console/" : `/press-days/${id}/`);
     setPressDay(id);
   }
 
@@ -126,11 +131,20 @@ function Facilitator() {
   );
 }
 
-/** Three surfaces, one app: the phone at /join/, the room's screen at /screen/<token>/. */
+/** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
+ * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
+ * and the owner's pledge at /pre-mortems/<id>/pledge/. Any address the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
   if (/^\/join\/?$/.test(path)) return <Phone />;
   const screen = path.match(/^\/screen\/([^/]+)\/?$/);
   if (screen?.[1]) return <SharedScreen token={decodeURIComponent(screen[1])} />;
-  return <Facilitator />;
+  if (/^\/console\/?$/.test(path) || pressDayIn(path) !== null) return <Facilitator />;
+  if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
+  if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
+  if (/^\/story\/?$/.test(path)) return <Story />;
+  if (/^\/account\/?$/.test(path)) return <Account />;
+  const pledge = path.match(/^\/pre-mortems\/(\d+)\/pledge\/?$/);
+  if (pledge?.[1]) return <Pledge id={Number(pledge[1])} />;
+  return <Pitch />;
 }

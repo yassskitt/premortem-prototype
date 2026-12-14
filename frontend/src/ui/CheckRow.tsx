@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Chip } from "./Chip";
 
-export type CheckLevel = "needed" | "hold" | "acked" | "note" | "clear";
+export type CheckLevel = "needed" | "hold" | "acked" | "note" | "clear" | "wait";
 
 export interface CheckRowProps {
   level: CheckLevel;
