@@ -1,6 +1,6 @@
 # Spec: move phases 06b–10 into the registry and shrink the phone and screen (refactor step 5 of 8)
 
-Issue: none · Depends on: phases-early · Builder: agent · Status: queued
+Issue: none · Depends on: phases-early · Builder: agent · Status: built
 
 **Summary.** The last four phases, 06b Putting it together, 07 Choosing the lead, 08 The correction and 10 Corrected edition, move into their own folders. `Correction.tsx`, which holds parts of both 08 and 10, is split between them. With every phase moved, the phone's and the screen's top components come within budget, and the deferred findings about these phases' tests are closed.
 
