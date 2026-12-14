@@ -195,36 +195,46 @@ def test_a_status_with_another_context_is_ignored(github):
 
 
 @pytest.mark.parametrize(
-    ("files", "docs_only"),
+    ("files", "specs_only"),
     [
-        ([{"filename": "docs/specs/a.md"}, {"filename": "docs/adr/b.md"}], True),
+        ([{"filename": "docs/specs/a.md"}, {"filename": "docs/specs/b.md"}], True),
+        ([{"filename": "docs/specs/a.md"}, {"filename": "docs/adr/b.md"}], False),
+        ([{"filename": "docs/product/plan.md"}], False),
         ([{"filename": "docs/specs/a.md"}, {"filename": "scripts/x.py"}], False),
         ([{"filename": "docs/design/advance-edition/tokens.json"}], False),
-        ([{"filename": "docs/x.md", "previous_filename": "backend/x.md"}], False),
+        ([{"filename": "docs/specs/x.md", "previous_filename": "backend/x.md"}], False),
         ([], False),
     ],
-    ids=["docs", "docs and code", "design tokens", "renamed from code", "no files"],
+    ids=[
+        "specs",
+        "spec and adr",
+        "product doc",
+        "spec and code",
+        "design tokens",
+        "renamed from code",
+        "no files",
+    ],
 )
-def test_docs_only(github, files, docs_only):
+def test_specs_only(github, files, specs_only):
     github.answers[page(f"{BASE}/pulls/7/files")] = files
-    assert scope().docs_only is docs_only
+    assert scope().specs_only is specs_only
 
 
-def test_docs_only_reads_every_page(github):
-    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/a.md"}] * 100
+def test_specs_only_reads_every_page(github):
+    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/specs/a.md"}] * 100
     github.answers[page(f"{BASE}/pulls/7/files", 2)] = [{"filename": "frontend/a.ts"}]
-    assert scope().docs_only is False
+    assert scope().specs_only is False
 
 
-def test_3000_files_are_not_docs_only(github, monkeypatch):
+def test_3000_files_are_not_specs_only(github, monkeypatch):
     monkeypatch.setattr(review_scope, "FILES_LIMIT", 2)
-    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/a.md"}] * 2
-    assert scope().docs_only is False
+    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/specs/a.md"}] * 2
+    assert scope().specs_only is False
 
 
 def test_main_prints_github_outputs(github, capsys):
     github.verdict(C1, "success", 401)
-    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/a.md"}]
+    github.answers[page(f"{BASE}/pulls/7/files")] = [{"filename": "docs/specs/a.md"}]
     code = review_scope.main(
         ["--repo", REPO, "--pr", "7", "--head", C3, "--base", BASE_SHA, "--base-ref", "main"]
     )
@@ -237,6 +247,6 @@ def test_a_head_that_moved_since_the_event_is_reviewed_in_full(github):
     assert review_scope.scope(REPO, 7, C2, BASE_SHA, "main").mode == "full"
 
 
-def test_a_failed_files_call_is_not_docs_only(github):
+def test_a_failed_files_call_is_not_specs_only(github):
     del github.answers[page(f"{BASE}/pulls/7/files")]
-    assert scope().docs_only is False
+    assert scope().specs_only is False
