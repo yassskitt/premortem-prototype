@@ -8,4 +8,6 @@ export const ON_THE_RECORD: PhaseViews = {
   consoleChecks: ownerReplyChecks,
   Phone: OnTheRecordPhone,
   Screen: OnTheRecordScreen,
+  advanceLabel: "Put it together",
+  advanceNextKicker: true,
 };

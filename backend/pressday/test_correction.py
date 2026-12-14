@@ -5,7 +5,7 @@ import json
 import pytest
 from django.test import Client
 
-from .conftest import advance_to, facilitator_client, join, post
+from .conftest import advance_to, facilitator_client, join, post, refusals
 from .models import (
     BoardItem,
     Contributor,
@@ -303,10 +303,12 @@ def test_advancing_from_08_waits_until_every_top_item_is_complete(correcting):
     correcting.complete("B1", "A1")
     correcting.save("A2", {"fix": "Fix"})
     correcting.save("A2", {"owner_name": "Dana"})
+    assert refusals(correcting.console, correcting.press_day) == ["Not ready to print"]
     refused = correcting.advance_from("08")
     assert refused.status_code == 409
-    assert refused.json()["error"] == "Not ready to print."
+    assert refused.json()["error"] == "Not ready to print"
     correcting.save("A2", {"sign": "Sign"})
+    assert refusals(correcting.console, correcting.press_day) == []
     assert correcting.advance_from("08").status_code == 200
     assert Session.objects.get().phase == "10"
 
@@ -318,7 +320,7 @@ def test_the_print_gate_is_the_same_for_a_fix_and_an_accepted_risk(correcting, a
     correcting.save("A2", {"owner_name": "Dana"})
     correcting.save("A2", {"sign": "Sign"})
     assert correcting.correction()["items"][2]["missing"] == ["fix"]
-    assert correcting.advance_from("08").json()["error"] == "Not ready to print."
+    assert correcting.advance_from("08").json()["error"] == "Not ready to print"
     correcting.save("A2", {"fix": "Reason or fix"})
     assert correcting.correction()["items"][2]["missing"] == []
     assert correcting.advance_from("08").status_code == 200

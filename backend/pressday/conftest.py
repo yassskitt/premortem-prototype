@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from .models import Contributor, PressDay, Seat, Session
 from .views import access
+from .views.phases.advance import advance_refusals
 
 if TYPE_CHECKING:
     from .test_correction import Closing, Correcting
@@ -61,6 +62,15 @@ def advance_to(console: Client, press_day: dict, phase: str) -> None:
         if current == "07" and not Session.objects.get(press_day_id=press_day["id"]).revealed:
             post(console, f"{base}/reveal/")
         current = post(console, f"{base}/advance/", {"phase": current}).json()["phase"]["code"]
+
+
+def refusals(console: Client, press_day: dict) -> list[str]:
+    """Why Advance can't move on from the live phase, by the rule itself, after checking that the
+    console's state says the same."""
+    state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    rule = advance_refusals(PressDay.objects.get(pk=press_day["id"]), state["phase"]["code"])
+    assert state["advance"] == {"allowed": not rule, "blocked_by": rule}
+    return rule
 
 
 def email_for(name: str) -> str:
@@ -167,7 +177,7 @@ STATE_FIELDS = {
         "screen_url", "public_url", "phases", "printed_at", "prompt_at_seconds_left",
         "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
         "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
-        "email", "writing_seconds", "notes_since_prompt",
+        "email", "writing_seconds", "notes_since_prompt", "advance", "allowed", "blocked_by",
     },
     "screen": _ANY_STATE | {"writing_seconds", "prompt_at_seconds_left", "notes_so_far"},
     "phone": _ANY_STATE | {

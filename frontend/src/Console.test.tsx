@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 
 import { PressDayConsole, PressDayList } from "./Console";
-import { BEFORE_WE_START_SCRIPT, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleData, consoleServer, COUNTS_ONLY, CUE, inEight, lookBack, mainColumn, phase, printedState, REPLIES_LOCKED, stubApi, useFakePolling, VALUES_SEALED, wait, WHO_NOT_WHAT, writingControls } from "./testApi";
+import { BEFORE_WE_START_SCRIPT, blocked, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleData, consoleServer, COUNTS_ONLY, CUE, inEight, lookBack, mainColumn, phase, printedState, REPLIES_LOCKED, stubApi, useFakePolling, VALUES_SEALED, wait, WHO_NOT_WHAT, writingControls } from "./testApi";
 
 beforeEach(() => {
   document.title = "Premortem Panel";
@@ -481,17 +481,24 @@ test("04's advance goes on the record and says the phones stop at the server's t
 
 test("advance stays disabled in 04 until writing time is over", async () => {
   useFakePolling();
-  const { server } = consoleServer({ phase: phase("04"), seconds_left: 1, contributors: [{ ...CONSOLE_ANA, owner: true }] });
+  const { server } = consoleServer({
+    phase: phase("04"),
+    seconds_left: 1,
+    contributors: [{ ...CONSOLE_ANA, owner: true }],
+    advance: blocked("Writing time isn't over"),
+  });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
   expect(screen.getByRole("button", { name: "Go on the record" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Go on the record" })).toHaveClass("ae-btn-secondary");
   expect(screen.getByText("Writing time isn't over")).toBeInTheDocument();
 
-  server.state = { ...server.state, seconds_left: 0 };
+  server.state = { ...server.state, seconds_left: 0, advance: { allowed: true, blocked_by: [] } };
   await wait(1000);
 
   expect(screen.getByRole("button", { name: "Go on the record" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Go on the record" })).toHaveClass("ae-btn-primary");
   expect(screen.queryByText("Writing time isn't over")).not.toBeInTheDocument();
 });
 
@@ -642,7 +649,7 @@ test("a live phase moved on elsewhere keeps the look back and renames Back to li
 test("Advance's hints stay with Advance, on the live phase only", async () => {
   const state = inEight();
   const unready = { ...state.correction!.items[0]!, sign: "", missing: ["sign" as const] };
-  consoleServer({ ...state, correction: { working: 1, items: [unready] } });
+  consoleServer({ ...state, correction: { working: 1, items: [unready] }, advance: blocked("Not ready to print") });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
   expect(within(mainColumn()).getByText("Not ready to print")).toBeInTheDocument();
@@ -920,6 +927,7 @@ test("while writing time runs, L3 says why it can't move on and has no button", 
     seconds_left: 30,
     contributors: [{ ...CONSOLE_ANA, owner: true }],
     over_time: { phase: phase("04"), minutes: 2 },
+    advance: blocked("Writing time isn't over"),
   });
   render(<PressDayConsole id={7} />);
 

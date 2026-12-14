@@ -6,6 +6,11 @@ import type { ConsoleViewProps } from "../types";
 export const COUNTS_ONLY = "Counts only. You never see a note until it goes on the record.";
 export const REPLIES_LOCKED = "Replies stay locked until everyone passes in a row.";
 
+/** Under 04's advance: the phones stop by themselves, the round doesn't start by itself. */
+export function writingOverCaption(writingSeconds: number): string {
+  return `Phones show “Writing time is over” at ${formatCountdown(writingSeconds)}. You still start the round.`;
+}
+
 /** Under the notes counts in 04: what the facilitator can't see, and what comes after. */
 function WritingRules() {
   return (

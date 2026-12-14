@@ -16,6 +16,7 @@ import {
   ORDER_BEN,
   ORDER_CY,
   PERSON,
+  blocked,
   consoleApi,
   phase,
   phoneApi,
@@ -482,7 +483,7 @@ test("once the speaker has chosen, the console's Next speaker is the accent acti
   useFakePolling();
   const sharing = round([CONSOLE_B1], { chosen: true, piece: 20 });
   const { calls } = consoleApi(
-    { phase: phase("05"), round: sharing },
+    { phase: phase("05"), round: sharing, advance: blocked("The sharing round isn't over") },
     {
       "POST /api/press-days/7/turn/next/": () => ({
         round: { ...sharing, speaker: ORDER_ANA, chosen: false, turn: 7 },
@@ -621,11 +622,12 @@ test("once a pass shares nothing the console says everyone has passed and can ad
 
 test("while the round runs, Put it together waits with its hint", async () => {
   useFakePolling();
-  consoleApi({ phase: phase("05"), round: round([]) });
+  consoleApi({ phase: phase("05"), round: round([]), advance: blocked("The sharing round isn't over") });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
   expect(await shown(() => screen.getByRole("button", { name: "Put it together" }))).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Put it together" })).toHaveClass("ae-btn-secondary");
   expect(screen.getByText("The sharing round isn't over")).toBeInTheDocument();
 });
 

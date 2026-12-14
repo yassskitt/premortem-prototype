@@ -40,7 +40,6 @@ from .access import (
 from .common import (
     BOARD_PHASE,
     CLOSING_PHASE,
-    CORRECTION_PHASE,
     MAX_CONTRIBUTOR_NAME,
     MAX_DECISION_NAME,
     MAX_EMAIL,
@@ -48,21 +47,19 @@ from .common import (
     MAX_SUCCESS,
     OWNER_PHASES,
     SHARING_PHASE,
-    VOTING_PHASE,
     WRITING_PHASE,
     _active,
     _edition_date,
     _error,
     _locked,
     _optional_text,
-    _seconds_left,
     _text,
     _waiting,
     _whole_number,
 )
+from .phases.advance import advance_refusals
 from .phases.board import _build_board, _close_questions
 from .phases.closing import _metrics, _print_edition_items, _totals
-from .phases.correction import _missing, _top_items
 from .phases.round import ROUND_FIELDS, _delete_unshared, _move_on, _speaker_id, _start_round
 from .projections import (
     _console_state,
@@ -131,23 +128,11 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     following = next_phase(showing)
     if following is None:
         return _error("this is the last phase", 409)
-    if showing == WRITING_PHASE and _seconds_left(press_day):
-        return _error("Writing time isn't over.", 409)
     with transaction.atomic():
         press_day = _locked(press_day)
-        session = press_day.session
-        if session.phase == showing == WRITING_PHASE and press_day.owner_id is None:
-            return _error("Mark the owner first.", 409)
-        if session.phase == showing == SHARING_PHASE and _speaker_id(session) is not None:
-            return _error("The sharing round isn't over.", 409)
-        if session.phase == showing == VOTING_PHASE:
-            if not session.revealed:
-                return _error("Reveal the votes first.", 409)
-            if session.top_items is None:
-                return _error("Break the tie first.", 409)
-        if session.phase == showing == CORRECTION_PHASE:
-            if any(_missing(item) for item in _top_items(press_day)):
-                return _error("Not ready to print.", 409)
+        refusals = advance_refusals(press_day, showing)
+        if refusals:
+            return _error(refusals[0], 409)
         now = timezone.now()
         changes = {"phase": following, "phase_started_at": now}
         if following == WRITING_PHASE:

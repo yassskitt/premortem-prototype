@@ -4,7 +4,7 @@ import type { ConsoleVote, JoinedPhoneState, PhoneVote, ScreenState, Vote } from
 import { PressDayConsole } from "../../Console";
 import { Phone } from "../../Phone";
 import { SharedScreen } from "../../SharedScreen";
-import { consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit } from "../../testApi";
+import { blocked, consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit } from "../../testApi";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -194,7 +194,7 @@ function voting(vote: Partial<ConsoleVote>) {
 
 test("before the reveal the console shows who has voted and how many, never what", async () => {
   useFakePolling();
-  consoleApi(voting({ in: 2, voted: ["Ana", "Ben"] }));
+  consoleApi({ ...voting({ in: 2, voted: ["Ana", "Ben"] }), advance: blocked("Reveal the votes first") });
   render(<PressDayConsole id={7} />);
 
   expect(await shown(() => screen.getByText("Votes in: 2 of 3"))).toBeInTheDocument();
@@ -203,6 +203,7 @@ test("before the reveal the console shows who has voted and how many, never what
   expect(screen.queryByRole("list", { name: "Results" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Reveal the votes" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Advance to 08 The correction" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Advance to 08 The correction" })).toHaveClass("ae-btn-secondary");
   expect(screen.getByText("Reveal the votes first")).toBeInTheDocument();
   expect(screen.getByText(TALLIES_HIDDEN)).toBeInTheDocument();
 });
@@ -234,7 +235,7 @@ test("on an empty board the console says there's nothing to vote on and can reve
 
 test("the tie-break picker sends the top items in order, the lead first", async () => {
   useFakePolling();
-  const { calls } = consoleApi(voting(TIED), {
+  const { calls } = consoleApi({ ...voting(TIED), advance: blocked("Break the tie first") }, {
     "POST /api/press-days/7/tie-break/": () => ({
       vote: {
         ...TIED,
@@ -246,6 +247,7 @@ test("the tie-break picker sends the top items in order, the lead first", async 
         top: [2, 1, 3],
         places: undefined,
       },
+      advance: { allowed: true, blocked_by: [] },
     }),
   });
   render(<PressDayConsole id={7} />);
@@ -270,6 +272,7 @@ test("the tie-break picker sends the top items in order, the lead first", async 
   expect(sent(calls, "/api/press-days/7/tie-break/")).toEqual([{ top: [2, 1, 3] }]);
   const results = screen.getByRole("list", { name: "Results" });
   expect(within(results).getByLabelText("Nobody tested: 4 votes")).toHaveTextContent("Lead story");
+  expect(screen.getByRole("button", { name: "Advance to 08 The correction" })).toBeEnabled();
 });
 
 // The shared screen

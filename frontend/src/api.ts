@@ -431,6 +431,9 @@ export interface ConsoleState extends PressDaySummary {
   owner_replies: OwnerReply[];
   /** Active contributors; once printed, everyone who took part. */
   contributors: ConsoleContributor[];
+  /** Whether Advance may move on from the live phase; when it may not, why, in the order the
+   * hints read. On the last phase it isn't allowed and nothing blocks it. */
+  advance: { allowed: boolean; blocked_by: string[] };
 }
 
 export interface NewPressDay {

@@ -4,6 +4,7 @@ import {
   ApiError,
   type ConsoleContributor,
   type ConsoleState,
+  type Phase,
   type PressDaySummary,
   acknowledgeLateJoin,
   advance,
@@ -17,9 +18,8 @@ import {
 } from "./api";
 import { formatCountdown, formatEditionDate } from "./headline";
 import { PHASE_VIEWS } from "./phases";
-import { type Check, byCheckOrder } from "./phases/types";
+import { type Check, type ConsoleAct, byCheckOrder } from "./phases/types";
 import { usePoll } from "./poll";
-import { notReadyToPrint } from "./readiness";
 import { CrossIcon, KeyIcon, StarIcon } from "./RoomIcons";
 import { tabTitle, useTabTitle } from "./title";
 import {
@@ -202,11 +202,6 @@ function PublicAddress({ state }: { state: ConsoleState }) {
 /** The owner can be marked until sharing starts. */
 const OWNER_PHASES = ["02", "03", "04"];
 
-/** Under 04's advance: the phones stop by themselves, the round doesn't start by itself. */
-export function writingOverCaption(writingSeconds: number): string {
-  return `Phones show “Writing time is over” at ${formatCountdown(writingSeconds)}. You still start the round.`;
-}
-
 /** Live 04's aside: the room's notes, and how many came since the prompt. */
 function RoomTotal({ contributors, promptSent }: { contributors: ConsoleContributor[]; promptSent: boolean }) {
   const total = contributors.reduce((sum, c) => sum + (c.notes ?? 0), 0);
@@ -225,6 +220,148 @@ function RoomTotal({ contributors, promptSent }: { contributors: ConsoleContribu
 function clockInTab(secondsLeft: number | null): string {
   if (secondsLeft === null) return "";
   return secondsLeft === 0 ? "Time's up" : formatCountdown(secondsLeft);
+}
+
+/** Advance and what goes with it, for the live phase: the next phase's kicker, the button, its
+ * caption and why it can't move on yet. */
+function AdvanceBar({ state, following, act }: { state: ConsoleState; following: Phase; act: ConsoleAct }) {
+  const view = PHASE_VIEWS[state.phase.code];
+  const { blocked_by } = state.advance;
+  return (
+    <>
+      {view?.advanceNextKicker && <Kicker tone="dim">{`Next · ${following.code} ${following.name}`}</Kicker>}
+      <Button
+        variant={blocked_by.length > 0 ? "secondary" : "primary"}
+        disabled={!state.advance.allowed}
+        onClick={() => act(() => advance(state.id, state.phase.code))}
+      >
+        {view?.advanceLabel ?? `Advance to ${following.code} ${following.name}`}
+      </Button>
+      {view?.advanceCaption && <p className="hint">{view.advanceCaption(state)}</p>}
+      {blocked_by.map((hint) => (
+        <p key={hint} className="hint">
+          {hint}
+        </p>
+      ))}
+    </>
+  );
+}
+
+interface ConsoleSidebarProps {
+  state: ConsoleState;
+  id: number;
+  act: ConsoleAct;
+  issued: { name: string; code: string } | null;
+  onNewRejoinCode: (contributorId: number) => void;
+  ownerPhase: boolean;
+}
+
+/** The console's aside: who is here, how to join, and a row per contributor with its actions. */
+function ConsoleSidebar({ state, id, act, issued, onNewRejoinCode, ownerPhase }: ConsoleSidebarProps) {
+  const printed = state.printed_at !== null;
+  const writing = state.phase.code === "04";
+  const secondsLeft = state.seconds_left ?? 0;
+  return (
+    <aside>
+      <p className="count">{state.here} here</p>
+      <PublicAddress state={state} />
+      {issued && (
+        <p role="status">
+          New rejoin code for {issued.name}: <strong>{issued.code}</strong>
+        </p>
+      )}
+      {state.phase.code === "02" && (
+        <p>
+          {state.confidence_sealed}/{state.confidence_expected} confidence sealed
+        </p>
+      )}
+      {writing && (
+        <RoomTotal contributors={state.contributors} promptSent={secondsLeft <= state.prompt_at_seconds_left} />
+      )}
+      <Kicker tone="dim">{printed ? "Who took part" : "Contributors · arrivals"}</Kicker>
+      <ul className="rows room">
+        {state.contributors.map((c) => (
+          <li key={c.id}>
+            <span>
+              {c.name}
+              <span className="hint"> · {c.email}</span>
+              {c.owner && <span className="hint"> · Owner</span>}
+              {c.removed && <span className="hint"> · Removed</span>}
+            </span>
+            {!printed && (
+              <span className="actions">
+                {ownerPhase && !c.owner && (
+                  <Button
+                    variant="secondary"
+                    className="ae-btn-icon"
+                    aria-label={`Mark ${c.name} as the owner`}
+                    title={`Mark ${c.name} as the owner`}
+                    onClick={() => act(() => markOwner(id, c.id))}
+                  >
+                    <StarIcon />
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  className="ae-btn-icon"
+                  aria-label={`New rejoin code for ${c.name}`}
+                  title={`New rejoin code for ${c.name}`}
+                  onClick={() => onNewRejoinCode(c.id)}
+                >
+                  <KeyIcon />
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="ae-btn-icon"
+                  aria-label={`Remove ${c.name}`}
+                  title={`Remove ${c.name}`}
+                  onClick={() => act(() => removeContributor(id, c.id))}
+                >
+                  <CrossIcon />
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+interface LookBackActionsProps {
+  state: ConsoleState;
+  phaseShown: Phase;
+  viewing: string | null;
+  /** Steps the look back to a phase; the live phase ends it. */
+  onLookAt: (code: string) => void;
+}
+
+/** Previous phase, and while looking back, Next phase and the way back to the live one. */
+function LookBackActions({ state, phaseShown, viewing, onLookAt }: LookBackActionsProps) {
+  const order = state.phases.map((p) => p.code);
+  const previous = state.phases[order.indexOf(phaseShown.code) - 1];
+  const next = state.phases[order.indexOf(phaseShown.code) + 1];
+  return (
+    <p className="actions">
+      {previous && state.printed_at === null && (
+        <Button variant="secondary" onClick={() => onLookAt(previous.code)}>
+          Previous phase
+        </Button>
+      )}
+      {viewing !== null && (
+        <>
+          {next && (
+            <Button variant="secondary" onClick={() => onLookAt(next.code)}>
+              Next phase
+            </Button>
+          )}
+          <Button variant="primary" onClick={() => onLookAt(state.phase.code)}>
+            Back to live: {state.phase.code} {state.phase.name}
+          </Button>
+        </>
+      )}
+    </p>
+  );
 }
 
 export function PressDayConsole({ id }: { id: number }) {
@@ -302,8 +439,6 @@ export function PressDayConsole({ id }: { id: number }) {
   // The main column shows `phaseShown`; the sidebar, Advance and its hints always follow `live`.
   const lookingBack = viewing !== null;
   const phaseShown = state.phases.find((p) => p.code === viewing) ?? state.phase;
-  const previous = state.phases[order.indexOf(phaseShown.code) - 1];
-  const next = state.phases[order.indexOf(phaseShown.code) + 1];
   // Once printed the session is gone: nothing to look back at, nobody to act on, and no check
   // left open.
   const printed = state.printed_at !== null;
@@ -314,10 +449,6 @@ export function PressDayConsole({ id }: { id: number }) {
   const writingOpen = writing && secondsLeft > 0;
   const ownerPhase = OWNER_PHASES.includes(live);
   const ownerNeeded = ownerPhase && !state.contributors.some((c) => c.owner);
-  const roundOn = live === "05" && state.round !== null && !state.round.over;
-  const notRevealed = live === "07" && state.vote !== null && !state.vote.revealed;
-  const tieOpen = live === "07" && state.vote !== null && state.vote.revealed && state.vote.top === null;
-  const notReady = live === "08" && state.correction !== null ? notReadyToPrint(state.correction) : null;
   const PhaseView = PHASE_VIEWS[phaseShown.code]?.Console;
 
   /** Steps the look back to `code`; reaching the live phase ends it. */
@@ -325,15 +456,6 @@ export function PressDayConsole({ id }: { id: number }) {
     setViewing(code === live ? null : code);
   }
 
-  // Why Advance is disabled, in the order its hints read; empty when it can move on.
-  const blockedBy = [
-    writingOpen && "Writing time isn't over",
-    writing && ownerNeeded && "Mark the owner first",
-    roundOn && "The sharing round isn't over",
-    notRevealed && "Reveal the votes first",
-    tieOpen && "Break the tie first",
-    notReady && "Not ready to print",
-  ].filter((hint): hint is string => typeof hint === "string");
   const hasAdvance = !!following && live !== "03";
 
   /** L4's action: back to the live 08, its item made the working one, and its first missing field focused. */
@@ -387,7 +509,7 @@ export function PressDayConsole({ id }: { id: number }) {
     }
     if (state.over_time) {
       const { phase, minutes } = state.over_time;
-      const canMoveOn = hasAdvance && blockedBy.length === 0;
+      const canMoveOn = hasAdvance && state.advance.allowed;
       found.push({
         key: "L3",
         kind: "L3",
@@ -397,7 +519,7 @@ export function PressDayConsole({ id }: { id: number }) {
             level="note"
             checkId="L3"
             title={`${phase.name} is ${minutes} ${minutes === 1 ? "minute" : "minutes"} over`}
-            hint={blockedBy[0]}
+            hint={state.advance.blocked_by[0]}
             action={
               canMoveOn && (
                 <Button variant="solid" onClick={() => act(() => advance(id, live))}>
@@ -432,120 +554,17 @@ export function PressDayConsole({ id }: { id: number }) {
           <Title>{phaseShown.name}</Title>
           {lookingBack && <p className="hint">Looking back · read-only · as the press day is now</p>}
           {PhaseView && <PhaseView id={id} state={state} act={act} boardAct={boardAct} readOnly={lookingBack} />}
-          {!lookingBack && hasAdvance && live === "05" && (
-            <Kicker tone="dim">{`Next · ${following.code} ${following.name}`}</Kicker>
-          )}
-          {!lookingBack && hasAdvance && (
-            <Button
-              variant={roundOn ? "secondary" : "primary"}
-              disabled={blockedBy.length > 0}
-              onClick={() => act(() => advance(id, state.phase.code))}
-            >
-              {live === "02" ? (
-                <>
-                  Show the headline <span aria-hidden="true">→</span>
-                </>
-              ) : live === "04" ? (
-                "Go on the record"
-              ) : live === "05" ? (
-                "Put it together"
-              ) : (
-                `Advance to ${following.code} ${following.name}`
-              )}
-            </Button>
-          )}
-          {!lookingBack && hasAdvance && writing && (
-            <p className="hint">{writingOverCaption(state.writing_seconds)}</p>
-          )}
-          {!lookingBack &&
-            blockedBy.map((hint) => (
-              <p key={hint} className="hint">
-                {hint}
-              </p>
-            ))}
-          <p className="actions">
-            {previous && !printed && (
-              <Button variant="secondary" onClick={() => lookAt(previous.code)}>
-                Previous phase
-              </Button>
-            )}
-            {lookingBack && (
-              <>
-                {next && (
-                  <Button variant="secondary" onClick={() => lookAt(next.code)}>
-                    Next phase
-                  </Button>
-                )}
-                <Button variant="primary" onClick={() => setViewing(null)}>
-                  Back to live: {live} {state.phase.name}
-                </Button>
-              </>
-            )}
-          </p>
+          {!lookingBack && hasAdvance && <AdvanceBar state={state} following={following} act={act} />}
+          <LookBackActions state={state} phaseShown={phaseShown} viewing={viewing} onLookAt={lookAt} />
         </section>
-        <aside>
-          <p className="count">{state.here} here</p>
-          <PublicAddress state={state} />
-          {issued && (
-            <p role="status">
-              New rejoin code for {issued.name}: <strong>{issued.code}</strong>
-            </p>
-          )}
-          {state.phase.code === "02" && (
-            <p>
-              {state.confidence_sealed}/{state.confidence_expected} confidence sealed
-            </p>
-          )}
-          {writing && (
-            <RoomTotal contributors={state.contributors} promptSent={secondsLeft <= state.prompt_at_seconds_left} />
-          )}
-          <Kicker tone="dim">{printed ? "Who took part" : "Contributors · arrivals"}</Kicker>
-          <ul className="rows room">
-            {state.contributors.map((c) => (
-              <li key={c.id}>
-                <span>
-                  {c.name}
-                  <span className="hint"> · {c.email}</span>
-                  {c.owner && <span className="hint"> · Owner</span>}
-                  {c.removed && <span className="hint"> · Removed</span>}
-                </span>
-                {!printed && (
-                  <span className="actions">
-                    {ownerPhase && !c.owner && (
-                      <Button
-                        variant="secondary"
-                        className="ae-btn-icon"
-                        aria-label={`Mark ${c.name} as the owner`}
-                        title={`Mark ${c.name} as the owner`}
-                        onClick={() => act(() => markOwner(id, c.id))}
-                      >
-                        <StarIcon />
-                      </Button>
-                    )}
-                    <Button
-                      variant="secondary"
-                      className="ae-btn-icon"
-                      aria-label={`New rejoin code for ${c.name}`}
-                      title={`New rejoin code for ${c.name}`}
-                      onClick={() => newRejoinCode(c.id)}
-                    >
-                      <KeyIcon />
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="ae-btn-icon"
-                      aria-label={`Remove ${c.name}`}
-                      title={`Remove ${c.name}`}
-                      onClick={() => act(() => removeContributor(id, c.id))}
-                    >
-                      <CrossIcon />
-                    </Button>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </aside>
+        <ConsoleSidebar
+          state={state}
+          id={id}
+          act={act}
+          issued={issued}
+          onNewRejoinCode={newRejoinCode}
+          ownerPhase={ownerPhase}
+        />
       </div>
     </>
   );

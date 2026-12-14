@@ -4,6 +4,13 @@ import { Chip, Kicker, PhaseTimer, SUCCESS_LOOKS_LIKE } from "../../ui";
 import { list } from "../../words";
 import type { ConsoleViewProps } from "../types";
 
+/** 02's Advance: it shows the room the headline. */
+export const SHOW_THE_HEADLINE = (
+  <>
+    Show the headline <span aria-hidden="true">→</span>
+  </>
+);
+
 export const VALUES_SEALED = "Values are sealed.";
 const BEFORE_WE_START_SCRIPT =
   "Take two minutes to read the story on your phone. Then rate, privately, how confident you are this plan will succeed. Nobody sees your number, not me, not the owner. The room only sees the total, at the end.";
