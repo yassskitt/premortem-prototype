@@ -153,6 +153,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MODE: ${{ steps.scope.outputs.mode }}
           SINCE: ${{ steps.scope.outputs.base }}
+          DOCS_ONLY: ${{ steps.scope.outputs.docs_only }}
           REASON: ${{ steps.scope.outputs.reason }}
         run: |
           # Documentation that no test reads gets no automated review; a person approves it.
