@@ -34,4 +34,4 @@ Issue: none · Depends on: none · Builder: agent · Status: built
 
 ## Deviations
 
-- (none yet)
+- **Handed over before building: the size budget fails on day one.** The spec says `ui/ui.css` is 1,103 lines and that only `Phone.tsx`, `Console.test.tsx` and `Phone.test.tsx` reach 1,111 lines under `frontend/src`. Today `frontend/src/styles.css` is 2,609 lines and `frontend/src/ui/ui.css` is 1,201, and the size check covers `.css`. Building as written, the file-size criterion fails; listing the two files as exceptions changes the approved exception list, which no planned step empties. A person decides: add both as capped exceptions (and say which step brings them under budget), exclude `.css` from the size limit, or split them first. Also noted by the fact-check: `backend/premortems` is outside `test_budget.py`'s directories, though nothing there is over the limit today. Everything else in the spec checked out, including the four TypeScript scores and the Python `join` score of 18.
