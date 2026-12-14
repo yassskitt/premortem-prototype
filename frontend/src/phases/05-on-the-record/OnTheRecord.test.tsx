@@ -516,6 +516,23 @@ test("once the speaker has chosen, the console's Next speaker is the accent acti
   ).toBeInTheDocument();
 });
 
+test("the console's turn card says the speaker is choosing, then that they passed", async () => {
+  useFakePolling();
+  const { server } = consoleApi({ phase: phase("05"), round: round([]) });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  const choosing = await shown(() => screen.getByRole("region", { name: "Speaking: Ben" }));
+  expect(within(choosing).getByText("Choosing a note…")).toBeInTheDocument();
+  expect(within(choosing).queryByText("Ben passed")).not.toBeInTheDocument();
+
+  server.state = { ...server.state, round: round([], { chosen: true }) };
+  await wait(1000);
+  const passed = await shown(() => screen.getByRole("region", { name: "Speaking: Ben" }));
+  expect(within(passed).getByText("Ben passed")).toBeInTheDocument();
+  expect(within(passed).queryByText("Choosing a note…")).not.toBeInTheDocument();
+});
+
 test("before the speaker chooses, the console's Pass moves on and Next speaker waits", async () => {
   useFakePolling();
   const { calls } = consoleApi(
