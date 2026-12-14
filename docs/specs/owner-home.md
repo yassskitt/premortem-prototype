@@ -1,6 +1,6 @@
 # Spec: the owner home
 
-Issue: none · Depends on: owner-sign-in, owner-pledge · Builder: agent · Status: queued
+Issue: none · Depends on: owner-sign-in, owner-pledge · Builder: agent · Status: built
 
 **Summary.** After the pledge, and after every sign-in, the owner lands on their home (design `03-O-home`): their pre-mortems down the side, the current one's name and decision, the 11-step track, the next step ("Test the room"), a timeline from today to the edition date, "Before we go to print · by step", and the story with "Edit". From here the owner can edit the story, start another pre-mortem, or sign out. The room step itself (04) isn't built yet, so its button says so.
 
