@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Chip } from "./Chip";
+import { voteCount } from "./copy";
 
 export interface VoteBar {
   id: number;
@@ -30,10 +31,6 @@ export type VoteBarsProps =
       className?: string;
     };
 
-function votes(n: number): string {
-  return n === 1 ? "1 vote" : `${n} votes`;
-}
-
 /** Choosing the lead: how many are in, then the results. Tallies stay hidden until revealed. */
 export function VoteBars(props: VoteBarsProps) {
   if (!props.revealed) {
@@ -55,7 +52,7 @@ export function VoteBars(props: VoteBarsProps) {
             <div
               key={r.id}
               className={["ae-vote", r.lead && "ae-vote-lead", r.tied && "ae-vote-tied"].filter(Boolean).join(" ")}
-              aria-label={`${r.name}: ${votes(r.votes)}`}
+              aria-label={`${r.name}: ${voteCount(r.votes)}`}
             >
               <p className="ae-vote-name">
                 {r.name}

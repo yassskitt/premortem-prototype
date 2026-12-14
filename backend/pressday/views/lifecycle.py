@@ -343,10 +343,15 @@ def join(request: HttpRequest) -> JsonResponse:
             )
             if isinstance(decision, Create):
                 contributor = Contributor.objects.create(
-                    press_day=press_day, name=name, email=email, joined_phase=press_day.session.phase
+                    press_day=press_day,
+                    name=name,
+                    email=email,
+                    joined_phase=press_day.session.phase,
                 )
                 Seat.objects.create(
-                    contributor=contributor, session=press_day.session, rejoin_code=new_rejoin_code()
+                    contributor=contributor,
+                    session=press_day.session,
+                    rejoin_code=new_rejoin_code(),
                 )
     except Printed:
         return _printed_error()

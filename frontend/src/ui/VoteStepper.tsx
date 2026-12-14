@@ -1,3 +1,5 @@
+import { voteCount } from "./copy";
+
 export interface VoteStepperProps {
   items: { id: number; name: string }[];
   /** Votes placed so far, by item id. */
@@ -10,9 +12,6 @@ export interface VoteStepperProps {
   className?: string;
 }
 
-function votesWord(n: number): string {
-  return n === 1 ? "1 vote" : `${n} votes`;
-}
 
 /** The phone's private votes: a stepper per item, within the total and the per-item cap. */
 export function VoteStepper({ items, votes, onChange, total, perItemMax, className }: VoteStepperProps) {
@@ -52,7 +51,7 @@ export function VoteStepper({ items, votes, onChange, total, perItemMax, classNa
         })}
       </ol>
       <p className="ae-stepper-left" role="status">
-        {votesWord(left)} left
+        {voteCount(left)} left
       </p>
     </div>
   );

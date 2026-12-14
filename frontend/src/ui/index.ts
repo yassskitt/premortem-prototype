@@ -16,6 +16,7 @@ export { PhaseStrip } from "./PhaseStrip";
 export { PhaseTimer } from "./PhaseTimer";
 export { Piece } from "./Piece";
 export { ownerSteps, type Step, StepTrack } from "./StepTrack";
+export { SuccessLine } from "./SuccessLine";
 export { Title } from "./Title";
 export { TurnCard } from "./TurnCard";
 export { type RailPerson, TurnRail } from "./TurnRail";
