@@ -7,7 +7,7 @@ from django.test import Client
 
 from .conftest import PASSWORD, Clock, advance_to, facilitator_client, join, let_in, post
 from .models import Ballot, BoardItem, Contributor, PressDay, Seat, Session, Vote
-from .test_board import Board
+from .test_board import Board, elsewhere
 from .test_round import Room, base, console_state, person
 from .views import actions
 
@@ -134,6 +134,16 @@ def test_an_item_on_another_press_days_board_is_refused(voting):
     )
     assert cast(voting.ana, voting.ballot(B1=2) | {str(theirs.id): 1}).status_code == 400
     assert not Ballot.objects.exists()
+
+
+def test_another_press_days_ballots_are_not_counted(voting):
+    dee = elsewhere("07")
+    theirs = {
+        str(BoardItem.objects.get(pieces__text=text).id): n for text, n in (("D1", 2), ("D2", 1))
+    }
+    assert cast(dee, theirs).status_code == 201
+    vote = voting.vote_state()
+    assert (vote["in"], vote["of"], vote["voted"]) == (0, 3, [])
 
 
 @pytest.mark.parametrize("body", [{"votes": [1, 2]}, {"votes": None}, {}, [], "votes"])

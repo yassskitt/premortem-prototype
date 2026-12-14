@@ -3,11 +3,24 @@
 import json
 
 import pytest
+from django.db import connection
 from django.test import Client
 
-from .conftest import PASSWORD, Clock, add, advance_to, facilitator_client, join, post
+from .conftest import PASSWORD, VALID, Clock, add, advance_to, facilitator_client, join, post
 from .models import BoardItem, Question, Session
-from .test_round import Room, base, console_state, mark, note_id, pass_turn, person, share
+from .test_round import (
+    Room,
+    base,
+    console_state,
+    current_turn,
+    mark,
+    mark_owner,
+    next_speaker,
+    note_id,
+    pass_turn,
+    person,
+    share,
+)
 from .views import actions, lifecycle
 from .views.phases.board import _cut_title
 
@@ -89,6 +102,25 @@ def answer(phone: Client, question: int, text: object):
 @pytest.fixture
 def board(console, press_day, clock) -> Board:
     return Board(console, press_day, clock)
+
+
+def elsewhere(phase: str) -> Client:
+    """Another facilitator's press day, taken to `phase` from 06b on, and Dee's phone in it.
+    Dee, the owner and only contributor, shared D1 and D2, so its board has two items."""
+    console = facilitator_client("subeditor")
+    press_day = post(console, "/api/press-days/", VALID).json()
+    dee = Client()
+    join(dee, press_day["join_code"], "Dee")
+    mark_owner(console, press_day, person("Dee").id)
+    advance_to(console, press_day, "04")
+    add(dee, "D1")
+    add(dee, "D2")
+    advance_to(console, press_day, "05")
+    for text in ("D1", "D2"):
+        share(dee, note_id(text), current_turn(console, press_day))
+        next_speaker(console, press_day, current_turn(console, press_day))
+    advance_to(console, press_day, phase)
+    return dee
 
 
 # The board
@@ -329,6 +361,45 @@ def test_a_write_that_loses_a_race_with_another_tab_is_refused(board, monkeypatc
     assert board.split("A1", version=1).status_code == 409
     monkeypatch.undo()
     assert board.grouping() == [["B1", "A1"], ["A2"]]
+
+
+def test_the_board_writes_refuse_another_press_days_items_and_pieces(board):
+    elsewhere("06b")
+    items = list(
+        BoardItem.objects.filter(pieces__text__in=["D1", "D2"]).values_list("id", flat=True)
+    )
+    url = base(board.press_day)
+    version = board.version()
+    assert len(items) == 2
+    merge = {"version": version, "items": items}
+    assert post(board.console, f"{url}/board/merge/", merge).status_code == 404
+    assert board.retitle(items[0], "Not ours").status_code == 404
+    assert board.split("D1").status_code == 404
+    assert board.ask(note_id("D1"), "Why?").status_code == 404
+    assert board.version() == version
+    assert not Question.objects.exists()
+
+
+def test_a_write_landing_between_the_check_and_the_update_is_refused(board):
+    """The other tab's write lands just before this merge's update of the board's version, after
+    anything the merge could have read."""
+    merged = board.version()
+    others_landed = []
+
+    def other_tab_writes_first(execute, sql, params, many, context):
+        if not others_landed and sql.startswith(f'UPDATE "{Session._meta.db_table}"'):
+            others_landed.append(True)
+            Session.objects.filter(press_day_id=board.press_day["id"]).update(
+                board_version=merged + 1
+            )
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(other_tab_writes_first):
+        response = board.merge("B1", "A1", version=merged)
+    assert others_landed
+    assert response.status_code == 409
+    assert board.grouping() == [["B1"], ["A1"], ["A2"]]
+    assert board.version() == merged + 1
 
 
 # Ask an author
