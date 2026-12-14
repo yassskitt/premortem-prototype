@@ -113,6 +113,15 @@ def laptop_only_requests(press_day: dict) -> list[tuple[str, str]]:
     base = f"/api/press-days/{press_day['id']}"
     return [
         ("get", "/"),
+        ("get", "/console/"),
+        ("get", "/how-it-works/"),
+        ("get", "/how-it-works/steps/"),
+        ("get", "/story/"),
+        ("get", "/sign-in/"),
+        ("get", "/account/"),
+        ("get", "/home/"),
+        ("get", "/pre-mortems/3/"),
+        ("get", "/pre-mortems/3/crew/"),
         ("get", f"/press-days/{press_day['id']}/"),
         ("post", "/api/auth/sign-in/"),
         ("get", "/api/auth/sign-in/"),
@@ -147,6 +156,13 @@ def test_the_same_requests_reach_the_app_on_the_laptop(frontend, console, press_
         assert console.generic(method.upper(), path, "{}").status_code != 404, (method, path)
     assert Client().get("/").status_code == 200
     assert Client().get(f"/press-days/{press_day['id']}/").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/pre-mortems/", "/api/pre-mortems/3/"])
+def test_owner_endpoints_are_not_found_through_the_tunnel(path):
+    assert tunnel.laptop_only(path)
+    assert through(Client(), "post", path).status_code == 404
+    assert tunnel.laptop_only("/api/pre-mortemsx/") is False
 
 
 def test_sign_in_on_the_laptop_still_needs_its_csrf_token():

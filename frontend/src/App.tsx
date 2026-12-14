@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Phone } from "./Phone";
+import { HowItWorks, Pitch } from "./Pitch";
 import { SharedScreen } from "./SharedScreen";
 import { Button, Field, Kicker, Masthead, Title } from "./ui";
 
@@ -78,7 +79,7 @@ function Facilitator() {
   }, []);
 
   function open(id: number | null) {
-    window.history.pushState(null, "", id === null ? "/" : `/press-days/${id}/`);
+    window.history.pushState(null, "", id === null ? "/console/" : `/press-days/${id}/`);
     setPressDay(id);
   }
 
@@ -126,11 +127,14 @@ function Facilitator() {
   );
 }
 
-/** Three surfaces, one app: the phone at /join/, the room's screen at /screen/<token>/. */
+/** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/ and
+ * the room's screen at /screen/<token>/. Any address the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
   if (/^\/join\/?$/.test(path)) return <Phone />;
   const screen = path.match(/^\/screen\/([^/]+)\/?$/);
   if (screen?.[1]) return <SharedScreen token={decodeURIComponent(screen[1])} />;
-  return <Facilitator />;
+  if (/^\/console\/?$/.test(path) || pressDayIn(path) !== null) return <Facilitator />;
+  if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
+  return <Pitch />;
 }

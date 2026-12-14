@@ -338,7 +338,7 @@ cmd_tunnel() {
     podman rm -f "$name-tunnel" >/dev/null
     die "the public smoke test failed, so the tunnel was stopped"
   fi
-  echo "phones join at https://$host/join/; the console stays on http://localhost:$(port_for "$env")"
+  echo "phones join at https://$host/join/; the console stays on http://localhost:$(port_for "$env")/console/"
 }
 
 cmd_tunnel_stop() {

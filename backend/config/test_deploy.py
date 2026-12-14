@@ -107,7 +107,24 @@ def test_frontend_is_served_beside_the_api(frontend, db):
     assert client.get("/api/auth/me/").json() == {"username": None}
 
 
-@pytest.mark.parametrize("page", ["/join/", "/screen/any-token/", "/press-days/7/"])
+@pytest.mark.parametrize(
+    "page",
+    [
+        "/join/",
+        "/screen/any-token/",
+        "/press-days/7/",
+        "/console/",
+        "/how-it-works/",
+        "/how-it-works/steps/",
+        "/story/",
+        "/sign-in/",
+        "/account/",
+        "/home/",
+        "/pre-mortems/",
+        "/pre-mortems/3/",
+        "/pre-mortems/3/crew/",
+    ],
+)
 def test_pages_the_app_routes_itself_serve_its_html(frontend, page):
     response = Client().get(page)
     assert response.status_code == 200
