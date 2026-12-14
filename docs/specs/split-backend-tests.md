@@ -1,6 +1,6 @@
 # Spec: split the two largest backend test files (refactor step 2 of 8)
 
-Issue: none · Depends on: complexity-budget · Builder: agent · Status: queued
+Issue: none · Depends on: complexity-budget · Builder: agent · Status: built
 
 **Summary.** The size budget covers test files too, and two backend test files are over it. `test_api.py` (1,845 lines) has collected the tests for creating press days, joining, rejoin codes, editions, confidence and writing notes. `test_correction.py` (1,186 lines) holds both The correction (08) and the corrected edition (10). This step splits them by subject, so each fits the budget and a test is found where its feature is. No test changes.
 
