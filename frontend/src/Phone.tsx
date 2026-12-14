@@ -2,33 +2,25 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ApiError,
-  type ConfidenceCount,
   type EditionSummary,
   type JoinedPhoneState,
-  type Note,
   type PhoneQuestion,
   type PhoneState,
   type OwnersCall,
   type PastEdition,
   type PhoneClosing,
-  addNote,
   answerClosing,
   answerQuestion,
   castVotes,
-  deleteNote,
-  editNote,
   getEdition,
   join,
   listEditions,
   makeCall,
-  moveNote,
   phoneState,
   primeCsrf,
-  sealConfidence,
-  timeLeft,
 } from "./api";
 import { CALLS, Edition, PhoneCorrection } from "./Correction";
-import { OFF_THE_RECORD, failureHeadline, formatCountdown, formatEditionDate, headlineLine } from "./headline";
+import { OFF_THE_RECORD, failureHeadline, formatEditionDate } from "./headline";
 import { PHASE_VIEWS } from "./phases";
 import type { PhoneAct as Act } from "./phases/types";
 import { usePoll } from "./poll";
@@ -37,16 +29,13 @@ import { PhoneVote } from "./Vote";
 import {
   Button,
   Choices,
+  CONFIDENCE_START,
   ConfidenceRating,
   Field,
-  Headline,
   Kicker,
   Masthead,
-  OffRecordCard,
-  PhaseTimer,
   Piece,
   Title,
-  WritingPrompt,
 } from "./ui";
 
 export const FILLED_FROM_LINK = "✓ Filled from your link";
@@ -56,10 +45,6 @@ export const JOIN_REASSURANCES = [
   "Off the record first. Only you can see your notes.",
   "Totals only. Your ratings are never shown on their own.",
 ];
-export const BRIEF_KICKER = "02 · The story · ";
-export const SUCCESS_LOOKS_LIKE = "Success looks like";
-export const OFF_THE_RECORD_KICKER = "Off the record";
-export const ONLY_YOU_SEE_THIS = "Only you see this";
 export const OWNER_WELCOME_KICKER = "You're in · owner";
 export const ownerWelcomeTitle = (name: string) => `Hi ${name}. Today you go last.`;
 export const OWNER_SAME_SCREENS = "Same screens as everyone else. In every round, your turn comes after all contributors.";
@@ -168,73 +153,13 @@ function JoinForm({ onJoined, title }: { onJoined: OnJoined; title: string }) {
   );
 }
 
-export const ONE_REASON_PER_NOTE = "One reason per note. Keep going until time runs out.";
-export const NOTE_ONE_FIRST = "Note 1 is what you'll share first on the record.";
-export const STILL_OFF_THE_RECORD = "Still off the record. Only you can see these.";
 export const MERGED_KEEP_NAMES = "Merged reasons keep your name and their +1s. Choosing the lead is next.";
 export const READ_ONLY = "Read-only. Ideas? Say them out loud; the facilitator captures them.";
 export const CALL_ON_THE_RECORD = "On the record: shown on the shared screen.";
 export const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";
 
-export const SAVED_PRIVACY = "Nobody sees your number. The room sees only the total shift at the end.";
 export const TOTALS_ONLY = "Totals only. Never shown or exported on their own.";
 export const ANSWERS_COUNT = "Your answers count toward the room total. They're never shown or exported on their own.";
-
-/** Where the confidence slider starts, so it suggests no answer. */
-const CONFIDENCE_START = 50;
-
-interface OpeningConfidenceProps {
-  sealed: boolean;
-  count: ConfidenceCount | null;
-  onSeal: (confidence: number) => Promise<boolean>;
-}
-
-/** 02's private confidence, saved once. */
-function OpeningConfidence({ sealed, count, onSeal }: OpeningConfidenceProps) {
-  const [value, setValue] = useState(CONFIDENCE_START);
-
-  if (sealed) {
-    return (
-      <>
-        <section className="ae-paper" role="status">
-          <p className="sealed-line">✓ Rating saved, off the record.</p>
-          <p className="hint">{SAVED_PRIVACY}</p>
-          {count && (
-            <p className="hint tally">
-              {count.in} of {count.of} saved
-            </p>
-          )}
-        </section>
-        <p className="hint">Next: the facilitator reads the headline.</p>
-      </>
-    );
-  }
-  return (
-    <>
-      <Kicker>{OFF_THE_RECORD_KICKER}</Kicker>
-      <p className="hint">{ONLY_YOU_SEE_THIS}</p>
-      <form
-        className="ae-paper"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void onSeal(value);
-        }}
-      >
-        <ConfidenceRating
-          id="opening-confidence"
-          label="How confident are you that this plan will succeed?"
-          value={value}
-          onChange={setValue}
-        />
-        <p className="hint">{SAVED_PRIVACY}</p>
-        <Button variant="primary" type="submit">
-          Save my rating
-        </Button>
-      </form>
-      <p className="hint">Waiting for the facilitator.</p>
-    </>
-  );
-}
 
 const SAID_ENDS: Record<number, string> = { 1: ", held a lot back", 5: ", said it all" };
 
@@ -342,175 +267,6 @@ function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; cl
         </>
       )}
       {closing.call_made !== null && <OwnersCallForm made={closing.call_made} act={act} />}
-    </>
-  );
-}
-
-interface NoteRowProps {
-  note: Note;
-  number: number;
-  /** Whether writing time is still open, so the note can change. */
-  open: boolean;
-  act: Act;
-}
-
-function NoteRow({ note, number, open, act }: NoteRowProps) {
-  const [draft, setDraft] = useState<string>();
-
-  // An edit under way stays on screen when writing closes, so a refused edit keeps its text.
-  if (draft !== undefined) {
-    return (
-      <li>
-        <form
-          className="note-edit"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (await act(() => editNote(note.id, draft))) setDraft(undefined);
-          }}
-        >
-          <Field
-            label={`Note ${number}`}
-            id={`note-${note.id}`}
-            multiline
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <div className="actions">
-            <Button variant="secondary" type="submit" disabled={!open}>
-              Save
-            </Button>
-            <Button variant="secondary" onClick={() => setDraft(undefined)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </li>
-    );
-  }
-  return (
-    <li>
-      <span>
-        <span className="note-number">{number}.</span> {note.text}
-      </span>
-      {open && (
-        <span className="actions">
-          {number > 1 && (
-            <Button
-              variant="secondary"
-              aria-label={`Move note ${number} up`}
-              onClick={() => void act(() => moveNote(note.id, number - 1))}
-            >
-              ↑
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            aria-label={`Edit note ${number}`}
-            onClick={() => setDraft(note.text)}
-          >
-            Edit
-          </Button>
-          <Button
-            variant="secondary"
-            aria-label={`Delete note ${number}`}
-            onClick={() => void act(() => deleteNote(note.id))}
-          >
-            Delete
-          </Button>
-        </span>
-      )}
-    </li>
-  );
-}
-
-export const WHAT_DID_WE_DO = "What did we do, or not do?";
-
-/** The prompt's share of writing time: "2 minutes" when whole, else m:ss. */
-export function promptLength(seconds: number): string {
-  if (seconds % 60 !== 0) return formatCountdown(seconds);
-  const minutes = seconds / 60;
-  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
-}
-
-function OffTheRecord({ state, act }: { state: JoinedPhoneState; act: Act }) {
-  const [text, setText] = useState("");
-  const secondsLeft = state.seconds_left ?? 0;
-  const open = secondsLeft > 0;
-  const prompted = secondsLeft <= state.prompt_at_seconds_left;
-  // Each note keeps its number in the whole list, whichever group it shows in.
-  const numbered = state.notes.map((note, i) => ({ note, number: i + 1 }));
-  const groups = [
-    { name: "Since the prompt", notes: numbered.filter(({ note }) => note.since_prompt) },
-    { name: "Earlier", notes: numbered.filter(({ note }) => !note.since_prompt) },
-  ];
-
-  async function onAdd(event: FormEvent) {
-    event.preventDefault();
-    // The text stays in the field if the note is refused, so nothing typed is lost.
-    if (await act(() => addNote(text))) setText("");
-  }
-
-  return (
-    <>
-      <Kicker>
-        Phase {state.phase.code} · {state.phase.name}
-      </Kicker>
-      <PhaseTimer secondsLeft={secondsLeft} />
-      {open && prompted && (
-        <div className="kicker-row">
-          <Kicker>New prompt</Kicker>
-          <span className="hint">{promptLength(state.prompt_at_seconds_left)}</span>
-        </div>
-      )}
-      <Title>{open && prompted ? <WritingPrompt /> : OFF_THE_RECORD}</Title>
-      <p className="hint">{ONE_REASON_PER_NOTE}</p>
-      {prompted ? (
-        groups.map(
-          (group) =>
-            group.notes.length > 0 && (
-              <section key={group.name} aria-label={group.name}>
-                <Kicker tone="dim">{group.name}</Kicker>
-                <ol className="rows notes">
-                  {group.notes.map(({ note, number }) => (
-                    <NoteRow key={note.id} note={note} number={number} open={open} act={act} />
-                  ))}
-                </ol>
-              </section>
-            ),
-        )
-      ) : (
-        <ol className="rows notes" aria-label="My notes, most important first">
-          {state.notes.map((note, i) => (
-            <NoteRow key={note.id} note={note} number={i + 1} open={open} act={act} />
-          ))}
-        </ol>
-      )}
-      {state.notes.length > 0 && <p className="hint">{NOTE_ONE_FIRST}</p>}
-      {!open && <p role="status">Writing time is over</p>}
-      <form onSubmit={onAdd}>
-        <Field
-          className="field-wide"
-          label={
-            prompted
-              ? WHAT_DID_WE_DO
-              : state.notes.length
-                ? `Another reason · ${state.notes.length} so far`
-                : "One reason"
-          }
-          id="new-note"
-          multiline
-          rows={4}
-          placeholder="It failed because…"
-          value={text}
-          disabled={!open}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <Button variant="primary" type="submit" disabled={!open}>
-          Add to my notes
-        </Button>
-      </form>
-      {prompted && <p className="hint">{STILL_OFF_THE_RECORD}</p>}
-      <OffRecordCard />
     </>
   );
 }
@@ -844,79 +600,6 @@ function Joined({ initial, rejoined, onJoined, onJoinAnother }: JoinedProps) {
   const PhaseView = PHASE_VIEWS[state.phase.code]?.Phone;
   if (PhaseView) {
     return <PhaseView state={state} act={act} chrome={{ lostConnection, alert, footer, joinedAs }} />;
-  }
-  if (state.phase.code === "02") {
-    return (
-      <>
-        {lostConnection}
-        <Kicker>
-          {BRIEF_KICKER}
-          {state.decision_name}
-        </Kicker>
-        <Title>You're in, {state.name}</Title>
-        {state.phase_clock && (
-          <PhaseTimer
-            secondsLeft={Math.max(0, timeLeft(state.phase_clock))}
-            budget={state.phase_clock.budget_seconds}
-          />
-        )}
-        <p className="story">{state.story}</p>
-        {state.success && (
-          <>
-            <Kicker tone="dim">{SUCCESS_LOOKS_LIKE}</Kicker>
-            <p className="story">{state.success}</p>
-          </>
-        )}
-        {alert}
-        <OpeningConfidence
-          sealed={state.confidence_sealed === true}
-          count={state.confidence_count}
-          onSeal={(confidence) => act(() => sealConfidence(confidence))}
-        />
-        {footer}
-      </>
-    );
-  }
-  if (state.phase.code === "03") {
-    return (
-      <>
-        <p className="dateline">{formatEditionDate(state.edition_date)}</p>
-        {lostConnection}
-        <Kicker>
-          {state.phase.code} · {state.phase.name}
-        </Kicker>
-        <Headline name={state.decision_name} line={headlineLine(state.edition_date)} />
-        <div className="ae-paper standby">
-          <Kicker tone="dim">Standby · off the record next</Kicker>
-          <p>Your notes open when the facilitator starts the clock. Only you can see them.</p>
-        </div>
-        <Kicker tone="dim">Useful pieces are</Kicker>
-        <ol className="useful-pieces" aria-label="Useful pieces are">
-          <li>
-            <strong>Specific.</strong>
-          </li>
-          <li>
-            <strong>About what we did.</strong> Or didn't do. Not just bad luck.
-          </li>
-          <li>
-            <strong>Candid.</strong> Including decisions and how we made them.
-          </li>
-        </ol>
-        {joinedAs}
-        {footer}
-      </>
-    );
-  }
-  if (state.phase.code === "04") {
-    return (
-      <>
-        {lostConnection}
-        {alert}
-        <OffTheRecord state={state} act={act} />
-        {joinedAs}
-        {footer}
-      </>
-    );
   }
   if (state.phase.code === "06b") {
     return (
