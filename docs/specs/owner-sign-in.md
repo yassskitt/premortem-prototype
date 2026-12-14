@@ -15,18 +15,20 @@ Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent 
 
 ## Acceptance criteria
 
-- [ ] **List endpoint.** `GET /api/pre-mortems/` returns `200 {"pre_mortems": [...]}`, the signed-in account's pre-mortems newest first, each with the same keys `owner-account`'s `pre_mortem` has; another account's never appear. Signed out: `401 {"error": "sign in first"}`, as the press-day endpoints answer.
+- [ ] **List endpoint.** `GET /api/pre-mortems/` is a new URL in `config/urls.py` (today there are only `<int:pk>/` and `<int:pk>/pledge/`); the Django route, the app's page and the tunnel already cover the prefix. It returns `200 {"pre_mortems": [...]}`, the signed-in account's pre-mortems newest first (`order_by("-created_at", "-pk")`), each built by `pre_mortem_json`, so with the same keys `owner-account`'s `pre_mortem` has; another account's never appear. Signed out: `401 {"error": "sign in first"}`, as the press-day endpoints answer. Other methods: `405`.
+- [ ] **Route.** `App.tsx` gains a `/sign-in/` route; today that address falls through to the pitch. The page is a new component with a name distinct from `App.tsx`'s facilitator `SignIn` (for example `OwnerSignIn` in `OwnerSignIn.tsx`); the console's form stays as it is.
 - [ ] **Page.** `/sign-in/` shows the Masthead, "Welcome back.", "For owners and facilitators. Contributing to a session? Use your facilitator's code.", "Work email" (`type="text"`, `inputmode="email"`, `autocomplete="username"`), "Password" (`autocomplete="current-password"`), "Sign in" as the page's only accent-filled control, and "New here? Test a decision first. You'll create an account after." with "Test a decision first" linking to `/story/`.
+- [ ] **Submit.** "Sign in" calls `primeCsrf()`, then `POST /api/auth/sign-in/` with the username as Assumptions say. The button is disabled while the request runs.
 - [ ] **Where it leads.** After a `200`, the page fetches `/api/pre-mortems/` and goes to `/home/` when the list isn't empty, else to `/console/`.
 - [ ] **Wrong details.** A `401` or `400` shows "Email or password is wrong.", keeps the email and clears the password.
 - [ ] **Already signed in.** Opening `/sign-in/` while signed in goes straight where a sign-in would lead.
-- [ ] **Both themes and 360 px**, every control at least 44 px; the page is a 720 px column on wide screens, as the design frame.
 
 ## Edge cases
 
 - Email typed with capitals or spaces: matches, since the page lowercases and trims it and `owner-account` stored it that way. A facilitator's mixed-case username without "@" is sent as typed.
 - An inactive account: the same `401` as a wrong password (slice 0's rule).
-- A facilitator with pre-mortems of their own: goes to `/home/`; the console stays at `/console/`.
+- A facilitator whose username is an email with capitals (made by `make facilitator`): can't sign in here, since the page lowercases it and the endpoint compares exactly, so they get "Email or password is wrong."; they still sign in at `/console/`, which sends the username as typed. Accepted.
+- A facilitator with pre-mortems of their own: goes to `/home/`, which shows a "Console" link for a facilitator (specified in `owner-home`); the console stays at `/console/`.
 - The list request failing after a successful sign-in: the page shows the error and stays; a reload leads on (already signed in).
 
 ## Out of scope
@@ -37,10 +39,10 @@ Issue: none · Depends on: owner-account, refactor-follow-ups · Builder: agent 
 
 ## Test plan
 
-- **Backend (pytest):** list signed out `401`; only the account's own, newest first; keys identical to sign-up's `pre_mortem`; an email-shaped username signs in through the existing endpoint.
-- **Frontend (Vitest):** the page's strings and the absence of every dropped passkey string; email lowercased and trimmed, plain username sent as typed; `401` message, email kept, password cleared; leads to `/home/` with pre-mortems and `/console/` without; already-signed-in redirect.
-- **Outside `make check`:** sign in on staging in Chrome as the owner made in `owner-account` and as a `make facilitator` account.
+- **Backend (pytest):** list signed out `401`; only the account's own, newest first (two created in the same instant order by `pk`); keys identical to sign-up's `pre_mortem`. An owner signed up through `/api/owners/` with a mixed-case, padded email signs in through the existing endpoint with that email lowercased and trimmed, as the page sends it; the same email sent raw gets `401`, since the endpoint doesn't fold case.
+- **Frontend (Vitest):** `/sign-in/` renders the page, not the pitch; the page's strings and the absence of every dropped passkey string; `primeCsrf` called before the sign-in post; email lowercased and trimmed, plain username sent as typed; `401` message, email kept, password cleared; leads to `/home/` with pre-mortems and `/console/` without; already-signed-in redirect.
+- **Outside `make check`:** sign in on staging in Chrome as the owner made in `owner-account` and as a `make facilitator` account. Both themes and 360 px, every control at least 44 px, and the page a 720 px column on wide screens, as the design frame: layout and the device theme can't be measured in jsdom, so this is checked here and left unticked.
 
 ## Deviations
 
-- (none yet)
+- Revised after a fact-check against the code: the list endpoint is named as a new URL with its order (`-created_at`, `-pk`); the page primes CSRF, gets its own `/sign-in/` route and a name apart from the console's `SignIn`; a facilitator's capitalised email username is an accepted edge case, and a facilitator with pre-mortems finds the console through home's "Console" link; the backend sign-in test signs up first; the themes-and-widths criterion moved to "Outside `make check`", to stay unticked as in `owner-pitch` and `owner-pledge`.
