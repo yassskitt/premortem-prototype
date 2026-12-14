@@ -148,7 +148,7 @@ deploy_env() {
       podman tag "$prev" "$IMAGE:$env-previous"
     fi
     podman tag "$new" "$IMAGE:$env"
-    echo "deployed $env: $(revision "$IMAGE:$env") on http://localhost:$(port_for "$env")"
+    echo "deployed $env: $(revision "$IMAGE:$env") on http://localhost:$(port_for "$env") (console at /console/)"
     return 0
   fi
   if [ -n "$prev" ]; then

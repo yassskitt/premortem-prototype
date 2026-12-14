@@ -49,3 +49,5 @@ Issue: none · Depends on: none · Builder: agent · Status: built
 - The example headline on the how page is `Headline` at `size="sm"`, so it is accent and 40 px as contributors see it, not the source's ink at 34–48 px.
 - The source's fixed `width: 1119px; height: 148px` on the method's sources row is dropped: it would scroll sideways at 360 px. The CSV sample keeps its unwrapped lines and scrolls inside its own box.
 - Text links ("Sign in", "Privacy", "← Front page", the contents list, the brand link) get a 44 px minimum height the source doesn't give them, as the 360 px criterion asks.
+- Until `owner-sign-in` builds `/sign-in/`, "Sign in" on both pages leads to the pitch, as the Assumptions say; the edge case's "leads on" holds once that spec lands. Meanwhile the console is reached at `/console/`, which `make deploy-staging`'s and `make tunnel`'s closing messages now name.
+- Display sizes and the source's off-scale gaps (14, 20, 40 px and similar) are kept as raw values, as `ui.css` does for display type; `tokens.css` has no display sizes. Colours, and spacing wherever a token has the value, come from `tokens.css`.
