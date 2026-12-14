@@ -18,7 +18,11 @@ label other than review-deps, where the job never runs the reviewer and only rep
 verdict: a pull request that changes the workflow runs its own copy anyway, and guardrails.yml
 holds it for a person, so the condition would only turn its passed review red on every label.
 
-`docs_only` says whether every changed file is documentation that no test reads.
+`docs_only` says whether every changed file is a spec under `docs/specs/`. The key keeps its name
+because claude-review.yml reads it. Only specs get the shorter review (fewer turns, the docs bar):
+the review gate on merge adds a human pass over a spec, and nothing runs against one. Other docs,
+such as `docs/adr/` and `docs/product/`, get the full review, and `docs/design/` is also read by a
+test.
 """
 
 from __future__ import annotations  # macOS ships Python 3.9, which needs this for `X | None`.
@@ -36,15 +40,14 @@ WORKFLOW = ".github/workflows/claude-review.yml"
 # GitHub lists at most 250 commits and 3000 files for a pull request; past that, the list is cut.
 COMMITS_LIMIT = 250
 FILES_LIMIT = 3000
-DOCS = "docs/specs/"
-# frontend/src/tokens.test.ts reads the design tokens, so a change there can fail a test.
-TESTED_DOCS = "docs/design/"
+# Only specs skip the full review: a person approves each one at the merge gate. Other docs don't.
+SPECS = "docs/specs/"
 
 
 class Scope(NamedTuple):
     mode: str
     base: str
-    docs_only: bool
+    specs_only: bool
 
 
 def for_this_pull_request(run: dict[str, Any], number: int, base_ref: str) -> bool:
@@ -105,13 +108,13 @@ def review_mode(
     return "full", ""
 
 
-def is_docs_only(files: list[Any]) -> bool:
+def is_specs_only(files: list[Any]) -> bool:
     if not files or len(files) >= FILES_LIMIT:
         return False
     paths = [f["filename"] for f in files] + [
         f["previous_filename"] for f in files if f.get("previous_filename")
     ]
-    return all(p.startswith(DOCS) and not p.startswith(TESTED_DOCS) for p in paths)
+    return all(p.startswith(SPECS) for p in paths)
 
 
 def scope(
@@ -122,10 +125,10 @@ def scope(
     except CiReviewError:
         mode, base = "full", ""
     try:
-        docs_only = is_docs_only(ci_review.all_pages(f"repos/{repo}/pulls/{number}/files"))
+        specs_only = is_specs_only(ci_review.all_pages(f"repos/{repo}/pulls/{number}/files"))
     except CiReviewError:
-        docs_only = False
-    return Scope(mode, base, docs_only)
+        specs_only = False
+    return Scope(mode, base, specs_only)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -142,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     result = scope(args.repo, args.pr, args.head, args.base, args.base_ref, args.any_workflow_copy)
-    print(f"mode={result.mode}\nbase={result.base}\ndocs_only={str(result.docs_only).lower()}")
+    print(f"mode={result.mode}\nbase={result.base}\ndocs_only={str(result.specs_only).lower()}")
     return 0
 
 
