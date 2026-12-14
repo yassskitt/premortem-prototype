@@ -298,7 +298,6 @@ body {
   font: 800 40px/1 var(--font-display);
 }
 
-/* "Said everything?": five equal 44px choices in a row. */
 .closing-form {
   margin: 0 0 var(--space-5);
 }

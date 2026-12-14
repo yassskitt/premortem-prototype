@@ -47,7 +47,7 @@ Issue: none · Depends on: none · Builder: agent · Status: built
 
 ## Deviations
 
-- **Branch.** Built on the session branch `claude/dreamy-turing-vmn2jg`, not on a branch named after the slug: this cloud session may push only there. The branch also carries an earlier commit, "increase width", made before the spec.
+- **Branch.** Built on the session branch `claude/dreamy-turing-vmn2jg`, not on a branch named after the slug: this cloud session may push only there. The branch also carries an earlier commit, "increase width", made before the spec. It widens the console and other plain `.page` pages from 960px to 1460px, a third visible difference.
 - **Older browsers (edge case).** The production build's CSS minifier (Lightning CSS, through Vite) turns each `light-dark()` into a fallback that older browsers understand, so they get colours. Only the dev server serves `light-dark()` as written. Checked in Chromium against the built CSS: all six combinations of device theme and `data-theme` give the right ground and accent.
 - **`Choices` carries its own bottom margin** (16px, or 8px when compact). The spec moved every `.rating` and `.response` rule into `ui.css`, margins included. Other components keep zero margins.
 - **Compact choice buttons set `padding: 0`.** The old rating set none, so it got the browser's default. The pills are at least 44px with centred text, so nothing visible changes.

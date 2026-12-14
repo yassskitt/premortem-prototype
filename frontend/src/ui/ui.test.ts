@@ -35,8 +35,12 @@ test("text sizes with a token use it, outside the display face", () => {
   expect(body(".ae-kicker")).toContain("font-size: var(--text-kicker);");
 });
 
-test("a field's textarea has one rule of its own", () => {
+test("a field's textarea has one rule of its own, and the shared rule leaves its padding and size alone", () => {
   expect(RULES.filter((r) => r.selector === ".ae-field textarea")).toHaveLength(1);
+  const parts = (r: { selector: string }) => r.selector.split(",").map((s) => s.trim()).sort().join(",");
+  const shared = RULES.filter((r) => parts(r) === ".ae-field input,.ae-field select,.ae-field textarea");
+  expect(shared).toHaveLength(1);
+  expect((shared[0] as { body: string }).body).not.toMatch(/\b(?:padding|font-size):/);
 });
 
 test("the choices, the confidence rating and the size variants are styled here", () => {
