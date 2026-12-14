@@ -1,45 +1,31 @@
-/* The Advance Edition tokens. One set of names, two themes. The theme follows the device unless
+/* The Advance Edition tokens. One set of names, two themes. Each colour is written once as
+   light-dark(light, dark); color-scheme picks the half. The theme follows the device unless
    <html data-theme="light|dark"> forces one; the attribute selectors outrank the media query. */
-:root,
-:root[data-theme="light"] {
+:root {
   color-scheme: light;
-  --bg: #F4F1EA;
-  --paper: #FBF9F4;
-  --ink: #16140F;
-  --ink2: #3A362D;
-  --dim: #5E5A50;
-  --rule: #CFC8B8;
-  --rule2: #DED8CB;
-  --accent: #8C1C13;
-  --onAccent: #F4F1EA;
+  --bg: light-dark(#F4F1EA, #15130F);
+  --paper: light-dark(#FBF9F4, #1E1B16);
+  --ink: light-dark(#16140F, #EDE8DD);
+  --ink2: light-dark(#3A362D, #CFC8B8);
+  --dim: light-dark(#5E5A50, #A39D90);
+  --rule: light-dark(#CFC8B8, #3A352C);
+  --rule2: light-dark(#DED8CB, #2C2822);
+  --accent: light-dark(#8C1C13, #E0705F);
+  --onAccent: light-dark(#F4F1EA, #15130F);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #15130F;
-    --paper: #1E1B16;
-    --ink: #EDE8DD;
-    --ink2: #CFC8B8;
-    --dim: #A39D90;
-    --rule: #3A352C;
-    --rule2: #2C2822;
-    --accent: #E0705F;
-    --onAccent: #15130F;
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #15130F;
-  --paper: #1E1B16;
-  --ink: #EDE8DD;
-  --ink2: #CFC8B8;
-  --dim: #A39D90;
-  --rule: #3A352C;
-  --rule2: #2C2822;
-  --accent: #E0705F;
-  --onAccent: #15130F;
 }
 
 :root {
@@ -62,6 +48,12 @@
 
   --touch-min: 44px;
   --touch-primary: 56px;
+
+  --text-body: 16px;
+  --text-ui: 15px;
+  --text-hint: 13px;
+  --text-caption: 12px;
+  --text-kicker: 13px;
 
   --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
   --font-sans: "Public Sans Variable", "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
