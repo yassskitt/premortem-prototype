@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from functools import wraps
+
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -13,6 +16,7 @@ from config.http import json_object
 from .models import PreMortem
 from .story import clean_story
 
+AGREE_TO_BOTH = "agree to both promises"
 EMAIL_TAKEN = "An account with this email already exists. Sign in instead."
 ALREADY_SIGNED_IN = "You're already signed in."
 
@@ -91,3 +95,38 @@ def owners(request: HttpRequest) -> JsonResponse:
         {"username": user.get_username(), "name": name, "pre_mortem": pre_mortem_json(pre_mortem)},
         status=201,
     )
+
+
+def _own_pre_mortem(view: Callable) -> Callable:
+    """Passes the signed-in owner's pre-mortem to the view; anyone else's is not found."""
+
+    @wraps(view)
+    def wrapper(request: HttpRequest, pk: int, *args, **kwargs) -> JsonResponse:
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "sign in first"}, status=401)
+        pre_mortem = PreMortem.objects.filter(pk=pk, owner=request.user).first()
+        if pre_mortem is None:
+            return JsonResponse({"error": "not found"}, status=404)
+        return view(request, pre_mortem, *args, **kwargs)
+
+    return wrapper
+
+
+@require_http_methods(["GET"])
+@_own_pre_mortem
+def detail(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})
+
+
+@require_http_methods(["POST"])
+@_own_pre_mortem
+def pledge(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """Records that the owner agreed to go last and not to rebut; the first time agreed stays."""
+    data = json_object(request)
+    if data is None or data.get("go_last") is not True or data.get("no_rebuttal") is not True:
+        return _error(AGREE_TO_BOTH)
+    PreMortem.objects.filter(pk=pre_mortem.pk, pledged_at__isnull=True).update(
+        pledged_at=timezone.now()
+    )
+    pre_mortem.refresh_from_db()
+    return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})
