@@ -1,6 +1,6 @@
 # Spec: a complexity and size budget in make check (refactor step 1 of 8)
 
-Issue: none · Depends on: none · Builder: agent · Status: queued
+Issue: none · Depends on: none · Builder: agent · Status: built
 
 **Summary.** `make check` gets a budget: no function may score above 20 for complexity, and no app or test file may reach 1,111 lines. Today four frontend functions and five files are over it. They go on a list of named exceptions, each capped at its current score. The list can only shrink, and steps 2, 5 and 6 empty it. From this step on, every step can show it made the code simpler, and nothing new can grow past the limits.
 
