@@ -151,7 +151,13 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MODE: ${{ steps.scope.outputs.mode }}
           SINCE: ${{ steps.scope.outputs.base }}
+          DOCS_ONLY: ${{ steps.scope.outputs.docs_only }}
         run: |
+          # Documentation that no test reads gets no automated review; a person approves it.
+          if [ "$MODE" != skip ] && [ "$DOCS_ONLY" = true ]; then
+            echo "Every changed file is documentation; skipping the automated review."
+            MODE=skip
+          fi
           if [ "$MODE" = incremental ]; then
             mkdir -p .review
             if ! gh api -H "Accept: application/vnd.github.diff" \
