@@ -173,6 +173,8 @@ test("an already agreed pre-mortem opens with both ticked and the button on", as
     await screen.findByRole("checkbox", { name: /I’ll go last\./ }),
   ).toBeChecked();
   expect(promise(/I won’t rebut\./)).toBeChecked();
+  expect(promise(/I’ll go last\./)).toBeDisabled();
+  expect(promise(/I won’t rebut\./)).toBeDisabled();
   expect(goOn()).toBeEnabled();
   expect(
     preview().getByText("Has agreed to go last and not to rebut."),

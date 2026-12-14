@@ -55,9 +55,18 @@ interface SignedIn {
   username: string | null;
 }
 
+/** Who is signed in on this browser, with the name they gave; both null when nobody is. */
+export interface Owner extends SignedIn {
+  name: string | null;
+}
+
+export function signedInOwner(): Promise<Owner> {
+  return request<Owner>("/api/auth/me/");
+}
+
 /** The facilitator signed in on this browser, or null. */
 export async function whoIsSignedIn(): Promise<string | null> {
-  return (await request<SignedIn>("/api/auth/me/")).username;
+  return (await signedInOwner()).username;
 }
 
 export async function signIn(username: string, password: string): Promise<string | null> {
@@ -99,16 +108,6 @@ export function createOwner(owner: {
   story: Omit<StoryFields, "status"> & { status: Status | null };
 }): Promise<NewOwner> {
   return post<NewOwner>("/api/owners/", owner);
-}
-
-export interface Owner {
-  username: string | null;
-  name: string | null;
-}
-
-/** Who is signed in on this browser, with the name they gave; both null when nobody is. */
-export function signedInOwner(): Promise<Owner> {
-  return request<Owner>("/api/auth/me/");
 }
 
 /** One of the signed-in owner's pre-mortems. */
