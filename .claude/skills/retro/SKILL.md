@@ -1,6 +1,7 @@
 ---
 name: retro
 description: Write a dated retrospective page in docs/retro/ from scripts/retro_metrics.py and the repository's history, for the developer and their mentor. Use when the person types /retro or asks for a retrospective.
+disable-model-invocation: true
 ---
 
 # Retrospective
