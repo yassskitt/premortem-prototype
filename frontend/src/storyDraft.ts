@@ -281,3 +281,16 @@ export function saveDraft(draft: Draft): void {
     // Storage full or blocked: the draft still lives in the page until it's closed.
   }
 }
+
+export function clearDraft(): void {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage blocked: nothing was kept to clear.
+  }
+}
+
+/** Whether the draft can be saved: nothing Needed and no Hold left unacknowledged. */
+export function isReady(draft: Draft, now: string): boolean {
+  return gateText(checks(draft, now)) === null;
+}

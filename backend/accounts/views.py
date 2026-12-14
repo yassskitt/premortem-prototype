@@ -29,7 +29,8 @@ def csrf(_request: HttpRequest) -> JsonResponse:
 
 @require_http_methods(["GET"])
 def me(request: HttpRequest) -> JsonResponse:
-    return JsonResponse({"username": _signed_in_as(request)})
+    name = request.user.first_name if request.user.is_authenticated else ""
+    return JsonResponse({"username": _signed_in_as(request), "name": name or None})
 
 
 @require_http_methods(["POST"])

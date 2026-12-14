@@ -40,7 +40,7 @@ def test_signs_in_and_reports_who_is_signed_in(facilitator):
 def test_nobody_is_signed_in_at_first():
     response = Client().get("/api/auth/me/")
     assert response.status_code == 200
-    assert response.json() == {"username": None}
+    assert response.json() == {"username": None, "name": None}
 
 
 def _deactivate(user):
