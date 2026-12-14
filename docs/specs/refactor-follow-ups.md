@@ -1,8 +1,8 @@
-# Spec: fixes the refactor left for after the moves (refactor step 7 of 7)
+# Spec: fixes the refactor left for after the moves (refactor step 8 of 8)
 
 Issue: none · Depends on: join-domain · Builder: agent · Status: queued
 
-**Summary.** Steps 2–6 only moved code, so three findings in the moved code were left for later. This step fixes them. Two people joining at the same moment with the same new name can both get in. "Success looks like" and the vote count's wording are each written out three times.
+**Summary.** Steps 2–7 only moved code, so three findings in the moved code were left for later. This step fixes them. Two people joining at the same moment with the same new name can both get in. "Success looks like" and the vote count's wording are each written out three times.
 
 **Goal.** A name can't be taken twice in one room, and each repeated piece of copy has one home.
 

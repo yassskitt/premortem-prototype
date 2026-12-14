@@ -1,4 +1,4 @@
-# Spec: the backend decides whether Advance is allowed (refactor step 5 of 7)
+# Spec: the backend decides whether Advance is allowed (refactor step 6 of 8)
 
 Issue: none · Depends on: phases-late · Builder: agent · Status: queued
 

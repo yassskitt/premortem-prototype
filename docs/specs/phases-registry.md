@@ -1,8 +1,8 @@
-# Spec: the phase registry, piloted on On the record (refactor step 2 of 7)
+# Spec: the phase registry, piloted on On the record (refactor step 3 of 8)
 
-Issue: none · Depends on: complexity-budget · Builder: agent · Status: queued
+Issue: none · Depends on: split-backend-tests · Builder: agent · Status: queued
 
-**Summary.** The console, the phone and the shared screen each decide what to show with a chain of phase-code checks inside one large component (`PressDayConsole`, Phone's `Joined`, `SharedScreen`). Those are the repo's top hotspots and three of its four budget exceptions. This step adds a registry with one entry per phase, naming what each surface shows, and moves the first phase, 05 On the record, into its own folder. Nothing anyone sees changes. Steps 3 and 4 move the other phases.
+**Summary.** The console, the phone and the shared screen each decide what to show with a chain of phase-code checks inside one large component (`PressDayConsole`, Phone's `Joined`, `SharedScreen`). Those are the repo's top hotspots and three of its budget exceptions. This step adds a registry with one entry per phase, naming what each surface shows, and moves the first phase, 05 On the record, into its own folder. Nothing anyone sees changes. Steps 4 and 5 move the other phases.
 
 **Goal.** A developer finds everything one phase shows, on all three surfaces, in one folder.
 
@@ -15,7 +15,7 @@ Issue: none · Depends on: complexity-budget · Builder: agent · Status: queued
   - screen view: the screen state.
 - [ ] **Dispatch.** The console shows the view of the phase being shown, live or looked back at. The phone and the screen show the live phase's view. A phase with no entry renders what it renders today.
 - [ ] **Check order kept.** Every check row carries a key from one fixed order, `owner, L4, locked, L1, L2, L3`, and `liveChecks` sorts by it, so the banner shows the same first check wherever a phase's checks come from.
-- [ ] **05 lives in `frontend/src/phases/05-on-the-record/`:** the console's `Sharing` and its L2 owner-reply checks, the phone's `OnTheRecord`, `YourTurn` and `AlreadySaidPicker`, and the screen's `OnTheRecord`. What stays: the 05 parts of Advance (step 5 moves them) and L3, which isn't specific to 05.
+- [ ] **05 lives in `frontend/src/phases/05-on-the-record/`:** the console's `Sharing` and its L2 owner-reply checks, the phone's `OnTheRecord`, `YourTurn` and `AlreadySaidPicker`, and the screen's `OnTheRecord`. What stays: the 05 parts of Advance (step 6 moves them) and L3, which isn't specific to 05.
 - [ ] **Folders don't import each other.** A phase folder imports from `ui/`, `api.ts` and other shared modules, never from another phase's folder.
 - [ ] **Moves, not changes** (`move-or-change-not-both`). Moved bodies keep their logic; the only edits are imports, reading what they need from the props above, and the dispatch.
 - [ ] **Tests move with the code.** 05's tests move into its folder. Fixtures and render helpers they share with other tests (`ANA`, `BEN`, `JOINED`, the console, phone and screen API stubs) move into `testApi.ts`, and every test file imports them from there.
@@ -25,16 +25,16 @@ Issue: none · Depends on: complexity-budget · Builder: agent · Status: queued
   - the screen's no-names test runs in 02, 03, 04 and 05.
 
   The ledger entries move to Closed.
-- [ ] **`make check` passes, with no exception's cap raised.**
+- [ ] **`make check` passes, with no exception's cap raised.** An exception that comes within budget in this step leaves the list now, as the budget test requires.
 
 ## Edge cases
 
 - **Looking back at 05 from a later phase.** The console renders the 05 view read-only, as today.
-- **The phone's pre-phase screens** (the owner welcome, a late joiner's catch-up, past editions) stay in `Joined` for now. Step 4 handles them.
+- **The phone's pre-phase screens** (the owner welcome, a late joiner's catch-up, past editions) stay in `Joined` for now. Step 5 handles them.
 
 ## Out of scope
 
-- **Other phases.** Steps 3 and 4.
+- **Other phases.** Steps 4 and 5.
 - **Backend routes.** They stay in `views/actions.py` and `views/lifecycle.py`. `views/phases/` already holds each phase's rules.
 
 ## Test plan

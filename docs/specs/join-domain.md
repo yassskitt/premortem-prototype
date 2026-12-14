@@ -1,4 +1,4 @@
-# Spec: split the join route into parsing and rules (refactor step 6 of 7)
+# Spec: split the join route into parsing and rules (refactor step 7 of 8)
 
 Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: queued
 
@@ -11,7 +11,7 @@ Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: qu
 - [ ] **The route reads and writes.** `join` parses the body (its `400`s unchanged), loads the press day and its contributors, and reads this browser's contributor and removed list. Then it acts on the decision: answer with phone state, refuse, call `_rejoin`, or create the contributor and seat.
 - [ ] **A function decides.** It takes the browser's current contributor id, the ids this browser was removed from, the room's contributors as plain records (id, name, email, removed), the phase, and the parsed name, email and rejoin code. It returns one of: already here, refuse (status and text), rejoin (which contributor), or create. `_rejoin` keeps its own refusals and writes.
 - [ ] **Same answers.** Every status code, error text and session write (`REMOVED_KEY`, `_hold`) is unchanged.
-- [ ] **Moves, not changes** (`move-or-change-not-both`). The name-clash race the ledger records stays as it is; step 7 fixes it.
+- [ ] **Moves, not changes** (`move-or-change-not-both`). The name-clash race the ledger records stays as it is; step 8 fixes it.
 - [ ] **`make check` passes.**
 
 ## Edge cases
@@ -20,7 +20,7 @@ Issue: none · Depends on: advance-rule-one-home · Builder: agent · Status: qu
 
 ## Out of scope
 
-- **The name-clash race.** Step 7.
+- **The name-clash race.** Step 8.
 - **Other lifecycle routes.** None is near the budget.
 
 ## Test plan

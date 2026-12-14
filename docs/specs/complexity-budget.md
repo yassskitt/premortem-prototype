@@ -1,18 +1,18 @@
-# Spec: a complexity and size budget in make check (refactor step 1 of 7)
+# Spec: a complexity and size budget in make check (refactor step 1 of 8)
 
 Issue: none · Depends on: none · Builder: agent · Status: queued
 
-**Summary.** `make check` gets a budget: no function may score above 20 for complexity, and no app file may reach 1,111 lines. Today four frontend functions and one file are over it. They go on a list of named exceptions, each capped at its current score. The list can only shrink, and steps 4 and 5 empty it. From this step on, every step can show it made the code simpler, and nothing new can grow past the limits.
+**Summary.** `make check` gets a budget: no function may score above 20 for complexity, and no app or test file may reach 1,111 lines. Today four frontend functions and five files are over it. They go on a list of named exceptions, each capped at its current score. The list can only shrink, and steps 2, 5 and 6 empty it. From this step on, every step can show it made the code simpler, and nothing new can grow past the limits.
 
-**Goal.** No change can merge that adds a function scoring above 20 or a file of 1,111 lines or more, or that makes a listed exception worse.
+**Goal.** No change can merge that adds a function scoring above 20 or a file of 1,111 lines or more, tests included, or that makes a listed exception worse.
 
 ## Acceptance criteria
 
 - [ ] **Python complexity.** `backend/pyproject.toml` selects ruff's `C901` with `max-complexity = 20`. `make lint` already runs ruff over `backend/` and `scripts/`, tests included, and every function there scores 20 or less today (`join` is highest, at 18).
 - [ ] **TypeScript complexity.** `frontend/src/budget.test.ts` reads every app `.ts` and `.tsx` file under `frontend/src` through `import.meta.glob` with `?raw`, parses it with `@babel/parser` (TypeScript and JSX), and fails naming each function or arrow function that scores above its limit. The score is 1, plus 1 for each `if`, `?:`, non-default `case`, `for`, `for…in`, `for…of`, `while`, `do`, `catch`, `&&`, `||` and `??`. A nested function is scored on its own. This is how ESLint's `complexity` rule counts. Python's figure is mccabe's, which skips `and`/`or`, so the two halves aren't directly comparable. `@babel/parser` is added to `devDependencies`.
-- [ ] **File size.** The same test fails naming each app file under `frontend/src` (`.ts`, `.tsx`, `.css`) of 1,111 lines or more. `backend/config/test_budget.py` does the same for Python files under `backend/pressday`, `backend/accounts` and `backend/config`.
-- [ ] **App code** means everything except tests (`test_*.py`, `conftest.py`, `*.test.ts(x)`, `setupTests.ts`, `testApi.ts`) and migrations. Ruff's `C901` is the exception: it also covers tests and scripts, which already pass.
-- [ ] **Exceptions, capped and shrinking.** `frontend/src/budget.ts` lists the frontend's exceptions with today's figures: `PressDayConsole` 81, `Joined` 37, `SharedScreen` 31, `liveChecks` 24, and the file `Phone.tsx` at 1,228 lines. The test fails if a listed item goes over its cap, and also if it comes within budget while still listed, so the list must shrink when the code does. The budget's own figures come from this test, not from lizard, which misreads TSX.
+- [ ] **File size.** The same test fails naming each file under `frontend/src` (`.ts`, `.tsx`, `.css`), tests included, of 1,111 lines or more. `backend/config/test_budget.py` does the same for Python files under `backend/pressday`, `backend/accounts` and `backend/config`, tests included and migrations excluded.
+- [ ] **What each limit covers.** The size limit covers app and test files. The TypeScript complexity limit covers app code only, not `*.test.ts(x)`, `setupTests.ts` or `testApi.ts`. Ruff's `C901` covers everything `make lint` reads, tests and scripts included, and all of it passes today. Migrations are never counted.
+- [ ] **Exceptions, capped and shrinking.** `frontend/src/budget.ts` lists the frontend's exceptions with today's figures: `PressDayConsole` 81, `Joined` 37, `SharedScreen` 31, `liveChecks` 24, and the files `Phone.tsx` (1,228 lines), `Console.test.tsx` (1,486) and `Phone.test.tsx` (1,181). `test_budget.py` lists `test_api.py` (1,845) and `test_correction.py` (1,186). The test fails if a listed item goes over its cap, and also if it comes within budget while still listed, so the list must shrink when the code does. The budget's own figures come from this test, not from lizard, which misreads TSX.
 - [ ] **Each check can fail.** Each of the three checks has a test that feeds it a known over-budget sample and expects the failure.
 - [ ] **The rubric names the rule.** A row `stays-in-budget` in `docs/rubric.md` states the two limits and the shrinking-exceptions rule. A person asked for these limits, so `rules-trace-to-a-mandate` holds.
 - [ ] **`make check` passes.** `make install` (or `make container-install`) picks up the new dev dependency.
@@ -24,8 +24,7 @@ Issue: none · Depends on: none · Builder: agent · Status: queued
 
 ## Out of scope
 
-- **Size limits for test files.** Including them would mean splitting `test_api.py` (1,845 lines) and `test_correction.py` (1,186) first.
-- **Bringing the exceptions under budget.** Steps 4 and 5 do that.
+- **Bringing the exceptions under budget.** Steps 2, 5 and 6 do that.
 
 ## Test plan
 
