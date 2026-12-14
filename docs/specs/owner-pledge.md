@@ -10,13 +10,15 @@ Issue: none · Depends on: owner-account · Builder: agent · Status: queued
 
 - The pledge is per pre-mortem (`PreMortem.pledged_at` from `owner-account`), as the home's "Account + pledge · Agreed {date}" row suggests.
 - Once agreed, it can't be withdrawn here; the page shows both ticked.
-- Until `owner-home` is built, `/home/` shows the console's sign-in form.
+- Until `owner-home` is built, `/home/` shows the pitch (the app's fallback from `owner-pitch`).
+- The owner's name comes from `GET /api/auth/me/`'s `name` (added by `owner-account`).
 
 ## Acceptance criteria
 
 - [ ] **Read one.** `GET /api/pre-mortems/<id>/` returns `200 {"pre_mortem": {...}}` (the keys `owner-account` defined) for the signed-in owner's own; another account's or a missing id is `404 {"error": "not found"}`; signed out `401 {"error": "sign in first"}`. The same ownership check serves every `/api/pre-mortems/<id>/…` endpoint, in one place.
-- [ ] **Agree.** `POST /api/pre-mortems/<id>/pledge/` with `{"go_last": true, "no_rebuttal": true}` sets `pledged_at` to now if it is null and returns `200 {"pre_mortem": {...}}`; a second call keeps the first time. A body that isn't a JSON object, or either value not exactly `true`, is `400 {"error": "agree to both promises"}` and changes nothing. CSRF required; 404 through the tunnel (covered by the `/api/pre-mortems/` prefix).
-- [ ] **Page.** `/pre-mortems/<id>/pledge/` (served by Django; 404 through the tunnel) shows the copy of `docs/design/design-reference/specs/03-O-pledge.md`: site bar "Pre-Mortem · Step 3 of 11 · Owner pledge" with a PersonRow (Monogram initials and the account's name); kicker "Before the room"; "Two promises, because you own the plan."; the two promises, each a 44 px checkbox row with its line and why; the "Contributors will see this" card with "The Advance Edition", Headline "{name} fails", "{owner name} · owner" and "On every phone, before the headline."; "People tend to speak up more when they know the owner agreed to hear them out."
+- [ ] **Agree.** `POST /api/pre-mortems/<id>/pledge/` with `{"go_last": true, "no_rebuttal": true}` sets `pledged_at` to now if it is null and returns `200 {"pre_mortem": {...}}`; a second call keeps the first time. A body that isn't a JSON object, or either value not exactly `true`, is `400 {"error": "agree to both promises"}` and changes nothing. CSRF required; 404 through the tunnel (the `/api/pre-mortems/` prefix, from `owner-pitch`).
+- [ ] **PersonRow.** A new `PersonRow` in `frontend/src/ui`, per `docs/design/advance-edition/components/PersonRow/README.md`, shows a `Monogram` (now exported from `ui/index.ts`) with a name and an optional second line.
+- [ ] **Page.** `/pre-mortems/<id>/pledge/` (route and tunnel entry from `owner-pitch`) shows the copy of `docs/design/design-reference/specs/03-O-pledge.md`: site bar "Pre-Mortem · Step 3 of 11 · Owner pledge" with a PersonRow of the account's name; kicker "Before the room"; "Two promises, because you own the plan."; the two promises, each a 44 px checkbox row with its line and why; the "Contributors will see this" card with "The Advance Edition", Headline "{name} fails", "{owner name} · owner" and "On every phone, before the headline."; "People tend to speak up more when they know the owner agreed to hear them out."
 - [ ] **States.** With neither ticked: Needed chip (A1), "Agree to both to continue.", the card reads "Hasn’t agreed yet."; with one: "One promise left."; with both: the card reads "Has agreed to go last and not to rebut." and "Go to your pre-mortem", the page's only accent-filled control, is enabled. It is disabled until both are ticked.
 - [ ] **Submit.** "Go to your pre-mortem" posts the pledge and on `200` goes to `/home/`; an error shows the API's message and keeps both ticks.
 - [ ] **Already agreed.** Opening the page for a pledged pre-mortem shows both ticked and the button enabled.
@@ -27,7 +29,6 @@ Issue: none · Depends on: owner-account · Builder: agent · Status: queued
 
 - Two tabs agreeing at once: both succeed; `pledged_at` is the earlier write (set only where null, in one conditional update).
 - A tampered body `{"go_last": "yes"}`: `400`.
-- The pledge page for a pre-mortem id in the URL that isn't a number: the app's not-found message.
 
 ## Out of scope
 
