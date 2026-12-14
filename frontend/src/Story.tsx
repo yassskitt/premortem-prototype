@@ -24,7 +24,7 @@ import {
   SUCCESS_MAX,
   today,
   withFullStop,
-} from "./story";
+} from "./storyDraft";
 import {
   Button,
   CheckRow,

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { App } from "./App";
 import { cssRules } from "./cssRules";
-import { addMonths, checks, DRAFT_KEY, type Draft, EMPTY_DRAFT, gateText, passedCount, rollOut } from "./story";
+import { addMonths, checks, DRAFT_KEY, type Draft, EMPTY_DRAFT, gateText, passedCount, rollOut } from "./storyDraft";
 import stylesCss from "./styles.css?raw";
 import { visit } from "./testApi";
 
@@ -345,6 +345,8 @@ test("committed: keeping it needs a reason of three characters, then the chip re
   expect(acknowledge).toBeEnabled();
   await user.click(acknowledge);
   expect(chip("D6")).toBe("Ack’d");
+  expect(screen.queryByLabelText("Why go ahead?")).toBeNull();
+  expect(screen.queryByText("Already committed.")).toBeNull();
   expect(row("D6")).toHaveTextContent("Your reason: ab c");
   expect(panel().getByRole("link", { name: /Save the story/ })).toBeInTheDocument();
 
