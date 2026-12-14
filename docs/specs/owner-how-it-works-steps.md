@@ -1,6 +1,6 @@
 # Spec: How it works, step by step
 
-Issue: none · Depends on: owner-pitch · Builder: agent · Status: queued
+Issue: none · Depends on: owner-pitch · Builder: agent · Status: built
 
 **Summary.** An interactive version of the method in six chapters (design `01-O-how--steps`): try both framings of the question, open the four ways a pre-mortem breaks, step through the six press-day phases, choose which of Priya's notes she shares and see the rest deleted, see what you keep, and tick which of the six criteria are already true. Everything happens in the page; nothing is stored. "Read it all on one page" leads to the long page from `owner-pitch`.
 
