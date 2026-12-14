@@ -375,6 +375,15 @@ def test_removing_the_speaker_moves_the_turn_on(sharing):
     assert [p["speaker"] for p in state["pieces"]] == ["Ben"]
 
 
+def test_a_contributor_removed_while_another_speaks_never_gets_the_turn(sharing):
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ana').id}/remove/")
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()
+    # Ana still has two notes off the record, but nobody left in the room has one.
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert (state["over"], state["speaker"]) == (True, None)
+
+
 def test_a_removed_contributors_unshared_notes_are_deleted_at_the_end(sharing):
     post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
     advance_to(sharing.console, sharing.press_day, "06b")

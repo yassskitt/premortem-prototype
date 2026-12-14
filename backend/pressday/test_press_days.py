@@ -264,9 +264,34 @@ def test_phone_follows_the_phase(console, press_day):
     assert phone.get("/api/phone/").json()["phase"] == {"code": "03", "name": "The headline"}
 
 
-def test_screen_shows_the_room_without_names(console, press_day, clock):
+# Before 05 the screen names nobody; from 05 it names speakers on the record.
+SCREEN_BEFORE_05 = {
+    "02": {
+        "phase": {"code": "02", "name": "Before we start"},
+        "seconds_left": None,
+        "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
+        "notes_so_far": None,
+    },
+    "03": {
+        "phase": {"code": "03", "name": "The headline"},
+        "seconds_left": None,
+        "phase_clock": {"budget_seconds": 60, "elapsed_seconds": 0},
+        "notes_so_far": None,
+    },
+    "04": {
+        "phase": {"code": "04", "name": "Off the record"},
+        "seconds_left": 300,
+        "phase_clock": {"budget_seconds": 300, "elapsed_seconds": 0},
+        "notes_so_far": 0,
+    },
+}
+
+
+@pytest.mark.parametrize("phase", SCREEN_BEFORE_05)
+def test_screen_shows_the_room_without_names(console, press_day, clock, phase):
     join(Client(), press_day["join_code"], "Ana")
     join(Client(), press_day["join_code"], "Ben")
+    advance_to(console, press_day, phase)
     response = Client().get(f"/api{press_day['screen_url']}")
     assert response.status_code == 200
     assert response.json() == {
@@ -275,12 +300,9 @@ def test_screen_shows_the_room_without_names(console, press_day, clock):
         "story": "We ship.",
         "success": "",
         "join_code": press_day["join_code"],
-        "phase": {"code": "02", "name": "Before we start"},
-        "seconds_left": None,
-        "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
+        **SCREEN_BEFORE_05[phase],
         "writing_seconds": 300,
         "prompt_at_seconds_left": 150,
-        "notes_so_far": None,
         "here": 2,
         "round": None,
         "board": None,
