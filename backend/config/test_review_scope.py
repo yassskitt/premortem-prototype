@@ -219,7 +219,7 @@ def test_specs_skip_even_when_the_head_failed(github):
 
 
 @pytest.mark.parametrize(
-    ("files", "docs_only"),
+    ("files", "docs_bar"),
     [
         ([SPEC, {"filename": "docs/adr/b.md"}], True),
         ([{"filename": "docs/adr/b.md"}], True),
@@ -245,11 +245,11 @@ def test_specs_skip_even_when_the_head_failed(github):
         "no files",
     ],
 )
-def test_docs_are_judged_by_the_docs_bar(github, files, docs_only):
+def test_docs_are_judged_by_the_docs_bar(github, files, docs_bar):
     github.answers[page(f"{BASE}/pulls/7/files")] = files
     result = scope()
     assert result.mode == "full"
-    assert result.docs_only is docs_only
+    assert result.docs_bar is docs_bar
 
 
 def test_every_page_of_files_counts(github):
@@ -276,7 +276,7 @@ def test_main_prints_github_outputs(github, capsys):
         ["--repo", REPO, "--pr", "7", "--head", C3, "--base", BASE_SHA, "--base-ref", "main"]
     )
     assert code == 0
-    assert capsys.readouterr().out == f"mode=incremental\nbase={C1}\ndocs_only=true\nreason=\n"
+    assert capsys.readouterr().out == f"mode=incremental\nbase={C1}\ndocs_bar=true\nreason=\n"
 
 
 def test_a_head_that_moved_since_the_event_is_reviewed_in_full(github):

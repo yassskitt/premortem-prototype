@@ -21,9 +21,11 @@ holds it for a person, so the condition would only turn its passed review red on
 
 Specs (`docs/specs/`) and the design reference (`docs/design/`) get no review: spec-gate.yml holds
 new specs and changed acceptance criteria for a person, and the design reference is large and
-mostly reference material. `docs_only` says whether every other changed file is documentation
+mostly reference material. `docs_bar` says whether every other changed file is documentation
 as the rubric's `bar-matches-stage` counts it (under `docs/`, or the README), to be judged by the
 docs bar. Skills and CLAUDE.md count as code.
+It is not called `docs_only`: a claude-review.yml that still reads `docs_only`
+skipped the review when it was true, and must see nothing rather than skip every doc.
 """
 
 from __future__ import annotations  # macOS ships Python 3.9, which needs this for `X | None`.
@@ -49,7 +51,7 @@ README = "README.md"
 class Scope(NamedTuple):
     mode: str
     base: str
-    docs_only: bool
+    docs_bar: bool
     reason: str
 
 
@@ -142,8 +144,8 @@ def scope(
         mode, base = review_mode(repo, number, head, base_sha, base_ref, any_workflow_copy)
     except CiReviewError:
         mode, base = "full", ""
-    docs_only = paths is not None and is_docs(paths)
-    return Scope(mode, base, docs_only, "passed" if mode == "skip" else "")
+    docs_bar = paths is not None and is_docs(paths)
+    return Scope(mode, base, docs_bar, "passed" if mode == "skip" else "")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -162,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     result = scope(args.repo, args.pr, args.head, args.base, args.base_ref, args.any_workflow_copy)
     print(
         f"mode={result.mode}\nbase={result.base}\n"
-        f"docs_only={str(result.docs_only).lower()}\nreason={result.reason}"
+        f"docs_bar={str(result.docs_bar).lower()}\nreason={result.reason}"
     )
     return 0
 
