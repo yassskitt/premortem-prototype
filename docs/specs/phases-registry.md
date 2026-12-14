@@ -46,4 +46,13 @@ Issue: none · Depends on: split-backend-tests · Builder: agent · Status: buil
 
 ## Deviations
 
-- (none yet)
+- **Handed over before building: the spec can't be built as written.** A check of the spec against the code found two problems.
+  - **The screen's no-names test can't cover 05.** That test is `test_screen_shows_the_room_without_names` in `backend/pressday/test_press_days.py`, a backend test, while the test plan calls it a frontend test. From 05 on, the screen shows speakers by name under `round`, so a no-names assertion in 05 fails against correct code. The ledger entry it closes asks only for 02, 03 and 04. Someone needs to decide whether 05 drops out or gets a narrower rule, for example "names appear only under `round`".
+  - **The shared test fixtures clash.** `ANA` and `BEN` mean different things in `Console.test.tsx` (console contributors, Ana not the owner) and in `Round.test.tsx` (turn-order entries, Ana the owner). `testApi.ts` already exports `consoleApi` and `phoneApi`, and `Console.test.tsx` and `Phone.test.tsx` define their own incompatible versions. There are also three different local `screenApi` helpers, in `SharedScreen.test.tsx`, `Correction.test.tsx` and `Vote.test.tsx`. Moving them all into `testApi.ts` for every file to import means choosing new names or merging them, which the spec doesn't settle.
+  - **Smaller points to settle in the same edit:**
+    - Check keys today are per row (`L1-<id>`, `locked-<id>`), so the fixed order needs a separate kind on each row.
+    - "Joined as" is written in each phone branch rather than shared.
+    - `Pieces`, `ALSO_SAID_LEGEND`, `NO_REPLIES`, `ALSO_SAID_KEY`, the phone's `Act` type and its 05 strings must move with 05 to avoid an import cycle.
+    - Nothing enforces "folders don't import each other" yet.
+    - `Round.test.tsx` also holds tests that aren't about 05: the owner check in 04, the owner fixed from 05, and L3.
+- `Status: built` was set when the spec was claimed. Only the `_move_on` test is built (`test_a_contributor_removed_while_another_speaks_never_gets_the_turn`); it fails with the `removed=False` filter deleted.
