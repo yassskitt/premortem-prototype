@@ -1,10 +1,10 @@
 """The Cloudflare quick tunnel: what it may reach, and the public address it gives the app.
 
-Through the tunnel, the console, sign-in, sign-out, every /api/press-days/ endpoint and the owner's
-pages (the pitch at /, how it works, the story, sign-in, account, home and every /pre-mortems/ page
-and /api/pre-mortems/ endpoint) answer 404, so nobody on the internet can try the facilitator's
-password, and owners use the deploy's own address. Every other path answers, so a new facilitator
-or owner endpoint outside those prefixes must be added to LAPTOP_ONLY_PATHS or
+Through the tunnel, the console, sign-in, sign-out, owner sign-up, every /api/press-days/ endpoint
+and the owner's pages (the pitch at /, how it works, the story, sign-in, account, home and every
+/pre-mortems/ page and /api/pre-mortems/ endpoint) answer 404, so nobody on the internet can try the
+facilitator's password, and owners use the deploy's own address. Every other path answers, so a new
+facilitator or owner endpoint outside those prefixes must be added to LAPTOP_ONLY_PATHS or
 LAPTOP_ONLY_PREFIXES.
 """
 
@@ -33,6 +33,7 @@ LAPTOP_ONLY_PATHS = {
     "/home/",
     "/api/auth/sign-in/",
     "/api/auth/sign-out/",
+    "/api/owners/",
 }
 LAPTOP_ONLY_PREFIXES = ("/press-days/", "/api/press-days/", "/pre-mortems/", "/api/pre-mortems/")
 

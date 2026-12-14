@@ -2,6 +2,7 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import path, re_path
 
 from accounts import views as accounts
+from premortems import views as premortems
 from pressday import views as pressday
 
 
@@ -15,6 +16,7 @@ urlpatterns = [
     path("api/auth/me/", accounts.me),
     path("api/auth/sign-in/", accounts.sign_in),
     path("api/auth/sign-out/", accounts.sign_out),
+    path("api/owners/", premortems.owners),
     path("api/press-days/", pressday.collection),
     path("api/press-days/<int:pk>/", pressday.detail),
     path("api/press-days/<int:pk>/advance/", pressday.advance),
