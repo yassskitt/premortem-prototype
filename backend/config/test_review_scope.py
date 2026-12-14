@@ -205,7 +205,15 @@ def test_a_status_with_another_context_is_ignored(github):
         ([{"filename": "docs/specs/x.md", "previous_filename": "backend/x.md"}], False),
         ([], False),
     ],
-    ids=["specs", "spec and adr", "product doc", "spec and code", "design tokens", "renamed from code", "no files"],
+    ids=[
+        "specs",
+        "spec and adr",
+        "product doc",
+        "spec and code",
+        "design tokens",
+        "renamed from code",
+        "no files",
+    ],
 )
 def test_specs_only(github, files, specs_only):
     github.answers[page(f"{BASE}/pulls/7/files")] = files
