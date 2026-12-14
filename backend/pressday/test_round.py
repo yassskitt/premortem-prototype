@@ -3,8 +3,7 @@
 import pytest
 from django.test import Client
 
-from .models import Contributor, Note, OwnerReply, PressDay, Session
-from .test_api import (
+from .conftest import (
     PASSWORD,
     add,
     advance_to,
@@ -14,6 +13,7 @@ from .test_api import (
     post,
     seal,
 )
+from .models import Contributor, Note, OwnerReply, PressDay, Session
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 

@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from unittest import mock
 
 import pytest
@@ -8,7 +8,7 @@ from django.db import IntegrityError
 from django.test import Client
 
 from .models import PreMortem
-from .views import ALREADY_SIGNED_IN, EMAIL_TAKEN
+from .views import AGREE_TO_BOTH, ALREADY_SIGNED_IN, EMAIL_TAKEN, pre_mortem_json
 
 pytestmark = pytest.mark.django_db
 
@@ -218,3 +218,141 @@ def test_with_a_csrf_token_the_account_is_created():
         HTTP_X_CSRFTOKEN=token,
     )
     assert response.status_code == 201
+
+
+AGREE = {"go_last": True, "no_rebuttal": True}
+AGREED_AT = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+LATER = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def owner() -> Client:
+    client = Client()
+    assert sign_up(client, VALID).status_code == 201
+    return client
+
+
+@pytest.fixture
+def pre_mortem(owner) -> PreMortem:
+    return PreMortem.objects.get()
+
+
+def other_owners_pre_mortem() -> PreMortem:
+    """Another account's, created first so its id never matches the signed-in owner's by chance."""
+    other = get_user_model().objects.create_user("lee@example.com", password=PASSWORD)
+    return PreMortem.objects.create(
+        owner=other, **{**STORY, "commitment_date": TODAY, "edition_date": TODAY}
+    )
+
+
+def pledge(client: Client, pk: int, payload: object = AGREE, **extra):
+    body = payload if isinstance(payload, str) else json.dumps(payload)
+    return client.post(
+        f"/api/pre-mortems/{pk}/pledge/", data=body, content_type="application/json", **extra
+    )
+
+
+def test_reads_the_owners_own_pre_mortem(owner, pre_mortem):
+    response = owner.get(f"/api/pre-mortems/{pre_mortem.pk}/")
+    assert response.status_code == 200
+    assert response.json() == {"pre_mortem": pre_mortem_json(pre_mortem)}
+    assert response.json()["pre_mortem"]["name"] == STORY["name"]
+
+
+def test_another_accounts_or_a_missing_pre_mortem_is_not_found():
+    theirs = other_owners_pre_mortem()
+    client = Client()
+    assert sign_up(client, VALID).status_code == 201
+    mine = PreMortem.objects.get(owner__username="dana@example.com")
+    assert theirs.pk != mine.pk
+    for pk in (theirs.pk, mine.pk + 100):
+        response = client.get(f"/api/pre-mortems/{pk}/")
+        assert response.status_code == 404
+        assert response.json() == {"error": "not found"}
+
+
+def test_reading_signed_out_asks_to_sign_in(pre_mortem):
+    response = Client().get(f"/api/pre-mortems/{pre_mortem.pk}/")
+    assert response.status_code == 401
+    assert response.json() == {"error": "sign in first"}
+
+
+def test_agreeing_records_the_time_once(owner, pre_mortem):
+    with mock.patch("django.utils.timezone.now", return_value=AGREED_AT):
+        first = pledge(owner, pre_mortem.pk)
+    assert first.status_code == 200
+    assert first.json()["pre_mortem"]["pledged_at"] == AGREED_AT.isoformat()
+    with mock.patch("django.utils.timezone.now", return_value=LATER):
+        second = pledge(owner, pre_mortem.pk)
+    assert second.status_code == 200
+    assert second.json()["pre_mortem"]["pledged_at"] == AGREED_AT.isoformat()
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.pledged_at == AGREED_AT
+    assert second.json() == {"pre_mortem": pre_mortem_json(pre_mortem)}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "not json",
+        "[true, true]",
+        {},
+        {"go_last": True},
+        {"no_rebuttal": True},
+        {"go_last": True, "no_rebuttal": False},
+        {"go_last": "yes", "no_rebuttal": True},
+        {"go_last": True, "no_rebuttal": 1},
+    ],
+)
+def test_anything_but_both_promises_is_refused(owner, pre_mortem, payload):
+    response = pledge(owner, pre_mortem.pk, payload)
+    assert response.status_code == 400
+    assert response.json() == {"error": AGREE_TO_BOTH}
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.pledged_at is None
+
+
+def test_agreeing_signed_out_asks_to_sign_in(pre_mortem):
+    response = pledge(Client(), pre_mortem.pk)
+    assert response.status_code == 401
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.pledged_at is None
+
+
+def test_agreeing_for_another_accounts_pre_mortem_is_not_found_and_changes_nothing():
+    theirs = other_owners_pre_mortem()
+    client = Client()
+    assert sign_up(client, VALID).status_code == 201
+    response = pledge(client, theirs.pk)
+    assert response.status_code == 404
+    assert response.json() == {"error": "not found"}
+    theirs.refresh_from_db()
+    assert theirs.pledged_at is None
+
+
+def test_agreeing_without_a_csrf_token_is_refused(pre_mortem):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(pre_mortem.owner)
+    assert pledge(client, pre_mortem.pk).status_code == 403
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.pledged_at is None
+
+
+def test_agreeing_with_a_csrf_token_is_recorded(pre_mortem):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(pre_mortem.owner)
+    client.get("/api/csrf/")
+    response = pledge(client, pre_mortem.pk, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+    assert response.status_code == 200
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.pledged_at is not None
+
+
+def test_agreeing_is_not_found_through_the_tunnel(settings, owner, pre_mortem):
+    settings.ALLOWED_HOSTS = ["testserver", ".trycloudflare.com"]
+    response = pledge(
+        owner, pre_mortem.pk, HTTP_HOST="abc.trycloudflare.com", HTTP_X_FORWARDED_PROTO="https"
+    )
+    assert response.status_code == 404
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.pledged_at is None

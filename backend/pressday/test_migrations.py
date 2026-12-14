@@ -7,8 +7,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
 from django.utils import timezone
 
+from .conftest import PASSWORD, VALID, post
 from .models import PressDay
-from .test_api import PASSWORD, VALID, post
 from .views.access import CONTRIBUTOR_KEY
 
 BEFORE = [("pressday", "0007_correction_and_corrected_edition")]

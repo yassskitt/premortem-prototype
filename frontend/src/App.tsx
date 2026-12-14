@@ -4,6 +4,7 @@ import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Phone } from "./Phone";
+import { Pledge } from "./Pledge";
 import { HowSteps } from "./HowSteps";
 import { HowItWorks, Pitch } from "./Pitch";
 import { SharedScreen } from "./SharedScreen";
@@ -131,7 +132,8 @@ function Facilitator() {
 }
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
- * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/. Any address the app doesn't know shows the pitch. */
+ * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
+ * and the owner's pledge at /pre-mortems/<id>/pledge/. Any address the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
   if (/^\/join\/?$/.test(path)) return <Phone />;
@@ -142,5 +144,7 @@ export function App() {
   if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
   if (/^\/story\/?$/.test(path)) return <Story />;
   if (/^\/account\/?$/.test(path)) return <Account />;
+  const pledge = path.match(/^\/pre-mortems\/(\d+)\/pledge\/?$/);
+  if (pledge?.[1]) return <Pledge id={Number(pledge[1])} />;
   return <Pitch />;
 }

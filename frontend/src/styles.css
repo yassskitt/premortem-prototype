@@ -2452,3 +2452,158 @@ body {
   padding-top: var(--space-3);
   border-top: var(--border-hair) solid var(--rule);
 }
+
+/* Owner pledge */
+.pledge-promises {
+  display: flex;
+  flex: 999 1 600px;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.pledge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.pledge-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-height: var(--touch-min);
+  padding: 18px 20px;
+  border: var(--border-hair) solid var(--rule);
+  cursor: pointer;
+}
+
+.pledge-row-on {
+  border: var(--border-field) solid var(--ink);
+  background: var(--paper);
+}
+
+.pledge-row input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 6px 0 0;
+  accent-color: var(--ink);
+}
+
+.pledge-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+
+.pledge-row-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.pledge-row-why {
+  color: var(--dim);
+  font-size: var(--text-caption);
+}
+
+.pledge-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.pledge-blocked-text {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-style: italic;
+}
+
+.pledge-blocked-id {
+  color: var(--dim);
+  font-size: var(--text-caption);
+}
+
+.pledge-room {
+  display: flex;
+  flex: 1 1 340px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pledge-room-title {
+  margin: 0;
+  font-size: var(--text-hint);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pledge-phone {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: min(300px, 100%);
+  padding: 18px var(--space-4) 22px;
+  border: var(--border-hair) solid var(--ink);
+  border-radius: 28px;
+}
+
+.pledge-phone-paper {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: var(--border-hair) solid var(--ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pledge-phone-owner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  color: var(--dim);
+}
+
+.pledge-phone-agreed {
+  border: var(--border-field) solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.pledge-phone-line {
+  margin: 0;
+  font-size: var(--text-hint);
+}
+
+.pledge-phone-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.pledge-phone-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-hint);
+  font-weight: 700;
+}

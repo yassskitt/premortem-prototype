@@ -55,9 +55,18 @@ interface SignedIn {
   username: string | null;
 }
 
+/** Who is signed in on this browser, with the name they gave; both null when nobody is. */
+export interface Owner extends SignedIn {
+  name: string | null;
+}
+
+export function signedInOwner(): Promise<Owner> {
+  return request<Owner>("/api/auth/me/");
+}
+
 /** The facilitator signed in on this browser, or null. */
 export async function whoIsSignedIn(): Promise<string | null> {
-  return (await request<SignedIn>("/api/auth/me/")).username;
+  return (await signedInOwner()).username;
 }
 
 export async function signIn(username: string, password: string): Promise<string | null> {
@@ -99,6 +108,17 @@ export function createOwner(owner: {
   story: Omit<StoryFields, "status"> & { status: Status | null };
 }): Promise<NewOwner> {
   return post<NewOwner>("/api/owners/", owner);
+}
+
+/** One of the signed-in owner's pre-mortems. */
+export async function getPreMortem(id: number): Promise<PreMortem> {
+  return (await request<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/`)).pre_mortem;
+}
+
+/** Record that the owner agreed to go last and not to rebut. */
+export async function pledge(id: number): Promise<PreMortem> {
+  const body = { go_last: true, no_rebuttal: true };
+  return (await post<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/pledge/`, body)).pre_mortem;
 }
 
 export interface Phase {
