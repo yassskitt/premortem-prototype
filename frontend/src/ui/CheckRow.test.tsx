@@ -21,6 +21,7 @@ test.each([
   ["acked", false],
   ["note", false],
   ["clear", false],
+  ["wait", false],
 ] as const)("a %s row sits in the paper box: %s", (level, boxed) => {
   const { container } = render(<CheckRow level={level} title="A check" />);
   if (boxed) expect(container.firstChild).toHaveClass("ae-check-boxed");
