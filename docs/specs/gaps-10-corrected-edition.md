@@ -1,0 +1,72 @@
+# Spec: the owner's decision, the totals deck, the export and ending (press-day gaps, 10 Corrected edition)
+
+Issue: none · Depends on: gaps-08-the-correction · Builder: agent · Status: queued
+
+**Summary.** The open P2 rows of 10. The owner's calls become Proceed, Modify and Reconsider, made on the owner's own phone screen and changeable until print. The console gains "Private ratings · totals only" with the confidence shift, the "Said everything?" average and "New voices"; the shared screen gains the totals deck and the owner's-call panel. After print the facilitator exports a CSV of the record and ends the session for everyone. Views live in `phases/10-corrected-edition/`.
+
+**Goal.** The room sees the owner's decision and its totals as the design shows them, and the facilitator leaves with a CSV of exactly what the record keeps.
+
+## Assumptions
+
+- **Calls.** `CALLS` becomes `proceed` "Proceed" ("Go ahead as planned, with these fixes"), `modify` "Modify" ("Change the plan before committing") and `reconsider` "Reconsider" ("Step back; the plan needs rethinking"), PhoneOwnerDecide's lines. Stored values map go→proceed, hold→modify, rethink→reconsider; "Hold" isn't quite "Modify", but staging and production hold mock data.
+- **The call can change until print** ("Change your call"). The console still sees only whether it's made: "Recorded", not "Recorded · modify".
+- **Sealing sentence, made true:** totals are computed at print, so it reads "Totals stay sealed until the edition prints. You never see individual answers."
+- **"Before from 5 (Jo joined late) · after from 6"** becomes "Before and after from {n}": both cover the same people, and naming a late joiner singles them out.
+- **New voices** = of the non-owner contributors in 05's turn order, how many shared a piece the owner didn't mark "already said" with a note of their own. Computed at print into `metrics`, console only; null under `MIN_FOR_TOTAL` or with no owner.
+- **The export is built in the browser** from the printed console state, so the API stays JSON and **the CSV holds only what `record-at-print` keeps**. One row per kept item (top items, then watch list), not per reason: reasons, authors and "already said" marks are deleted at print.
+- **Columns, after the word list.**
+  - Dropped, not kept: `reason_id`, `text`, `author`, `source`, `accepted_by`, `already_said`.
+  - Item: `group`, `votes`, `rank`, `status` (`in_correction` or `watch_list`; `ai_accepted` is dropped, as with no AI phase it never occurs), `accepted_risk` (new, so `fix` reads as a reason), `fix`, `owner`, `sign_to_watch` (word list, for `warning_signs`).
+  - Session, on every row: `date` (printed), `plan`, `success`, `edition_date`, `owner`, `decision`, `confidence_before`, `confidence_after`, `said_everything_average`. No facilitator: there's no display name.
+- **Names.** Only the owner's and fix owners', both kept today; never the owner-only author names `next-editions-debrief` will keep.
+- **Ending.** Afterwards the screen shows "This press day has ended.", phones show the join form, and the console goes to the press-day list, where edition and export stay. Not gated on exporting, which stays available.
+- Copy not in the design: "Before and after from {n}", "One row per item · {n} rows", "{name} records this on their phone.", "No owner to decide", "This press day has ended.", `premortem_{id}_{printed date}.csv`.
+
+## Acceptance criteria
+
+- [ ] **Calls.** In one new migration, `owners_call` widens to 10 characters and a data step maps the stored values. `POST /api/phone/owners-call/` accepts only the new values (`400` otherwise). It answers `201` for a first call and `200` for a changed one. It answers `409` outside 10 or after print, keeping the conditional update. `demo.py` uses `modify`.
+- [ ] **The owner's screen.** In 10 before print, the owner's phone shows "Your call · {name}", "Having heard every piece, what's your call?", the top items with owners under "The correction · owners", the three choices, "On the record: shown on the shared screen and in the export." (`CALL_ON_THE_RECORD`) and "Record my call", enabled once one is chosen. Recorded: "✓ Your call, on the record", "Next: two private questions, like everyone else." and "Change your call", above the closing questions.
+- [ ] **Totals.**
+  - At print, `totals.confidence` gains `of`, the number covered, and `shift`, after minus before as an integer. `totals.said_everything` gains `asked`, that question's `said_of` at print.
+  - `metrics` gains `new_voices` (`{raised, of}` or null).
+  - In the same migration, a data step adds these keys to every printed record: `of: null`, `asked: null` and `new_voices: null`, and `shift` from before and after on the 100 scale, null on the old 5 scale.
+- [ ] **Console, before print.**
+  - "The owner's decision" reads "Recorded" or "Waiting for {owner}…", with "{owner} records this on their phone.", or "No owner to decide".
+  - "Private ratings · totals only" reads "{in}/{of} in" per question, with the sealing sentence.
+- [ ] **Console, after print.**
+  - "Private ratings · totals only": "Confidence" "{before}% → {after}%", "{−/+}{n} pts", "Before and after from {n}"; "Said everything?" "{average} / 5", "“Did you say everything you wanted to say?” · average of {of}"; "New voices" "{raised} / {of}", "Contributors who raised a reason the owner hadn't". A null total reads `TOO_FEW`; a null caption is left out.
+  - The edition's call reads "The owner's decision" with the call's label and line.
+- [ ] **Export.** After print, the console shows "CSV export · preview", "One row per item · {n} rows" and the column names, and "Export CSV" as the accent action, downloading the file built as in Assumptions. RFC 4180 quoting; a cell starting `=`, `+`, `-` or `@` gets a leading `'`; a null total is an empty cell.
+- [ ] **End session for everyone.**
+  - `POST /api/press-days/<id>/end/` (CSRF) sets a new `PressDay.ended_at` (same migration); `409` "Print the corrected edition first." before print, `409` "This press day has ended." twice. It uses the printing decorator, as `close` does, past the after-print guard.
+  - Every state gains `ended_at`. After end the screen shows the masthead and "This press day has ended.", and a phone's lookup stops accepting the contributor id alone, so it shows the join form.
+- [ ] **Shared screen, after print.**
+  - "The room · totals only" deck: "{before} → {after}" with "Confidence, before and after", then "{average} / 5" with "Did you say everything you wanted to?". Under it, "{of} of {asked} answered. Individual answers aren't shown or exported." (the count is left out when `asked` is null).
+  - An owner's-call panel: "{owner}'s call", or "The owner's call" when there's no owner, then the label and line, then "Off the record, now gone." and "Unshared notes have been deleted."
+  - `closing` gains `owner_name` on every surface (null before print or with no owner), and the allow-lists name it.
+- [ ] **`make check` passes**, within the complexity budget.
+
+## Edge cases
+
+- **No call made.** The edition and panel read "The owner hasn't made the call", and `decision` is empty.
+- **No items.** The CSV has a header row only, and the preview reads "One row per item · 0 rows".
+- **Owner removed after calling.** The call stands, as today. Their name is gone from `owner_name` because `owner` is unset.
+- **Changing the call as print lands.** The conditional update refuses it with `409`.
+- **An old printed record.** Null keys drop their captions; 5-scale confidence shows no shift.
+
+## Out of scope
+
+- **P3 rows stay on the gap list** (export-privacy paragraph, masthead, "On this page", ShareClose's dateline, "Watching:", "Next editions", thank-you).
+- **The facilitator recording the call:** no P2 row asks for it.
+- **The design's AI note and AI rows:** phase 06a isn't being built.
+- **Per-reason rows:** reasons are deleted at print (`record-at-print`).
+
+## Test plan
+
+- Backend: the call mapping; first and changed calls, old values `400`, `409` after print; `of`, `shift`, `asked`, `new_voices` at boundaries (three people, no owner, an owner "already said" mark); the data step; end's `409`s, `ended_at`, a phone refused after end; the privacy walk with `owner_name`, `new_voices` console-only.
+- Frontend: the owner's screen (choose, record, change); the ratings header before and after print; the CSV's header, rows, quoting, formula guard and empty totals; the preview; End; the screen's deck and panel with `TOO_FEW` and null captions.
+- Outside `make check`: `make demo`, then open the CSV in a spreadsheet.
+
+## Deviations
+
+- (none yet)

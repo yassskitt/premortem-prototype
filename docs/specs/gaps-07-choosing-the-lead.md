@@ -25,11 +25,7 @@ Issue: none · Depends on: gaps-06b-putting-it-together · Builder: agent · Sta
 - [ ] **Carry both.** `POST /api/press-days/<id>/carry/` (CSRF) sets the top items to the settled places followed by both tied items in board order, giving four. It answers `409` when `carry` is false or the phase isn't 07. It answers `409` "There is no tie to break." when the tie was settled in between, using the same conditional update as `tie_break`.
 - [ ] **Quick revote, started.** `POST /api/press-days/<id>/revote/` (CSRF) opens a revote between the pair. `Session` gains `revote_items` (JSON, null) and `revote_shown` (bool). It answers `409` when `revote` is false. Opening it under `_locked` checks the tie again.
 - [ ] **Quick revote, cast.** `POST /api/phone/revote/` takes `{"item": id}`:
-  - it answers `400 {"error": ...}` unless `item` is one of the pair, checked before the lock;
-  - it answers `409` when no revote is open or it has been shown;
-  - a second revote from the same phone is `409` "Your revote is already in.".
-
-  A new `RevoteVote` (`seat` one-to-one, cascade; `item`, cascade) is created under `_locked`, and a unique-seat `IntegrityError` becomes that same `409`. It sits under `Session`, so print deletes it. One new migration.
+`400 {"error": ...}` unless `item` is one of the pair (checked first); `409` when no revote is open or it's shown; a second from the same phone `409` "Your revote is already in.". A new `RevoteVote` (`seat` one-to-one, `item`, both cascade) is created under `_locked`, a unique-seat `IntegrityError` giving that `409`. It hangs off `Session`, so print deletes it. One new migration.
 - [ ] **Quick revote, shown.** `POST /api/press-days/<id>/revote/show/` (CSRF) answers `409` "Not everyone has revoted." while anyone in the room owes a revote; who owes follows `_owing`'s rule. Under the lock it sets `revote_shown`. If one item has more votes, the tied places are filled winner first and the top items are settled. If the vote is even, the top items stay unsettled and `_tie` is offered again, now without `revote`.
 - [ ] **States.** Each surface's `vote` key gains `tie` (`_tie`'s value, or null) and `revote`, keeping both keys in every state (`shape-is-stable`):
   - console `revote`: `{items, in, of, shown, counts}`, with `counts` (`{id: n}`) null until shown;
@@ -55,9 +51,9 @@ Issue: none · Depends on: gaps-06b-putting-it-together · Builder: agent · Sta
 
 ## Edge cases
 
-- **Someone removed while owing a revote.** They stop being owed, as with ballots. A revote they already cast stays counted.
-- **A late joiner let in during the revote.** If they're in the room, they owe a revote and get the revote screen.
-- **Two tabs both choose.** Of "Carry both" and the chooser, the first wins. The other gets `409` "There is no tie to break.". Two "Quick revote" clicks open one revote; the second click gets `409`.
+- **Removed while owing a revote:** no longer owed; a cast revote stays counted, as with ballots.
+- **A late joiner let in during the revote** owes one and gets the revote screen.
+- **Two tabs.** Of "Carry both" and the chooser the first wins, the other gets `409` "There is no tie to break."; a second "Quick revote" gets `409`.
 - **Looking back at 07.** The tie panel shows its outcome read-only, with no controls.
 
 ## Out of scope

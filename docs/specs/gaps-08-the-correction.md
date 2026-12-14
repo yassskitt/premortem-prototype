@@ -62,18 +62,8 @@ Issue: none · Depends on: gaps-07-choosing-the-lead · Builder: agent · Status
 
 ## Test plan
 
-- Backend:
-  - `_watch_items` with 0–6 voted items and after a carry;
-  - a sign save on a watch-list item, each `400` and `404`, and the lock after 08;
-  - `watch` in each state, with the console-only votes in the privacy walk;
-  - print writes the watch rows and the after-print states split them;
-  - the round ending after the owner's turn with `last_pass`, and each `409`;
-  - `correction_minutes` under `clock` with earlier overruns, never below 0, and null in 08.
-- Frontend (Vitest, fake timers):
-  - the console's watch list saving after 300 ms, and read-only looking back;
-  - the screen's and phone's watch lists;
-  - L4's "Accept risk" shown only when the fix is missing, and its request;
-  - L3's "Close round", its after-state and the correction line.
+- Backend: `_watch_items` with 0–6 voted items and after a carry; a watch-list sign save, each `400`/`404`, locked after 08; `watch` in each state with console-only votes (privacy walk); print writes the watch rows and after-print states split them; the round ending after the owner's turn with `last_pass`, and each `409`; `correction_minutes` under `clock` with earlier overruns, never below 0, null in 08.
+- Frontend (Vitest, fake timers): the console's watch list saving after 300 ms and read-only looking back; the screen's and phone's watch lists; L4's "Accept risk" only when the fix is missing, and its request; L3's "Close round", its after-state and the correction line.
 - Outside `make check`: `make demo`.
 
 ## Deviations
