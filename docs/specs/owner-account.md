@@ -1,6 +1,6 @@
 # Spec: save your story and create an account
 
-Issue: none · Depends on: owner-story-draft · Builder: agent · Status: queued
+Issue: none · Depends on: owner-story-draft · Builder: agent · Status: built
 
 **Summary.** "Save the story" leads to the account page (design `03-O-account`): the draft shown as an Advance Edition page with "Still to be written · press day" under it, and "Create your account" beside it. The owner gives their name, work email and a password; the app creates the account and saves the story to it in one step, signs them in, and moves on to the owner pledge. The person chose email and password over the design's passkeys, so there is no passkey and no recovery-codes screen (`03-O-recovery`).
 
