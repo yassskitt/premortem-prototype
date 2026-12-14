@@ -183,6 +183,7 @@ test("after the reveal the phone shows the results", async () => {
   render(<Phone />);
 
   const results = await shown(() => screen.getByRole("list", { name: "Results" }));
+  expect(results).not.toHaveClass("ae-votes-lg");
   expect(within(results).getByLabelText("We hired late: 5 votes")).toHaveTextContent("Lead story");
   expect(screen.queryByText(VOTES_PRIVATE)).not.toBeInTheDocument();
 });
@@ -260,6 +261,8 @@ test("the tie-break picker sends the top items in order, the lead first", async 
   const set = within(picker).getByRole("button", { name: "Set the top items" });
   expect(set).toBeDisabled();
 
+  // Each tied place is an underline field, like every other field.
+  expect(screen.getByLabelText("Lead story").closest(".ae-field")).not.toBeNull();
   fireEvent.change(screen.getByLabelText("Lead story"), { target: { value: "2" } });
   fireEvent.change(screen.getByLabelText("Top item 2"), { target: { value: "2" } });
   // The same item in two places can't be sent.
@@ -318,6 +321,7 @@ test("after the reveal the screen shows bars highest first with the lead marked"
   render(<SharedScreen token="tok" />);
 
   const results = await shown(() => screen.getByRole("list", { name: "Results" }));
+  expect(results).toHaveClass("ae-votes-lg");
   const bars = within(results).getAllByLabelText(/votes?$/);
   expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual([
     "We hired late: 5 votes",

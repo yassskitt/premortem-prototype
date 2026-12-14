@@ -3,6 +3,7 @@ import tokensCss from "./tokens.css?raw";
 
 interface DesignTokens {
   color: { tokens: { name: string; value: { light: string; dark: string } }[] };
+  type: { groups: { name: string; styles: { name: string; fontSize: string }[] }[] };
   spacing: { tokens: { name: string; value: string }[] };
   radius: { tokens: { name: string; value: string }[] };
   border: { tokens: { name: string; value: string }[] };
@@ -36,15 +37,17 @@ function blocks(css: string): Block[] {
   return found;
 }
 
+/** Declarations by property; custom properties lose their leading "--". */
 function parse(body: string): Declarations {
   const out: Declarations = {};
-  for (const [, name, value] of body.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) {
+  for (const [, name, value] of body.matchAll(/(?:--)?([\w-]+)\s*:\s*([^;]+);/g)) {
     out[name as string] = (value as string).trim();
   }
   return out;
 }
 
 const RULES = blocks(tokensCss);
+const COLOUR_NAMES = design.color.tokens.map((t) => t.name);
 
 function rule(match: (b: Block) => boolean, what: string): Declarations {
   const hits = RULES.filter(match);
@@ -52,38 +55,52 @@ function rule(match: (b: Block) => boolean, what: string): Declarations {
   return (hits[0] as Block).declarations;
 }
 
-const THEMES = {
-  light: () => rule((b) => b.media === null && b.selector.includes(':root[data-theme="light"]'), "light rule"),
+/** The rules that pick a theme. They set color-scheme and nothing else. */
+const SWITCHES = {
+  default: () => rule((b) => b.media === null && b.selector === ":root" && "color-scheme" in b.declarations, "default rule"),
   device: () => rule((b) => b.media === "(prefers-color-scheme: dark)" && b.selector === ":root", "device dark rule"),
+  light: () => rule((b) => b.media === null && b.selector === ':root[data-theme="light"]', "forced light rule"),
   dark: () => rule((b) => b.media === null && b.selector === ':root[data-theme="dark"]', "forced dark rule"),
 };
 
-function colours(declarations: Declarations): Declarations {
-  const out: Declarations = {};
-  for (const { name } of design.color.tokens) {
-    const value = declarations[name];
-    if (value !== undefined) out[name] = value.toLowerCase();
+/** Each colour's light and dark halves, read from its light-dark() pair. */
+function palettes(): Record<"light" | "dark", Declarations> {
+  const declarations = SWITCHES.default();
+  const light: Declarations = {};
+  const dark: Declarations = {};
+  for (const name of COLOUR_NAMES) {
+    const pair = declarations[name]?.match(/^light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)$/);
+    expect(pair, `${name} as light-dark(light, dark)`).not.toBeNull();
+    light[name] = (pair?.[1] as string).toLowerCase();
+    dark[name] = (pair?.[2] as string).toLowerCase();
   }
-  return out;
+  return { light, dark };
 }
 
 function expected(theme: "light" | "dark"): Declarations {
   return Object.fromEntries(design.color.tokens.map((t) => [t.name, t.value[theme].toLowerCase()]));
 }
 
+test("each colour is written once, with its light and dark values from the design system", () => {
+  const { light, dark } = palettes();
+  expect(light).toEqual(expected("light"));
+  expect(dark).toEqual(expected("dark"));
+  for (const name of COLOUR_NAMES) {
+    expect(RULES.filter((b) => name in b.declarations), name).toHaveLength(1);
+  }
+});
+
 test("the light theme is the default and can be forced", () => {
-  expect(RULES.find((b) => b.media === null && b.selector.includes(':root[data-theme="light"]'))?.selector).toMatch(
-    /^:root,/,
-  );
-  expect(colours(THEMES.light())).toEqual(expected("light"));
+  expect(SWITCHES.default()["color-scheme"]).toBe("light");
+  expect(SWITCHES.light()["color-scheme"]).toBe("light");
 });
 
 test("a dark device gets the dark theme", () => {
-  expect(colours(THEMES.device())).toEqual(expected("dark"));
+  expect(SWITCHES.device()).toEqual({ "color-scheme": "dark" });
 });
 
 test('data-theme="dark" forces the dark theme', () => {
-  expect(colours(THEMES.dark())).toEqual(expected("dark"));
+  expect(SWITCHES.dark()).toEqual({ "color-scheme": "dark" });
 });
 
 test("space, radius, border and size tokens match the design system", () => {
@@ -92,6 +109,15 @@ test("space, radius, border and size tokens match the design system", () => {
   expect(tokens.length).toBeGreaterThan(0);
   for (const { name, value } of tokens) {
     expect(shared[name], name).toBe(value);
+  }
+});
+
+test("text sizes match the design system's Text styles", () => {
+  const shared = Object.assign({}, ...RULES.filter((b) => b.media === null && b.selector === ":root").map((b) => b.declarations));
+  const text = design.type.groups.find((g) => g.name === "Text")?.styles ?? [];
+  expect(text.map((t) => t.name)).toEqual(["body", "ui", "hint", "caption", "kicker"]);
+  for (const { name, fontSize } of text) {
+    expect(shared[`text-${name}`], `text-${name}`).toBe(fontSize);
   }
 });
 
@@ -116,8 +142,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["onAccent", "accent"],
 ];
 
-test.each(["light", "device", "dark"] as const)("the %s theme keeps text at 4.5:1 or more", (theme) => {
-  const palette = THEMES[theme]();
+test.each(["light", "dark"] as const)("the %s theme keeps text at 4.5:1 or more", (theme) => {
+  const palette = palettes()[theme];
   for (const [text, background] of TEXT_PAIRS) {
     const ratio = contrast(palette[text] as string, palette[background] as string);
     expect(ratio, `${text} on ${background}`).toBeGreaterThanOrEqual(4.5);

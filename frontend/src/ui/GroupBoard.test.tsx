@@ -20,3 +20,14 @@ test("each group is named and lists its pieces under that name", () => {
   expect(screen.getByRole("heading", { name: "Money · retitle" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Money" })).not.toBeInTheDocument();
 });
+
+test("lg sizes the board for the shared screen", () => {
+  render(
+    <GroupBoard size="lg">
+      <Group name="Hiring">
+        <li>We hired late</li>
+      </Group>
+    </GroupBoard>,
+  );
+  expect(screen.getByRole("list", { name: "Board" })).toHaveClass("ae-board", "ae-board-lg");
+});

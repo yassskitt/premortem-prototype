@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 interface Common {
   label: ReactNode;
@@ -12,17 +12,22 @@ interface Common {
   showCount?: boolean;
 }
 
-type InputProps = Common & Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { multiline?: false };
-type TextareaProps = Common & TextareaHTMLAttributes<HTMLTextAreaElement> & { multiline: true };
+type InputProps = Common & Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { multiline?: false; select?: false };
+type TextareaProps = Common & TextareaHTMLAttributes<HTMLTextAreaElement> & { multiline: true; select?: false };
+/** A choice from a list: its <option>s are the children. */
+type SelectProps = Omit<Common, "showCount" | "display"> &
+  Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> & { select: true; multiline?: false };
 
-export type FieldProps = InputProps | TextareaProps;
+export type FieldProps = InputProps | TextareaProps | SelectProps;
 
 /** An underline field: a 2px ink line, no box. */
 export function Field(props: FieldProps) {
   const generated = useId();
-  const { label, hint, display, invalid, showCount, className, id = generated } = props;
+  const { label, hint, invalid, className, id = generated } = props;
+  const display = !props.select && props.display;
   const hintId = `${id}-hint`;
-  const counted = showCount && props.maxLength !== undefined;
+  const maxLength = props.select ? undefined : props.maxLength;
+  const counted = !props.select && props.showCount && maxLength !== undefined;
   const shared = {
     id,
     "aria-invalid": invalid ? true : undefined,
@@ -30,8 +35,11 @@ export function Field(props: FieldProps) {
   };
 
   let control;
-  let length: number;
-  if (props.multiline) {
+  let length = 0;
+  if (props.select) {
+    const { label: _l, hint: _h, invalid: _i, select: _s, multiline: _m, className: _c, ...rest } = props;
+    control = <select {...rest} {...shared} />;
+  } else if (props.multiline) {
     const { label: _l, hint: _h, display: _d, invalid: _i, showCount: _s, multiline: _m, className: _c, ...rest } = props;
     control = <textarea rows={2} {...rest} {...shared} />;
     length = String(rest.value ?? rest.defaultValue ?? "").length;
@@ -53,7 +61,7 @@ export function Field(props: FieldProps) {
           <span id={hintId}>{hint}</span>
           {counted && (
             <span className="ae-field-count">
-              {length} / {props.maxLength}
+              {length} / {maxLength}
             </span>
           )}
         </span>

@@ -30,3 +30,8 @@ test("lg sizes it for the shared screen", () => {
   const { container } = render(<Headline name="Launch in April" size="lg" />);
   expect(container.firstChild).toHaveClass("ae-headline", "ae-headline-lg");
 });
+
+test("sm sizes it to sit inside a read-aloud script", () => {
+  const { container } = render(<Headline name="Launch in April" as="p" size="sm" />);
+  expect(container.firstChild).toHaveClass("ae-headline", "ae-headline-sm");
+});
