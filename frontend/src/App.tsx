@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 
 import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
@@ -6,6 +6,7 @@ import { PressDayConsole, PressDayList } from "./Console";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { Phone } from "./Phone";
 import { Pledge } from "./Pledge";
+import { Room } from "./Room";
 import { Home } from "./Home";
 import { HowSteps } from "./HowSteps";
 import { HowItWorks, Pitch } from "./Pitch";
@@ -133,28 +134,37 @@ function Facilitator() {
   );
 }
 
+type Page = (match: RegExpMatchArray) => ReactElement;
+
+/** Each address the app knows, in the order they are tried, and the page it shows. */
+const ROUTES: [RegExp, Page][] = [
+  [/^\/join\/?$/, () => <Phone />],
+  [/^\/screen\/([^/]+)\/?$/, (m) => <SharedScreen token={decodeURIComponent(String(m[1]))} />],
+  [/^\/console\/?$/, () => <Facilitator />],
+  [/^\/press-days\/(\d+)\/?$/, () => <Facilitator />],
+  [/^\/how-it-works\/?$/, () => <HowItWorks />],
+  [/^\/how-it-works\/steps\/?$/, () => <HowSteps />],
+  [/^\/story\/?$/, () => <NewStory />],
+  [/^\/account\/?$/, () => <Account />],
+  [/^\/sign-in\/?$/, () => <OwnerSignIn />],
+  [/^\/home\/?$/, () => <Home />],
+  [/^\/pre-mortems\/(\d+)\/pledge\/?$/, (m) => <Pledge id={Number(m[1])} />],
+  [/^\/pre-mortems\/(\d+)\/edit\/?$/, (m) => <EditStory id={Number(m[1])} />],
+  [/^\/pre-mortems\/(\d+)\/room\/?$/, (m) => <Room id={Number(m[1])} />],
+  [/^\/pre-mortems\/(\d+)\/?$/, (m) => <Home id={Number(m[1])} />],
+];
+
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
  * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
  * a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
- * home at /home/ and /pre-mortems/<id>/, and a story's edit at /pre-mortems/<id>/edit/. Any address
+ * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/ and its room at
+ * /pre-mortems/<id>/room/. Any address
  * the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
-  if (/^\/join\/?$/.test(path)) return <Phone />;
-  const screen = path.match(/^\/screen\/([^/]+)\/?$/);
-  if (screen?.[1]) return <SharedScreen token={decodeURIComponent(screen[1])} />;
-  if (/^\/console\/?$/.test(path) || pressDayIn(path) !== null) return <Facilitator />;
-  if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
-  if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
-  if (/^\/story\/?$/.test(path)) return <NewStory />;
-  if (/^\/account\/?$/.test(path)) return <Account />;
-  if (/^\/sign-in\/?$/.test(path)) return <OwnerSignIn />;
-  if (/^\/home\/?$/.test(path)) return <Home />;
-  const pledge = path.match(/^\/pre-mortems\/(\d+)\/pledge\/?$/);
-  if (pledge?.[1]) return <Pledge id={Number(pledge[1])} />;
-  const edit = path.match(/^\/pre-mortems\/(\d+)\/edit\/?$/);
-  if (edit?.[1]) return <EditStory id={Number(edit[1])} />;
-  const preMortem = path.match(/^\/pre-mortems\/(\d+)\/?$/);
-  if (preMortem?.[1]) return <Home id={Number(preMortem[1])} />;
+  for (const [pattern, page] of ROUTES) {
+    const match = path.match(pattern);
+    if (match) return page(match);
+  }
   return <Pitch />;
 }

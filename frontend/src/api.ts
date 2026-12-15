@@ -90,9 +90,16 @@ export interface StoryFields {
   committed_reason: string;
 }
 
-/** Where the contributor steps stand: null until each of those steps exists. */
+/** The room as last saved: how many people, counting the owner, and the reason a Hold was kept. */
+export interface RoomProgress {
+  n: number;
+  saved_at: string;
+  hold_reason: string;
+}
+
+/** Where the contributor steps stand: each null until that step is saved. */
 export interface Progress {
-  room: null;
+  room: RoomProgress | null;
   roles: null;
   invite: null;
   schedule: null;
@@ -148,6 +155,32 @@ export async function updatePreMortem(id: number, story: StoryToSave): Promise<P
 export async function pledge(id: number): Promise<PreMortem> {
   const body = { go_last: true, no_rebuttal: true };
   return (await post<{ pre_mortem: PreMortem }>(`/api/pre-mortems/${id}/pledge/`, body)).pre_mortem;
+}
+
+export type Relationship = "reports" | "peer" | "other";
+
+/** Someone the owner lists for the room; `id` is null until the room is saved with them in it. */
+export interface RoomMember {
+  id: number | null;
+  name: string;
+  team: string;
+  relationship: Relationship;
+}
+
+export interface Room {
+  members: (RoomMember & { id: number })[];
+  hold_reason: string;
+  saved_at: string | null;
+}
+
+/** The people listed for one of the signed-in owner's pre-mortems. */
+export function getRoom(id: number): Promise<Room> {
+  return request<Room>(`/api/pre-mortems/${id}/room/`);
+}
+
+/** Save the room's list in place of the last one; members sent with an id keep it. */
+export function saveRoom(id: number, room: { members: RoomMember[]; hold_reason: string }): Promise<Room> {
+  return send<Room>("PUT", `/api/pre-mortems/${id}/room/`, room);
 }
 
 export interface Phase {

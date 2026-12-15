@@ -29,12 +29,6 @@ NO_PROGRESS = {"room": None, "roles": None, "invite": None, "schedule": None}
 VALID = {"name": "Dana Ortiz", "email": "dana@example.com", "password": PASSWORD, "story": STORY}
 
 
-@pytest.fixture(autouse=True)
-def today():
-    with mock.patch("django.utils.timezone.localdate", return_value=TODAY) as patched:
-        yield patched
-
-
 def sign_up(client: Client, payload: object):
     return client.post("/api/owners/", data=json.dumps(payload), content_type="application/json")
 
@@ -251,18 +245,6 @@ def test_with_a_csrf_token_the_account_is_created():
 AGREE = {"go_last": True, "no_rebuttal": True}
 AGREED_AT = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 LATER = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
-
-
-@pytest.fixture
-def owner() -> Client:
-    client = Client()
-    assert sign_up(client, VALID).status_code == 201
-    return client
-
-
-@pytest.fixture
-def pre_mortem(owner) -> PreMortem:
-    return PreMortem.objects.get()
 
 
 def other_owners_pre_mortem() -> PreMortem:

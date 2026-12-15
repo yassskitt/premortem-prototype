@@ -13,10 +13,12 @@ from django.views.decorators.http import require_http_methods
 from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
-from .models import PreMortem
+from .models import PreMortem, RoomMember
+from .room import clean_room, people
 from .story import clean_story
 
 AGREE_TO_BOTH = "agree to both promises"
+NOT_IN_ROOM = "Someone in this list was taken out of the room elsewhere. Reload and try again."
 EMAIL_TAKEN = "An account with this email already exists. Sign in instead."
 ALREADY_SIGNED_IN = "You're already signed in."
 
@@ -39,6 +41,16 @@ def _email(value: object) -> str | None:
     return email
 
 
+def _room_progress(pre_mortem: PreMortem) -> dict | None:
+    if pre_mortem.room_saved_at is None:
+        return None
+    return {
+        "n": people(pre_mortem.room.count()),
+        "saved_at": pre_mortem.room_saved_at.isoformat(),
+        "hold_reason": pre_mortem.room_hold_reason,
+    }
+
+
 def pre_mortem_json(pre_mortem: PreMortem) -> dict:
     return {
         "id": pre_mortem.pk,
@@ -51,8 +63,13 @@ def pre_mortem_json(pre_mortem: PreMortem) -> dict:
         "committed_reason": pre_mortem.committed_reason,
         "pledged_at": pre_mortem.pledged_at.isoformat() if pre_mortem.pledged_at else None,
         "created_at": pre_mortem.created_at.isoformat(),
-        # Where the contributor steps (04-07) stand; each stays null until that step is built.
-        "progress": {"room": None, "roles": None, "invite": None, "schedule": None},
+        # Where the contributor steps (04-07) stand; each is null until that step is saved.
+        "progress": {
+            "room": _room_progress(pre_mortem),
+            "roles": None,
+            "invite": None,
+            "schedule": None,
+        },
     }
 
 
@@ -162,3 +179,54 @@ def pledge(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
     )
     pre_mortem.refresh_from_db()
     return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})
+
+
+def _room_json(pre_mortem: PreMortem) -> dict:
+    members = pre_mortem.room.order_by("position", "pk")
+    return {
+        "members": [
+            {"id": m.pk, "name": m.name, "team": m.team, "relationship": m.relationship}
+            for m in members
+        ],
+        "hold_reason": pre_mortem.room_hold_reason,
+        "saved_at": pre_mortem.room_saved_at.isoformat() if pre_mortem.room_saved_at else None,
+    }
+
+
+def _replace_room(pk: int, room: dict) -> bool:
+    """Saves the room's list in place of the last one; False, changing nothing, if a member sent by
+    id isn't in this room."""
+    with transaction.atomic():
+        pre_mortem = PreMortem.objects.select_for_update().get(pk=pk)
+        current = set(pre_mortem.room.values_list("pk", flat=True))
+        kept = {m["id"] for m in room["members"] if m["id"] is not None}
+        if not kept <= current:
+            return False
+        pre_mortem.room.exclude(pk__in=kept).delete()
+        for position, member in enumerate(room["members"]):
+            fields = {k: member[k] for k in ("name", "team", "relationship")}
+            if member["id"] is None:
+                RoomMember.objects.create(pre_mortem=pre_mortem, position=position, **fields)
+            else:
+                RoomMember.objects.filter(pk=member["id"]).update(position=position, **fields)
+        pre_mortem.room_saved_at = timezone.now()
+        pre_mortem.room_hold_reason = room["hold_reason"]
+        pre_mortem.save(update_fields=["room_saved_at", "room_hold_reason"])
+    return True
+
+
+@require_http_methods(["GET", "PUT"])
+@_own_pre_mortem
+def room(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """The people the owner listed for the room; a PUT saves the list in place of the last one."""
+    if request.method == "PUT":
+        data = json_object(request)
+        if data is None:
+            return _error("body must be a JSON object")
+        cleaned = clean_room(data, request.user.first_name)
+        if isinstance(cleaned, str):
+            return _error(cleaned)
+        if not _replace_room(pre_mortem.pk, cleaned):
+            return _error(NOT_IN_ROOM)
+        pre_mortem.refresh_from_db()
+    return JsonResponse(_room_json(pre_mortem))
