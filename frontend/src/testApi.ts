@@ -580,6 +580,8 @@ export const FACILITATED: FacilitatedDetail = {
   edition_date: "2027-04-01",
   owner: "Dana Ortiz",
   pledged: true,
+  pledged_at: "2026-10-16T10:00:00+00:00",
+  facilitator_name: "Kitt Morgan",
   room: [{ name: "Sam Lee", team: "Sales Ops" }],
   skeptic: "Sam Lee",
   outsider: null,
@@ -588,5 +590,8 @@ export const FACILITATED: FacilitatedDetail = {
   practice: "" as const,
   confirmed_at: null,
   story_passed: 8,
+  needed: [],
+  open_holds: [],
+  press_day: null,
   writing_seconds: 240,
 };
