@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, FacilitatedDetail, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { FacilitatedDetail } from "./facilitatingApi";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 

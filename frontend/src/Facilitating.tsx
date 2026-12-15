@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { ApiError, type FacilitatedDetail, getFacilitated, listFacilitating, signedInOwner } from "./api";
+import { ApiError, signedInOwner } from "./api";
+import { type FacilitatedDetail, getFacilitated, listFacilitating } from "./facilitatingApi";
 import { FacilitatorBar } from "./FacilitatorBar";
 import { goTo } from "./navigate";
 import { timeRange, weekdayDay } from "./pressDay";

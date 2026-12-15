@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
-import { ApiError, listFacilitating, listPreMortems, primeCsrf, signedInOwner, signIn } from "./api";
+import { ApiError, listPreMortems, primeCsrf, signedInOwner, signIn } from "./api";
+import { listFacilitating } from "./facilitatingApi";
 import { goTo } from "./navigate";
 import { Button, Field, Masthead } from "./ui";
 
