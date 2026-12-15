@@ -51,7 +51,17 @@ def pre_mortem_json(pre_mortem: PreMortem) -> dict:
         "committed_reason": pre_mortem.committed_reason,
         "pledged_at": pre_mortem.pledged_at.isoformat() if pre_mortem.pledged_at else None,
         "created_at": pre_mortem.created_at.isoformat(),
+        # Where the contributor steps (04-07) stand; each stays null until that step is built.
+        "progress": {"room": None, "roles": None, "invite": None, "schedule": None},
     }
+
+
+def _story_from_body(request: HttpRequest) -> dict | str:
+    """The cleaned story under the body's "story" key, or the error to refuse it with."""
+    data = json_object(request)
+    if data is None:
+        return "body must be a JSON object"
+    return clean_story(data.get("story"), timezone.localdate())
 
 
 @require_http_methods(["POST"])
@@ -112,18 +122,31 @@ def _own_pre_mortem(view: Callable) -> Callable:
     return wrapper
 
 
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "POST"])
 def collection(request: HttpRequest) -> JsonResponse:
-    """The signed-in account's pre-mortems, newest first."""
+    """The signed-in account's pre-mortems, newest first; a POST adds a new one."""
     if not request.user.is_authenticated:
         return JsonResponse({"error": "sign in first"}, status=401)
+    if request.method == "POST":
+        story = _story_from_body(request)
+        if isinstance(story, str):
+            return _error(story)
+        pre_mortem = PreMortem.objects.create(owner=request.user, **story)
+        return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)}, status=201)
     pre_mortems = PreMortem.objects.filter(owner=request.user).order_by("-created_at", "-pk")
     return JsonResponse({"pre_mortems": [pre_mortem_json(p) for p in pre_mortems]})
 
 
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "PUT"])
 @_own_pre_mortem
-def detail(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+def detail(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """The owner's pre-mortem; a PUT replaces its story, keeping when it was pledged and made."""
+    if request.method == "PUT":
+        story = _story_from_body(request)
+        if isinstance(story, str):
+            return _error(story)
+        PreMortem.objects.filter(pk=pre_mortem.pk).update(**story)
+        pre_mortem.refresh_from_db()
     return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})
 
 

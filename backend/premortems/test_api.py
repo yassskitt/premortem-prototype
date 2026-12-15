@@ -25,6 +25,7 @@ STORY = {
     "status": "approved",
     "committed_reason": "",
 }
+NO_PROGRESS = {"room": None, "roles": None, "invite": None, "schedule": None}
 VALID = {"name": "Dana Ortiz", "email": "dana@example.com", "password": PASSWORD, "story": STORY}
 
 
@@ -72,9 +73,14 @@ def test_creates_the_account_and_the_story_and_signs_in():
             **STORY,
             "pledged_at": None,
             "created_at": pre_mortem.created_at.isoformat(),
+            "progress": NO_PROGRESS,
         },
     }
-    assert me(client) == {"username": "dana@example.com", "name": "Dana Ortiz"}
+    assert me(client) == {
+        "username": "dana@example.com",
+        "name": "Dana Ortiz",
+        "facilitator": False,
+    }
 
 
 def test_story_text_is_saved_trimmed_and_a_committed_reason_kept():
@@ -101,11 +107,18 @@ def test_me_names_nobody_for_an_account_without_a_name():
     get_user_model().objects.create_user("editor", password=PASSWORD)
     client = Client()
     client.login(username="editor", password=PASSWORD)
-    assert me(client) == {"username": "editor", "name": None}
+    assert me(client) == {"username": "editor", "name": None, "facilitator": False}
 
 
-INVALID = [
-    ([], "body must be a JSON object"),
+ACCOUNT = {k: v for k, v in VALID.items() if k != "story"}
+
+
+def story_body(**change) -> dict:
+    return {"story": {**STORY, **change}}
+
+
+# What sign-up alone refuses: the account's own fields.
+INVALID_ACCOUNT = [
     ({**VALID, "name": "   "}, "name must be 1-150 characters"),
     ({**VALID, "name": "n" * 151}, "name must be 1-150 characters"),
     ({**VALID, "name": 5}, "name must be 1-150 characters"),
@@ -117,40 +130,53 @@ INVALID = [
     ({**VALID, "password": 12345678}, "password must be 1-1024 characters"),
     ({**VALID, "password": "short"}, "This password is too short."),
     ({**VALID, "password": "password"}, "This password is too common."),
-    ({**VALID, "story": "a story"}, "story must be a JSON object"),
-    ({k: v for k, v in VALID.items() if k != "story"}, "story must be a JSON object"),
-    (with_story(name=None), "story.name must be 1-40 characters"),
-    (with_story(name="  "), "story.name must be 1-40 characters"),
-    (with_story(name="n" * 41), "story.name must be 1-40 characters"),
-    (with_story(decision=7), "story.decision must be 1-300 characters"),
-    (with_story(decision="d" * 301), "story.decision must be 1-300 characters"),
-    (with_story(success=""), "story.success must be 1-500 characters"),
-    (with_story(success="s" * 501), "story.success must be 1-500 characters"),
-    (with_story(commitment_date="15/01/2027"), "story.commitment_date must be a date"),
-    (with_story(commitment_date="2027-02-30"), "story.commitment_date must be a date"),
-    (with_story(commitment_date="20270115"), "story.commitment_date must be a date"),
-    (with_story(edition_date=20270401), "story.edition_date must be a date"),
-    (with_story(status="shipped"), "story.status must be one of"),
-    (with_story(status=None), "story.status must be one of"),
-    (with_story(committed_reason=None), "story.committed_reason must be text"),
-    (with_story(committed_reason="r" * 501), "story.committed_reason must be text"),
-    (with_story(commitment_date="2026-12-01"), "The commitment date must be after today."),
+]
+
+# What sign-up, create and update all refuse: the body and the story in it.
+INVALID_STORY = [
+    ([], "body must be a JSON object"),
+    ({"story": "a story"}, "story must be a JSON object"),
+    ({}, "story must be a JSON object"),
+    (story_body(name=None), "story.name must be 1-40 characters"),
+    (story_body(name="  "), "story.name must be 1-40 characters"),
+    (story_body(name="n" * 41), "story.name must be 1-40 characters"),
+    (story_body(decision=7), "story.decision must be 1-300 characters"),
+    (story_body(decision="d" * 301), "story.decision must be 1-300 characters"),
+    (story_body(success=""), "story.success must be 1-500 characters"),
+    (story_body(success="s" * 501), "story.success must be 1-500 characters"),
+    (story_body(commitment_date="15/01/2027"), "story.commitment_date must be a date"),
+    (story_body(commitment_date="2027-02-30"), "story.commitment_date must be a date"),
+    (story_body(commitment_date="20270115"), "story.commitment_date must be a date"),
+    (story_body(edition_date=20270401), "story.edition_date must be a date"),
+    (story_body(status="shipped"), "story.status must be one of"),
+    (story_body(status=None), "story.status must be one of"),
+    (story_body(committed_reason=None), "story.committed_reason must be text"),
+    (story_body(committed_reason="r" * 501), "story.committed_reason must be text"),
+    (story_body(commitment_date="2026-12-01"), "The commitment date must be after today."),
     (
-        with_story(commitment_date="2027-04-01"),
+        story_body(commitment_date="2027-04-01"),
         "The edition date must be after the commitment date.",
     ),
     (
-        with_story(edition_date="2027-01-14"),
+        story_body(edition_date="2027-01-14"),
         "The edition date must be after the commitment date.",
     ),
     (
-        with_story(status="committed", committed_reason=" ok "),
+        story_body(status="committed", committed_reason=" ok "),
         "A committed decision needs a reason of at least 3 characters.",
     ),
 ]
 
 
-@pytest.mark.parametrize(("payload", "error"), INVALID, ids=[e for _, e in INVALID])
+def with_account(body: object) -> object:
+    return {**ACCOUNT, **body} if isinstance(body, dict) else body
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    INVALID_ACCOUNT + [(with_account(b), e) for b, e in INVALID_STORY],
+    ids=[e for _, e in INVALID_ACCOUNT + INVALID_STORY],
+)
 def test_invalid_input_is_refused_and_creates_nothing(payload, error):
     response = sign_up(Client(), payload)
     assert response.status_code == 400
@@ -367,7 +393,8 @@ def test_listing_signed_out_asks_to_sign_in():
 
 
 def test_listing_refuses_other_methods(owner):
-    assert owner.post("/api/pre-mortems/").status_code == 405
+    assert owner.delete("/api/pre-mortems/").status_code == 405
+    assert owner.patch("/api/pre-mortems/").status_code == 405
 
 
 def test_lists_only_the_accounts_own_newest_first(owner):
@@ -401,3 +428,130 @@ def test_an_owner_signs_in_with_their_email_lowercased_and_trimmed():
     as_the_page_sends = {**raw, "username": raw["username"].strip().lower()}
     assert sign_in(client, as_the_page_sends).status_code == 200
     assert me(client)["username"] == "dana@example.com"
+
+
+EDITED = {
+    **STORY,
+    "name": "Pricing, take two",
+    "status": "committed",
+    "committed_reason": "Board signed off",
+}
+
+
+def create(client: Client, payload: object, **extra):
+    body = payload if isinstance(payload, str) else json.dumps(payload)
+    return client.post("/api/pre-mortems/", data=body, content_type="application/json", **extra)
+
+
+def update(client: Client, pk: int, payload: object, **extra):
+    body = payload if isinstance(payload, str) else json.dumps(payload)
+    return client.put(
+        f"/api/pre-mortems/{pk}/", data=body, content_type="application/json", **extra
+    )
+
+
+def stored(pre_mortem: PreMortem) -> dict:
+    return pre_mortem_json(PreMortem.objects.get(pk=pre_mortem.pk))
+
+
+def test_a_signed_in_owner_creates_another_pre_mortem(owner, pre_mortem):
+    response = create(owner, {"story": {**STORY, "name": " Second one "}})
+    assert response.status_code == 201
+    created = PreMortem.objects.exclude(pk=pre_mortem.pk).get()
+    assert created.owner == pre_mortem.owner
+    assert created.name == "Second one"
+    assert response.json() == {"pre_mortem": pre_mortem_json(created)}
+    assert created.pledged_at is None
+
+
+@pytest.mark.parametrize(("payload", "error"), INVALID_STORY, ids=[e for _, e in INVALID_STORY])
+def test_creating_with_an_invalid_story_is_refused_and_creates_nothing(
+    owner, pre_mortem, payload, error
+):
+    response = create(owner, payload)
+    assert response.status_code == 400
+    assert response.json()["error"].startswith(error)
+    assert list(PreMortem.objects.all()) == [pre_mortem]
+
+
+def test_creating_signed_out_asks_to_sign_in():
+    response = create(Client(), {"story": STORY})
+    assert response.status_code == 401
+    assert response.json() == {"error": "sign in first"}
+    assert not PreMortem.objects.exists()
+
+
+def test_creating_without_a_csrf_token_is_refused_and_with_one_is_made(pre_mortem):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(pre_mortem.owner)
+    assert create(client, {"story": STORY}).status_code == 403
+    assert PreMortem.objects.count() == 1
+    client.get("/api/csrf/")
+    token = client.cookies["csrftoken"].value
+    assert create(client, {"story": STORY}, HTTP_X_CSRFTOKEN=token).status_code == 201
+    assert PreMortem.objects.count() == 2
+
+
+def test_updating_replaces_the_story_and_keeps_when_it_was_pledged_and_made(owner, pre_mortem):
+    PreMortem.objects.filter(pk=pre_mortem.pk).update(pledged_at=AGREED_AT)
+    before = stored(pre_mortem)
+    response = update(owner, pre_mortem.pk, {"story": {**EDITED, "name": " Pricing, take two "}})
+    assert response.status_code == 200
+    after = stored(pre_mortem)
+    assert response.json() == {"pre_mortem": after}
+    assert after == {**before, **EDITED}
+    assert after["pledged_at"] == AGREED_AT.isoformat()
+    assert after["created_at"] == before["created_at"]
+
+
+@pytest.mark.parametrize(("payload", "error"), INVALID_STORY, ids=[e for _, e in INVALID_STORY])
+def test_updating_with_an_invalid_story_is_refused_and_changes_nothing(
+    owner, pre_mortem, payload, error
+):
+    before = stored(pre_mortem)
+    response = update(owner, pre_mortem.pk, payload)
+    assert response.status_code == 400
+    assert response.json()["error"].startswith(error)
+    assert stored(pre_mortem) == before
+
+
+def test_updating_signed_out_asks_to_sign_in(pre_mortem):
+    before = stored(pre_mortem)
+    response = update(Client(), pre_mortem.pk, {"story": EDITED})
+    assert response.status_code == 401
+    assert stored(pre_mortem) == before
+
+
+def test_updating_another_accounts_pre_mortem_is_not_found_and_changes_nothing():
+    theirs = other_owners_pre_mortem()
+    before = stored(theirs)
+    client = Client()
+    assert sign_up(client, VALID).status_code == 201
+    response = update(client, theirs.pk, {"story": EDITED})
+    assert response.status_code == 404
+    assert response.json() == {"error": "not found"}
+    assert stored(theirs) == before
+
+
+def test_updating_without_a_csrf_token_is_refused_and_with_one_is_saved(pre_mortem):
+    before = stored(pre_mortem)
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(pre_mortem.owner)
+    assert update(client, pre_mortem.pk, {"story": EDITED}).status_code == 403
+    assert stored(pre_mortem) == before
+    client.get("/api/csrf/")
+    token = client.cookies["csrftoken"].value
+    response = update(client, pre_mortem.pk, {"story": EDITED}, HTTP_X_CSRFTOKEN=token)
+    assert response.status_code == 200
+    assert stored(pre_mortem)["name"] == EDITED["name"]
+
+
+def test_every_reply_with_a_pre_mortem_carries_progress_all_null(owner, pre_mortem):
+    replies = [
+        owner.get(f"/api/pre-mortems/{pre_mortem.pk}/").json()["pre_mortem"],
+        pledge(owner, pre_mortem.pk).json()["pre_mortem"],
+        create(owner, {"story": STORY}).json()["pre_mortem"],
+        update(owner, pre_mortem.pk, {"story": EDITED}).json()["pre_mortem"],
+        *owner.get("/api/pre-mortems/").json()["pre_mortems"],
+    ]
+    assert [reply["progress"] for reply in replies] == [NO_PROGRESS] * 6

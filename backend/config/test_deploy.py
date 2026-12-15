@@ -104,7 +104,11 @@ def test_frontend_is_served_beside_the_api(frontend, db):
     assert b'<div id="root">' in b"".join(index.streaming_content)
     assert client.get("/assets/app.js").status_code == 200
     assert client.get("/healthz").json() == {"status": "ok"}
-    assert client.get("/api/auth/me/").json() == {"username": None, "name": None}
+    assert client.get("/api/auth/me/").json() == {
+        "username": None,
+        "name": None,
+        "facilitator": False,
+    }
 
 
 @pytest.mark.parametrize(

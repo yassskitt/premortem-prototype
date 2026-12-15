@@ -40,7 +40,7 @@ def test_signs_in_and_reports_who_is_signed_in(facilitator):
 def test_nobody_is_signed_in_at_first():
     response = Client().get("/api/auth/me/")
     assert response.status_code == 200
-    assert response.json() == {"username": None, "name": None}
+    assert response.json() == {"username": None, "name": None, "facilitator": False}
 
 
 def _deactivate(user):
@@ -198,3 +198,27 @@ def test_sign_in_through_the_dev_server_needs_its_host_kept(facilitator, host, s
         HTTP_X_CSRFTOKEN=strict.cookies["csrftoken"].value,
     )
     assert response.status_code == status
+
+
+def facilitator_flag(client: Client) -> bool:
+    return client.get("/api/auth/me/").json()["facilitator"]
+
+
+def test_a_staff_account_is_a_facilitator():
+    user = get_user_model().objects.create_user("staff", password=PASSWORD, is_staff=True)
+    client = Client()
+    client.force_login(user)
+    assert facilitator_flag(client) is True
+
+
+def test_an_account_becomes_a_facilitator_by_creating_a_press_day(facilitator):
+    client = Client()
+    client.force_login(facilitator)
+    assert facilitator_flag(client) is False
+    press_day = {"decision_name": "Launch in April", "edition_date": "2027-04-01", "story": "Go."}
+    created = client.post(
+        "/api/press-days/", data=json.dumps(press_day), content_type="application/json"
+    )
+    assert created.status_code == 201
+    assert facilitator_flag(client) is True
+    assert facilitator_flag(Client()) is False
