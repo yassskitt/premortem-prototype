@@ -57,6 +57,7 @@ urlpatterns = [
     path("api/press-days/<int:pk>/close/", pressday.close),
     path("api/press-days/<int:pk>/end/", pressday.end),
     path("api/press-days/<int:pk>/contributors/<int:contributor_id>/remove/", pressday.remove),
+    path("api/press-days/<int:pk>/contributors/<int:contributor_id>/admit/", pressday.admit),
     path(
         "api/press-days/<int:pk>/contributors/<int:contributor_id>/acknowledge/",
         pressday.acknowledge,

@@ -93,3 +93,15 @@ def is_owners_email(email: str, owner_username: str) -> bool:
     """Whether a contributor's email is the account that prepared the pre-mortem. Both are stored
     lower-cased; an owner's username is their email."""
     return email.lower() == owner_username.lower()
+
+
+def _name_keys(name: str) -> set[str]:
+    full = name.strip().casefold()
+    return {full, full.split()[0]} if full else set()
+
+
+def is_listed(name: str, room: list[str]) -> bool:
+    """Whether a joiner's name, or its first word, matches a room-list name or its first word,
+    ignoring case."""
+    keys = _name_keys(name)
+    return any(keys & _name_keys(member) for member in room)

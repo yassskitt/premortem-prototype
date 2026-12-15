@@ -62,6 +62,31 @@ function OpeningConfidence({ sealed, count, onSeal }: OpeningConfidenceProps) {
   );
 }
 
+export const OWNER_PLEDGED = "Has agreed to go last and not to rebut.";
+
+interface PlanPeopleProps {
+  owner: string;
+  facilitator: string | null;
+  pledged: boolean;
+}
+
+/** Who owns the plan and who runs the session, and whether the owner agreed to the pledge. */
+function PlanPeople({ owner, facilitator, pledged }: PlanPeopleProps) {
+  return (
+    <>
+      <p className="plan-people-row">
+        <span>
+          Owner <b>{owner}</b>
+        </span>
+        <span>
+          Facilitator <b>{facilitator}</b>
+        </span>
+      </p>
+      {pledged && <p className="hint">{OWNER_PLEDGED}</p>}
+    </>
+  );
+}
+
 /** 02's brief: the story, what success looks like, and the private confidence rating. */
 export function BeforeWeStartPhone({ state, act, chrome }: PhoneViewProps) {
   return (
@@ -80,6 +105,9 @@ export function BeforeWeStartPhone({ state, act, chrome }: PhoneViewProps) {
       )}
       <p className="story">{state.story}</p>
       {state.success && <SuccessLine>{state.success}</SuccessLine>}
+      {state.plan_owner_name && (
+        <PlanPeople owner={state.plan_owner_name} facilitator={state.facilitator_name} pledged={state.owner_pledged} />
+      )}
       {chrome.alert}
       <OpeningConfidence
         sealed={state.confidence_sealed === true}

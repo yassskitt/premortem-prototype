@@ -23,6 +23,13 @@ export function BeforeWeStartScreen({ state }: ScreenViewProps) {
         <Kicker>{state.decision_name}</Kicker>
         <p className="story">{state.story}</p>
         {state.success && <SuccessLine>{state.success}</SuccessLine>}
+        {state.plan_owner_name && (
+          <div className="plan-people">
+            <Kicker tone="dim">Owner</Kicker>
+            <p className="plan-owner">{state.plan_owner_name}</p>
+            <p className="hint">Facilitated by {state.facilitator_name}</p>
+          </div>
+        )}
         <p className="hint">{RATE_PRIVATELY}</p>
       </section>
       <aside aria-label="Join">

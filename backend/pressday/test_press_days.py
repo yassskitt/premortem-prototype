@@ -255,6 +255,8 @@ def test_screen_shows_the_room_without_names(console, press_day, clock, phase):
         "story": "We ship.",
         "success": "",
         "join_code": press_day["join_code"],
+        "plan_owner_name": None,
+        "facilitator_name": None,
         "ended_at": None,
         **SCREEN_BEFORE_05[phase],
         "writing_seconds": 300,

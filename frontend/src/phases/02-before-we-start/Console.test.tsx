@@ -1,7 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { PressDayConsole } from "../../Console";
-import { BEFORE_WE_START_SCRIPT, CONSOLE_ANA, CONSOLE_BEN, consoleServer, phase } from "../../testApi";
+import {
+  BEFORE_WE_START_SCRIPT,
+  CONSOLE_ANA,
+  CONSOLE_BEN,
+  consoleApi,
+  consoleServer,
+  phase,
+} from "../../testApi";
 
 test("in 02 the console shows what success looks like between the story and the script", async () => {
   consoleServer({ success: "Every checkout on the new provider by March." });
@@ -70,4 +78,30 @@ test("after 02 the console shows no Hold for someone who never sealed", async ()
 
   await screen.findByRole("heading", { name: "The headline" });
   expect(screen.queryByText(/Moving on now marks/)).not.toBeInTheDocument();
+});
+
+test("in 02 an arrival who isn't on the room list says so, with Admit beside Remove", async () => {
+  const chris = { ...CONSOLE_BEN, name: "Chris W.", unlisted: true };
+  const { calls } = consoleApi(
+    { contributors: [CONSOLE_ANA, chris] },
+    {
+      "POST /api/press-days/7/contributors/2/admit/": () => ({
+        contributors: [CONSOLE_ANA, { ...chris, unlisted: false }],
+      }),
+    },
+  );
+  render(<PressDayConsole id={7} />);
+
+  const line = await screen.findByText("Chris W. joined with the code but isn't a listed contributor.");
+  const row = line.closest("li")!;
+  expect(within(row).getByRole("button", { name: "Remove Chris W." })).toBeInTheDocument();
+  const admit = within(row).getByRole("button", { name: "Admit Chris W." });
+  expect(admit).toHaveTextContent("Admit");
+  expect(screen.getAllByRole("button", { name: /^Admit/ })).toHaveLength(1);
+
+  await userEvent.click(admit);
+  expect(calls.map((c) => `${c.method} ${c.url}`)).toContain("POST /api/press-days/7/contributors/2/admit/");
+  await screen.findByText("Chris W.");
+  expect(screen.queryByText(/isn't a listed contributor/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Admit/ })).not.toBeInTheDocument();
 });

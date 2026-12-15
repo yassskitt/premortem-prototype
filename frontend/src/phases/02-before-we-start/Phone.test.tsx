@@ -132,3 +132,37 @@ test("a phone whose confidence is saved shows it saved after a reload, not the q
   expect(screen.getByText("5 of 6 saved")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save my rating" })).not.toBeInTheDocument();
 });
+
+test("in 02 the brief names the owner and the facilitator under what success looks like", async () => {
+  joinPhoneApi({
+    ...JOINED_PHONE,
+    success: "Every checkout on the new provider by March.",
+    plan_owner_name: "Dana Ortiz",
+    facilitator_name: "Kitt",
+  });
+  render(<Phone />);
+
+  const row = (await screen.findByText("Dana Ortiz")).closest("p")!;
+  expect(row).toHaveTextContent("Owner Dana OrtizFacilitator Kitt");
+  const success = screen.getByText("Every checkout on the new provider by March.");
+  expect(success.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText("Has agreed to go last and not to rebut.")).not.toBeInTheDocument();
+});
+
+test("in 02 the brief says the owner agreed to the pledge, below the row", async () => {
+  joinPhoneApi({ ...JOINED_PHONE, plan_owner_name: "Dana Ortiz", facilitator_name: "Kitt", owner_pledged: true });
+  render(<Phone />);
+
+  const row = (await screen.findByText("Dana Ortiz")).closest("p")!;
+  const pledge = screen.getByText("Has agreed to go last and not to rebut.");
+  expect(row.compareDocumentPosition(pledge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("in 02 a press day made by hand shows no owner row in the brief", async () => {
+  joinPhoneApi(JOINED_PHONE);
+  render(<Phone />);
+
+  await screen.findByText("We ship on the first.");
+  expect(screen.queryByText(/Facilitator/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Owner/)).not.toBeInTheDocument();
+});
