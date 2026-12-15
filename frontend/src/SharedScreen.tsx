@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { ApiError, screenState } from "./api";
+import { ApiError, type ScreenState, screenState } from "./api";
 import { Edition } from "./edition";
 import { failureHeadline, formatEditionDate } from "./headline";
 import { JoinQr, onPublicAddress } from "./joinQr";
@@ -20,6 +20,30 @@ function JoinCorner({ code }: { code: string }) {
       {onPublicAddress() && <JoinQr code={code} />}
     </aside>
   );
+}
+
+/** 06b's line: the pieces narrowing to what the room will choose from; null on an empty board. */
+function puttingItTogetherLine(board: ScreenState["board"]): string | null {
+  if (!board || board.items.length === 0) return null;
+  const pieces = board.items.reduce((sum, item) => sum + item.pieces.length, 0);
+  return `Putting it together · ${pieces} ${pieces === 1 ? "piece" : "pieces"} → ${board.items.length} to choose from`;
+}
+
+/** The masthead's line: a phase's own where it has one, else the edition date. */
+function mastheadLine(state: ScreenState): string {
+  const date = formatEditionDate(state.edition_date);
+  switch (state.phase.code) {
+    case "02":
+      return `${BEFORE_WE_START_LINE}${date}`;
+    case "03":
+      return `Press day · Printed in advance for ${date}`;
+    case "04":
+      return `Off the record · ${failureHeadline(state.decision_name)}`;
+    case "06b":
+      return puttingItTogetherLine(state.board) ?? date;
+    default:
+      return date;
+  }
 }
 
 /** The room's screen: read-only. Names appear only from 05, as speakers on the record. */
@@ -70,17 +94,7 @@ export function SharedScreen({ token }: { token: string }) {
 
   return (
     <main className="page page-screen">
-      <Masthead
-        date={
-          code === "04"
-            ? `Off the record · ${failureHeadline(state.decision_name)}`
-            : code === "03"
-              ? `Press day · Printed in advance for ${formatEditionDate(state.edition_date)}`
-            : code === "02"
-              ? `${BEFORE_WE_START_LINE}${formatEditionDate(state.edition_date)}`
-              : formatEditionDate(state.edition_date)
-        }
-      />
+      <Masthead date={mastheadLine(state)} />
       {lostConnection}
       {code === "02" || code === "10" ? (
         content

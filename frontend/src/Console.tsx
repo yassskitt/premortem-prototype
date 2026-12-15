@@ -229,6 +229,7 @@ function AdvanceBar({ state, following, act }: { state: ConsoleState; following:
   const { blocked_by } = state.advance;
   const next = `Next · ${following.code} ${following.name}`;
   const Above = view?.AdvanceAbove;
+  const caption = view?.advanceCaption?.(state);
   return (
     <>
       {view?.advanceNextKicker && <Kicker tone="dim">{next}</Kicker>}
@@ -240,13 +241,31 @@ function AdvanceBar({ state, following, act }: { state: ConsoleState; following:
       >
         {view?.advanceLabel ?? `Advance to ${following.code} ${following.name}`}
       </Button>
-      {view?.advanceCaption && <p className="hint">{view.advanceCaption(state)}</p>}
+      {caption != null && <p className="hint">{caption}</p>}
       {blocked_by.map((hint) => (
         <p key={hint} className="hint">
           {hint}
         </p>
       ))}
     </>
+  );
+}
+
+/** The phase's kicker and title: its action title where the registry gives one, else its name. */
+function PhaseHeading({ phase }: { phase: Phase }) {
+  const view = PHASE_VIEWS[phase.code];
+  if (view?.title === undefined) {
+    return (
+      <>
+        <Kicker>Phase {phase.code}</Kicker>
+        <Title>{phase.name}</Title>
+      </>
+    );
+  }
+  return (
+    <Title kicker={`${phase.code} · ${phase.name}`} standfirst={view.intro}>
+      {view.title}
+    </Title>
   );
 }
 
@@ -553,8 +572,7 @@ export function PressDayConsole({ id }: { id: number }) {
       {alert}
       <div className="columns">
         <section>
-          <Kicker>Phase {phaseShown.code}</Kicker>
-          <Title>{phaseShown.name}</Title>
+          <PhaseHeading phase={phaseShown} />
           {lookingBack && <p className="hint">Looking back · read-only · as the press day is now</p>}
           {PhaseView && <PhaseView id={id} state={state} act={act} boardAct={boardAct} readOnly={lookingBack} />}
           {!lookingBack && hasAdvance && <AdvanceBar state={state} following={following} act={act} />}

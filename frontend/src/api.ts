@@ -495,7 +495,10 @@ export interface ConsoleRound extends Round<ConsolePiece> {
 export interface BoardQuestion {
   id: number;
   text: string;
+  /** The text answer; null while waiting, and for an answer given out loud. */
   answer: string | null;
+  /** Answered out loud in the room. */
+  aloud: boolean;
   closed: boolean;
 }
 
@@ -511,7 +514,7 @@ export interface BoardItem<Piece> {
 
 /** The group board (06b on); null before 06b. Items are in the order of their earliest piece. */
 export interface Board<Piece> {
-  /** Goes up on every merge, split and retitle; a write sent with an old one is refused. */
+  /** Goes up on every group, split and retitle; a write sent with an old one is refused. */
   version: number;
   items: BoardItem<Piece>[];
 }
@@ -844,9 +847,9 @@ export function acknowledgeOwnerReply(id: number, replyId: number): Promise<Cons
   return post<ConsoleState>(`/api/press-days/${id}/owner-replied/${replyId}/acknowledge/`);
 }
 
-/** Move every piece of `items` into the first of them. */
-export function mergeItems(id: number, version: number, items: number[]): Promise<ConsoleState> {
-  return post<ConsoleState>(`/api/press-days/${id}/board/merge/`, { version, items });
+/** Move `pieces` into a new item titled `title`; items left empty go. */
+export function groupPieces(id: number, version: number, pieces: number[], title: string): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/board/group/`, { version, pieces, title });
 }
 
 /** Take a piece out of its group into an item of its own. */
@@ -988,6 +991,11 @@ export function undoAlreadySaid(note: number): Promise<PhoneState> {
 
 export function answerQuestion(question: number, text: string): Promise<PhoneState> {
   return post<PhoneState>(`/api/phone/questions/${question}/answer/`, { text });
+}
+
+/** Tell the facilitator the answer will be given out loud. */
+export function answerAloud(question: number): Promise<PhoneState> {
+  return post<PhoneState>(`/api/phone/questions/${question}/answer/`, { aloud: true });
 }
 
 /** Seal this phone's votes: item id to 1 or 2, adding up to the votes due. */

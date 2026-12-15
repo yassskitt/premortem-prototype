@@ -7,7 +7,7 @@ import type {
   ConsoleBoardPiece,
   ScreenPiece,
 } from "../../api";
-import { Button, Field, Group, GroupBoard, Piece } from "../../ui";
+import { Button, Chip, Field, Group, GroupBoard, Piece } from "../../ui";
 
 export const QUESTIONS_CLARIFY = "Questions clarify. They don't debate whether a reason counts.";
 export const QUESTIONS_ONLY =
@@ -15,25 +15,53 @@ export const QUESTIONS_ONLY =
 
 /** The console's actions on the board; each sends the board's version where it needs one. */
 export interface BoardActions {
-  merge: (items: number[]) => Promise<boolean>;
+  group: (pieces: number[], title: string) => Promise<boolean>;
   keepSeparate: (piece: number) => Promise<boolean>;
   retitle: (item: number, title: string) => Promise<boolean>;
   ask: (piece: number, question: string) => Promise<boolean>;
 }
 
-function QuestionLine({ question }: { question: BoardQuestion }) {
+/** Where a question stands, in words. */
+function questionStatus(question: BoardQuestion, author: string): string {
+  if (question.aloud) return "✓ Answered out loud";
+  if (question.answer !== null) return `✓ “${question.answer}”`;
+  return question.closed ? "Unanswered" : `Waiting for ${author}…`;
+}
+
+interface AskedQuestion {
+  question: BoardQuestion;
+  piece: ConsoleBoardPiece;
+}
+
+/** Every question on the board, in the order asked, with where each stands. */
+export function QuestionsPanel({ board, open }: { board: Board<ConsoleBoardPiece>; open: boolean }) {
+  const asked: AskedQuestion[] = board.items
+    .flatMap((item) => item.pieces)
+    .flatMap((piece) => piece.questions.map((question) => ({ question, piece })))
+    .sort((a, b) => a.question.id - b.question.id);
   return (
-    <li>
-      <span className="label">Asked:</span> {question.text}
-      <br />
-      {question.answer !== null ? (
-        <>
-          <span className="label">Answer:</span> {question.answer}
-        </>
-      ) : (
-        <span className="hint">{question.closed ? "Unanswered" : "Waiting for an answer"}</span>
+    <section className="questions-panel" aria-labelledby="clarifying-questions">
+      <h2 id="clarifying-questions" className="ae-group-name">
+        Clarifying questions {open && <Chip level="status">Open</Chip>}
+      </h2>
+      <p className="hint">{QUESTIONS_CLARIFY}</p>
+      {asked.length > 0 && (
+        <ol className="questions" aria-label="Questions asked">
+          {asked.map(({ question, piece }) => (
+            <li key={question.id}>
+              <p className="label">To {piece.speaker}</p>
+              <p className="hint">
+                <q>{piece.text}</q>
+              </p>
+              <p>
+                <q>{question.text}</q>
+              </p>
+              <p className="hint">{questionStatus(question, piece.speaker)}</p>
+            </li>
+          ))}
+        </ol>
       )}
-    </li>
+    </section>
   );
 }
 
@@ -73,16 +101,29 @@ function ConsolePieceRow({
   grouped,
   actions,
   readOnly,
+  tick,
 }: {
   piece: ConsoleBoardPiece;
   /** The item holds other pieces too, so this one can be kept separate. */
   grouped: boolean;
   actions: BoardActions;
   readOnly: boolean;
+  /** While a new group is being built: whether this piece is ticked for it, and the toggle. */
+  tick?: { ticked: boolean; toggle: () => void };
 }) {
   const [asking, setAsking] = useState(false);
   return (
     <li>
+      {tick && (
+        <label className="select">
+          <input
+            type="checkbox"
+            checked={tick.ticked}
+            onChange={tick.toggle}
+            aria-label={`Select for new group: ${piece.text}`}
+          />
+        </label>
+      )}
       <Piece text={piece.text} author={piece.speaker}>
         {piece.also_said.length > 0 && (
           <ul className="also-said" aria-label={`Already said by others: ${piece.text}`}>
@@ -90,13 +131,6 @@ function ConsolePieceRow({
               <li key={i}>
                 {a.name}: {a.text}
               </li>
-            ))}
-          </ul>
-        )}
-        {piece.questions.length > 0 && (
-          <ul className="questions" aria-label={`Questions: ${piece.text}`}>
-            {piece.questions.map((q) => (
-              <QuestionLine key={q.id} question={q} />
             ))}
           </ul>
         )}
@@ -174,56 +208,86 @@ interface ConsoleBoardProps {
   readOnly?: boolean;
 }
 
-/** The facilitator's board: select items and merge them, keep a piece separate, retitle, ask. */
+/** Building a new group: how many pieces are ticked, its name, and Create. */
+function NewGroupForm({
+  count,
+  name,
+  onName,
+  onCreate,
+}: {
+  count: number;
+  name: string;
+  onName: (name: string) => void;
+  onCreate: () => void;
+}) {
+  return (
+    <section aria-label="New group">
+      <form
+        className="note-edit"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onCreate();
+        }}
+      >
+      <p className="label">New group · {count} selected</p>
+      <Field
+        label="Name for the new group"
+        id="new-group-name"
+        maxLength={120}
+        placeholder="Name it, e.g. “No one owned the launch”"
+        value={name}
+        onChange={(e) => onName(e.target.value)}
+      />
+      <Button variant="solid" type="submit" disabled={count < 2 || name.trim() === ""}>
+        Create group
+      </Button>
+      <p className="hint">Tick reasons below. They move in with their authors and +1s. Pick at least 2.</p>
+      </form>
+    </section>
+  );
+}
+
+/** The facilitator's board: build a new group from ticked pieces, keep a piece separate, retitle,
+ * ask. */
 export function ConsoleBoard({ board, actions, readOnly = false }: ConsoleBoardProps) {
-  const [selected, setSelected] = useState<number[]>([]);
-  // In board order, so the merged item is the one furthest left; items gone since are dropped.
-  const chosen = board.items.map((i) => i.id).filter((id) => selected.includes(id));
+  const [building, setBuilding] = useState(false);
+  const [ticked, setTicked] = useState<number[]>([]);
+  const [name, setName] = useState("");
+  // In board order; pieces gone since are dropped.
+  const chosen = board.items.flatMap((i) => i.pieces.map((p) => p.id)).filter((id) => ticked.includes(id));
 
   if (board.items.length === 0) {
     return <p role="status">Nothing was shared on the record</p>;
   }
 
   function toggle(id: number) {
-    setSelected((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+    setTicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+  }
+
+  function stop() {
+    setBuilding(false);
+    setTicked([]);
+    setName("");
+  }
+
+  async function create() {
+    // Refused, the ticks and the name stay, so nothing chosen is lost.
+    if (await actions.group(chosen, name)) stop();
   }
 
   return (
     <>
-      <p className="hint">{QUESTIONS_CLARIFY}</p>
       {!readOnly && (
         <p className="actions">
-          <Button
-            variant="secondary"
-            disabled={chosen.length < 2}
-            onClick={async () => {
-              if (await actions.merge(chosen)) setSelected([]);
-            }}
-          >
-            Merge selected
+          <Button variant="secondary" onClick={building ? stop : () => setBuilding(true)}>
+            {building ? "Cancel" : "+ New group"}
           </Button>
         </p>
       )}
+      {building && <NewGroupForm count={chosen.length} name={name} onName={setName} onCreate={() => void create()} />}
       <GroupBoard>
         {board.items.map((item) => (
-          <Group
-            key={item.id}
-            name={item.title}
-            before={
-              !readOnly && (
-                <label className="select">
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(item.id)}
-                    onChange={() => toggle(item.id)}
-                    aria-label={`Select ${item.title}`}
-                  />
-                  Select
-                </label>
-              )
-            }
-            head={readOnly ? undefined : <ItemTitle item={item} actions={actions} />}
-          >
+          <Group key={item.id} name={item.title} head={readOnly ? undefined : <ItemTitle item={item} actions={actions} />}>
             {item.pieces.map((p) => (
               <ConsolePieceRow
                 key={p.id}
@@ -231,6 +295,7 @@ export function ConsoleBoard({ board, actions, readOnly = false }: ConsoleBoardP
                 grouped={item.pieces.length > 1}
                 actions={actions}
                 readOnly={readOnly}
+                tick={building ? { ticked: chosen.includes(p.id), toggle: () => toggle(p.id) } : undefined}
               />
             ))}
           </Group>
@@ -260,7 +325,9 @@ export function ScreenBoard({ board }: { board: Board<ScreenPiece> }) {
           </Group>
         ))}
       </GroupBoard>
-      <p className="hint">{QUESTIONS_ONLY}</p>
+      <p className="hint">
+        {QUESTIONS_ONLY} <Chip level="status">Questions open</Chip>
+      </p>
     </>
   );
 }

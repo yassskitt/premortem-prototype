@@ -23,16 +23,13 @@ export interface GroupProps {
   name: string;
   /** The head; defaults to the name. The console puts its retitle form here. */
   head?: ReactNode;
-  /** Sits above the head, e.g. the console's select box. */
-  before?: ReactNode;
   /** Pieces, one list item each. */
   children: ReactNode;
 }
 
-export function Group({ name, head, before, children }: GroupProps) {
+export function Group({ name, head, children }: GroupProps) {
   return (
     <li className="ae-group">
-      {before}
       <div className="ae-group-head">{head ?? <h2 className="ae-group-name">{name}</h2>}</div>
       <ol className="ae-group-pieces" aria-label={`Pieces: ${name}`}>
         {children}
