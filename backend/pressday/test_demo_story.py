@@ -137,22 +137,54 @@ def test_restart_deletes_only_the_storys_data_and_plays_again(story):
     elsewhere = get_user_model().objects.create_user("someone@example.com", password=PASSWORD)
     for _ in range(9):
         window.next()
-    assert PressDay.objects.count() == 1
+    # A press day the story didn't open stays.
+    body = {
+        "decision_name": "Another decision",
+        "edition_date": "2027-06-01",
+        "story": "Another story.",
+        "success": "It works.",
+    }
+    status, other = room.demo.console.post("/api/press-days/", body)
+    assert status == 201, other
+    assert PressDay.objects.count() == 2
     status, _ = window.http.post("/api/demo/restart/")
     assert status == 202
     assert window.state()["busy"]
     played.step()
     state = window.state()
     assert (state["step"], state["act"], state["busy"]) == (0, "setup", False)
-    assert not PressDay.objects.exists()
+    assert list(PressDay.objects.values_list("pk", flat=True)) == [other["id"]]
     assert not PreMortem.objects.exists()
     users = set(get_user_model().objects.values_list("username", flat=True))
     assert users == {FACILITATOR, elsewhere.username}
     # And it plays again from the first step.
     for _ in range(9):
         window.next()
-    assert PressDay.objects.count() == 1
-    assert PressDay.objects.get().owner.name == SCENARIO.owner.name
+    assert PressDay.objects.count() == 2
+    replayed = PressDay.objects.exclude(pk=other["id"]).get()
+    assert replayed.owner.name == SCENARIO.owner.name
+
+
+def test_restart_mid_step_lets_the_step_finish_first(story):
+    room, played = story
+    window = Window(room, played)
+    for _ in range(9):
+        window.next()
+    # 03 takes several ticks: the cast seals its confidences first.
+    assert window.http.post("/api/demo/next/")[0] == 202
+    played.step()
+    assert played.running
+    assert window.http.post("/api/demo/restart/")[0] == 202
+    played.step()
+    assert PressDay.objects.exists()
+    for _ in range(400):
+        if not played.running:
+            break
+        played.step()
+    assert room.phase() == "03"
+    played.step()
+    assert not PressDay.objects.exists()
+    assert window.state()["step"] == 0
 
 
 def test_a_refused_step_is_said_and_tried_again(story):
