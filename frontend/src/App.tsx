@@ -3,6 +3,7 @@ import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
+import { Invite } from "./Invite";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { Phone } from "./Phone";
 import { Pledge } from "./Pledge";
@@ -154,13 +155,15 @@ const ROUTES: [RegExp, Page][] = [
   [/^\/pre-mortems\/(\d+)\/room\/?$/, (m) => <Room id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/roles\/?$/, (m) => <Roles id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/?$/, (m) => <Home id={Number(m[1])} />],
+  [/^\/invites\/([^/]+)\/?$/, (m) => <Invite token={decodeURIComponent(String(m[1]))} />],
 ];
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
  * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
  * a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
  * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/, its room at
- * /pre-mortems/<id>/room/ and its roles at /pre-mortems/<id>/roles/. Any address
+ * /pre-mortems/<id>/room/, its roles at /pre-mortems/<id>/roles/, and the facilitator's invite at
+ * /invites/<token>/. Any address
  * the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;

@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 
-import { ApiError, listPreMortems, type Owner, type PreMortem, signedInOwner } from "./api";
+import { ApiError, getRoles, getRoom, type KeptHold, listPreMortems, type Owner, type PreMortem, signedInOwner } from "./api";
+import { FacilitatorNext, TheRoom, type Waiting } from "./FacilitatorWait";
 import { goTo } from "./navigate";
 import { OwnerBar } from "./OwnerBar";
+import { holdsLine } from "./roleChecks";
 import { isHold } from "./roomChecks";
 import { draftOf, StoryFacts } from "./ownerStory";
 import {
@@ -45,7 +47,7 @@ function currentStep(preMortem: PreMortem): number {
 type Loaded =
   | { state: "loading" }
   | { state: "not found"; owner: Owner }
-  | { state: "ready"; owner: Owner; preMortems: PreMortem[]; current: PreMortem };
+  | { state: "ready"; owner: Owner; preMortems: PreMortem[]; current: PreMortem; waiting: Waiting | null };
 
 /** The account's pre-mortems, each with the step it has reached, and a way to start another. */
 function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; current: PreMortem }) {
@@ -81,8 +83,9 @@ function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; curre
   );
 }
 
-/** The one thing to do next: the pledge until it's agreed, then the room, then the roles. */
-function NextStep({ preMortem }: { preMortem: PreMortem }) {
+/** The one thing to do next: the pledge until it's agreed, then the room, then the roles, then
+ * the facilitator's answer. */
+function NextStep({ preMortem, waiting }: { preMortem: PreMortem; waiting: Waiting | null }) {
   if (!pledged(preMortem)) {
     return (
       <section aria-label="Next" className="home-next">
@@ -95,18 +98,7 @@ function NextStep({ preMortem }: { preMortem: PreMortem }) {
       </section>
     );
   }
-  if (atFacilitator(preMortem)) {
-    return (
-      <section aria-label="Next" className="home-next">
-        <div className="home-next-text">
-          <Kicker tone="accent">Next · Facilitator</Kicker>
-        </div>
-        <Button variant="primary" arrow href={rolesPage(preMortem.id)}>
-          Edit roles
-        </Button>
-      </section>
-    );
-  }
+  if (waiting !== null) return <FacilitatorNext preMortem={preMortem} waiting={waiting} />;
   if (atRoles(preMortem)) {
     return (
       <section aria-label="Next" className="home-next">
@@ -235,7 +227,9 @@ function RolesRow({ preMortem }: { preMortem: PreMortem }) {
   );
 }
 
-/** The facilitator's row: when they were invited, next once the roles are saved and pledged. */
+const INVITE_DETAIL = { invited: "Waiting", declined: "Declined", expired: "Expired" };
+
+/** The facilitator's row: F1 Needed until they accept, next once the roles are saved and pledged. */
 function InviteRow({ preMortem }: { preMortem: PreMortem }) {
   const invite = preMortem.progress.invite;
   if (invite === null) {
@@ -245,9 +239,16 @@ function InviteRow({ preMortem }: { preMortem: PreMortem }) {
       </StepRow>
     );
   }
+  if (invite.state === "accepted" && invite.accepted_at !== null) {
+    return (
+      <StepRow n="06" name="Facilitator" detail={`Accepted ${shortDay(localDay(invite.accepted_at))}`}>
+        <Chip level="clear" />
+      </StepRow>
+    );
+  }
   return (
-    <StepRow n="06" name="Facilitator" detail={`Invited ${shortDay(localDay(invite.created_at))}`}>
-      {atFacilitator(preMortem) ? <Chip className="home-chip-next">Next</Chip> : <Chip>Later</Chip>}
+    <StepRow n="06" name="Facilitator" detail={INVITE_DETAIL[invite.state as keyof typeof INVITE_DETAIL]}>
+      <Chip level="needed" /> {atFacilitator(preMortem) ? <Chip className="home-chip-next">Next</Chip> : <Chip>Later</Chip>}
     </StepRow>
   );
 }
@@ -255,14 +256,14 @@ function InviteRow({ preMortem }: { preMortem: PreMortem }) {
 /** Each hold the owner kept, with their reason: D6 for a committed decision, C3 for a big room,
  * R3 and R4 for going without a skeptic or an outsider. */
 function acknowledgedHolds(preMortem: PreMortem): string {
-  const holds = [];
-  if (preMortem.status === "committed") holds.push(`D6 Already committed. ${preMortem.committed_reason}`);
+  const holds: KeptHold[] = [];
+  if (preMortem.status === "committed") holds.push({ id: "D6", reason: preMortem.committed_reason });
   const room = preMortem.progress.room;
-  if (room?.hold_reason) holds.push(`C3 Room of ${room.n}. ${room.hold_reason}`);
+  if (room?.hold_reason) holds.push({ id: "C3", reason: room.hold_reason });
   const roles = preMortem.progress.roles;
-  if (roles?.skeptic === null && roles.skeptic_reason) holds.push(`R3 No skeptic. ${roles.skeptic_reason}`);
-  if (roles?.outsider === null && roles.outsider_reason) holds.push(`R4 No outsider. ${roles.outsider_reason}`);
-  return holds.length ? holds.join(" · ") : "none.";
+  if (roles?.skeptic === null && roles.skeptic_reason) holds.push({ id: "R3", reason: roles.skeptic_reason });
+  if (roles?.outsider === null && roles.outsider_reason) holds.push({ id: "R4", reason: roles.outsider_reason });
+  return holds.length ? holdsLine(holds, room?.n ?? 0) : "none.";
 }
 
 /** Each step up to the schedule: how far it has got, and which one is next. */
@@ -324,7 +325,7 @@ function kicker(rows: Check[], preMortem: PreMortem): string {
   return parts.join(" · ");
 }
 
-function HomeMain({ preMortem }: { preMortem: PreMortem }) {
+function HomeMain({ preMortem, waiting }: { preMortem: PreMortem; waiting: Waiting | null }) {
   const now = today();
   const rows = checks(draftOf(preMortem), now);
   const said = kicker(rows, preMortem);
@@ -336,20 +337,28 @@ function HomeMain({ preMortem }: { preMortem: PreMortem }) {
         <p className="story-standfirst">{withFullStop(preMortem.decision)}</p>
       </div>
       <StepTrack steps={ownerSteps(currentStep(preMortem))} label="Journey" />
-      <NextStep preMortem={preMortem} />
+      <NextStep preMortem={preMortem} waiting={waiting} />
       <div className="home-columns">
         <Timeline preMortem={preMortem} now={now} />
         <ByStep preMortem={preMortem} rows={rows} />
       </div>
+      {waiting && <TheRoom preMortem={preMortem} waiting={waiting} />}
       <TheStory preMortem={preMortem} />
     </div>
   );
 }
 
+/** The invite and the room, which the home shows from the roles' save until the facilitator answers. */
+async function waitingFor(preMortem: PreMortem): Promise<Waiting | null> {
+  if (!atFacilitator(preMortem)) return null;
+  const [roles, room] = await Promise.all([getRoles(preMortem.id), getRoom(preMortem.id)]);
+  return { roles, room };
+}
+
 async function load(id: number | undefined): Promise<Loaded | null> {
   const [owner, preMortems] = await Promise.all([signedInOwner(), listPreMortems()]);
   const current = id === undefined ? preMortems[0] : preMortems.find((p) => p.id === id);
-  if (current) return { state: "ready", owner, preMortems, current };
+  if (current) return { state: "ready", owner, preMortems, current, waiting: await waitingFor(current) };
   if (id !== undefined) return { state: "not found", owner };
   goTo(STORY);
   return null;
@@ -397,7 +406,7 @@ export function Home({ id }: { id?: number }) {
         {loaded.state === "ready" && (
           <>
             <PreMortemList preMortems={loaded.preMortems} current={loaded.current} />
-            <HomeMain preMortem={loaded.current} />
+            <HomeMain preMortem={loaded.current} waiting={loaded.waiting} />
           </>
         )}
       </main>

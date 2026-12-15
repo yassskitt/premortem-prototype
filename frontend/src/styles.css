@@ -3080,3 +3080,101 @@ body {
   color: var(--ink);
   font: inherit;
 }
+
+/* The facilitator's invite */
+
+.invite-main {
+  display: flex;
+  flex: 999 1 560px;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.invite-accept {
+  flex: 1 1 300px;
+  padding-top: var(--space-4);
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.invite-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-2) 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--ink);
+  font-size: var(--text-caption);
+}
+
+.invite-facts div {
+  display: flex;
+  flex-direction: column;
+}
+
+.invite-facts dt {
+  color: var(--dim);
+}
+
+.invite-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.invite-room {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.invite-tag {
+  padding: 0 10px;
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  color: var(--ink2);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.invite-tag-owner {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.invite-job-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-5);
+}
+
+.invite-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
+.invite-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.invite-done,
+.invite-other {
+  margin: 0;
+  font-weight: 700;
+}
+
+.home-room {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

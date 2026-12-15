@@ -241,6 +241,51 @@ export function saveRoles(id: number, roles: RolesToSave): Promise<Roles> {
   return send<Roles>("PUT", `/api/pre-mortems/${id}/roles/`, roles);
 }
 
+/** A hold the owner kept, by its check's id, with their reason. */
+export interface KeptHold {
+  id: "D6" | "C3" | "R3" | "R4";
+  reason: string;
+}
+
+/** What an invite's link shows. The fields from `pre_mortem_id` on are null unless the invited
+ * account is the one signed in. */
+export interface InviteRead {
+  name: string;
+  owner_first_name: string;
+  sign_in: string;
+  state: InviteState;
+  expires_at: string;
+  pre_mortem_id: number | null;
+  facilitator_name: string | null;
+  decision: string | null;
+  success: string | null;
+  commitment_date: string | null;
+  edition_date: string | null;
+  n: number | null;
+  estimate_minutes: number | null;
+  room: string[] | null;
+  skeptic: string | null;
+  outsider: string | null;
+  pledged: boolean | null;
+  holds: KeptHold[] | null;
+}
+
+const inviteUrl = (token: string) => `/api/invites/${encodeURIComponent(token)}/`;
+
+export function getInvite(token: string): Promise<InviteRead> {
+  return request<InviteRead>(inviteUrl(token));
+}
+
+/** Accept as the signed-in account, which must be the one the invite names. */
+export function acceptInvite(token: string): Promise<InviteRead> {
+  return post<InviteRead>(`${inviteUrl(token)}accept/`);
+}
+
+/** Decline; anyone holding the link may, until the invite is answered. */
+export function declineInvite(token: string): Promise<InviteRead> {
+  return post<InviteRead>(`${inviteUrl(token)}decline/`);
+}
+
 export interface Phase {
   code: string;
   name: string;

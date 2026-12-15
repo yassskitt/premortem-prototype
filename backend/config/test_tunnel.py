@@ -12,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 
 from config import tunnel
+from premortems.views import INVITE_GONE
 from pressday.models import PressDay, Session
 
 pytestmark = pytest.mark.django_db
@@ -163,6 +164,29 @@ def test_owner_endpoints_are_not_found_through_the_tunnel(path):
     assert tunnel.laptop_only(path)
     assert through(Client(), "post", path).status_code == 404
     assert tunnel.laptop_only("/api/pre-mortemsx/") is False
+
+
+INVITE_PATHS = [
+    "/invites/abc/",
+    "/api/invites/abc/",
+    "/api/invites/abc/accept/",
+    "/api/invites/abc/decline/",
+    "/facilitating/3/practice/",
+    "/api/facilitating/3/",
+]
+
+
+@pytest.mark.parametrize("path", INVITE_PATHS)
+def test_invite_and_facilitator_paths_are_not_found_through_the_tunnel(path):
+    assert tunnel.laptop_only(path)
+    for method in ("get", "post"):
+        assert through(Client(), method, path).status_code == 404
+
+
+def test_the_invite_and_facilitator_pages_load_on_the_laptop(frontend):
+    assert Client().get("/invites/abc/").status_code == 200
+    assert Client().get("/facilitating/3/practice/").status_code == 200
+    assert Client().get("/api/invites/abc/").json() == {"error": INVITE_GONE}
 
 
 def test_owner_sign_up_is_not_found_through_the_tunnel():

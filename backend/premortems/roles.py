@@ -7,6 +7,7 @@ cleaned roles, the checks that fail, or the reason to refuse.
 
 from datetime import datetime, timedelta
 
+from .invites import sign_in_key
 from .models import FACILITATOR_MAX, REASON_MAX
 from .room import MIN_REASON, people, too_few
 
@@ -26,7 +27,7 @@ def _key(text: str) -> str:
 
 def is_owner(name: str, sign_in: str, owner_name: str, owner_sign_in: str) -> bool:
     """R1: the sign-in is the owner's, or the name is the owner's full name or first word."""
-    if _key(sign_in) == _key(owner_sign_in):
+    if sign_in_key(sign_in) == sign_in_key(owner_sign_in):
         return True
     full = _key(owner_name)
     return bool(full) and _key(name) in (full, full.split()[0])

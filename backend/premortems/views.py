@@ -13,9 +13,10 @@ from django.views.decorators.http import require_http_methods
 from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
+from .invites import first_word, holds, is_invitee
 from .models import FacilitatorInvite, PreMortem, RoomMember
 from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
-from .room import HOLD_AT, clean_room, people
+from .room import HOLD_AT, clean_room, estimate, people
 from .story import clean_story
 
 AGREE_TO_BOTH = "agree to both promises"
@@ -23,6 +24,9 @@ NOT_IN_ROOM = "Someone in this list was taken out of the room elsewhere. Reload 
 EMAIL_TAKEN = "An account with this email already exists. Sign in instead."
 ALREADY_SIGNED_IN = "You're already signed in."
 SAVED_ELSEWHERE = "The roles were saved elsewhere at the same time. Reload and try again."
+INVITE_GONE = "This invite has expired or was replaced."
+OTHER_ACCOUNT = "This invite is for another account."
+ALREADY_ACCEPTED = "This invite was already accepted."
 
 
 def _error(message: str) -> JsonResponse:
@@ -364,3 +368,173 @@ def roles(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
             return _error(refused)
         pre_mortem.refresh_from_db()
     return JsonResponse(_roles_json(pre_mortem))
+
+
+# The facilitator's invite, opened from its link. The token is the secret: anyone holding it sees
+# the plan's name, who asks and who it is for; only the invited account, signed in, sees the rest.
+
+INVITE_INVITEE = (
+    "pre_mortem_id",
+    "facilitator_name",
+    "decision",
+    "success",
+    "commitment_date",
+    "edition_date",
+    "n",
+    "estimate_minutes",
+    "room",
+    "skeptic",
+    "outsider",
+    "pledged",
+    "holds",
+)
+
+
+def _live_invite(token: str) -> FacilitatorInvite | None:
+    """The invite with this token, unless unknown, replaced (deleted) or run out unanswered."""
+    invite = (
+        FacilitatorInvite.objects.select_related(
+            "pre_mortem__owner", "pre_mortem__skeptic", "pre_mortem__outsider"
+        )
+        .filter(token=token)
+        .first()
+    )
+    if invite is None or _state(invite) == "expired":
+        return None
+    return invite
+
+
+def _is_invitee(invite: FacilitatorInvite, user) -> bool:
+    """Once accepted, the invite is for the account that accepted it; until then, for the account
+    whose username matches its sign-in."""
+    if not user.is_authenticated:
+        return False
+    if invite.accepted_at is not None:
+        return invite.accepted_by_id == user.pk
+    return is_invitee(user.get_username(), invite.sign_in)
+
+
+def _invitee_fields(invite: FacilitatorInvite) -> dict:
+    pre_mortem = invite.pre_mortem
+    room = list(pre_mortem.room.order_by("position", "pk").values_list("name", flat=True))
+    n = people(len(room))
+    skeptic = pre_mortem.skeptic.name if pre_mortem.skeptic else None
+    outsider = pre_mortem.outsider.name if pre_mortem.outsider else None
+    committed = pre_mortem.status == PreMortem.Status.COMMITTED
+    return {
+        "pre_mortem_id": pre_mortem.pk,
+        "facilitator_name": invite.name,
+        "decision": pre_mortem.decision,
+        "success": pre_mortem.success,
+        "commitment_date": pre_mortem.commitment_date.isoformat(),
+        "edition_date": pre_mortem.edition_date.isoformat(),
+        "n": n,
+        "estimate_minutes": estimate(n),
+        "room": room,
+        "skeptic": skeptic,
+        "outsider": outsider,
+        "pledged": pre_mortem.pledged_at is not None,
+        "holds": holds(
+            pre_mortem.committed_reason if committed else None,
+            pre_mortem.room_hold_reason,
+            skeptic,
+            pre_mortem.skeptic_reason,
+            outsider,
+            pre_mortem.outsider_reason,
+        ),
+    }
+
+
+def _invite_json(invite: FacilitatorInvite, user) -> dict:
+    owner = invite.pre_mortem.owner
+    public = {
+        "name": invite.pre_mortem.name,
+        "owner_first_name": first_word(owner.first_name, owner.get_username()),
+        "sign_in": invite.sign_in,
+        "state": _state(invite),
+        "expires_at": invite.expires_at.isoformat(),
+    }
+    if not _is_invitee(invite, user):
+        return {**public, **dict.fromkeys(INVITE_INVITEE)}
+    return {**public, **_invitee_fields(invite)}
+
+
+def _gone() -> JsonResponse:
+    return JsonResponse({"error": INVITE_GONE}, status=404)
+
+
+def _read_after_write(token: str, user) -> JsonResponse:
+    """The invite as it reads after a write; replaced since, it is gone."""
+    found = _live_invite(token)
+    return _gone() if found is None else JsonResponse(_invite_json(found, user))
+
+
+def _unanswered(now) -> dict:
+    """The conditional update's filter: a row not yet accepted, not declined and not run out."""
+    return {"accepted_at__isnull": True, "declined_at__isnull": True, "expires_at__gte": now}
+
+
+@require_http_methods(["GET"])
+def invite(request: HttpRequest, token: str) -> JsonResponse:
+    """What the invite's link shows; accepted and declined invites keep answering once run out."""
+    found = _live_invite(token)
+    if found is None:
+        return _gone()
+    return JsonResponse(_invite_json(found, request.user))
+
+
+def _accept_refusal(found: FacilitatorInvite | None, user) -> JsonResponse | None:
+    """Why this account can't accept: a gone or declined invite before sign-in, so a stale link
+    asks no one to sign in, then the sign-in, then the account."""
+    if found is None or _state(found) == "declined":
+        return _gone()
+    if not user.is_authenticated:
+        return JsonResponse({"error": "sign in first"}, status=401)
+    if not _is_invitee(found, user):
+        return JsonResponse({"error": OTHER_ACCOUNT}, status=403)
+    return None
+
+
+@require_http_methods(["POST"])
+def accept_invite(request: HttpRequest, token: str) -> JsonResponse:
+    """The invited account accepts; accepting again as the same account changes nothing."""
+    found = _live_invite(token)
+    refused = _accept_refusal(found, request.user)
+    if refused:
+        return refused
+    if found.accepted_at is None:
+        now = timezone.now()
+        written = FacilitatorInvite.objects.filter(pk=found.pk, **_unanswered(now)).update(
+            accepted_by=request.user, accepted_at=now
+        )
+        if not written:
+            # Declined, replaced or run out since the read: answer by what is there now.
+            refused = _accept_refusal(_live_invite(token), request.user)
+            if refused:
+                return refused
+    return _read_after_write(token, request.user)
+
+
+def _decline_refusal(found: FacilitatorInvite | None) -> JsonResponse | None:
+    if found is None or _state(found) == "declined":
+        return _gone()
+    if _state(found) == "accepted":
+        return JsonResponse({"error": ALREADY_ACCEPTED}, status=409)
+    return None
+
+
+@require_http_methods(["POST"])
+def decline_invite(request: HttpRequest, token: str) -> JsonResponse:
+    """Anyone holding the link may decline an invite nobody has answered yet."""
+    found = _live_invite(token)
+    refused = _decline_refusal(found)
+    if refused:
+        return refused
+    written = FacilitatorInvite.objects.filter(pk=found.pk, **_unanswered(timezone.now())).update(
+        declined_at=timezone.now()
+    )
+    if not written:
+        refused = _decline_refusal(_live_invite(token))
+        if refused:
+            return refused
+    return _read_after_write(token, request.user)
