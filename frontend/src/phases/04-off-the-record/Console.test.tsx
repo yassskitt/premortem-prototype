@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { PressDayConsole } from "../../Console";
-import { CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleServer, COUNTS_ONLY, REPLIES_LOCKED, useFakePolling, wait } from "../../testApi";
+import { blocked, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleServer, COUNTS_ONLY, REPLIES_LOCKED, useFakePolling, wait } from "../../testApi";
 
 function noteCounts(): string[] {
   const list = screen.getByRole("list", { name: "Contributors · notes so far" });
@@ -86,4 +86,74 @@ test("when writing time is over the prompt is no longer live but its box and cou
   expect(screen.queryByText("Prompt live")).not.toBeInTheDocument();
   expect(screen.getByText("left · 5:00 of 5:00")).toBeInTheDocument();
   expect(noteCounts()).toEqual(["Ana2 · +2 since prompt"]);
+});
+
+const NEXT = "Next · 05 On the record";
+const HOLD = "1:18 left in the prompt. Ending now cuts the “what did we do” time short.";
+
+function nextOrder(): string[] {
+  return within(screen.getByRole("list", { name: NEXT }))
+    .getAllByRole("listitem")
+    .map((li) => li.textContent ?? "");
+}
+
+test("above Advance in 04 the console lists the order the round will start with, owner last", async () => {
+  consoleServer({
+    ...CONSOLE_WRITING,
+    next_order: [
+      { id: 2, name: "Ben", owner: false },
+      { id: 1, name: "Ana", owner: true },
+    ],
+    advance: blocked("Writing time isn't over"),
+  });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByRole("list", { name: NEXT })).toBeInTheDocument();
+  expect(screen.getByText(NEXT)).toHaveClass("ae-kicker");
+  expect(nextOrder()).toEqual(["1Ben", "2Anaowner · last every pass"]);
+  expect(screen.getByRole("button", { name: "Go on the record" })).toBeDisabled();
+  expect(screen.queryByText("Hold")).not.toBeInTheDocument();
+});
+
+test("with no owner marked the next order has no owner row and there is no Hold", async () => {
+  consoleServer({
+    ...CONSOLE_WRITING,
+    seconds_left: 78,
+    next_order: [
+      { id: 1, name: "Ana", owner: false },
+      { id: 2, name: "Ben", owner: false },
+    ],
+    advance: blocked("Mark the owner first"),
+  });
+  render(<PressDayConsole id={7} />);
+
+  expect(await screen.findByRole("list", { name: NEXT })).toBeInTheDocument();
+  expect(nextOrder()).toEqual(["1Ana", "2Ben"]);
+  expect(screen.queryByText(/last every pass/)).not.toBeInTheDocument();
+  expect(screen.queryByText(HOLD)).not.toBeInTheDocument();
+  expect(screen.getByText("Mark the owner first")).toBeInTheDocument();
+});
+
+test("from the prompt on, Advance may end writing early, and the Hold says how much prompt time it cuts", async () => {
+  useFakePolling();
+  const { server } = consoleServer({
+    ...CONSOLE_WRITING,
+    seconds_left: 78,
+    next_order: [{ id: 1, name: "Ana", owner: true }],
+    advance: { allowed: true, blocked_by: [] },
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  expect(screen.getByText(HOLD)).toBeInTheDocument();
+  expect(screen.getByText("Hold")).toHaveClass("ae-chip-hold");
+  const go = screen.getByRole("button", { name: "Go on the record" });
+  expect(go).toBeEnabled();
+  expect(go).toHaveClass("ae-btn-primary");
+  expect(screen.getByText(/You still start the round/)).toBeInTheDocument();
+
+  server.state = { ...server.state, seconds_left: 0 };
+  await wait(1000);
+  expect(screen.queryByText("Hold")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Go on the record" })).toBeEnabled();
 });

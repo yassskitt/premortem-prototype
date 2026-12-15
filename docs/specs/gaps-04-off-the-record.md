@@ -16,16 +16,16 @@ Issue: none · Depends on: refactor-follow-ups · Builder: agent · Status: buil
 
 ## Acceptance criteria
 
-- [ ] **One order rule.** `_start_round`'s order moves into a helper in `views/phases/round.py` that takes the press day and returns the contributor ids in turn order. `_start_round` uses it, unchanged in effect.
-- [ ] **Console state.** `_console_state` gains `next_order`: in live 04, `[{"id", "name", "owner"}]` from that helper (with no owner marked yet, the people in join order, no owner row). It is `null` in every other phase and once printed (`shape-is-stable`). The console's allow-list in the backend tests names it. The screen and phone states don't change, so the screen's no-names rule in 02–04 holds.
-- [ ] **The rule.** In `advance_refusals` the writing refusal applies only while `seconds_left > prompt_at_seconds_left`. From the prompt on, 04 may end with time left, provided the owner is marked (that refusal stays). `state.advance` follows, so the console needs no rule of its own.
-- [ ] **No note after the end.** The phone's note writes that call `_writing_closed` (add, edit and delete; moving a note already does) make that check inside `_locked` (`decide-inside-the-lock`). A write that loses the race to Advance gets today's `409` "Writing time is over", and nothing lands in 05.
-- [ ] **The Next block.** In live 04, the Advance bar shows the "Next · 05 On the record" kicker, as 05 shows its own "Next · …" kicker today. Under it, from `phases/04-off-the-record/` through the registry, comes a numbered list of `next_order`: each person's number and name, and "owner · last every pass" beside the owner. The list's accessible name is "Next · 05 On the record". Which phases show the kicker and what sits above the button are set in their registry entries.
-- [ ] **The Hold.** While `state.advance.allowed` and `seconds_left > 0`, a paper box above the button shows a Hold chip and "{m:ss} left in the prompt. Ending now cuts the “what did we do” time short." It goes when time runs out. "Go on the record" is then enabled and primary, and the caption under it stays.
-- [ ] **Demo.** Fast-forward ends 04 as soon as the prompt is out and every cast member has written all their notes, rather than waiting for the clock. A `test_demo.py` test shows the press day reaches 05 with writing time left.
-- [ ] **The gap list.** Lines 69 and 71 are ticked `[x]` in `docs/design/design-reference/gap-list.md`.
+- [x] **One order rule.** `_start_round`'s order moves into a helper in `views/phases/round.py` that takes the press day and returns the contributor ids in turn order. `_start_round` uses it, unchanged in effect.
+- [x] **Console state.** `_console_state` gains `next_order`: in live 04, `[{"id", "name", "owner"}]` from that helper (with no owner marked yet, the people in join order, no owner row). It is `null` in every other phase and once printed (`shape-is-stable`). The console's allow-list in the backend tests names it. The screen and phone states don't change, so the screen's no-names rule in 02–04 holds.
+- [x] **The rule.** In `advance_refusals` the writing refusal applies only while `seconds_left > prompt_at_seconds_left`. From the prompt on, 04 may end with time left, provided the owner is marked (that refusal stays). `state.advance` follows, so the console needs no rule of its own.
+- [x] **No note after the end.** The phone's note writes that call `_writing_closed` (add, edit and delete; moving a note already does) make that check inside `_locked` (`decide-inside-the-lock`). A write that loses the race to Advance gets today's `409` "Writing time is over", and nothing lands in 05.
+- [x] **The Next block.** In live 04, the Advance bar shows the "Next · 05 On the record" kicker, as 05 shows its own "Next · …" kicker today. Under it, from `phases/04-off-the-record/` through the registry, comes a numbered list of `next_order`: each person's number and name, and "owner · last every pass" beside the owner. The list's accessible name is "Next · 05 On the record". Which phases show the kicker and what sits above the button are set in their registry entries.
+- [x] **The Hold.** While `state.advance.allowed` and `seconds_left > 0`, a paper box above the button shows a Hold chip and "{m:ss} left in the prompt. Ending now cuts the “what did we do” time short." It goes when time runs out. "Go on the record" is then enabled and primary, and the caption under it stays.
+- [x] **Demo.** Fast-forward ends 04 as soon as the prompt is out and every cast member has written all their notes, rather than waiting for the clock. A `test_demo.py` test shows the press day reaches 05 with writing time left.
+- [x] **The gap list.** Lines 69 and 71 are ticked `[x]` in `docs/design/design-reference/gap-list.md`.
 - [ ] **Both themes and 360 px.** The list wraps, buttons stay 44 px.
-- [ ] **`make check` passes, within the complexity budget.**
+- [x] **`make check` passes, within the complexity budget.**
 
 ## Edge cases
 
@@ -51,4 +51,8 @@ Issue: none · Depends on: refactor-follow-ups · Builder: agent · Status: buil
 
 ## Deviations
 
-- (none yet)
+- **The rule:** `prompt_at_seconds_left` is the function `_prompt_at_seconds_left()`, and it lived in `views/projections.py`, which imports `advance.py`. It moved, unchanged, to `views/common.py` in its own commit, so `advance_refusals` can read it without an import cycle.
+- **One order rule:** `_start_round` added the owner even when none was marked. The new `_turn_order` adds the owner only once marked, so `next_order` has no empty owner row. At Advance nothing changes, because an unmarked owner is still refused.
+- **The Next block:** what sits above the button is a new registry field, `AdvanceAbove`, which 04 sets. The kicker is the existing `advanceNextKicker`, now set for 04 as well.
+- **Existing tests:** `test_advancing_from_04_waits_for_the_writing_time` and the shorter-writing-time test assumed Advance was refused until 0:00. They now check the prompt moment instead.
+- **Both themes and 360 px:** left unticked because `make check` can't prove it. On a demo with a 60-second writing time, it was checked at 360 and 1440 px in light and dark. The list wraps with no horizontal scroll, and "Go on the record" is 56 px tall. "Go on the record" at 0:19 left moved the press day to 05, and the round started with Ana.

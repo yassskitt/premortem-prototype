@@ -1,4 +1,4 @@
-import { type ConsoleContributor } from "../../api";
+import { type ConsoleContributor, type ConsoleState } from "../../api";
 import { formatCountdown } from "../../headline";
 import { Chip, Kicker, PhaseTimer, WritingBar, WritingPrompt } from "../../ui";
 import type { ConsoleViewProps } from "../types";
@@ -17,6 +17,38 @@ function WritingRules() {
     <>
       <p className="hint">{COUNTS_ONLY}</p>
       <p className="hint">{REPLIES_LOCKED}</p>
+    </>
+  );
+}
+
+export const OWNER_LAST = "owner · last every pass";
+
+/** The prompt time an early end would cut, while Advance may end writing with time left. */
+export function holdText(secondsLeft: number): string {
+  return `${formatCountdown(secondsLeft)} left in the prompt. Ending now cuts the “what did we do” time short.`;
+}
+
+/** Above 04's Advance: the order the round will start with and, when ending now would cut the
+ * prompt short, by how much. */
+export function NextOnTheRecord({ state, next }: { state: ConsoleState; next: string }) {
+  const secondsLeft = state.seconds_left ?? 0;
+  return (
+    <>
+      <ol className="rows next-order" aria-label={next}>
+        {(state.next_order ?? []).map((p, i) => (
+          <li key={p.id} className={p.owner ? "next-order-owner" : undefined}>
+            <span className="next-order-n">{i + 1}</span>
+            <span className="next-order-name">{p.name}</span>
+            {p.owner && <span className="hint">{OWNER_LAST}</span>}
+          </li>
+        ))}
+      </ol>
+      {state.advance.allowed && secondsLeft > 0 && (
+        <div className="ae-paper hold">
+          <Chip level="hold" />
+          <span>{holdText(secondsLeft)}</span>
+        </div>
+      )}
     </>
   );
 }

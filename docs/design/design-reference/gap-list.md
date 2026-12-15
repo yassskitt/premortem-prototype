@@ -66,9 +66,9 @@ _Reviewed so far: **Press day** page (all facilitator / shared-screen / phone sc
 | [x] | Write | /press-days/<id>/ (04) | missing element | P2 | No privacy caption on the counts panel | "Counts only. You never see a note until it goes on the record." | specs/Write.md §Copy |
 | [x] | Write | /press-days/<id>/ (04) | missing element | P2 | No "The room · total" aggregate panel | "The room · total", "notes written", "6 since the prompt" | specs/Write.md §Copy |
 | [ ] | Write | /press-days/<id>/ (04) | missing element | P3 | No "Est. turns / Est. time on the record" estimates | "Est. turns on the record ~24–27", "Est. time on the record 12–14 min" | specs/Write.md §Copy |
-| [ ] | Write | /press-days/<id>/ (04) | missing element | P2 | No "Next · 05 On the record" turn-order list (owner-last) in the aside | "Next · 05 On the record", names, "owner · last every pass" | specs/Write.md §Copy |
+| [x] | Write | /press-days/<id>/ (04) | missing element | P2 | No "Next · 05 On the record" turn-order list (owner-last) in the aside | "Next · 05 On the record", names, "owner · last every pass" | specs/Write.md §Copy |
 | [x] | Write | /press-days/<id>/ (04) | missing rule | P2 | Replies-locked rule line not shown | "Replies stay locked until everyone passes in a row." | specs/Write.md §Copy |
-| [ ] | Write | /press-days/<id>/ (04) | missing state | P2 | No end-early Hold warning when prompt time remains | "1:18 left in the prompt. Ending now cuts the 'what did we do' time short." | specs/Write.md §Copy |
+| [x] | Write | /press-days/<id>/ (04) | missing state | P2 | No end-early Hold warning when prompt time remains | "1:18 left in the prompt. Ending now cuts the 'what did we do' time short." | specs/Write.md §Copy |
 | [x] | Write | /press-days/<id>/ (04) | missing element | P3 | No "pens down" caption under the advance button | "Phones show 'pens down' at 5:00. You still start the round." | specs/Write.md §Copy |
 | [x] | Write | /press-days/<id>/ (04) | wrong copy | P3 | Advance action label differs | proto "Go on the record →" | specs/Write.md §Controls |
 | [x] | ShareWrite | /screen/<token>/ (04) | missing element | P2 | Shared screen omits the "New prompt" headline column entirely | "New prompt" + "Name something we did, or didn't do, that led here." + "Not the market. Not luck. Something we could change." | specs/ShareWrite.md §Copy |
