@@ -28,7 +28,7 @@ from .actions import (
     votes,
     working,
 )
-from .demo import demo_next, demo_play, demo_restart, demo_state
+from .demo import demo_next, demo_restart, demo_state
 from .lifecycle import (
     acknowledge,
     admit,
@@ -65,7 +65,6 @@ __all__ = [
     "confidence",
     "correction_item",
     "demo_next",
-    "demo_play",
     "demo_restart",
     "demo_state",
     "detail",

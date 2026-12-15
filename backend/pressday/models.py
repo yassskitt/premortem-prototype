@@ -366,21 +366,16 @@ class DemoState(models.Model):
     actor = models.CharField(max_length=11, default="owner")
     what = models.CharField(max_length=300)
     why = models.CharField(max_length=300)
-    # The part of the step playing, or played last; and whether the step has a Play (a step of
-    # one part plays as it lands).
-    note = models.CharField(max_length=300, default="")
-    has_play = models.BooleanField(default=True)
     busy = models.BooleanField(default=False)
-    # The step shown has been played; the last one played is the end of the story.
-    played = models.BooleanField(default=False)
     finished = models.BooleanField(default=False)
-    # The window asked to play the step shown, to land on the next one, or for a replay; the demo
-    # clears each once it takes it.
-    play_requested = models.BooleanField(default=False)
+    # The window asked for the next press, or for a replay; the demo clears each once it takes it.
     next_requested = models.BooleanField(default=False)
     restart_requested = models.BooleanField(default=False)
     # The one or two panels the step shows, in order, and each one's page.
     shown = models.JSONField(default=list)
     panels = models.JSONField(default=dict)
+    # The running log of steps landed on and parts played, and each step's parts played.
+    log = models.JSONField(default=list)
+    progress = models.JSONField(default=list)
     # The session key each panel borrows: console, phone and owner.
     sessions = models.JSONField(default=dict)

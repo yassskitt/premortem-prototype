@@ -12,13 +12,18 @@ const SETUP: DemoState = {
   actor: "owner",
   what: "Morgan puts a decision to the test.",
   why: "Morgan names the bet and invites the people most likely to see it fail.",
-  note: "Morgan tags Ben as the skeptic and invites a facilitator.",
-  has_play: true,
   busy: false,
-  played: true,
   finished: false,
   shown: ["owner"],
   panels: { owner: "/pre-mortems/7/roles/" },
+  log: [
+    { kind: "step", step: 1, actor: "owner", text: "Morgan puts a decision to the test." },
+    { kind: "part", step: 1, actor: "owner", who: "Morgan", text: "Morgan writes up the decision." },
+  ],
+  progress: [
+    { parts: 4, done: 1 },
+    ...Array.from({ length: 9 }, () => ({ parts: 2, done: 0 })),
+  ],
 };
 const FACILITATOR_TURN: DemoState = {
   ...SETUP,
@@ -66,8 +71,8 @@ test("the story bar names whose turn it is, what happens and why, with one frame
   expect(screen.getByText(SETUP.why)).toBeInTheDocument();
   expect(screen.getByTestId("demo-story")).toHaveTextContent("The owner");
   expect(screen.getByTestId("demo-window")).toHaveClass("demo-role-owner");
-  expect(screen.getByText("1 / 10")).toBeInTheDocument();
   expect(screen.queryByText(/Next:/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Next|Play/ })).not.toBeInTheDocument();
   const [frame, ...more] = frames();
   expect(more).toEqual([]);
   expect(frame?.title).toBe("The owner's laptop");
@@ -105,65 +110,63 @@ test("each frame's share of the width follows its device", async () => {
   expect(frames().map((f) => f.name)).toEqual(["", "demo-panel:owner"]);
 });
 
-test("a step lands first: Play in the story bar plays it, and Next step waits", async () => {
-  const landed = { ...FACILITATOR_TURN, played: false, note: "" };
-  const playing = { ...landed, busy: true, note: "The facilitator accepts Morgan's invite." };
-  const calls = renderWindow(landed, { "POST /api/demo/play/": () => Response.json(playing, { status: 202 }) });
-  const bar = await screen.findByTestId("demo-story");
-  expect(screen.getByText(landed.why)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Next step/ })).toBeDisabled();
-  expect(screen.getByTestId("demo-note")).toHaveTextContent("");
-  await userEvent.click(within(bar).getByRole("button", { name: /Play/ }));
-  expect(await within(bar).findByRole("button", { name: /Playing…/ })).toBeDisabled();
-  expect(screen.getByTestId("demo-note")).toHaveTextContent(playing.note);
-  expect(screen.getByRole("button", { name: /Next step/ })).toBeDisabled();
-  expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/play/"]);
-});
-
-test("once a step has played, Play goes and next step lands on the next", async () => {
-  const after = { ...FACILITATOR_TURN, played: false };
-  const calls = renderWindow(SETUP, { "POST /api/demo/next/": () => Response.json(after, { status: 202 }) });
-  const next = await screen.findByRole("button", { name: /Next step/ });
-  expect(screen.queryByRole("button", { name: /Play/ })).not.toBeInTheDocument();
-  expect(screen.getByTestId("demo-note")).toHaveTextContent(SETUP.note);
-  await userEvent.click(next);
-  await screen.findByRole("heading", { name: after.what });
-  expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/next/"]);
-});
-
-test("a step of one part has no Play: it plays as it lands", async () => {
-  const calls = renderWindow({ ...PRESS_DAY, has_play: false, played: false, busy: true });
-  expect(await screen.findByRole("button", { name: /Next step/ })).toBeDisabled();
-  expect(screen.queryByRole("button", { name: /Play/ })).not.toBeInTheDocument();
-  fireEvent.keyDown(document.body, { key: "ArrowRight" });
-  expect(calls.some((c) => c.method === "POST")).toBe(false);
-});
-
-test.each([
-  ["plays a landed step", { ...SETUP, played: false }, "/api/demo/play/"],
-  ["moves on once it has played", SETUP, "/api/demo/next/"],
-])("the arrow and space each press: %s", async (_name, state, url) => {
-  const calls = renderWindow(state, {
-    "POST /api/demo/play/": () => Response.json(state, { status: 202 }),
-    "POST /api/demo/next/": () => Response.json(state, { status: 202 }),
+test("the log reads like a chat: a heading per step, a message per part, by role", async () => {
+  renderWindow({
+    ...PRESS_DAY,
+    log: [
+      ...SETUP.log,
+      { kind: "part", step: 3, actor: "facilitator", who: "The facilitator", text: "Press day opens." },
+      { kind: "part", step: 4, actor: "room", who: "The room", text: "Every screen shows the headline." },
+    ],
   });
-  await screen.findByTestId("demo-story");
-  fireEvent.keyDown(document.body, { key: "ArrowRight" });
-  fireEvent.keyDown(document.body, { key: " " });
-  fireEvent.keyDown(document.body, { key: "ArrowLeft" });
-  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual([url, url]));
+  const log = await screen.findByRole("list", { name: "What has happened" });
+  const items = within(log).getAllByRole("listitem").filter((li) => li.textContent);
+  expect(items.map((li) => li.className.split(" ").at(-1))).toEqual([
+    "demo-log-step",
+    "demo-log-owner",
+    "demo-log-facilitator",
+    "demo-log-room",
+  ]);
+  expect(items[3]).toHaveTextContent("The roomEvery screen shows the headline.");
 });
 
-test("space after restart plays rather than restarting again", async () => {
+test("the progress bar has a segment per step, sized by its parts and filled by those played", async () => {
+  renderWindow(SETUP);
+  const bar = await screen.findByRole("progressbar", { name: "Step 1 of 10" });
+  expect(bar).toHaveAttribute("aria-valuenow", "1");
+  expect(bar).toHaveAttribute("aria-valuemax", "22");
+  const segments = Array.from(bar.children) as HTMLElement[];
+  expect(segments.map((s) => Number(s.style.flexGrow))).toEqual([4, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
+  expect((segments[0]?.firstChild as HTMLElement).style.width).toBe("25%");
+  expect(segments[0]).toHaveClass("demo-progress-current");
+});
+
+test("space and the right arrow each move the story on, and other keys don't", async () => {
+  const calls = renderWindow(SETUP, { "POST /api/demo/next/": () => Response.json(SETUP, { status: 202 }) });
+  await screen.findByTestId("demo-story");
+  fireEvent.keyDown(document.body, { key: " " });
+  fireEvent.keyDown(document.body, { key: "ArrowRight" });
+  fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/next/", "/api/demo/next/"]));
+});
+
+test("space after restart moves the story on rather than restarting again", async () => {
   const calls = renderWindow(SETUP, {
-    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 1, played: false }, { status: 202 }),
-    "POST /api/demo/play/": () => Response.json(SETUP, { status: 202 }),
+    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 1 }, { status: 202 }),
+    "POST /api/demo/next/": () => Response.json(SETUP, { status: 202 }),
   });
   const restart = await screen.findByRole("button", { name: "Restart" });
   await userEvent.click(restart);
   restart.focus();
   fireEvent.keyDown(restart, { key: " " });
-  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/restart/", "/api/demo/play/"]));
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/restart/", "/api/demo/next/"]));
+});
+
+test("space does nothing while a part plays", async () => {
+  const calls = renderWindow({ ...PRESS_DAY, busy: true });
+  expect(await screen.findByText("Playing…")).toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: " " });
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
 
 test("the story ends on a link to how it works, and restart plays it again", async () => {
@@ -171,23 +174,23 @@ test("the story ends on a link to how it works, and restart plays it again", asy
     "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 1, busy: true }, { status: 202 }),
   });
   expect(await screen.findByRole("link", { name: /How it works/ })).toHaveAttribute("href", "/how-it-works/");
-  expect(screen.queryByRole("button", { name: /Next step|Play/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Restart" }));
   expect(calls.some((c) => c.method === "POST" && c.url === "/api/demo/restart/")).toBe(true);
 });
 
 test("a frame whose page isn't open yet says so", async () => {
-  renderWindow({ ...PRESS_DAY, step: 3, actor: "facilitator", played: false, shown: ["console", "screen"], panels: { console: "/facilitating/7/practice/" } });
+  renderWindow({ ...PRESS_DAY, step: 3, actor: "facilitator", shown: ["console", "screen"], panels: { console: "/facilitating/7/practice/" } });
   expect(await screen.findByText("Not open yet.")).toBeInTheDocument();
   expect(frames().map((f) => f.title)).toEqual(["The facilitator's console"]);
 });
 
 test("a refused press is said", async () => {
   renderWindow(SETUP, {
-    "POST /api/demo/next/": () => Response.json({ error: "The last step is still running." }, { status: 409 }),
+    "POST /api/demo/next/": () => Response.json({ error: "The last part is still playing." }, { status: 409 }),
   });
-  await userEvent.click(await screen.findByRole("button", { name: /Next step/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("The last step is still running.");
+  await screen.findByTestId("demo-story");
+  fireEvent.keyDown(document.body, { key: " " });
+  expect(await screen.findByRole("alert")).toHaveTextContent("The last part is still playing.");
 });
 
 test("without a running demo the window says how to start one", async () => {

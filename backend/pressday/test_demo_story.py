@@ -19,7 +19,7 @@ def story(live_server, clock, settings, transactional_db):
     settings.DEBUG = True
     ensure_facilitator(PASSWORD)
     room = Room(live_server, clock)
-    played = Story(room.demo, note_seconds=0)
+    played = Story(room.demo)
     played.start()
     return room, played
 
@@ -36,7 +36,8 @@ class Window:
     def state(self) -> dict:
         return self.http.get("/api/demo/")[1]
 
-    def press(self, button: str, ticks: int = 400) -> dict:
+    def press(self, button: str = "next", ticks: int = 400) -> dict:
+        """One press of the space bar (or Restart), played until it's done."""
         status, reply = self.http.post(f"/api/demo/{button}/")
         assert status == 202, reply
         for _ in range(ticks):
@@ -44,22 +45,29 @@ class Window:
             state = self.state()
             if not state["busy"]:
                 return state
-        raise AssertionError(f"the step never finished:\n{self.room.printed[-2000:]}")
-
-    def play(self) -> dict:
-        state = self.press("play")
-        assert state["played"] or state["why"].startswith("Refused"), state
-        return state
+        raise AssertionError(f"the part never finished:\n{self.room.printed[-2000:]}")
 
     def next(self) -> dict:
-        """Lands on the next step and plays it: the presenter's two presses, or one for a step
-        of one part, which plays as it lands."""
-        landed = self.press("next")
-        if not landed["has_play"]:
-            assert landed["played"], landed
-            return landed
-        assert not landed["played"] and not landed["note"], landed
-        return self.play()
+        """Presses on to the end of the next step: lands on it, then plays each of its parts."""
+        state = self.press()
+        while not done(state):
+            assert not state["why"].startswith("Refused"), state
+            state = self.press()
+        return state
+
+
+def done(state: dict) -> bool:
+    """The step shown has played all its parts."""
+    shown = state["progress"][state["step"] - 1]
+    return shown["done"] == shown["parts"]
+
+
+def finish(window: Window) -> dict:
+    """Presses to the end of the step shown, without landing on the next."""
+    state = window.state()
+    while not done(state):
+        state = window.press()
+    return state
 
 
 def panel(name: str, path: str) -> dict:
@@ -72,50 +80,56 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     assert "Demo window: http://localhost:5173/demo/" in room.printed
     # The window lands on the first step and says why, before anything happens.
     state = window.state()
-    assert (state["step"], state["of"], state["actor"], state["played"]) == (1, 10, "owner", False)
+    assert (state["step"], state["of"], state["actor"]) == (1, 10, "owner")
     assert state["what"] == "Morgan puts a decision to the test."
     assert (state["shown"], state["panels"]) == (["owner"], {"owner": "/"})
+    assert state["log"] == [
+        {"kind": "step", "step": 1, "actor": "owner", "text": "Morgan puts a decision to the test."}
+    ]
+    assert [p["parts"] for p in state["progress"]] == [4, 3, 2, 1, 1, 2, 2, 2, 3, 2]
+    assert not any(p["done"] for p in state["progress"])
     played.step()
     assert not PreMortem.objects.exists()
-    # Next step before Play is refused: each step plays first.
-    assert window.http.post("/api/demo/next/") == (409, {"error": "Play this step first."})
 
-    # 1. The owner sets up the test.
-    state = window.play()
+    # 1. The owner sets up the test, a part a press, each logged as the owner's.
+    state = window.press()
     pre_mortem = PreMortem.objects.get()
     assert pre_mortem.owner.username == SCENARIO.owner_story.email
+    assert not pre_mortem.pledged_at
+    assert state["log"][-1] == {
+        "kind": "part",
+        "step": 1,
+        "actor": "owner",
+        "who": "Morgan",
+        "text": played.steps[0].subs[0].note,
+    }
+    assert state["progress"][0] == {"parts": 4, "done": 1}
+    state = finish(window)
+    pre_mortem.refresh_from_db()
     assert pre_mortem.pledged_at is not None
     room_names = sorted(pre_mortem.room.values_list("name", flat=True))
     assert room_names == ["Ana", "Ben", "Chloe", "Dev", "Ezra"]
-    assert (state["step"], state["actor"], state["what"]) == (
-        1,
-        "owner",
-        "Morgan puts a decision to the test.",
-    )
+    assert len(state["log"]) == 5
+    assert (state["step"], state["actor"]) == (1, "owner")
     assert state["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/roles/"}
     assert panel("owner", "/api/auth/me/")["username"] == SCENARIO.owner_story.email
 
-    assert window.http.post("/api/demo/play/") == (
-        409,
-        {"error": "This step has played. Press Next step."},
-    )
-
-    # 2. The facilitator takes it on: the frame switches to the facilitator's laptop, landing on
-    # the invite and playing through to the practice.
-    landed = window.press("next")
-    assert (landed["step"], landed["actor"], landed["played"]) == (2, "facilitator", False)
-    assert landed["what"] == "A neutral facilitator takes it on."
+    # 2. The facilitator takes it on: the next press lands on the invite, with nothing played.
+    landed = window.press()
+    assert (landed["step"], landed["actor"]) == (2, "facilitator")
+    assert landed["log"][-1]["kind"] == "step"
     assert landed["panels"] == {"console": played.invite_url}
     assert not pre_mortem.invites.get().accepted_at
-    state = window.play()
-    assert state["actor"] == "facilitator"
+    state = finish(window)
+    assert state["log"][-1]["who"] == "The facilitator"
     assert state["panels"] == {"console": f"/facilitating/{pre_mortem.pk}/practice/"}
     invite = pre_mortem.invites.get()
     assert (invite.practice, invite.confirmed_at is not None) == ("done", True)
     assert panel("console", "/api/auth/me/")["username"] == FACILITATOR
 
-    # 3. Press day opens: the console and the shared screen.
+    # 3. Press day opens: the console and the shared screen. Morgan schedules it.
     state = window.next()
+    assert [line.get("who") for line in state["log"][-3:]] == [None, "Morgan", "The facilitator"]
     press_day = PressDay.objects.get()
     assert state["actor"] == "facilitator"
     assert state["panels"] == {
@@ -129,9 +143,14 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     first_contributor = next(p.name for p in SCENARIO.cast if not p.owner)
     assert panel("phone", "/api/phone/")["name"] == first_contributor
 
-    # 4 to 7. The room, a phase or two a press, with the screen and one more frame.
+    # 4 and 5 play as they land: one press each, logged as the room's.
+    state = window.press()
+    assert (state["step"], room.phase(), done(state)) == (4, "03", True)
+    assert [line["kind"] for line in state["log"][-2:]] == ["step", "part"]
+    assert state["log"][-1]["who"] == "The room"
+
+    # 4 to 7. The room, a phase a press, with the screen and one more frame.
     for code, shown in (
-        ("03", ["screen", "phone"]),
         ("04", ["screen", "phone"]),
         ("06b", ["screen", "console"]),
         ("08", ["screen", "phone"]),
@@ -157,7 +176,10 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     follow_up = FixStatus.objects.filter(stage="follow_up").order_by("edition_item__rank")
     assert list(follow_up.values_list("status", flat=True)) == list(SCENARIO.owner_story.follow_up)
     state = window.next()
-    assert state["finished"] and state["played"] and state["step"] == state["of"] == 10
+    assert state["finished"] and state["step"] == state["of"] == 10
+    assert all(p["done"] == p["parts"] for p in state["progress"])
+    # A line for each step and each part.
+    assert len(state["log"]) == 10 + 22
     assert state["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/edition-day/"}
     pre_mortem.refresh_from_db()
     assert pre_mortem.gonogo_call == SCENARIO.owner_story.gonogo_call
@@ -166,7 +188,6 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     assert window.http.post("/api/demo/next/")[1] == {
         "error": "The story is over. Restart to play it again."
     }
-    assert window.http.post("/api/demo/play/")[0] == 409
 
 
 def test_no_step_says_what_comes_next(story):
@@ -180,7 +201,7 @@ def test_restart_deletes_only_the_storys_data_and_plays_again(story):
     room, played = story
     window = Window(room, played)
     elsewhere = get_user_model().objects.create_user("someone@example.com", password=PASSWORD)
-    window.play()
+    finish(window)
     for _ in range(2):
         window.next()
     # A press day the story didn't open stays.
@@ -198,13 +219,14 @@ def test_restart_deletes_only_the_storys_data_and_plays_again(story):
     assert window.state()["busy"]
     played.step()
     state = window.state()
-    assert (state["step"], state["played"], state["busy"]) == (1, False, False)
+    assert (state["step"], state["busy"], len(state["log"])) == (1, False, 1)
+    assert not any(p["done"] for p in state["progress"])
     assert list(PressDay.objects.values_list("pk", flat=True)) == [other["id"]]
     assert not PreMortem.objects.exists()
     users = set(get_user_model().objects.values_list("username", flat=True))
     assert users == {FACILITATOR, elsewhere.username}
     # And it plays again from the first step.
-    window.play()
+    finish(window)
     for _ in range(2):
         window.next()
     assert PressDay.objects.count() == 2
@@ -215,7 +237,7 @@ def test_restart_deletes_only_the_storys_data_and_plays_again(story):
 def test_restart_mid_step_lets_the_step_finish_first(story):
     room, played = story
     window = Window(room, played)
-    window.play()
+    finish(window)
     for _ in range(2):
         window.next()
     # 03 plays as it lands, and takes several ticks: the cast seals its confidences first.
@@ -235,29 +257,30 @@ def test_restart_mid_step_lets_the_step_finish_first(story):
     assert window.state()["step"] == 1
 
 
-def test_no_second_press_is_taken_while_a_step_starts(story):
+def test_no_second_press_is_taken_while_a_part_plays(story):
     room, played = story
     window = Window(room, played)
     pressed_during: list[int] = []
 
     def slow() -> str:
-        pressed_during.append(window.http.post("/api/demo/play/")[0])
         pressed_during.append(window.http.post("/api/demo/next/")[0])
         return DONE
 
     played.steps[0] = Step("owner", "A step.", "Why.", ("owner",), (Sub("A", slow), Sub("B", slow)))
-    assert window.http.post("/api/demo/play/")[0] == 202
+    assert window.http.post("/api/demo/next/")[0] == 202
+    played.step()
+    assert pressed_during == [409]
+    assert played.call == 1
+    assert window.http.post("/api/demo/next/")[0] == 202
     played.step()
     assert pressed_during == [409, 409]
-    played.step()
-    assert pressed_during == [409, 409, 409, 409]
-    assert played.done == 1
+    assert played.call == 2 and played.at == 0
 
 
-def test_a_refused_call_is_said_and_tried_again_from_itself(story):
+def test_a_refused_part_is_said_and_tried_again_from_itself(story):
     room, played = story
     window = Window(room, played)
-    window.play()
+    finish(window)
     calls: list[str] = []
     answers = iter(["The room is full.", DONE])
 
@@ -272,68 +295,35 @@ def test_a_refused_call_is_said_and_tried_again_from_itself(story):
     played.steps[1] = Step(
         "facilitator", "A step.", "Why.", ("console",), (Sub("First.", first), Sub("Flaky.", flaky))
     )
-    state = window.next()
-    assert (state["step"], state["played"]) == (2, False)
-    assert state["why"] == "Refused: The room is full. Press Play to try again."
-    assert state["note"] == "Flaky."
-    state = window.play()
-    assert (state["step"], state["played"], state["why"]) == (2, True, "Why.")
+    window.press()
+    window.press()
+    state = window.press()
+    assert (state["step"], state["progress"][1]) == (2, {"parts": 2, "done": 1})
+    assert state["why"] == "Refused: The room is full. Press space to try again."
+    state = window.press()
+    assert (state["step"], state["progress"][1], state["why"]) == (
+        2,
+        {"parts": 2, "done": 2},
+        "Why.",
+    )
     assert calls == ["first", "flaky", "flaky"]
+    # The retry adds no second line to the log.
+    assert [line["text"] for line in state["log"][-3:]] == ["A step.", "First.", "Flaky."]
 
 
-def test_a_step_of_one_part_has_no_play_and_plays_as_it_lands(story):
+def test_a_step_of_one_part_plays_as_it_lands(story):
     room, played = story
     window = Window(room, played)
-    window.play()
+    finish(window)
     window.next()
     window.next()
-    assert played.at == 2 and played.played
     assert window.http.post("/api/demo/next/")[0] == 202
     played.step()
     state = window.state()
-    # 03: the window lands on the headline already playing, with its note and no Play.
-    assert (state["step"], state["has_play"], state["busy"]) == (4, False, True)
-    assert state["note"] == played.steps[3].subs[0].note
-    assert window.http.post("/api/demo/play/")[1] == {"error": "The step is still playing."}
-
-
-def test_each_part_shows_its_note_for_at_least_its_time(story, monkeypatch):
-    room, played = story
-    window = Window(room, played)
-    now = [100.0]
-    monkeypatch.setattr("pressday.demo_story.time.monotonic", lambda: now[0])
-    played.note_seconds = 3
-    ran: list[str] = []
-
-    def part(name: str):
-        def run() -> str:
-            ran.append(name)
-            return DONE
-
-        return run
-
-    played.steps[0] = Step(
-        "owner",
-        "A step.",
-        "Why.",
-        ("owner",),
-        (Sub("First.", part("a")), Sub("Second.", part("b"))),
-    )
-    assert window.http.post("/api/demo/play/")[0] == 202
-    played.step()
-    assert (ran, window.state()["note"]) == (["a"], "First.")
-    now[0] += 2.9
-    played.step()
-    assert (ran, window.state()["note"]) == (["a"], "First.")
-    now[0] += 0.2
-    played.step()
-    played.step()
-    assert (ran, window.state()["note"]) == (["a", "b"], "Second.")
-    assert not window.state()["played"]
-    now[0] += 3
-    played.step()
-    state = window.state()
-    assert (state["played"], state["note"]) == (True, "Second.")
+    # 03: the window lands on the headline already playing, its line in the log.
+    assert (state["step"], state["busy"], played.running) == (4, True, True)
+    assert state["log"][-1]["text"] == played.steps[3].subs[0].note
+    assert window.http.post("/api/demo/next/")[1] == {"error": "The last part is still playing."}
 
 
 def test_by_rank_reads_statuses_in_rank_order_and_is_unsure_past_them():
@@ -373,13 +363,12 @@ def test_the_window_reads_where_the_story_stands(running):
         "actor": "owner",
         "what": "The story.",
         "why": "Because.",
-        "note": "",
-        "has_play": True,
         "busy": False,
-        "played": False,
         "finished": False,
         "shown": ["owner"],
         "panels": {"owner": "/"},
+        "log": [],
+        "progress": [],
     }
 
 
@@ -387,62 +376,41 @@ def test_the_window_reads_where_the_story_stands(running):
 def test_the_window_is_not_found_without_a_running_demo(settings, window):
     settings.DEBUG = True
     assert Client().get("/api/demo/").status_code == 404
-    for button in ("play", "next", "restart"):
-        assert press(window, button).status_code == 404
+    assert press(window).status_code == 404
+    assert press(window, "restart").status_code == 404
 
 
 def test_the_window_is_not_found_outside_development(running, settings, window):
     settings.DEBUG = False
     assert Client().get("/api/demo/").status_code == 404
-    for button in ("play", "next", "restart"):
-        assert press(window, button).status_code == 404
+    assert press(window).status_code == 404
+    assert press(window, "restart").status_code == 404
 
 
-def test_play_asks_once_until_the_step_has_played(running, window):
-    response = press(window, "play")
-    assert response.status_code == 202
-    assert response.json()["busy"]
-    assert DemoState.objects.get().play_requested
-    for button in ("play", "next"):
-        again = press(window, button)
-        assert again.status_code == 409
-        assert again.json() == {"error": "The step is still playing."}
-
-
-def test_next_step_lands_once_the_step_has_played(running, window):
-    DemoState.objects.update(played=True)
+def test_a_press_is_asked_once_until_the_part_has_played(running, window):
     response = press(window)
     assert response.status_code == 202
+    assert response.json()["busy"]
     assert DemoState.objects.get().next_requested
-    assert press(window).json() == {"error": "The step is still playing."}
+    again = press(window)
+    assert again.status_code == 409
+    assert again.json() == {"error": "The last part is still playing."}
 
 
 @pytest.mark.parametrize(
-    ("button", "change", "error"),
+    ("change", "error"),
     [
-        ("next", {}, "Play this step first."),
-        ("play", {"played": True}, "This step has played. Press Next step."),
-        ("play", {"busy": True}, "The step is still playing."),
-        ("next", {"played": True, "restart_requested": True}, "The step is still playing."),
-        (
-            "next",
-            {"played": True, "finished": True},
-            "The story is over. Restart to play it again.",
-        ),
-        (
-            "play",
-            {"played": True, "finished": True},
-            "The story is over. Restart to play it again.",
-        ),
+        ({"busy": True}, "The last part is still playing."),
+        ({"restart_requested": True}, "The last part is still playing."),
+        ({"finished": True}, "The story is over. Restart to play it again."),
     ],
 )
-def test_a_press_out_of_turn_is_refused(running, window, button, change, error):
+def test_a_press_is_refused_while_a_part_plays_or_after_the_end(running, window, change, error):
     DemoState.objects.update(**change)
-    response = press(window, button)
+    response = press(window)
     assert response.status_code == 409
     assert response.json() == {"error": error}
-    state = DemoState.objects.get()
-    assert not state.play_requested and not state.next_requested
+    assert not DemoState.objects.get().next_requested
 
 
 def test_restart_is_asked_for_even_after_the_end(running, window):
@@ -453,10 +421,10 @@ def test_restart_is_asked_for_even_after_the_end(running, window):
 
 
 def test_the_buttons_need_the_csrf_token(running):
-    for button in ("play", "next", "restart"):
+    for button in ("next", "restart"):
         assert Client(enforce_csrf_checks=True).post(f"/api/demo/{button}/").status_code == 403
     state = DemoState.objects.get()
-    assert not (state.play_requested or state.next_requested or state.restart_requested)
+    assert not state.next_requested and not state.restart_requested
 
 
 def test_the_window_is_laptop_only_through_the_tunnel(running, settings):

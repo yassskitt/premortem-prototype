@@ -1,9 +1,9 @@
 """The demo window's story: the owner's whole pre-mortem around one press day, played at /demo/.
 
 Every actor is scripted and acts only through the API the browsers use: the owner with its own
-account, the facilitator `demo`, and the cast on their phones. The story has ten steps. The window
-lands on a step and says why it matters; "Play" runs the step's calls in order (on press day,
-playing the room to the start of a phase or two), and "Next step" lands on the next one. The
+account, the facilitator `demo`, and the cast on their phones. The story has ten steps of one to
+four parts. Each press of the window's space bar plays the step's next part (on press day, playing
+the room to the start of a phase), or once all have played, lands on the next step. The
 story's state, and the sessions the read-only panels borrow, live in the one DemoState row, which
 the window's API reads and writes.
 """
@@ -31,18 +31,16 @@ DONE = "done"
 RUNNING = "running"
 
 
-# The least time a substep's note stays up, so the presenter can read it before the next.
-NOTE_SECONDS = 3.0
-
-
 @dataclass(frozen=True)
 class Sub:
-    """One part of a step: a note for the window, and the call that plays it."""
+    """One part of a step: who does it, its line in the window's log, and the call that plays it."""
 
     note: str
     # DONE, RUNNING (call again on the next tick) or the error that stopped it; a refused call is
-    # tried again by the next Play, not the whole step.
+    # tried again by the next press, not the whole step.
     run: Callable[[], str]
+    # owner, facilitator or room; the step's actor when empty.
+    who: str = ""
 
 
 @dataclass(frozen=True)
@@ -53,13 +51,13 @@ class Step:
     # The panels the window shows for this step, in order: one or two of console, screen,
     # phone and owner.
     shown: tuple[str, ...]
-    # The step's parts, in order. A step of one part plays as soon as the window lands on it, so
-    # it has no Play.
+    # The step's parts, in order, a press each. A step of one part plays as the window lands on
+    # it, in the same press.
     subs: tuple[Sub, ...]
 
     @property
-    def has_play(self) -> bool:
-        return len(self.subs) > 1
+    def plays_on_landing(self) -> bool:
+        return len(self.subs) == 1
 
 
 def session_key(jar: CookieJar) -> str | None:
@@ -89,11 +87,8 @@ def closing_answered(console: dict) -> bool:
 
 
 class Story:
-    def __init__(
-        self, demo: Demo, today: date | None = None, note_seconds: float = NOTE_SECONDS
-    ) -> None:
+    def __init__(self, demo: Demo, today: date | None = None) -> None:
         self.demo = demo
-        self.note_seconds = note_seconds
         self.scenario = demo.scenario
         self.owner_story = demo.scenario.owner_story
         self.today = today or timezone.localdate()
@@ -108,17 +103,13 @@ class Story:
         self.room: dict[str, int] = {}
         self.invite_url = ""
         self.items: list[dict] = []
-        # The step the window shows, and how many steps have been played: the shown step has
-        # been played once done passes it.
+        # The step the window shows, and how many of its parts have played.
         self.at = 0
-        self.done = 0
-        # The next call of the running (or refused) step.
         self.call = 0
-        # When the running part began, and once it's done, when its note may give way.
-        self.began: float | None = None
-        self.until: float | None = None
         self.running = False
         self.refused = ""
+        # The window's running log: a line for each step landed on and each part played.
+        self.log: list[dict] = []
         self.panels: dict[str, str | None] = {
             "console": None,
             "screen": None,
@@ -135,6 +126,7 @@ class Story:
         self.demo.facilitator = None
         self.demo.press_day = {}
         self.demo.owner_joins_by_email = True
+        self._land()
 
     def _steps(self) -> list[Step]:
         owner = self.scenario.owner.name
@@ -197,6 +189,7 @@ class Story:
                         f"{owner} schedules press day for today, "
                         f"{self.owner_story.minutes} minutes.",
                         self._schedule,
+                        who="owner",
                     ),
                     Sub(
                         "The facilitator opens press day, and everyone joins on their phone "
@@ -247,6 +240,7 @@ class Story:
                     Sub(
                         "The facilitator groups the reasons that say the same thing.",
                         self._phase("06b"),
+                        who="facilitator",
                     ),
                 ),
             ),
@@ -336,16 +330,44 @@ class Story:
         self._save()
         self.demo.say("")
         self.demo.say(f"Demo window: {self.demo.web}/demo/")
-        self.demo.say("  Play, then Next step (→ or space presses either). Restart plays it again.")
+        self.demo.say(
+            "  Space (or →) moves the story on, a part at a time. Restart plays it again."
+        )
         self.demo.say("")
 
     @property
-    def played(self) -> bool:
-        return self.done > self.at
+    def step_done(self) -> bool:
+        return self.call == len(self.steps[self.at].subs)
 
     @property
     def finished(self) -> bool:
-        return self.done >= len(self.steps)
+        return self.at == len(self.steps) - 1 and self.step_done
+
+    def _who(self, actor: str) -> str:
+        return {"owner": self.scenario.owner.name, "facilitator": "The facilitator"}.get(
+            actor, "The room"
+        )
+
+    def _land(self) -> None:
+        step = self.steps[self.at]
+        self.log.append(
+            {"kind": "step", "step": self.at + 1, "actor": step.actor, "text": step.what}
+        )
+
+    def _start_part(self) -> None:
+        """Starts the next part, and logs it once: a retry after a refusal adds no line."""
+        step = self.steps[self.at]
+        sub = step.subs[self.call]
+        line = {
+            "kind": "part",
+            "step": self.at + 1,
+            "actor": sub.who or step.actor,
+            "who": self._who(sub.who or step.actor),
+            "text": sub.note,
+        }
+        if not self.log or self.log[-1] != line:
+            self.log.append(line)
+        self.running = True
 
     def _sessions(self) -> dict:
         phone = next(m for m in self.demo.cast if not m.person.owner)
@@ -363,80 +385,58 @@ class Story:
             actor=shown.actor,
             what=shown.what,
             why=self.refused or shown.why,
-            note=self._note(),
-            # A refused step offers Play again, even a step of one part.
-            has_play=shown.has_play or bool(self.refused),
             busy=self.running,
-            played=self.played,
             finished=self.finished,
             shown=list(shown.shown),
             panels={name: self.panels[name] for name in shown.shown},
+            log=self.log,
+            progress=[
+                {
+                    "parts": len(step.subs),
+                    "done": len(step.subs) if n < self.at else self.call if n == self.at else 0,
+                }
+                for n, step in enumerate(self.steps)
+            ],
             sessions=self._sessions(),
         )
 
-    def _note(self) -> str:
-        """The part playing, or the last one once the step has played; nothing before Play."""
-        step = self.steps[self.at]
-        if self.played:
-            return step.subs[-1].note
-        if self.running or self.call or self.refused:
-            return step.subs[self.call].note
-        return ""
-
     def step(self) -> None:
-        """One tick: take a restart, a Play or a Next step, or carry on with the running step."""
+        """One tick: take a restart or a press, or carry on with the running part."""
         state = DemoState.objects.get()
         if not self.running and state.restart_requested:
             self._restart()
-            DemoState.objects.update(
-                restart_requested=False, play_requested=False, next_requested=False
-            )
-        elif not self.running and state.play_requested and not self.played:
-            self.running = True
-            # Busy in the same write, so no second press is taken while this step starts.
-            DemoState.objects.update(play_requested=False, busy=True)
-        elif not self.running and state.next_requested:
-            if self.played and not self.finished:
-                self.at += 1
-                # A step of one part plays as it lands.
-                self.running = not self.steps[self.at].has_play
-            # Busy in the same write, as for Play.
+            DemoState.objects.update(restart_requested=False, next_requested=False)
+        elif not self.running and state.next_requested and not self.finished:
+            self._press()
+            # Busy in the same write that takes the press, so no second press slips in.
             DemoState.objects.update(next_requested=False, busy=self.running)
         if self.running:
             self._run(self.steps[self.at])
         self._save()
 
+    def _press(self) -> None:
+        """Plays the step's next part, or once all have played, lands on the next step (and
+        plays it, if it has one part)."""
+        if self.step_done:
+            self.at += 1
+            self.call = 0
+            self._land()
+            if not self.steps[self.at].plays_on_landing:
+                return
+        self._start_part()
+
     def _run(self, step: Step) -> None:
-        now = time.monotonic()
-        if self.until is not None:
-            # The part is done; its note stays up for the rest of its time.
-            if now >= self.until:
-                self._next_part(step)
-            return
-        if self.began is None:
-            self.began = now
         self.refused = ""
         outcome = step.subs[self.call].run()
         if outcome == RUNNING:
             return
-        if outcome != DONE:
-            self.running = False
-            self.began = None
-            reason = outcome.rstrip(".")
-            self.refused = f"Refused: {reason}. Press Play to try again."
-            self.demo.say(f"Refused: {outcome}")
+        self.running = False
+        if outcome == DONE:
+            self.call += 1
             return
-        self.until = self.began + self.note_seconds
-        if now >= self.until:
-            self._next_part(step)
-
-    def _next_part(self, step: Step) -> None:
-        self.began = self.until = None
-        self.call += 1
-        if self.call == len(step.subs):
-            self.running = False
-            self.call = 0
-            self.done += 1
+        reason = outcome.rstrip(".")
+        self.refused = f"Refused: {reason}. Press space to try again."
+        self.demo.say(f"Refused: {outcome}")
 
     def _restart(self) -> None:
         """Deletes only what the story made, then starts it again with fresh actors."""

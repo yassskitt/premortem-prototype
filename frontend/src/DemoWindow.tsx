@@ -4,10 +4,15 @@ import { ApiError, post, primeCsrf, request } from "./api";
 import { DEMO_PANEL_PREFIX } from "./demoPanel";
 import { HOW } from "./Pitch";
 import { usePoll } from "./poll";
-import { Button, Kicker } from "./ui";
+import { Kicker } from "./ui";
 
 type PanelName = "console" | "screen" | "phone" | "owner";
 type Actor = "owner" | "facilitator" | "room";
+
+/** A line in the window's log: a step landed on, or a part played and who played it. */
+export type LogLine =
+  | { kind: "step"; step: number; actor: Actor; text: string }
+  | { kind: "part"; step: number; actor: Actor; who: string; text: string };
 
 export interface DemoState {
   step: number;
@@ -16,18 +21,15 @@ export interface DemoState {
   /** What happens in the step shown, and why it matters. */
   what: string;
   why: string;
-  /** The part of the step playing, or played last; empty before Play. */
-  note: string;
-  /** A step of one part plays as the window lands on it, so it has no Play. */
-  has_play: boolean;
   busy: boolean;
-  /** The step shown has played: Next step lands on the next one. */
-  played: boolean;
-  /** The last step has played: the window points to how it works. */
+  /** The last part has played: the window points to how it works. */
   finished: boolean;
   /** The one or two panels the step shows, in order, and each one's page. */
   shown: PanelName[];
   panels: Partial<Record<PanelName, string>>;
+  log: LogLine[];
+  /** Each step's parts, and how many have played. */
+  progress: { parts: number; done: number }[];
 }
 
 interface Device {
@@ -120,18 +122,67 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-type Press = "play" | "next" | "restart";
+type Press = "next" | "restart";
 
-/** What → and space press now: Next step once the step has played, else its Play, or nothing. */
-function keyPress(state: DemoState | undefined): "play" | "next" | null {
-  if (!state || state.busy || state.finished) return null;
-  if (state.played) return "next";
-  return state.has_play ? "play" : null;
+/** The running log down the left: a heading for each step, a message for each part, by role. */
+function Log({ lines, finished }: { lines: LogLine[]; finished: boolean }) {
+  const end = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [lines.length, finished]);
+  return (
+    <ol className="demo-log" aria-label="What has happened" aria-live="polite">
+      {lines.map((line, n) =>
+        line.kind === "step" ? (
+          <li key={n} className="demo-log-step">
+            <span className="demo-log-number">{line.step}</span> {line.text}
+          </li>
+        ) : (
+          <li key={n} className={`demo-log-part demo-log-${line.actor}`}>
+            <span className="demo-log-who">{line.who}</span>
+            {line.text}
+          </li>
+        ),
+      )}
+      {finished && (
+        <li className="demo-log-end">
+          <a href={HOW}>How it works →</a>
+        </li>
+      )}
+      <li ref={end} aria-hidden="true" className="demo-log-anchor" />
+    </ol>
+  );
 }
 
-/** The demo window at /demo/: the story as a presentation in ten steps. The window lands on a step
- * and says why; Play, in the story bar, plays its parts with a note for each; Next step, below,
- * waits until it has played. The last step ends on how it works. */
+/** How far the story has come: a segment per step, filled by its parts played. */
+function Progress({ progress, step }: { progress: DemoState["progress"]; step: number }) {
+  const parts = progress.reduce((sum, p) => sum + p.parts, 0);
+  const done = progress.reduce((sum, p) => sum + p.done, 0);
+  return (
+    <div
+      className="demo-progress"
+      role="progressbar"
+      aria-label={`Step ${step} of ${progress.length}`}
+      aria-valuemin={0}
+      aria-valuemax={parts}
+      aria-valuenow={done}
+    >
+      {progress.map((p, n) => (
+        <span
+          key={n}
+          className={`demo-progress-step${n + 1 === step ? " demo-progress-current" : ""}`}
+          style={{ flexGrow: p.parts }}
+        >
+          <span className="demo-progress-fill" style={{ width: `${(100 * p.done) / p.parts}%` }} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The demo window at /demo/: the story as a presentation in ten steps. The space bar (or →)
+ * moves it on: landing on a step, then each of its parts, logged down the left as it plays. At the
+ * end, space goes to how it works. */
 export function DemoWindow() {
   const load = useCallback(() => request<DemoState>("/api/demo/"), []);
   const { data, error, replace } = usePoll(load);
@@ -143,7 +194,7 @@ export function DemoWindow() {
   const press = useCallback(
     async (button: Press) => {
       setRefused("");
-      // A clicker's next key goes to the window, not to the button just pressed.
+      // The space bar goes to the window, not to the button just pressed.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       try {
         replace(await post<DemoState>(`/api/demo/${button}/`));
@@ -154,19 +205,19 @@ export function DemoWindow() {
     [replace],
   );
 
-  const go = keyPress(data);
+  const ready = data !== undefined && !data.busy && !data.finished;
   const finished = data?.finished ?? false;
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.key !== "ArrowRight" && event.key !== " ") || isTyping(event.target)) return;
       // Space would otherwise also press whichever button has focus, such as Restart.
       event.preventDefault();
-      if (go) void press(go);
+      if (ready) void press("next");
       else if (finished) window.location.assign(HOW);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, finished, press]);
+  }, [ready, finished, press]);
 
   if (error instanceof ApiError && error.status === 404) {
     return (
@@ -177,47 +228,31 @@ export function DemoWindow() {
   }
   if (!data) return <main className="page demo-window" aria-busy="true" />;
 
-  const canNext = !data.busy && data.played && !data.finished;
   return (
     <main className={`demo-window demo-role-${data.actor}`} data-testid="demo-window">
       {/* Keyed by actor, so the bar wipes in again at each change of hands. */}
       <header key={data.actor} className="demo-story" data-testid="demo-story">
-        <div className="demo-story-text">
-          <p className="demo-role">{ROLE[data.actor]}</p>
-          <h1 className="demo-what" aria-live="polite">
-            {data.what}
-          </h1>
-          <p className="demo-why">{data.why}</p>
-        </div>
-        {data.has_play && !data.played && (
-          <button type="button" className="demo-play" disabled={data.busy} onClick={() => void press("play")}>
-            {data.busy ? "Playing…" : "▶ Play"}
-          </button>
-        )}
+        <p className="demo-role">{ROLE[data.actor]}</p>
+        <h1 className="demo-what">{data.what}</h1>
+        <p className="demo-why">{data.why}</p>
       </header>
-      <Stage state={data} />
+      <div className="demo-body">
+        <Log lines={data.log} finished={data.finished} />
+        <Stage state={data} />
+      </div>
       <footer className="demo-controls">
-        <p className="demo-note" aria-live="polite" data-testid="demo-note">
-          {data.note}
-        </p>
+        <Progress progress={data.progress} step={data.step} />
         {refused && (
           <p className="demo-hint" role="alert">
             {refused}
           </p>
         )}
-        <span className="demo-count" aria-label={`Step ${data.step} of ${data.of}`}>
-          {data.step} / {data.of}
+        <span className="demo-key" aria-hidden="true">
+          {data.busy ? "Playing…" : "Space"}
         </span>
-        {data.finished ? (
-          <Button variant="primary" arrow href={HOW}>
-            How it works
-          </Button>
-        ) : (
-          <Button variant="primary" arrow disabled={!canNext} onClick={() => void press("next")}>
-            Next step
-          </Button>
-        )}
-        <Button onClick={() => void press("restart")}>Restart</Button>
+        <button type="button" className="demo-restart" onClick={() => void press("restart")}>
+          Restart
+        </button>
       </footer>
     </main>
   );
