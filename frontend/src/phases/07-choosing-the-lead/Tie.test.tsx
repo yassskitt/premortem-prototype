@@ -9,6 +9,7 @@ import { ConsoleVotePanel } from "./Vote";
 
 /** Revealed: We hired late 5, Nobody tested 3, then No budget and Prices changed on 2 each. */
 const REVEALED = {
+  watch: [],
   due: 3,
   in: 4,
   of: 4,
@@ -102,7 +103,13 @@ test("the revote is shown once everyone is in", async () => {
   const running = { tie: { ...AT_THIRD, revote: false }, revote: RUNNING };
   const shownRevote = { ...RUNNING, in: 4, shown: true, counts: { "3": 1, "4": 3 } };
   const { server, calls } = consoleApi(onConsole(running), {
-    "POST /api/press-days/7/revote/show/": () => onConsole({ tie: null, places: undefined, top: [1, 2, 4], revote: shownRevote }),
+    "POST /api/press-days/7/revote/show/": () => onConsole({
+      tie: null,
+      places: undefined,
+      top: [1, 2, 4],
+      revote: shownRevote,
+      watch: [{ id: 3, rank: 4, title: "No budget" }],
+    }),
   });
   render(<PressDayConsole id={7} />);
 
@@ -113,7 +120,7 @@ test("the revote is shown once everyone is in", async () => {
   expect(button("Show the revote")).toBeEnabled();
   fireEvent.click(button("Show the revote")!);
 
-  expect(await shown(() => screen.getByText("✓ Revote: Prices changed 3 – 1."))).toBeInTheDocument();
+  expect(await shown(() => screen.getByText("✓ Revote: Prices changed 3 – 1. No budget moves to the watch list."))).toBeInTheDocument();
   expect(sent(calls, "/api/press-days/7/revote/show/")).toHaveLength(1);
   expect(button("Show the revote")).not.toBeInTheDocument();
 });
@@ -157,7 +164,7 @@ function onScreen(vote: Partial<ScreenVote>) {
 }
 
 test.each([
-  [AT_THIRD, "Tie at 3rdThe facilitator will carry both forward or call a quick revote. The lead and two more get a correction."],
+  [AT_THIRD, "Tie at 3rdThe facilitator will carry both forward or call a quick revote. The lead and two more get a correction; the next two go on the watch list."],
   [{ ...AT_THIRD, place: "lead", items: [1, 2], carry: false }, "Tie for the leadThe facilitator will call a quick revote or choose."],
   [{ ...AT_THIRD, items: [2, 3, 4], carry: false, revote: false }, "The facilitator will choose."],
 ] as [Tie, string][])("the screen captions an open tie", async (tie, caption) => {

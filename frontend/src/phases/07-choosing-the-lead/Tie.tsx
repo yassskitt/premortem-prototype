@@ -1,4 +1,4 @@
-import type { ConsoleRevote, ScreenVote, Tie, VoteResult } from "../../api";
+import type { ConsoleRevote, ScreenVote, Tie, Vote, VoteResult } from "../../api";
 import { Button, CheckRow } from "../../ui";
 
 function titlesOf(results: VoteResult[] | null): Map<number, string> {
@@ -11,17 +11,20 @@ function quoted(names: string[]): string {
   return q.length < 2 ? q.join("") : `${q.slice(0, -1).join(", ")} and ${q.at(-1)}`;
 }
 
-/** The revote's outcome once shown: the winner with both counts, or that it tied too. */
-export function revoteOutcome(revote: ConsoleRevote, titles: Map<number, string>): string {
+/** The revote's outcome once shown: the winner with both counts, and the loser when it goes on
+ * the watch list; or that it tied too. */
+export function revoteOutcome(revote: ConsoleRevote, titles: Map<number, string>, watch: Vote["watch"]): string {
   const [a = 0, b = 0] = revote.items;
   const count = (id: number) => revote.counts?.[String(id)] ?? 0;
   if (count(a) === count(b)) return "The revote tied too. You decide.";
   const [winner, loser] = count(a) > count(b) ? [a, b] : [b, a];
-  return `✓ Revote: ${titles.get(winner)} ${count(winner)} – ${count(loser)}.`;
+  const outcome = `✓ Revote: ${titles.get(winner)} ${count(winner)} – ${count(loser)}.`;
+  return watch.some((w) => w.id === loser) ? `${outcome} ${titles.get(loser)} moves to the watch list.` : outcome;
 }
 
 interface TiePanelProps {
   tie: Tie | null;
+  watch: Vote["watch"];
   revote: ConsoleRevote | null;
   results: VoteResult[] | null;
   readOnly: boolean;
@@ -32,12 +35,12 @@ interface TiePanelProps {
 
 /** The facilitator's choices for a tie: carry a pair at third, revote a pair, or (below, when
  * carrying isn't offered) choose. While a revote runs, only showing it. */
-export function TiePanel({ tie, revote, results, readOnly, onCarry, onRevote, onShowRevote }: TiePanelProps) {
+export function TiePanel({ tie, watch, revote, results, readOnly, onCarry, onRevote, onShowRevote }: TiePanelProps) {
   const titles = titlesOf(results);
   const running = revote !== null && !revote.shown;
   return (
     <section aria-label="Tie-break">
-      {revote?.shown && <p className="hint">{revoteOutcome(revote, titles)}</p>}
+      {revote?.shown && <p className="hint">{revoteOutcome(revote, titles, watch)}</p>}
       {tie && (
         <CheckRow
           level="hold"
@@ -97,7 +100,7 @@ export function TieCaption({ vote }: { vote: ScreenVote }) {
       <CheckRow
         level="hold"
         title="Tie at 3rd"
-        hint="The facilitator will carry both forward or call a quick revote. The lead and two more get a correction."
+        hint="The facilitator will carry both forward or call a quick revote. The lead and two more get a correction; the next two go on the watch list."
       />
     );
   }

@@ -34,7 +34,7 @@ import { ConsoleCorrection } from "./Correction";
 beforeEach(() => visit("/join/"));
 
 function correcting(items: ConsoleCorrectionItem[], working = items[0]?.id ?? null): Partial<ConsoleState> {
-  return { phase: phase("08"), contributors: CONSOLE_ROOM, here: 2, correction: { working, items } };
+  return { phase: phase("08"), contributors: CONSOLE_ROOM, here: 2, correction: { working, items, watch: [] } };
 }
 
 const ONE_OWNER = "One person, not a team.";
@@ -53,6 +53,7 @@ test("a correction field saves 300 ms after typing stops, one field at a time", 
       correction: {
         working: 1,
         items: [correctionItem(1, "We hired late", body as Partial<ConsoleCorrectionItem>), ITEM_TESTED],
+        watch: [],
       },
     }),
   });
@@ -100,7 +101,7 @@ test("moving to the next item before a field saves still saves what was typed", 
   useFakePolling();
   const { calls } = consoleApi(correcting([ITEM_HIRED, ITEM_TESTED]), {
     "PATCH /api/press-days/7/correction/1/": () => ({}),
-    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED] } }),
+    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED], watch: [] } }),
   });
   render(<PressDayConsole id={7} />);
 
@@ -163,7 +164,7 @@ test("Fix it or Accept the risk saves accepted and relabels the text, keeping wh
   useFakePolling();
   const { calls } = consoleApi(correcting([ITEM_TESTED]), {
     "PATCH /api/press-days/7/correction/2/": (body) => ({
-      correction: { working: 2, items: [{ ...ITEM_TESTED, ...(body as object) }] },
+      correction: { working: 2, items: [{ ...ITEM_TESTED, ...(body as object) }], watch: [] },
     }),
   });
   render(<PressDayConsole id={7} />);
@@ -196,6 +197,7 @@ test("Previous and Next item set the working item and stop at each end", async (
       correction: {
         working: (body as { item: number }).item,
         items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE],
+        watch: [],
       },
     }),
   });
@@ -275,6 +277,7 @@ test("until every top item is complete the console shows Not ready to print, nam
           ITEM_TESTED,
           ITEM_LATE,
         ],
+        watch: [],
       },
     }),
   });
@@ -304,7 +307,7 @@ test("Go to N makes the first incomplete item the working one and focuses its fi
   useFakePolling();
   const partly = correctionItem(1, "We hired late", { fix: "Hire in January" });
   const { calls } = consoleApi(correcting([partly, ITEM_TESTED], 2), {
-    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 1, items: [partly, ITEM_TESTED] } }),
+    "PUT /api/press-days/7/correction/working/": () => ({ correction: { working: 1, items: [partly, ITEM_TESTED], watch: [] } }),
   });
   render(<PressDayConsole id={7} />);
 
@@ -390,7 +393,7 @@ test("the screen shows the working item and follows each change within a second"
 
   server.state = {
     ...SCREEN_IN_08,
-    correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED] },
+    correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED], watch: [] },
   };
   await wait(1000);
   expect(screen.getByRole("heading", { name: "Nobody tested" })).toBeInTheDocument();
@@ -403,6 +406,7 @@ test("the screen shows the working item and follows each change within a second"
     correction: {
       working: 2,
       items: [ITEM_HIRED, { ...ITEM_TESTED, fix: "Test in February", accepted: true }],
+      watch: [],
     },
   };
   await wait(1000);
@@ -415,7 +419,7 @@ test("the screen's rail lists the top items in order, each Done, Now or Next", a
   useFakePolling();
   const server = visitScreen({
     ...SCREEN_IN_08,
-    correction: { working: 3, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE] },
+    correction: { working: 3, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE], watch: [] },
   });
   render(<SharedScreen token="tok" />);
 
@@ -433,18 +437,18 @@ test("the screen's rail lists the top items in order, each Done, Now or Next", a
 
   server.state = {
     ...SCREEN_IN_08,
-    correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED] },
+    correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED], watch: [] },
   };
   await wait(1000);
   expect(rail).toHaveTextContent("The lead and one more");
-  server.state = { ...SCREEN_IN_08, correction: { working: 1, items: [ITEM_HIRED] } };
+  server.state = { ...SCREEN_IN_08, correction: { working: 1, items: [ITEM_HIRED], watch: [] } };
   await wait(1000);
   expect(within(rail).getByText("The lead", { selector: ".ae-kicker" })).toBeInTheDocument();
 });
 
 test("with no top items the screen has nothing to correct and no rail", async () => {
   useFakePolling();
-  visitScreen({ ...SCREEN_IN_08, correction: { working: null, items: [] } });
+  visitScreen({ ...SCREEN_IN_08, correction: { working: null, items: [], watch: [] } });
   render(<SharedScreen token="tok" />);
 
   expect(await shown(() => screen.getByText("Nothing to correct"))).toBeInTheDocument();
@@ -455,7 +459,7 @@ test("the phone lists every top item in order, tagged, read-only", async () => {
   useFakePolling();
   phoneApi({
     ...BENS_PHONE_IN_08,
-    correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE] },
+    correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE], watch: [] },
   });
   render(<Phone />);
 
@@ -483,7 +487,7 @@ test("the phone lists every top item in order, tagged, read-only", async () => {
 test("a read-only correction shows each item's fix, owner and sign as text, and no controls", () => {
   render(
     <ConsoleCorrection
-      correction={{ working: 1, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE] }}
+      correction={{ working: 1, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE], watch: [] }}
       contributors={CONSOLE_ROOM}
       onSave={vi.fn()}
       onWorkOn={vi.fn()}
@@ -512,7 +516,7 @@ test("with a pair carried from third place, four top items go into the correctio
   useFakePolling();
   const carried = correctionItem(4, "Prices changed", {});
   const items = [ITEM_HIRED, ITEM_TESTED, ITEM_LATE, carried];
-  visitScreen({ ...SCREEN_IN_08, correction: { working: 4, items } });
+  visitScreen({ ...SCREEN_IN_08, correction: { working: 4, items, watch: [] } });
   const { unmount } = render(<SharedScreen token="tok" />);
 
   const rail = await shown(() => screen.getByRole("complementary", { name: "Corrections in order" }));

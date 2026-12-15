@@ -489,6 +489,8 @@ export interface ConsoleRound extends Round<ConsolePiece> {
   passes_in_a_row: number;
   /** How many passes in a row end the round: everyone still in the order, frozen at the end. */
   round_ends_at: number;
+  /** The facilitator closed the round: it ends after the current pass. */
+  last_pass: boolean;
 }
 
 /** The facilitator's question to a piece's author; `closed` once it can no longer be answered. */
@@ -551,6 +553,8 @@ export interface Vote {
   top: number[] | null;
   /** The tie the facilitator settles next; null before the reveal and once settled. */
   tie: Tie | null;
+  /** The watch list, ranked on from the top items; empty until they are settled. */
+  watch: { id: number; rank: number; title: string }[];
 }
 
 /** A tie after the reveal, the lead's first: at the lead, or across third place. */
@@ -628,12 +632,25 @@ export interface ConsoleCorrectionItem extends CorrectionItem {
   votes: number;
 }
 
+/** A watch-list item: ranked after the top items, with a sign to watch and no fix or owner. */
+export interface WatchItem {
+  id: number;
+  rank: number;
+  title: string;
+  sign: string;
+}
+
+export interface ConsoleWatchItem extends WatchItem {
+  votes: number;
+}
+
 /** The correction (08 on); null before 08. Once printed, the edition's items, with no pieces. */
-export interface Correction<Item extends CorrectionItem = CorrectionItem> {
+export interface Correction<Item extends CorrectionItem = CorrectionItem, Watched extends WatchItem = WatchItem> {
   /** The top item the screen and phones show; null when there are none, and once printed. */
   working: number | null;
   /** The top items, the lead first. */
   items: Item[];
+  watch: Watched[];
 }
 
 export type OwnersCall = "go" | "hold" | "rethink";
@@ -726,11 +743,12 @@ export interface ConsoleState extends PressDaySummary {
   confidence_sealed: number | null;
   confidence_expected: number | null;
   /** L3: the current phase is this many whole minutes past its budget; null within it. */
-  over_time: { phase: Phase; minutes: number } | null;
+  /** With the correction's minutes left once the phases so far have run; null from 08 on. */
+  over_time: { phase: Phase; minutes: number; correction_minutes: { left: number; of: number } | null } | null;
   round: ConsoleRound | null;
   board: Board<ConsoleBoardPiece> | null;
   vote: ConsoleVote | null;
-  correction: Correction<ConsoleCorrectionItem> | null;
+  correction: Correction<ConsoleCorrectionItem, ConsoleWatchItem> | null;
   closing: ConsoleClosing | null;
   /** Null until printed. */
   metrics: Metrics | null;
@@ -935,6 +953,11 @@ export type CorrectionChange =
 
 export function saveCorrection(id: number, item: number, change: CorrectionChange): Promise<ConsoleState> {
   return send<ConsoleState>("PATCH", `/api/press-days/${id}/correction/${item}/`, change);
+}
+
+/** End the sharing round after the current pass. */
+export function closeRound(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/round/close/`);
 }
 
 /** Show this top item on the screen and the phones. */

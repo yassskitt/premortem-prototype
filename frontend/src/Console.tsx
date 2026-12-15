@@ -8,6 +8,7 @@ import {
   type PressDaySummary,
   acknowledgeLateJoin,
   advance,
+  closeRound,
   consoleState,
   createPressDay,
   issueRejoinCode,
@@ -386,6 +387,50 @@ function LookBackActions({ state, phaseShown, viewing, onLookAt }: LookBackActio
   );
 }
 
+interface OverTimeProps {
+  state: ConsoleState;
+  canMoveOn: boolean;
+  onMoveOn: () => void;
+  onCloseRound: () => void;
+}
+
+export const CLOSES_AFTER_PASS = "Round closes after this pass.";
+
+/** L3: the live phase's overrun, with what is left of the correction before 08, and while the
+ * sharing round is on, a way to close it after this pass. */
+function OverTime({ state, canMoveOn, onMoveOn, onCloseRound }: OverTimeProps) {
+  const { phase, minutes, correction_minutes: left } = state.over_time!;
+  const round = state.round?.over === false ? state.round : null;
+  const hint = [
+    state.advance.blocked_by[0],
+    round?.last_pass && CLOSES_AFTER_PASS,
+    left && `The correction has ${left.left} of ${left.of} minutes left if you close now.`,
+  ].filter(Boolean);
+  return (
+    <CheckRow
+      banner
+      level="note"
+      checkId="L3"
+      title={`${phase.name} is ${minutes} ${minutes === 1 ? "minute" : "minutes"} over`}
+      hint={hint.length > 0 && hint.join(" ")}
+      action={
+        // Advance waits for the round to end, so Move on never shows beside Close round.
+        round && !round.last_pass ? (
+          <Button variant="secondary" onClick={onCloseRound}>
+            Close round
+          </Button>
+        ) : (
+          canMoveOn && (
+            <Button variant="solid" onClick={onMoveOn}>
+              Move on
+            </Button>
+          )
+        )
+      }
+    />
+  );
+}
+
 export function PressDayConsole({ id }: { id: number }) {
   const load = useCallback(() => consoleState(id), [id]);
   const { data: state, error: loadError, replace } = usePoll(load);
@@ -530,25 +575,15 @@ export function PressDayConsole({ id }: { id: number }) {
       });
     }
     if (state.over_time) {
-      const { phase, minutes } = state.over_time;
-      const canMoveOn = hasAdvance && state.advance.allowed;
       found.push({
         key: "L3",
         kind: "L3",
         row: (
-          <CheckRow
-            banner
-            level="note"
-            checkId="L3"
-            title={`${phase.name} is ${minutes} ${minutes === 1 ? "minute" : "minutes"} over`}
-            hint={state.advance.blocked_by[0]}
-            action={
-              canMoveOn && (
-                <Button variant="solid" onClick={() => act(() => advance(id, live))}>
-                  Move on
-                </Button>
-              )
-            }
+          <OverTime
+            state={state}
+            canMoveOn={hasAdvance && state.advance.allowed}
+            onMoveOn={() => act(() => advance(id, live))}
+            onCloseRound={() => act(() => closeRound(id))}
           />
         ),
       });

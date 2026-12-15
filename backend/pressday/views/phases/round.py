@@ -37,7 +37,8 @@ def _move_on(session: Session, start: int) -> None:
     """Gives the turn to the first contributor from `start` in the order with a note to share,
     skipping the rest; each skip counts as a pass. Removed people are skipped without counting.
     Once everyone still in the order has passed in a row, the round is over and there is no
-    speaker. A pass begins each time the order wraps."""
+    speaker. A pass begins each time the order wraps, unless the facilitator closed the round:
+    then it ends there, with the passes in a row as they stood."""
     order = session.turn_order
     removed = set(
         Contributor.objects.filter(id__in=order, removed=True).values_list("id", flat=True)
@@ -49,8 +50,12 @@ def _move_on(session: Session, start: int) -> None:
     )
     needed = len(order) - len(removed)
     index = start
+    closed = False
     while session.passes_in_a_row < needed:
         if index >= len(order):
+            if session.last_pass:
+                closed = True
+                break
             session.pass_number += 1
             index = 0
         if order[index] in ready:
@@ -61,8 +66,9 @@ def _move_on(session: Session, start: int) -> None:
             session.passes_in_a_row += 1
         index += 1
     else:
-        session.speaker_index = None
         session.passes_in_a_row = needed
+    if closed or session.passes_in_a_row == needed:
+        session.speaker_index = None
         session.round_ends_at = needed
     session.turn_chosen = False
     session.current_piece = None

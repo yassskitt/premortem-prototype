@@ -44,6 +44,7 @@ from .common import (
     _whole_number,
 )
 from .phases.board import _cut_title, _take_version
+from .phases.correction import _watch_items
 from .phases.round import ROUND_FIELDS, _available, _move_on, _pieces, _speaker_id, _writing_closed
 from .phases.vote import (
     _owing,
@@ -87,6 +88,24 @@ def turn_next(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         session.turn_number += 1
         _move_on(session, session.speaker_index + 1)
         session.save(update_fields=ROUND_FIELDS)
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def round_close(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    with transaction.atomic():
+        # Locked, so a Next can't end the round between the check and the close.
+        press_day = _locked(press_day)
+        session = press_day.session
+        if session.phase != SHARING_PHASE:
+            return _error("The round can be closed only while it's on the record.", 409)
+        if _speaker_id(session) is None:
+            return _error("The round is already over.", 409)
+        if session.last_pass:
+            return _error("The round already closes after this pass.", 409)
+        session.last_pass = True
+        session.save(update_fields=["last_pass"])
     return JsonResponse(_console_state(press_day))
 
 
@@ -371,6 +390,9 @@ CORRECTION_ERROR = (
 )
 
 
+WATCH_ERROR = "A watch-list item takes only a sign to watch."
+
+
 @require_http_methods(["PATCH"])
 @_own_press_day
 def correction_item(request: HttpRequest, press_day: PressDay, item_id: int) -> JsonResponse:
@@ -399,7 +421,10 @@ def correction_item(request: HttpRequest, press_day: PressDay, item_id: int) -> 
         if text is None:
             return _error(CORRECTION_ERROR, 400)
         changes = {field: text}
-    if item_id not in (press_day.session.top_items or []):
+    if any(item_id == item.id for _rank, item, _votes in _watch_items(press_day)):
+        if field != "sign":
+            return _error(WATCH_ERROR, 400)
+    elif item_id not in (press_day.session.top_items or []):
         return _error("not found", 404)
     with transaction.atomic():
         # Locked, so a save can't land after the advance that locked the correction.

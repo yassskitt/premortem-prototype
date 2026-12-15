@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import type { Closing, ConsoleClosing, ConsoleCorrectionItem, Correction, CorrectionItem, JoinedPhoneState, PhoneClosing } from "../../api";
+import type { Closing, ConsoleClosing, ConsoleCorrectionItem, ConsoleWatchItem, Correction, CorrectionItem, JoinedPhoneState, PhoneClosing } from "../../api";
 import { PressDayConsole } from "../../Console";
 import { Phone } from "../../Phone";
 import { SharedScreen } from "../../SharedScreen";
@@ -177,7 +177,7 @@ const PRINTED: Closing = { printed: true, call: "go", totals: TOTALS };
 
 test("the console counts answers, never what, and prints the corrected edition", async () => {
   useFakePolling();
-  const done = { correction: { working: 2, items: [ITEM_TESTED] } as Correction<ConsoleCorrectionItem> };
+  const done = { correction: { working: 2, items: [ITEM_TESTED], watch: [] } as Correction<ConsoleCorrectionItem, ConsoleWatchItem> };
   const { calls } = consoleApi(
     { phase: phase("10"), contributors: CONSOLE_ROOM, ...done, closing: COUNTS },
     { "POST /api/press-days/7/close/": () => ({ closing: { ...COUNTS, ...PRINTED } }) },
@@ -205,7 +205,7 @@ test("after printing the screen shows the corrected edition", async () => {
     ...SCREEN_IN_08,
     phase: phase("10"),
     closing: PRINTED,
-    correction: { working: null, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE] },
+    correction: { working: null, items: [ITEM_HIRED, ITEM_TESTED, ITEM_LATE], watch: [] },
   });
   render(<SharedScreen token="tok" />);
 
@@ -258,7 +258,7 @@ test("a total over too few people, and no call, say so on the edition", async ()
 test("once printed a phone that hadn't answered stops asking and shows the edition", async () => {
   useFakePolling();
   const items: CorrectionItem[] = [ITEM_TESTED];
-  phoneApi(closingPhone({ ...PRINTED }, { correction: { working: 2, items } }));
+  phoneApi(closingPhone({ ...PRINTED }, { correction: { working: 2, items, watch: [] } }));
   render(<Phone />);
 
   const edition = await shown(() => screen.getByRole("article", { name: "Corrected edition" }));

@@ -105,6 +105,9 @@ class Session(models.Model):
     passes_in_a_row = models.PositiveSmallIntegerField(default=0)
     # The number of passes in a row that ended the round, frozen when it ended; null until then.
     round_ends_at = models.PositiveSmallIntegerField(null=True, blank=True)
+    # The facilitator closed the round: it ends at the end of the current pass, after the
+    # owner's turn, instead of starting another.
+    last_pass = models.BooleanField(default=False)
     # The current speaker has shared or passed; the turn waits for the facilitator's Next.
     turn_chosen = models.BooleanField(default=False)
     current_piece = models.ForeignKey(
@@ -278,7 +281,9 @@ class RevoteVote(models.Model):
 
 
 class EditionItem(models.Model):
-    """A top item as the corrected edition printed it, copied from the board at print."""
+    """A top item or a watch-list item as the corrected edition printed it, copied from the
+    board at print. A watch-list item keeps its title, sign and votes, with no fix and no
+    owner."""
 
     press_day = models.ForeignKey(PressDay, on_delete=models.CASCADE, related_name="edition_items")
     # 1 is the lead.
@@ -290,6 +295,8 @@ class EditionItem(models.Model):
     sign = models.CharField(max_length=280)
     owner_name = models.CharField(max_length=40)
     votes = models.PositiveIntegerField()
+    # On the watch list: ranked after the top items, watched for a sign but not corrected.
+    watch = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["rank"]

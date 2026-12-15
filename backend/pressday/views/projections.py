@@ -38,7 +38,7 @@ from .common import (
 )
 from .phases.advance import advance_refusals
 from .phases.board import _board_items
-from .phases.correction import _missing, _top_items, _working_item
+from .phases.correction import _missing, _top_items, _watch_items, _working_item
 from .phases.round import _pieces, _speaker_id, _turn_order
 from .phases.vote import (
     _ballots,
@@ -101,6 +101,7 @@ def _round(press_day: PressDay, surface: str) -> dict | None:
         # A pass counted before its maker was removed can leave the count past N until Next.
         shown["passes_in_a_row"] = min(session.passes_in_a_row, ends_at)
         shown["round_ends_at"] = ends_at
+        shown["last_pass"] = session.last_pass
     return shown
 
 
@@ -174,6 +175,10 @@ def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = N
         )
     shown["tie"] = _tie(press_day)
     shown["revote"] = _revote(press_day, surface, contributor)
+    shown["watch"] = [
+        {"id": item.id, "rank": rank, "title": item.title}
+        for rank, item, _votes in _watch_items(press_day)
+    ]
     if session.revealed:
         ranked, _ = _standing(press_day)
         places = _places(press_day)
@@ -217,14 +222,28 @@ def _revote(press_day: PressDay, surface: str, contributor: Contributor | None) 
     return shown
 
 
+def _watched(item_id: int, rank: int, title: str, sign: str, votes: int, surface: str) -> dict:
+    """A watch-list item: a sign to watch and no fix or owner; only the console sees votes."""
+    shown = {"id": item_id, "rank": rank, "title": title, "sign": sign}
+    if surface == "console":
+        shown["votes"] = votes
+    return shown
+
+
 def _correction(press_day: PressDay, surface: str) -> dict | None:
-    """The top items with their fixes, owners and signs to watch; None before 08. The console
-    also gets each owner's contributor id, to show who in the room was picked, and each item's
-    votes. Once printed, the items are the edition's."""
+    """The top items with their fixes, owners and signs to watch, and the watch list; None
+    before 08. The console also gets each owner's contributor id, to show who in the room was
+    picked, and each item's votes. Once printed, the items are the edition's."""
     if press_day.printed_at is not None:
+        printed = press_day.edition_items.all()
         return {
             "working": None,
-            "items": [_edition_item(i, surface) for i in press_day.edition_items.all()],
+            "items": [_edition_item(i, surface) for i in printed if not i.watch],
+            "watch": [
+                _watched(i.id, i.rank, i.title, i.sign, i.votes, surface)
+                for i in printed
+                if i.watch
+            ],
         }
     if not _reached(press_day, CORRECTION_PHASE):
         return None
@@ -249,7 +268,14 @@ def _correction(press_day: PressDay, surface: str) -> dict | None:
             shown["votes"] = votes.get(i.id, 0)
         return shown
 
-    return {"working": _working_item(press_day), "items": [item(i) for i in _top_items(press_day)]}
+    return {
+        "working": _working_item(press_day),
+        "items": [item(i) for i in _top_items(press_day)],
+        "watch": [
+            _watched(i.id, rank, i.title, i.sign, total, surface)
+            for rank, i, total in _watch_items(press_day)
+        ],
+    }
 
 
 def _edition_item(item: EditionItem, surface: str) -> dict:
@@ -603,6 +629,6 @@ def _past_edition(press_day: PressDay) -> dict:
                 "owner": i.owner_name,
                 "sign": i.sign,
             }
-            for i in press_day.edition_items.all()
+            for i in press_day.edition_items.filter(watch=False)
         ],
     }

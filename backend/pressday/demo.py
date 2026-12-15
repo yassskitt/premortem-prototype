@@ -81,6 +81,8 @@ class Scenario:
     question: tuple[str, str]
     # The correction for each top item, the lead first.
     corrections: tuple[Correction, ...]
+    # The sign to watch for the first item on the watch list.
+    watch_sign: str
 
     def text(self, key: str) -> str:
         return next(p.notes[key] for p in self.cast if key in p.notes)
@@ -214,6 +216,7 @@ SCENARIO = Scenario(
             accepted=True,
         ),
     ),
+    watch_sign="A fee change reaches the invoices before finance has seen it.",
 )
 
 
@@ -646,6 +649,11 @@ class Facilitator:
             if "sign" in item["missing"]:
                 self._write("PATCH", path, {"sign": correction.sign})
                 return
+        watch = state["correction"]["watch"]
+        if watch and not watch[0]["sign"]:
+            sign = {"sign": self.demo.scenario.watch_sign}
+            self._write("PATCH", f"/correction/{watch[0]['id']}/", sign)
+            return
         self._advance(state)
 
 

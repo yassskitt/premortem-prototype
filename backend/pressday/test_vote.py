@@ -241,6 +241,7 @@ def test_before_the_reveal_no_state_endpoint_carries_a_tally(voting):
         "voted": ["Ana", "Ben"],
         "tie": None,
         "revote": None,
+        "watch": [],
     }
     assert voting.screen()["vote"] == {
         "due": 3,
@@ -251,6 +252,7 @@ def test_before_the_reveal_no_state_endpoint_carries_a_tally(voting):
         "top": None,
         "tie": None,
         "revote": None,
+        "watch": [],
     }
     ben = voting.phone_vote(voting.ben)
     assert ben["mine"] == [

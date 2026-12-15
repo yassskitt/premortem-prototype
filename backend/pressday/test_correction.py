@@ -339,4 +339,4 @@ def test_with_no_top_items_there_is_nothing_to_correct_and_08_advances_at_once(e
 
 def test_an_empty_correction_has_no_working_item(empty):
     correction = empty.ana.get("/api/phone/").json()["correction"]
-    assert correction == {"working": None, "items": []}
+    assert correction == {"working": None, "items": [], "watch": []}

@@ -14,6 +14,7 @@ from .conftest import (
     seal,
 )
 from .models import Contributor, Note, OwnerReply, PressDay, Session
+from .views import actions
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
@@ -708,6 +709,58 @@ def test_another_press_days_owner_reply_is_not_found(sharing):
     assert OwnerReply.objects.get().acknowledged is False
 
 
+# Closing the round
+
+
+def close_round(room: Room):
+    return post(room.console, f"{base(room.press_day)}/round/close/")
+
+
+def test_a_closed_round_ends_after_the_owners_turn_in_this_pass(sharing):
+    # The order is Ben, Cy, Ana (the owner); Ana's A2 would take her a second pass.
+    share(sharing.ben, note_id("B1"), 0)
+    closed = close_round(sharing)
+    assert closed.status_code == 200
+    assert (closed.json()["round"]["last_pass"], closed.json()["round"]["over"]) == (True, False)
+    sharing.next()  # Cy skipped
+    assert sharing.speaker() == "Ana"
+    share(sharing.ana, note_id("A1"), sharing.turn())
+    sharing.next()
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert (state["over"], state["pass"]) == (True, 1)
+    assert in_a_row(sharing) == (0, 3)
+    assert refusals(sharing.console, sharing.press_day) == []
+
+
+def test_the_round_is_closed_only_in_05_while_it_is_on_and_only_once(room):
+    assert close_round(room).status_code == 409
+    advance_to(room.console, room.press_day, "05")
+    assert close_round(room).status_code == 200
+    again = close_round(room)
+    assert again.status_code == 409
+    assert again.json() == {"error": "The round already closes after this pass."}
+
+
+def test_a_round_that_is_over_cannot_be_closed(sharing):
+    while sharing.speaker():
+        sharing.next()
+    refused = close_round(sharing)
+    assert refused.json() == {"error": "The round is already over."}
+    assert Session.objects.get().last_pass is False
+
+
+def test_a_close_that_loses_the_race_with_the_rounds_end_is_refused(sharing, monkeypatch):
+    real = actions._locked
+
+    def ended_meanwhile(press_day):
+        Session.objects.update(speaker_index=None)
+        return real(press_day)
+
+    monkeypatch.setattr(actions, "_locked", ended_meanwhile)
+    assert close_round(sharing).status_code == 409
+    assert Session.objects.get().last_pass is False
+
+
 # L3, over time
 
 
@@ -723,7 +776,11 @@ def test_over_time_counts_whole_minutes_past_the_budget(
     expected = (
         None
         if minutes is None
-        else {"phase": {"code": "02", "name": "Before we start"}, "minutes": minutes}
+        else {
+            "phase": {"code": "02", "name": "Before we start"},
+            "minutes": minutes,
+            "correction_minutes": {"left": 15 - minutes, "of": 15},
+        }
     )
     assert over == expected
 
@@ -735,6 +792,32 @@ def test_over_time_goes_at_the_advance(console, press_day, clock):
     assert console_state(console, press_day)["over_time"] is None
     clock.at(600 + 120)  # 03's budget is 1 minute
     assert console_state(console, press_day)["over_time"]["minutes"] == 1
+
+
+def correction_minutes(console, press_day) -> dict | None:
+    return console_state(console, press_day)["over_time"]["correction_minutes"]
+
+
+def test_the_correction_loses_each_overrun_so_far_and_gains_no_time_saved(
+    console, press_day, clock
+):
+    clock.at(60)  # 02 ends 2 minutes inside its 3
+    post(console, f"{base(press_day)}/advance/", {"phase": "02"})
+    clock.at(60 + 240)  # 03, of 1 minute, is 3 over
+    assert correction_minutes(console, press_day) == {"left": 12, "of": 15}
+    post(console, f"{base(press_day)}/advance/", {"phase": "03"})
+    clock.at(60 + 240 + 390)  # 04, of 5 minutes, is 1 over
+    assert correction_minutes(console, press_day) == {"left": 11, "of": 15}
+
+
+def test_the_correction_never_has_less_than_no_minutes_left(console, press_day, clock):
+    clock.at(3600)
+    assert correction_minutes(console, press_day) == {"left": 0, "of": 15}
+
+
+def test_from_08_on_there_are_no_correction_minutes(empty, clock):
+    clock.at(100_000)
+    assert correction_minutes(empty.console, empty.press_day) is None
 
 
 def test_the_phase_clock_counts_whole_seconds_on_every_surface(console, press_day, clock):

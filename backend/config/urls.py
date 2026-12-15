@@ -36,6 +36,7 @@ urlpatterns = [
     path("api/press-days/<int:pk>/advance/", pressday.advance),
     path("api/press-days/<int:pk>/owner/", pressday.owner),
     path("api/press-days/<int:pk>/turn/next/", pressday.turn_next),
+    path("api/press-days/<int:pk>/round/close/", pressday.round_close),
     path("api/press-days/<int:pk>/owner-replied/", pressday.owner_replied),
     path(
         "api/press-days/<int:pk>/owner-replied/<int:reply_id>/acknowledge/",

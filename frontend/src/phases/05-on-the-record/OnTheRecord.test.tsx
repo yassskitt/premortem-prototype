@@ -614,6 +614,21 @@ test("once everyone has passed in a row the console says the round is complete a
   expect(screen.queryByText(/^Advance to/)).not.toBeInTheDocument();
 });
 
+test("a round the facilitator closed says so and keeps the count it ended on", async () => {
+  useFakePolling();
+  consoleApi({
+    phase: phase("05"),
+    round: consoleRound([CONSOLE_B1], { speaker: null, over: true, passes_in_a_row: 1, last_pass: true }),
+  });
+  render(<PressDayConsole id={7} />);
+  await wait(0);
+
+  const closed = (await shown(() => screen.getByText("The round is closed."))).closest("[role=status]");
+  expect(closed).toHaveTextContent("The round is closed.Discussion and clarifying questions are now unlocked.");
+  expect(screen.queryByText(/Everyone passed in a row/)).not.toBeInTheDocument();
+  expect(passesInARow()).toEqual({ text: "1/3 · round ends at 3", filled: 1, pips: 3 });
+});
+
 test("while the round runs, Put it together waits with its hint", async () => {
   useFakePolling();
   consoleApi({ phase: phase("05"), round: consoleRound([]), advance: blocked("The sharing round isn't over") });

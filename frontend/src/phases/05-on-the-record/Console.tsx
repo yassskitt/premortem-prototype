@@ -53,6 +53,8 @@ function PassesInARow({ count, endsAt }: { count: number; endsAt: number }) {
 export const ROUND_COMPLETE = "The round is complete.";
 export const ROUND_COMPLETE_HINT =
   "Everyone passed in a row. Discussion and clarifying questions are now unlocked.";
+export const ROUND_CLOSED = "The round is closed.";
+export const ROUND_CLOSED_HINT = "Discussion and clarifying questions are now unlocked.";
 
 interface SharingProps {
   round: ConsoleRound;
@@ -88,8 +90,8 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
         </TurnCard>
       ) : (
         <div role="status" className="round-complete">
-          <p className="round-complete-title">{ROUND_COMPLETE}</p>
-          <p>{ROUND_COMPLETE_HINT}</p>
+          <p className="round-complete-title">{round.last_pass ? ROUND_CLOSED : ROUND_COMPLETE}</p>
+          <p>{round.last_pass ? ROUND_CLOSED_HINT : ROUND_COMPLETE_HINT}</p>
         </div>
       )}
       <PassesInARow count={round.passes_in_a_row} endsAt={round.round_ends_at} />

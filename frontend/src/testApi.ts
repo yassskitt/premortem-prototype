@@ -182,7 +182,7 @@ export function consoleRound(
   pieces: ConsolePiece[],
   changes: Partial<ConsoleRound> = {},
 ): ConsoleRound {
-  return { ...round(pieces), passes_in_a_row: 0, round_ends_at: 3, ...changes };
+  return { ...round(pieces), passes_in_a_row: 0, round_ends_at: 3, last_pass: false, ...changes };
 }
 
 /** A console contributor's fields other than id, name and owner. */
@@ -389,7 +389,7 @@ export const SCREEN_IN_08: ScreenState = {
   ...SCREEN_ROOM,
   phase: phase("08"),
   here: 2,
-  correction: { working: 1, items: [ITEM_HIRED, ITEM_TESTED] },
+  correction: { working: 1, items: [ITEM_HIRED, ITEM_TESTED], watch: [] },
 };
 
 export function visitScreen(state: ScreenState) {
@@ -405,7 +405,7 @@ export const BENS_PHONE: JoinedPhoneState = { ...JOINED_PHONE, id: 2, name: "Ben
 export const BENS_PHONE_IN_08: JoinedPhoneState = {
   ...BENS_PHONE,
   phase: phase("08"),
-  correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED] },
+  correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED], watch: [] },
 };
 
 /** A press day in 08 with every earlier phase's record filled in. Ben joined in 05. */
@@ -430,6 +430,7 @@ export function inEight(): Partial<ConsoleState> {
       pieces: [{ id: 20, speaker: "Ana", text: "We hired late", also_said: [] }],
       passes_in_a_row: 1,
       round_ends_at: 1,
+      last_pass: false,
     },
     board: {
       version: 2,
@@ -459,6 +460,7 @@ export function inEight(): Partial<ConsoleState> {
       voted: ["Ana"],
       tie: null,
       revote: null,
+      watch: [],
     },
     correction: {
       working: 1,
@@ -476,6 +478,7 @@ export function inEight(): Partial<ConsoleState> {
           missing: [],
         },
       ],
+      watch: [],
     },
   };
 }
@@ -525,6 +528,7 @@ export function printedState(): Partial<ConsoleState> {
         { id: 31, title: "Hiring", pieces: [], fix: "Hire in January", accepted: false, owner: "Ana", owner_id: null, sign: "No offers", missing: [], votes: 5 },
         { id: 32, title: "Testing", pieces: [], fix: "Test in March", accepted: false, owner: "Dee", owner_id: null, sign: "No plan", missing: [], votes: 1 },
       ],
+      watch: [],
     },
     closing: {
       printed: true,

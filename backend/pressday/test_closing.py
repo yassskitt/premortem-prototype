@@ -500,7 +500,7 @@ def test_with_no_top_items_the_edition_has_none(empty):
     assert advance.status_code == 200
     printed = post(empty.console, f"{base(empty.press_day)}/close/")
     assert printed.status_code == 200
-    assert printed.json()["correction"] == {"working": None, "items": []}
+    assert printed.json()["correction"] == {"working": None, "items": [], "watch": []}
     assert not EditionItem.objects.exists()
 
 
@@ -593,6 +593,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
         "items": [
             i | {"owner_id": None, "votes": v} for i, v in zip(shown, [5, 3, 1], strict=True)
         ],
+        "watch": [],
     }
     totals = {"confidence": None, "said_everything": None}
     assert console["closing"] == {
@@ -614,7 +615,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
     assert (screen["join_code"], screen["seconds_left"], screen["here"]) == (None, None, 3)
     assert screen["phase_clock"] is None
     assert (screen["round"], screen["board"], screen["vote"]) == (None, None, None)
-    assert screen["correction"] == {"working": None, "items": shown}
+    assert screen["correction"] == {"working": None, "items": shown, "watch": []}
     assert screen["closing"] == {"printed": True, "call": "go", "totals": totals}
 
     phone = closing.cy.get("/api/phone/").json()
@@ -624,7 +625,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
                 "question", "vote"]:  # fmt: skip
         assert phone[key] is None, key
     assert (phone["notes"], phone["owner"]) == ([], False)
-    assert phone["correction"] == {"working": None, "items": shown}
+    assert phone["correction"] == {"working": None, "items": shown, "watch": []}
     assert phone["closing"] == {
         "printed": True, "call": "go", "totals": totals, "ask_confidence": None,
         "confidence_sealed": None, "said_sealed": None, "call_made": None,
@@ -678,7 +679,7 @@ def refused_as_printed(client: Client, url: str) -> bool:
 def test_every_write_after_printing_is_refused(closing):
     closing.print()
     routes = facilitator_write_routes(closing.press_day)
-    assert len(routes) == 19
+    assert len(routes) == 20
     for url in routes:
         assert refused_as_printed(closing.console, url), url
     for url in phone_write_routes():
@@ -739,8 +740,9 @@ def test_after_printing_no_surface_carries_more_than_its_allow_list(closing):
 
 # What each surface may carry once printed, on top of what it may carry live.
 _EDITION = {
-    "working", "items", "title", "pieces", "fix", "accepted", "sign", "missing", "printed", "call",
-    "totals", "confidence", "before", "after", "scale", "said_everything", "average", "yes", "of",
+    "working", "items", "watch", "rank", "title", "pieces", "fix", "accepted", "sign", "missing",
+    "printed", "call", "totals", "confidence", "before", "after", "scale", "said_everything",
+    "average", "yes", "of",
 }  # fmt: skip
 
 

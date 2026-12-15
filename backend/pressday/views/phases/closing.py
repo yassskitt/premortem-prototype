@@ -14,7 +14,7 @@ from ...models import (
     Question,
     Seat,
 )
-from .correction import _top_items
+from .correction import _top_items, _watch_items
 from .round import _pieces
 from .vote import _item_votes
 
@@ -51,9 +51,10 @@ def _totals(press_day: PressDay) -> dict:
 
 
 def _print_edition_items(press_day: PressDay) -> None:
-    """Copies each top item, in settled order, into the edition, with its total votes."""
+    """Copies each top item, in settled order, into the edition, with its total votes, then
+    each watch-list item after them, with its sign and votes but no fix or owner."""
     votes = _item_votes(press_day)
-    EditionItem.objects.bulk_create(
+    top = [
         EditionItem(
             press_day=press_day,
             rank=rank,
@@ -65,7 +66,21 @@ def _print_edition_items(press_day: PressDay) -> None:
             votes=votes.get(item.id, 0),
         )
         for rank, item in enumerate(_top_items(press_day), start=1)
-    )
+    ]
+    watch = [
+        EditionItem(
+            press_day=press_day,
+            rank=rank,
+            title=item.title,
+            fix="",
+            sign=item.sign,
+            owner_name="",
+            votes=total,
+            watch=True,
+        )
+        for rank, item, total in _watch_items(press_day)
+    ]
+    EditionItem.objects.bulk_create(top + watch)
 
 
 def _phases(press_day: PressDay, printed_at: datetime) -> list[dict]:

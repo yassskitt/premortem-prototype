@@ -126,7 +126,7 @@ export function ConsoleVotePanel({ vote, readOnly, onReveal, onBreakTie, ...tieA
       <>
         <Results vote={vote} />
         {(vote.tie || vote.revote) && (
-          <TiePanel tie={vote.tie} revote={vote.revote} results={vote.results} readOnly={readOnly} {...tieActions} />
+          <TiePanel tie={vote.tie} watch={vote.watch} revote={vote.revote} results={vote.results} readOnly={readOnly} {...tieActions} />
         )}
         {choose && <TieBreak vote={vote} places={vote.places!} onBreakTie={onBreakTie} />}
       </>

@@ -20,7 +20,7 @@ ACCEPTED = [("pressday", "0012_correction_accepted")]
 SUCCESS = [("pressday", "0013_press_day_success")]
 POSITION = [("pressday", "0014_note_position")]
 PASSES = [("pressday", "0015_session_passes_in_a_row")]
-LATEST = [("pressday", "0017_quick_revote")]
+LATEST = [("pressday", "0018_watch_list_and_last_pass")]
 
 
 def migrate(targets):
