@@ -1,6 +1,6 @@
 # Spec: send follow-ups (next editions step 2 of 4)
 
-Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: queued
+Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: built
 
 **Summary.** The day after press day, the owner closes the loop (design `10-O-send`, step 10, CTA 5). The page offers three messages to paste wherever the team talks: "Thank the room", "Share what you decided" and "Hand off the fixes". Each is written from the edition, and the page counts how many have been copied. Nothing is sent. "Done" records that follow-ups went out. If that hasn't happened by the next day, the owner's home shows a Note (K1).
 
