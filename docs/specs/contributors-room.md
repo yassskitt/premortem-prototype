@@ -1,6 +1,6 @@
 # Spec: test the room (contributors step 1 of 4)
 
-Issue: none · Depends on: owner-home · Builder: agent · Status: queued
+Issue: none · Depends on: owner-home · Builder: agent · Status: built
 
 **Summary.** "Test the room" on the owner home opens the room page (design `04-O-crew` and its Hold variant `04-O-crew--hold-large`). The owner lists who will be in the room: each person's name, their role or team, and how they relate to the owner (reports to me, peer, other team). "Before we go to print" runs checks C1–C4 and gives an estimated session length as the owner types. A room under 4 is Needed. A room of 9 or more is a Hold, which the owner acknowledges with a reason ("Keep 10, book 90 minutes"). "Continue to roles" saves the room. Contributors still join on the day with the code and their email, and need no account.
 
