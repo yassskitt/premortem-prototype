@@ -1,0 +1,9 @@
+.checkin-save {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--ink);
+}

@@ -1,0 +1,4 @@
+:where(.ae-btn, .ae-field input, .ae-field textarea, .ae-field select, .ae-phase-select):focus-visible {
+  outline: var(--border-field) solid currentColor;
+  outline-offset: 3px;
+}

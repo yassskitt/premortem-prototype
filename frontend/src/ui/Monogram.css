@@ -1,0 +1,15 @@
+/* Monogram */
+.ae-monogram {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: var(--border-hair) solid var(--ink);
+  border-radius: var(--radius-round);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  line-height: 1;
+}

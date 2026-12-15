@@ -1,0 +1,973 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 var(--text-body)/1.5 var(--font-sans);
+}
+
+.page {
+  max-width: 1460px;
+  margin: 0 auto;
+  padding: var(--space-5);
+}
+
+.ae-masthead {
+  margin-bottom: var(--space-6);
+}
+
+.ae-kicker {
+  margin-bottom: var(--space-1);
+}
+
+.ae-title,
+.ae-titleblock,
+.ae-headline {
+  margin-bottom: var(--space-5);
+}
+
+.ae-field {
+  max-width: 360px;
+  margin-bottom: var(--space-5);
+}
+
+.field-wide {
+  max-width: none;
+}
+
+.read-aloud .ae-headline {
+  margin: 0;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.signed-in {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.error {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-ui);
+}
+
+.label {
+  margin: 0 0 var(--space-1);
+  color: var(--dim);
+  font-size: var(--text-hint);
+}
+
+.hint {
+  color: var(--dim);
+  font-size: var(--text-hint);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.columns > aside {
+  border-left: var(--border-hair) solid var(--rule);
+  padding-left: var(--space-5);
+}
+
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .columns > aside {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.join-code {
+  margin: 0 0 var(--space-4);
+  font: 800 48px/1 var(--font-display);
+  letter-spacing: 0.08em;
+}
+
+.join-corner .qr {
+  max-width: 140px;
+  margin-bottom: var(--space-2);
+}
+
+.join-corner .join-address {
+  margin: 0;
+  font-size: var(--text-hint);
+}
+
+.story {
+  margin: 0 0 var(--space-5);
+  font: 400 18px/1.6 var(--font-display);
+  white-space: pre-wrap;
+}
+
+.count {
+  margin: 0 0 var(--space-5);
+  font: 800 32px/1 var(--font-display);
+}
+
+.rows {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+/* In the room: a long name wraps; the action icons keep their size. */
+.room li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A paper box's place on the page. :where() keeps this below every component and page rule, so a
+   component that sets its own margin, such as the off-the-record card, keeps it. */
+:where(.ae-paper) {
+  margin: 0 0 var(--space-5);
+}
+
+.read-aloud p:where(:not(.ae-kicker)) {
+  margin: 0 0 var(--space-3);
+  font: 400 20px/1.5 var(--font-display);
+}
+
+/* 04's Hold: the chip, then the warning beside it. */
+.hold {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--text-hint);
+}
+
+.hold .ae-chip {
+  flex: none;
+}
+
+.sealed-line {
+  margin: 0 0 var(--space-1);
+  font: italic 400 18px/1.3 var(--font-display);
+}
+
+.notes li {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.notes .actions {
+  flex-wrap: wrap;
+}
+
+.note-number {
+  color: var(--dim);
+}
+
+.note-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.order {
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-5);
+  font: 400 var(--text-body)/1.6 var(--font-sans);
+}
+
+.order li[aria-current="step"] {
+  font-weight: 700;
+}
+
+.also-said {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink2);
+}
+
+.note-edit .ae-field {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+.note-edit select {
+  min-height: var(--touch-min);
+  border: var(--border-hair) solid var(--ink);
+  border-radius: var(--radius-none);
+  padding: 0 var(--space-2);
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text-body)/1.5 var(--font-sans);
+  max-width: 100%;
+}
+
+.pieces {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.questions {
+  margin: 0 0 var(--space-2);
+  padding-left: 20px;
+}
+
+.result-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font: 600 20px/1.3 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.page-screen .result-title {
+  font-size: 32px;
+}
+
+.fixes {
+  margin: 0 0 var(--space-5);
+}
+
+.fixes div {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.fixes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-screen .fixes dd {
+  font-size: 28px;
+}
+
+.call {
+  margin: 0 0 var(--space-5);
+  font: 600 24px/1.3 var(--font-display);
+}
+
+/* A call's label sits over its line, in the owner's choices and wherever it is shown. */
+.call + .hint {
+  margin-top: calc(-1 * var(--space-4));
+}
+
+.ended {
+  margin: 0 0 var(--space-5);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+/* 03 on the shared screen: what happens now, what happens then, and how long writing takes. */
+.accent {
+  color: var(--accent);
+}
+
+.kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* The pitch and How it works: the owner's public pages, a full-width newspaper front. */
+.site {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-wrap: anywhere;
+}
+
+/* The story: step 2, where the owner writes the decision and the checks gate saving it. */
+.story-track {
+  padding: 0 clamp(16px, 4vw, 56px);
+}
+
+.story {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-7);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 40px clamp(16px, 4vw, 56px) 56px;
+}
+
+.story-form {
+  display: flex;
+  flex: 999 1 640px;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.story-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.story-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(36px, 7vw, 54px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+.story-title em {
+  font-weight: 400;
+}
+
+.story-standfirst {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--ink2);
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.story-front {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 18px 22px;
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.story-front-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: var(--border-hair) solid var(--ink);
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.story-front-stmt {
+  margin: 0;
+  color: var(--ink2);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-style: italic;
+}
+
+.story-small {
+  margin: 0;
+  color: var(--dim);
+  font-size: var(--text-caption);
+}
+
+.story-label {
+  font-weight: 700;
+}
+
+.story-statuses button,
+.story-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-none);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-statuses button[aria-checked="true"],
+.story-option[aria-pressed="true"] {
+  border: var(--border-field) solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.story-option-label {
+  font-weight: 700;
+}
+
+.story-option-sub {
+  color: var(--dim);
+  font-size: var(--text-caption);
+}
+
+.story-hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: 14px;
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.story-hold-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.story-hold-text {
+  margin: 0;
+  color: var(--ink2);
+}
+
+.story-hold-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+  margin: var(--space-2) 0;
+}
+
+.story-checks {
+  display: flex;
+  flex: 1 1 380px;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.story-checks-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: var(--space-2);
+}
+
+.story-checks-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.story-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
+}
+
+.story-gate-text {
+  margin: 0;
+  color: var(--ink2);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-style: italic;
+}
+
+/* The owner's home: their pre-mortems down the side, and where the current one stands. */
+.owner-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.home-list-title,
+.home-box-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.home-main {
+  display: flex;
+  flex: 999 1 640px;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.home-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: var(--border-heavy) solid var(--ink);
+  border-bottom: var(--border-hair) solid var(--rule);
+}
+
+.home-next-text,
+.home-next-action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.home-next-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.home-next-sub {
+  color: var(--ink2);
+}
+
+.home-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.home-columns > .home-box {
+  flex: 1 1 280px;
+}
+
+.home-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.home-timeline,
+.home-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-step-num {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.home-chip-next {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.home-story-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.room-criterion {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.roles-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.roles-reason input {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-bottom: var(--border-field) solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The facilitator's practice run */
+.pr,
+.fh {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-5);
+  max-width: 1240px;
+}
+
+.fh-box-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.fh-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fh-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.fh-tick {
+  flex: none;
+  width: 20px;
+  color: var(--dim);
+  font-weight: 700;
+}
+
+.fh-row-name {
+  flex: 1;
+}
+
+/* The owner's welcome: the room's planned order on the record, the owner last. */
+.owner-order {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: owner-order;
+}
+
+.owner-order li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+  font-size: var(--text-ui);
+  counter-increment: owner-order;
+}
+
+.owner-order li::before {
+  content: counter(owner-order);
+  min-width: 14px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.owner-order .owner-order-you {
+  font-weight: 700;
+}
+
+.owner-order .owner-order-you::before {
+  color: var(--accent);
+}
+
+/* The owner's home on press day: what changes for them, their pledge and where the debrief opens. */
+.owner-today-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owner-today-changes li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.owner-today-change {
+  font-weight: 700;
+}
+
+.owner-today-pledge {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.owner-today-after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.owner-today-locked {
+  font-size: var(--text-hint);
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.owner-today-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.debrief {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.debrief-stat-label,
+.debrief-kicker {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.debrief-kicker {
+  color: var(--accent);
+}
+
+.debrief-accent,
+.debrief-rank,
+.debrief-thing-num {
+  color: var(--accent);
+}
+
+.debrief-h2 {
+  margin: 0;
+  padding-top: 10px;
+  border-top: var(--border-heavy) solid var(--ink);
+  font: 800 26px/1.2 var(--font-display);
+}
+
+.debrief-small {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-hint);
+  color: var(--dim);
+}
+
+.debrief-ink2 {
+  color: var(--ink2);
+}
+
+.debrief-measures,
+.debrief-things,
+.debrief-dates,
+.debrief-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debrief-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4) 18px;
+  background: var(--paper);
+  border: var(--border-hair) solid var(--rule);
+}
+
+.debrief-dates li,
+.debrief-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 6px 0;
+  border-top: var(--border-hair) solid var(--rule2);
+  font-size: 14px;
+}
+
+.debrief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.debrief-foot {
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+/* Send follow-ups (step 10): three messages to copy, the next editions and Done. The page
+ * keeps to the screen's width, so the StepTrack scrolls inside it. */
+.send {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* The decision and the hand-offs run over several lines, as they paste. */
+.send-copy .ae-copy-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* The check-ins after press day: the follow-up edition and go/no-go. Rows wrap to a column on a
+ * phone, so nothing scrolls sideways. */
+.checkin {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.checkin-fix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.checkin-fix-head,
+.checkin-sign {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.checkin-rank {
+  font: 800 22px/1 var(--font-display);
+}
+
+.checkin-fix-text {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkin .ae-choices {
+  margin: 0;
+}
+
+.checkin-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.checkin-tally b {
+  font: 800 22px/1 var(--font-display);
+}
+
+.checkin-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.checkin-main,
+.checkin-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Edition day: the signs on its front page, each sign's answer and who raised it, the tally, and
+ * the people to follow up with. Rows wrap on a phone, so nothing scrolls sideways. */
+.edition-signs,
+.edition-unpredicted,
+.edition-tally,
+.edition-pieces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edition-signs li,
+.edition-pieces li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--rule2);
+  overflow-wrap: anywhere;
+}
+
+.edition-sign,
+.edition-record,
+.edition-not-yet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-unpredicted li,
+.edition-tally li,
+.edition-person-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.edition-monograms,
+.edition-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

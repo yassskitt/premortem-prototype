@@ -1,0 +1,72 @@
+/* PhaseStrip */
+.ae-phases {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border-bottom: var(--border-hair) solid var(--rule);
+  list-style: none;
+}
+
+.ae-phases li {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: -1px;
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: var(--border-heavy) solid transparent;
+}
+
+.ae-phase-num {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-phase-label {
+  color: var(--dim);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ae-phase-done .ae-phase-label {
+  color: var(--ink2);
+}
+
+.ae-phase-skipped .ae-phase-label {
+  text-decoration: line-through;
+}
+
+.ae-phases .ae-phase-now {
+  border-bottom-color: var(--accent);
+}
+
+.ae-phase-now .ae-phase-num,
+.ae-phase-now .ae-phase-label {
+  color: var(--accent);
+}
+
+/* A done phase the console can look back at: the li's content, as a button. */
+.ae-phase-select {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ae-phase-select:hover .ae-phase-label {
+  text-decoration: underline;
+}
+
+.ae-phases li[aria-current="page"] {
+  border-bottom-color: var(--ink2);
+}

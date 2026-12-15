@@ -1,0 +1,113 @@
+/* The roles: step 5, the facilitator with their invite, and the skeptic and outsider tags. */
+.roles-fac {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.roles-fac-head,
+.roles-pick-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.roles-fac-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-5);
+}
+
+.roles-pick-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.roles-needed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4) 18px;
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.roles-needed-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.roles-needed-title .ae-check-id {
+  margin-left: auto;
+  font-family: var(--font-sans);
+}
+
+.roles-needed-text {
+  margin: 0;
+  color: var(--ink2);
+}
+
+.roles-needed .story-label {
+  margin: 0;
+}
+
+.roles-suggestions {
+  margin: 0;
+  padding: 0;
+  color: var(--ink2);
+  list-style: none;
+}
+
+.roles-suggestions li {
+  padding: 6px 0;
+  border-top: var(--border-hair) solid var(--rule2);
+}
+
+.roles-needed-actions,
+.roles-pick-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.roles-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-5);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.roles-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+
+.roles-option {
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.roles-option[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}

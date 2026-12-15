@@ -1,0 +1,126 @@
+/* The schedule page */
+.sc-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.sc-when {
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.sc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sc-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.sc-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-hint);
+}
+
+.sc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.sc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sc-field label,
+.sc-label {
+  font-weight: 700;
+}
+
+.sc-field input {
+  min-height: var(--touch-min);
+  padding: 0 var(--border-field);
+  border: none;
+  border-bottom: var(--border-field) solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  color-scheme: light dark;
+}
+
+.sc-lengths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.sc-length {
+  display: flex;
+  flex-direction: column;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sc-length[aria-checked="true"] {
+  border: var(--border-field) solid var(--ink);
+  background: var(--paper);
+}
+
+.sc-length-short[aria-checked="true"] {
+  border-color: var(--accent);
+}
+
+.sc-length-label {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.sc-length-sub {
+  font-size: var(--text-caption);
+  color: var(--dim);
+}
+
+.sc-length-short[aria-checked="true"] .sc-length-sub {
+  color: var(--accent);
+}
+
+.sc-message {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+  font-family: var(--font-display);
+  font-size: 17px;
+  white-space: pre-line;
+}
+
+.sc-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: var(--border-hair) solid var(--rule);
+}

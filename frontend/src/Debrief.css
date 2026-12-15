@@ -1,0 +1,141 @@
+/* The owner's private debrief, after print. */
+.debrief-lock {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4) 0;
+  font-size: var(--text-caption);
+  color: var(--dim);
+}
+
+.debrief-intro {
+  margin: 0;
+  font: 400 18px/1.55 var(--font-display);
+  color: var(--ink2);
+}
+
+.debrief-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.debrief-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) 0;
+  border-left: var(--border-hair) solid var(--rule);
+  min-width: 0;
+}
+
+.debrief-stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.debrief-stat-value {
+  font: 800 30px/1.1 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.debrief-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.debrief-measure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.debrief-measure-note {
+  margin: var(--space-1) 0;
+  padding: var(--space-3) 14px;
+  background: var(--paper);
+  border: var(--border-hair) solid var(--rule);
+}
+
+.debrief-measure-head,
+.debrief-measure-figure {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.debrief-measure-figure {
+  justify-content: flex-start;
+}
+
+.debrief-measure-name {
+  font-weight: 700;
+}
+
+.debrief-measure-value {
+  font: 800 24px/1.1 var(--font-display);
+}
+
+.debrief-measure-read {
+  font-size: var(--text-hint);
+  color: var(--ink2);
+}
+
+.debrief-things li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.debrief-thing-num {
+  flex: none;
+  font: 800 22px/1.1 var(--font-display);
+}
+
+.debrief-thing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.debrief-items li {
+  border-top: 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.debrief-rank {
+  font-family: var(--font-display);
+}
+
+.debrief-correction {
+  display: flex;
+  flex-direction: column;
+  padding-top: 10px;
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+@media (max-width: 480px) {
+  .debrief-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .debrief-stat,
+  .debrief-stat:first-child {
+    padding: var(--space-3) 0 0;
+    border-left: 0;
+  }
+
+  .debrief-stat-value {
+    font-size: 24px;
+  }
+}

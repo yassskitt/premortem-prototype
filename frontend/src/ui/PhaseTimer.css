@@ -1,0 +1,35 @@
+/* PhaseTimer */
+.ae-timer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ae-timer-value {
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-timer-lg .ae-timer-value {
+  font-size: 160px;
+  letter-spacing: -0.02em;
+}
+
+.ae-timer-over .ae-timer-value {
+  color: var(--accent);
+}
+
+.ae-timer-bar {
+  display: block;
+  height: 4px;
+  background: var(--rule2);
+}
+
+.ae-timer-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}

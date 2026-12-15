@@ -1,0 +1,50 @@
+/* 02's clock: the figure, then its captions side by side, stacked on a phone. */
+.lobby-clock {
+  margin: var(--space-4) 0;
+}
+
+.lobby-clock .hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+/* 02: who owns the plan and who runs the session, under the story. */
+.plan-people {
+  margin: 0 0 var(--space-5);
+}
+
+.plan-people .plan-owner {
+  margin: 0;
+  font: 600 22px/1.3 var(--font-display);
+}
+
+.plan-people .hint {
+  margin: var(--space-1) 0 0;
+}
+
+.plan-people-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-2);
+  color: var(--dim);
+}
+
+.plan-people-row b {
+  color: var(--ink);
+}
+
+/* The card's own label, in the interface's type rather than the words to read. */
+.read-aloud .read-aloud-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font: inherit;
+}
+
+.tally {
+  font-variant-numeric: tabular-nums;
+}

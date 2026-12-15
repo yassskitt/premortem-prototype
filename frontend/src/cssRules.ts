@@ -28,3 +28,23 @@ export function rawTextSizes(css: string): string[] {
         .map((d) => `${r.selector} { ${d} }`),
     );
 }
+
+const SHEETS = import.meta.glob<string>("./**/*.css", { query: "?raw", import: "default", eager: true });
+
+/** Every stylesheet under src as text, keyed by its path under src. */
+export const STYLESHEETS: Record<string, string> = Object.fromEntries(
+  Object.entries(SHEETS).map(([path, text]) => [path.slice(2), text]),
+);
+
+/** The stylesheets an import list such as styles.css loads, in load order, as paths under src. */
+export function importedBy(list: string): string[] {
+  const dir = list.slice(0, list.lastIndexOf("/") + 1);
+  return [...(STYLESHEETS[list] ?? "").matchAll(/^@import "\.\/([^"]+)";$/gm)].map((m) => dir + m[1]);
+}
+
+/** The text an import list loads, joined in load order. */
+export function joined(list: string): string {
+  return importedBy(list)
+    .map((path) => STYLESHEETS[path] ?? "")
+    .join("\n");
+}

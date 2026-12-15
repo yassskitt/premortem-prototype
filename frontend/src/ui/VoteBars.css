@@ -1,0 +1,96 @@
+/* VoteBars */
+.ae-votes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-heavy) solid var(--ink);
+  list-style: none;
+}
+
+.ae-vote-row {
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.ae-vote {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px var(--space-4);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-3) 0;
+}
+
+.ae-vote-name {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ae-vote-track {
+  display: block;
+  height: 10px;
+  background: var(--rule2);
+}
+
+.ae-vote-bar {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.ae-vote-count {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ae-vote-lead .ae-vote-bar {
+  background: var(--accent);
+}
+
+.ae-vote-lead .ae-vote-name {
+  font-weight: 800;
+}
+
+.ae-vote-tied .ae-vote-bar {
+  background: var(--ink2);
+}
+
+/* lg: the shared screen, read from the back of the room. */
+.ae-votes-lg .ae-vote-name {
+  font-size: 32px;
+}
+
+.ae-votes-lg .ae-vote-track {
+  height: 28px;
+}
+
+.ae-votes-hidden {
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+}
+
+.ae-votes-in {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+}
+
+.ae-votes-note {
+  margin: 0;
+  color: var(--dim);
+  font-size: 14px;
+}

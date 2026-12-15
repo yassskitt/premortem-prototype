@@ -1,0 +1,16 @@
+.edition-person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.edition-person-active {
+  padding: var(--space-4);
+  border: var(--border-field) solid var(--ink);
+}
+
+.edition-record-text {
+  white-space: pre-line;
+}

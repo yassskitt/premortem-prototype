@@ -1,0 +1,93 @@
+/* The room: step 4, where the owner lists the contributors and the checks weigh the room. */
+.room-list {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-3);
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.room-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+.room-list-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.room-owner {
+  display: flex;
+  padding: var(--space-3) 14px;
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.room-people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.room-person-who {
+  flex: 1 1 160px;
+}
+
+.room-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+
+.room-add > .ae-field {
+  flex: 1 1 160px;
+}
+
+.room-estimate {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: 14px 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.room-estimate-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.room-estimate-minutes {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.room-estimate-unit {
+  color: var(--dim);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  font-weight: 400;
+}
+
+.room-estimate-long {
+  color: var(--accent);
+}

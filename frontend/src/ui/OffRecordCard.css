@@ -1,0 +1,25 @@
+/* Paper box: things you take away or that stay private */
+.ae-paper {
+  padding: var(--space-4) 18px;
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+/* OffRecordCard */
+.ae-offrecord {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 14px;
+}
+
+.ae-offrecord b {
+  color: var(--accent);
+}
+
+.ae-offrecord-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
