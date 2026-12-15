@@ -8,6 +8,7 @@ from ...models import (
     FIRST_PHASE,
     PHASES,
     Ballot,
+    BoardItem,
     EditionItem,
     Note,
     PressDay,
@@ -74,9 +75,20 @@ def _totals(press_day: PressDay) -> dict:
     }
 
 
+def _raised_by(press_day: PressDay, item: BoardItem) -> list[int]:
+    """The ids of the contributors still in the press day whose pieces the item groups, each
+    once, in board order. Kept only when the press day was opened from a pre-mortem, as only
+    then are the contributors told and does an owner's debrief exist to read them."""
+    if press_day.pre_mortem_id is None:
+        return []
+    authors = [piece.seat.contributor for piece in item.pieces.all()]
+    return list(dict.fromkeys(c.id for c in authors if not c.removed))
+
+
 def _print_edition_items(press_day: PressDay) -> None:
-    """Copies each top item, in settled order, into the edition, with its total votes, then
-    each watch-list item after them, with its sign and votes but no fix or owner."""
+    """Copies each top item, in settled order, into the edition, with its total votes and who
+    raised it, then each watch-list item after them, with its sign and votes but no fix, owner
+    or authors."""
     votes = _item_votes(press_day)
     top = [
         EditionItem(
@@ -88,6 +100,7 @@ def _print_edition_items(press_day: PressDay) -> None:
             sign=item.sign,
             owner_name=item.fix_owner_name,
             votes=votes.get(item.id, 0),
+            raised_by=_raised_by(press_day, item),
         )
         for rank, item in enumerate(_top_items(press_day), start=1)
     ]
@@ -140,6 +153,7 @@ def _metrics(press_day: PressDay, printed_at: datetime) -> dict:
             "shared": _pieces(press_day).count(),
             "deleted_unshared": seats.aggregate(n=Sum("deleted_notes"))["n"] or 0,
             "already_said": notes.filter(already_said__isnull=False).count(),
+            "after_prompt": press_day.session.notes_after_prompt,
         },
         "board": {
             "items": press_day.session.board_items.count(),

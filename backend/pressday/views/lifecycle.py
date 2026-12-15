@@ -69,7 +69,14 @@ from .joining import (
 from .phases.advance import advance_refusals
 from .phases.board import _build_board, _close_questions
 from .phases.closing import _metrics, _print_edition_items, _totals
-from .phases.round import ROUND_FIELDS, _delete_unshared, _move_on, _speaker_id, _start_round
+from .phases.round import (
+    ROUND_FIELDS,
+    _count_notes_after_prompt,
+    _delete_unshared,
+    _move_on,
+    _speaker_id,
+    _start_round,
+)
 from .projections import (
     _console_state,
     _past_edition,
@@ -139,6 +146,8 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         press_day.phase_log = [*press_day.phase_log, log_entry(following, now)]
         press_day.save(update_fields=["phase_log"])
         press_day.refresh_from_db()
+        if showing == WRITING_PHASE:
+            _count_notes_after_prompt(press_day)
         if following == SHARING_PHASE:
             _start_round(press_day)
         if showing == SHARING_PHASE:

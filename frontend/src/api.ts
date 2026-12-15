@@ -777,6 +777,8 @@ export interface JoinedPhoneState {
   facilitator_name: string | null;
   /** The pre-mortem's owner agreed to go last and not to rebut. */
   owner_pledged: boolean;
+  /** At print the owner keeps who raised each top item: a press day opened from a pre-mortem. */
+  keeps_authors: boolean;
   phase: Phase;
   ended_at: string | null;
   seconds_left: number | null;

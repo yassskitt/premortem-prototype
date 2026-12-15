@@ -52,6 +52,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "plan_owner_name": None,
         "facilitator_name": None,
         "owner_pledged": False,
+        "keeps_authors": False,
         "phase": {"code": "02", "name": "Before we start"},
         "ended_at": None,
         "seconds_left": None,

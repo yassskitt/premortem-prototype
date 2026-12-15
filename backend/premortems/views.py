@@ -13,6 +13,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
+from .debrief import debrief_json, printed_press_day
 from .invites import first_word, holds, is_invitee
 from .models import FacilitatorInvite, PreMortem, RoomMember
 from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
@@ -29,6 +30,7 @@ INVITE_GONE = "This invite has expired or was replaced."
 OTHER_ACCOUNT = "This invite is for another account."
 ALREADY_ACCEPTED = "This invite was already accepted."
 STORY_LOCKED = "Press day has started; the story is locked."
+NOT_PRINTED = "not printed yet"
 
 
 class StoryLocked(Exception):
@@ -682,3 +684,13 @@ def decline_invite(request: HttpRequest, token: str) -> JsonResponse:
         if refused:
             return refused
     return _read_after_write(token, request.user)
+
+
+@require_http_methods(["GET"])
+@_own_pre_mortem
+def debrief(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """The owner's private debrief, once the press day opened from the pre-mortem has printed."""
+    press_day = printed_press_day(pre_mortem)
+    if press_day is None:
+        return JsonResponse({"error": NOT_PRINTED}, status=409)
+    return JsonResponse(debrief_json(pre_mortem, press_day))

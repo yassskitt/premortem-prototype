@@ -236,7 +236,7 @@ STATE_FIELDS = {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
         "notes", "shared", "already_said", "confidence_count", "in", "of", "joined_late",
         "waiting", "since_prompt", "owner_order", "plan_owner_name", "facilitator_name",
-        "owner_pledged",
+        "owner_pledged", "keeps_authors",
     },
 }  # fmt: skip
 

@@ -1,6 +1,6 @@
 # Spec: the owner's private debrief (next editions step 1 of 4)
 
-Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder: agent · Status: queued
+Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder: agent · Status: built
 
 **Summary.** When the corrected edition prints, the owner's home opens their private debrief (design `OwnerDebrief`). It shows the edition as printed, the owner's call, the room's confidence shift, the fixes the owner owns, and the lead. "How freely the room disagreed" gives a few measures, each comparing counts within this one session and never naming anyone. "Three things worth doing this week" includes a question to copy for anyone who didn't say everything. "Next editions" lists the four dates, with one calendar file. At print the record now keeps, for each top item only, the names of the people whose pieces made it, for the owner's edition day. The person decided this. Contributors are told on their phones before the edition prints.
 
@@ -22,15 +22,15 @@ Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder
 
 ## Acceptance criteria
 
-- [ ] **Kept at print.** `EditionItem` gains `raised_by`, a JSON list of contributor ids. Contributors are kept at print (`record-at-print`), so each id still names one person, even where two share a name. For top items only, not watch-list rows, it holds the distinct active contributors who wrote the pieces grouped under that item, in board order. People who only marked "already said" are not kept: who added a +1 stays private. One new migration.
-- [ ] **Prompt lift.** When 04 ends, before any note can be deleted, the count of notes created after the prompt (writing start + `WRITING_SECONDS` − `prompt_at_seconds_left`) is stored on the `Session`. At print it is copied to `metrics.notes.after_prompt`.
-- [ ] **Owner only.** `raised_by`, and the names it resolves to, appear only in `GET /api/pre-mortems/<id>/debrief/` and step 4's edition-day reply. The console, screen, phone and editions replies don't carry them. The CSV is built from the console state, so it never sees them either. Backend tests assert their absence from each of those replies.
-- [ ] **Debrief API.** `GET /api/pre-mortems/<id>/debrief/` (owner-only through `owner-pledge`'s check) returns `200` with the edition: the call, and items with rank, title, fix, accepted, sign, owner_name, `watch`, and `raised_by` as `[{id, name}]`. It also returns the totals, the measures, the off-the-record count and the four dates. It answers `409 {"error": "not printed yet"}` before print, as steps 2–4 do.
-- [ ] **Page.** `/pre-mortems/<id>/debrief/` shows the copy of `docs/design/design-reference/specs/OwnerDebrief.md`, minus the cut measures. That covers "· Your debrief", "Only you can open this page", the corrected edition card ("for {owner first} only", "{name} fails", "Plan revised before launch" for a Modify call), "{first}, here's how the room went…", "Your call", "Room confidence", "You own" (top items the owner owns, per Assumptions), "The lead", watch-list items under "Watching", "How freely the room disagreed" with each measure's value, context, ✓ or Note chip, and reading, and "Each measure compares something inside this one session. Totals only."
-- [ ] **Three things.** "Invite what wasn't said." with the count and the copyable question (filled with the day and the decision name) shows only when the off-the-record count is above 0. "Say what changed your mind." always shows. A Copy button reads "✓ Copied" afterwards.
-- [ ] **Next editions.** The four dates with their labels; "Download calendar file (.ics)" with four all-day events, each with a `UID`, a `DTSTAMP` and the debrief's URL; "Copy link to this debrief". "No emails. Add these to your calendar; each links back here."
-- [ ] **Owner home.** After print, the home's Next block reads "Next · CTA 5 · Send follow-ups" (button disabled until `next-editions-send`), with "Your debrief" linking here. The StepTrack moves to step 10.
-- [ ] **Phone notice.** The phone state gains `keeps_authors` (true for a press day with a pre-mortem; allowed in the phone's key allow-list), and the Assumptions' line shows in 10 when it is true.
+- [x] **Kept at print.** `EditionItem` gains `raised_by`, a JSON list of contributor ids. Contributors are kept at print (`record-at-print`), so each id still names one person, even where two share a name. For top items only, not watch-list rows, it holds the distinct active contributors who wrote the pieces grouped under that item, in board order. People who only marked "already said" are not kept: who added a +1 stays private. One new migration.
+- [x] **Prompt lift.** When 04 ends, before any note can be deleted, the count of notes created after the prompt (writing start + `WRITING_SECONDS` − `prompt_at_seconds_left`) is stored on the `Session`. At print it is copied to `metrics.notes.after_prompt`.
+- [x] **Owner only.** `raised_by`, and the names it resolves to, appear only in `GET /api/pre-mortems/<id>/debrief/` and step 4's edition-day reply. The console, screen, phone and editions replies don't carry them. The CSV is built from the console state, so it never sees them either. Backend tests assert their absence from each of those replies.
+- [x] **Debrief API.** `GET /api/pre-mortems/<id>/debrief/` (owner-only through `owner-pledge`'s check) returns `200` with the edition: the call, and items with rank, title, fix, accepted, sign, owner_name, `watch`, and `raised_by` as `[{id, name}]`. It also returns the totals, the measures, the off-the-record count and the four dates. It answers `409 {"error": "not printed yet"}` before print, as steps 2–4 do.
+- [x] **Page.** `/pre-mortems/<id>/debrief/` shows the copy of `docs/design/design-reference/specs/OwnerDebrief.md`, minus the cut measures. That covers "· Your debrief", "Only you can open this page", the corrected edition card ("for {owner first} only", "{name} fails", "Plan revised before launch" for a Modify call), "{first}, here's how the room went…", "Your call", "Room confidence", "You own" (top items the owner owns, per Assumptions), "The lead", watch-list items under "Watching", "How freely the room disagreed" with each measure's value, context, ✓ or Note chip, and reading, and "Each measure compares something inside this one session. Totals only."
+- [x] **Three things.** "Invite what wasn't said." with the count and the copyable question (filled with the day and the decision name) shows only when the off-the-record count is above 0. "Say what changed your mind." always shows. A Copy button reads "✓ Copied" afterwards.
+- [x] **Next editions.** The four dates with their labels; "Download calendar file (.ics)" with four all-day events, each with a `UID`, a `DTSTAMP` and the debrief's URL; "Copy link to this debrief". "No emails. Add these to your calendar; each links back here."
+- [x] **Owner home.** After print, the home's Next block reads "Next · CTA 5 · Send follow-ups" (button disabled until `next-editions-send`), with "Your debrief" linking here. The StepTrack moves to step 10.
+- [x] **Phone notice.** The phone state gains `keeps_authors` (true for a press day with a pre-mortem; allowed in the phone's key allow-list), and the Assumptions' line shows in 10 when it is true.
 - [ ] **Both themes and 360 px.**
 
 ## Edge cases
@@ -53,4 +53,21 @@ Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder
 
 ## Deviations
 
-- (none yet)
+- **Prompt lift** counts the notes written from the prompt on that still exist when 04 ends. Contributors can delete their own notes while writing is open, so "before any note can be deleted" doesn't hold; a note deleted during 04 isn't counted. Notes deleted unshared after the sharing round are counted, as the test plan asks.
+- **`raised_by` is kept only for a press day opened from a pre-mortem**, the same press days whose phones get `keeps_authors`. A press day made by hand has no debrief and its contributors aren't told, so its top items keep an empty list.
+- **Two contributors with the same name**: joining now refuses a name already in the room, so the tests make the clash by renaming in the database. Each id is still its own entry.
+- **Owner home.** After print the home shows `OwnerPressDay`'s printed branch rather than `HomeMain`'s Next block, so the Next block was added there and the "not open yet" placeholders were removed. "The StepTrack moves to step 10" is read as step 10 of 11, "Send" (`ownerSteps(9)`), as in `10-O-send.md`. The pre-mortem list row reads "Step 10 of 11 · Send follow-ups" after print, so the list matches the StepTrack.
+- **Owner's name.** With no contributor marked as the owner any more, "You own" and "for {owner first}" use the account's first name.
+- **Headline.** "Plan revised before launch" shows for every call, as the printed edition on every other surface already shows it.
+- **Copy not in the design, for states it doesn't show:**
+  - each measure's reading when it reads the other way;
+  - "You own" as "The lead + N", "N items" or "None";
+  - "No call" when no call was made;
+  - "Question to send" over the copyable question;
+  - "Back to your home" under the `409`.
+  - "Say what changed your mind." reads "name the piece that changed the plan", because the record doesn't keep which piece did.
+- **The correction list** marks the owner's own items "You" without the design's "· check on Dec 15". The item's fix text can run to 280 characters, too long for that column.
+- **Three things** shows one or two items under the design's heading, as "Go first next time." is cut.
+- **The record API** adds `id` to each item, for the follow-up and go/no-go saves in later steps. It also adds `decision_name`, `press_date`, `owner_name` and `measures.plan_changes`. `measures.after_prompt` is null for a record printed before the count was kept, and Prompt lift is then left out.
+- **Not built:** the design's "Open the full session record" link and its "Opened from the link on your phone at close" line. The owner has no session record page, and the debrief opens from the home.
+- **Both themes and 360 px** is unticked because `make check` can't see it. Screenshots of the page at 360 px and 900 px in light and dark showed no horizontal scroll, and the colours come only from the tokens. To prove it, open the page on staging at 360 px in each theme.

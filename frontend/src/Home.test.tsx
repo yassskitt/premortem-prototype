@@ -612,15 +612,20 @@ test("the press day's start reads in the afternoon too", async () => {
   expect(within(screen.getByRole("banner")).getByText("· Press day · today 1:30 PM")).toBeInTheDocument();
 });
 
-test("once printed, the home says where the debrief will open, and it isn't open yet", async () => {
+test("once printed, the home's next step is follow-ups, with the way to the debrief", async () => {
   renderHome("/home/", [{ ...ON_PRESS_DAY, press_day: { printed: true } }], WAITING_ROUTES);
   expect(await heading()).toHaveTextContent("Usage-based pricing launch");
 
   expect(within(screen.getByRole("banner")).getByText("· Press day")).toBeInTheDocument();
-  expect(screen.getByText("Press day is printed. Your debrief opens here.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Debrief" })).toBeDisabled();
-  expect(screen.getByText("Not open yet in the alpha.")).toBeInTheDocument();
+  const next = screen.getByRole("region", { name: "Next" });
+  expect(within(next).getByText("Next · CTA 5 · Send follow-ups")).toBeInTheDocument();
+  expect(within(next).getByRole("button", { name: "Send follow-ups" })).toBeDisabled();
+  expect(within(next).getByRole("link", { name: "Your debrief" })).toHaveAttribute(
+    "href",
+    `/pre-mortems/${ON_PRESS_DAY.id}/debrief/`,
+  );
+  expect(screen.getByText("Step 10 of 11 · Send follow-ups")).toBeInTheDocument();
   expect(screen.queryByText("Today you're one of the contributors.")).not.toBeInTheDocument();
   expect(screen.queryByText("Debrief · locked until close")).not.toBeInTheDocument();
-  expect(whereThisPlanIs()[8]).toHaveAttribute("aria-current", "step");
+  expect(whereThisPlanIs()[9]).toHaveAttribute("aria-current", "step");
 });

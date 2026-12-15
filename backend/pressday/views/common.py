@@ -146,6 +146,13 @@ def _prompt_at_seconds_left() -> int:
     return settings.WRITING_SECONDS // 2
 
 
+def _prompt_moment(press_day: PressDay) -> datetime:
+    """The moment Off the record's prompt appears; a note written then or later is since the
+    prompt. Writing must have started."""
+    open_seconds = settings.WRITING_SECONDS - _prompt_at_seconds_left()
+    return press_day.session.writing_started_at + timedelta(seconds=open_seconds)
+
+
 def _seconds_left(press_day: PressDay) -> int | None:
     """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
     if press_day.printed_at is not None:

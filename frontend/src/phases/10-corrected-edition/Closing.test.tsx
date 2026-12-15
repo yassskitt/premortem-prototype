@@ -482,3 +482,24 @@ test("a printed console shows how it went beside the edition, with each item's v
   expect(within(edition).getByText("5 votes")).toBeInTheDocument();
   expect(within(edition).getByText("1 vote")).toBeInTheDocument();
 });
+
+test("a phone in a press day from a pre-mortem is told the owner keeps who raised each top item", async () => {
+  useFakePolling();
+  phoneApi(closingPhone({}, { keeps_authors: true, plan_owner_name: "Dana Ortiz" }));
+  render(<Phone />);
+  expect(
+    await shown(() =>
+      screen.getByText(
+        "If a piece of yours is behind a top item, Dana keeps your name with it, to follow up later. Nobody else sees it.",
+      ),
+    ),
+  ).toBeInTheDocument();
+});
+
+test("a phone in a press day made by hand isn't told of any authors kept", async () => {
+  useFakePolling();
+  phoneApi(closingPhone());
+  render(<Phone />);
+  expect(await shown(() => screen.getByRole("heading", { name: "Two private questions." }))).toBeInTheDocument();
+  expect(screen.queryByText(/keeps your name/)).not.toBeInTheDocument();
+});

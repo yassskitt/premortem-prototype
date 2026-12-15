@@ -149,6 +149,9 @@ class Session(models.Model):
     working_item = models.ForeignKey(
         "BoardItem", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # Notes written from Off the record's prompt on and still there when 04 ended; a count only,
+    # taken before the sharing round deletes any. Null until 04 ends.
+    notes_after_prompt = models.PositiveIntegerField(null=True, blank=True)
 
 
 class Contributor(models.Model):
@@ -319,6 +322,10 @@ class EditionItem(models.Model):
     votes = models.PositiveIntegerField()
     # On the watch list: ranked after the top items, watched for a sign but not corrected.
     watch = models.BooleanField(default=False)
+    # A top item's authors, for the owner to follow up with: the ids of the contributors, still
+    # in the room at print, whose pieces it groups, in board order. Kept only for a press day
+    # opened from a pre-mortem, whose contributors are told; empty otherwise and on the watch list.
+    raised_by = models.JSONField(default=list)
 
     class Meta:
         ordering = ["rank"]
