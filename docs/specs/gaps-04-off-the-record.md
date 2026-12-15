@@ -1,6 +1,6 @@
 # Spec: what comes next, and ending writing early (press-day gaps, 04 Off the record)
 
-Issue: none · Depends on: refactor-follow-ups · Builder: agent · Status: queued
+Issue: none · Depends on: refactor-follow-ups · Builder: agent · Status: built
 
 **Summary.** Two P2 rows of the design review are still open for the console in 04 (`Write`). Above "Go on the record", the design shows "Next · 05 On the record" with the turn order the round will start with, the owner last. It also lets the facilitator end writing once the prompt is out, with a Hold that says how much prompt time would be cut. Today Advance is refused until writing time is over, so the Hold would describe something that can't happen. This spec changes that rule: from the prompt on, the facilitator may move on early.
 
