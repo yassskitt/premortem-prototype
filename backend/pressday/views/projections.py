@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from datetime import datetime, timedelta
 from itertools import takewhile
 
 from django.conf import settings
@@ -33,6 +32,7 @@ from .common import (
     _phase_clock,
     _phase_code,
     _prompt_at_seconds_left,
+    _prompt_moment,
     _reached,
     _seconds_left,
     _waiting,
@@ -357,13 +357,6 @@ def _open_question(contributor: Contributor) -> dict | None:
     return {"id": question.id, "piece": question.piece.text, "text": question.text}
 
 
-def _prompt_moment(press_day: PressDay) -> datetime:
-    """The moment Off the record's prompt appears; a note written then or later is since the
-    prompt. Writing must have started."""
-    open_seconds = settings.WRITING_SECONDS - _prompt_at_seconds_left()
-    return press_day.session.writing_started_at + timedelta(seconds=open_seconds)
-
-
 def _writing_live(press_day: PressDay) -> bool:
     return _phase_code(press_day) == WRITING_PHASE
 
@@ -627,6 +620,8 @@ def _phone_state(contributor: Contributor) -> dict:
         **_plan_people(press_day),
         "owner_pledged": press_day.pre_mortem is not None
         and press_day.pre_mortem.pledged_at is not None,
+        # At print the owner keeps who raised each top item; only then, so the phone says so.
+        "keeps_authors": press_day.pre_mortem_id is not None,
         "phase": _phase(_phase_code(press_day)),
         "ended_at": _ended_at(press_day),
         "seconds_left": _seconds_left(press_day),

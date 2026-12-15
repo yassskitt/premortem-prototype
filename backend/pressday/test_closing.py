@@ -540,7 +540,7 @@ def test_printing_keeps_counts_and_durations_of_how_the_session_went(closing, cl
     metrics = closing.print().json()["metrics"]
     assert metrics == {
         "people": {"joined": 4, "joined_late": 1, "removed": 1},
-        "notes": {"shared": 3, "deleted_unshared": 3, "already_said": 1},
+        "notes": {"shared": 3, "deleted_unshared": 3, "already_said": 1, "after_prompt": 4},
         "board": {"items": 3, "questions_asked": 2, "questions_answered": 1},
         "ballots": {"cast": 3},
         "phases": [
@@ -774,7 +774,7 @@ PRINTED_FIELDS = {
     "console": STATE_FIELDS["console"] | _EDITION | {
         "owner_id", "votes", "confidence_in", "confidence_of", "said_in", "said_of", "call_made",
         "people", "joined", "shared", "already_said", "deleted_unshared", "questions_asked",
-        "questions_answered",
+        "questions_answered", "after_prompt",
         "ballots", "cast", "budget_minutes", "seconds", "new_voices", "raised",
     },
     "screen": STATE_FIELDS["screen"] | _EDITION,

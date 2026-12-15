@@ -2,7 +2,7 @@ from django.db.models import Count, QuerySet
 from django.http import JsonResponse
 
 from ...models import Contributor, Note, PressDay, Seat, Session
-from ..common import _error, _in_room, _seconds_left
+from ..common import _error, _in_room, _prompt_moment, _seconds_left
 
 
 def _available(notes: QuerySet[Note]) -> QuerySet[Note]:
@@ -90,6 +90,16 @@ def _start_round(press_day: PressDay) -> None:
     session.round_ends_at = None
     _move_on(session, 0)
     session.save(update_fields=ROUND_FIELDS)
+
+
+def _count_notes_after_prompt(press_day: PressDay) -> None:
+    """Keeps how many notes, of those still there as Off the record ends, were written from its
+    prompt on: the count outlives the notes the sharing round deletes."""
+    session = press_day.session
+    session.notes_after_prompt = Note.objects.filter(
+        seat__session=session, created_at__gte=_prompt_moment(press_day)
+    ).count()
+    session.save(update_fields=["notes_after_prompt"])
 
 
 def _delete_unshared(press_day: PressDay) -> None:
