@@ -1,6 +1,6 @@
 # Spec: one demo window, from the owner's story to edition day
 
-Issue: none · Depends on: demo-cast · Builder: agent · Status: approved (v3)
+Issue: none · Depends on: demo-cast · Builder: agent · Status: built (v3)
 
 **Summary.** `make demo STORY=1` opens one page, the demo window, at `/demo/`. It plays the whole story as a presentation in ten steps: the owner puts a decision to the test, a facilitator takes it on, press day opens, the room runs it, the corrected edition is printed, and the owner acts on it and makes the call. Nothing in the panels takes clicks. One "Next step" button (or → or space, for a presentation clicker) moves each step forward. A large bar at the top tells the story: whose turn it is, in that role's colour, what happens, and why it matters. Each step shows at most two frames, the ones that show the why. Every frame is drawn at its real size and scaled to fit, so zooming the browser out enlarges them. "Restart" replays the story from the start.
 
@@ -15,9 +15,9 @@ Issue: none · Depends on: demo-cast · Builder: agent · Status: approved (v3)
 
 ## Acceptance criteria
 
-- [ ] **Command.** `make demo STORY=1` passes `--story` through `scripts/dev.py --demo` to `manage.py demo`, on a fresh demo database. It prints "Demo window: http://localhost:5173/demo/". `STORY` with `TO` exits non-zero from `scripts/dev.py` before the database is deleted or any server starts. `make demo` without `STORY` is unchanged.
-- [ ] **The script.** Every actor acts only through the real API with its own cookie jar and CSRF token: the owner through the owner's endpoints, the facilitator `demo` through the invite, facilitating and press-day endpoints, and the cast through the phone's.
-- [ ] **Ten steps, one per Next.** Each step runs its calls in order; a refused call stays, and Next retries from it, not from the step's first call.
+- [x] **Command.** `make demo STORY=1` passes `--story` through `scripts/dev.py --demo` to `manage.py demo`, on a fresh demo database. It prints "Demo window: http://localhost:5173/demo/". `STORY` with `TO` exits non-zero from `scripts/dev.py` before the database is deleted or any server starts. `make demo` without `STORY` is unchanged.
+- [x] **The script.** Every actor acts only through the real API with its own cookie jar and CSRF token: the owner through the owner's endpoints, the facilitator `demo` through the invite, facilitating and press-day endpoints, and the cast through the phone's.
+- [x] **Ten steps, one per Next.** Each step runs its calls in order; a refused call stays, and Next retries from it, not from the step's first call.
   1. *Owner:* story and account, pledge, room, roles (invites `demo`). Frame: the owner's laptop.
   2. *Facilitator:* accept the invite, practice, confirm. Frame: the console.
   3. *Facilitator:* the owner schedules press day for today and the facilitator opens it; the cast and the owner join. Frames: console and shared screen.
@@ -28,13 +28,13 @@ Issue: none · Depends on: demo-cast · Builder: agent · Status: approved (v3)
   8. *Room:* to 10, then print once the closing answers and the owner's call are in. Frames: screen and the owner's laptop.
   9. *Owner:* debrief, follow-ups, follow-up edition. Frame: the owner's laptop.
   10. *Owner:* go/no-go, edition day and close. Frame: the owner's laptop.
-- [ ] **Demo API, DEBUG only.** `GET /api/demo/` returns `{"step", "of", "actor", "what", "why", "busy", "finished", "shown", "panels"}`: `actor` is `owner`, `facilitator` or `room`; `what` says what the step shown does and `why` why it matters (before the first step, an opening line; after a refused call, what was refused and that Next tries again); `shown` lists the one or two panels the step shows, in order; `panels` maps each shown panel to its path. Nothing says what the next step is. `POST /api/demo/next/` (CSRF; no sign-in) returns `202`, or `409 {"error": "..."}` while a step runs or after the last one. `POST /api/demo/restart/` (CSRF) returns `202`. All three answer `404` unless `DEBUG` is on and a demo is running, and `/demo/` and `/api/demo/` are laptop-only through the tunnel. The fields go into the branch's unmerged `0023_demo_state` migration, rewritten in place.
-- [ ] **Panel sessions, DEBUG only.** A request carrying `X-Demo-Panel: console`, `phone` or `owner` is served with that actor's session, only for `GET`. Any other method with the header gets `403`, and the response sets no cookies. The frontend sends the header from the frame's name (`demo-panel:<name>`). Through the tunnel the header is ignored.
-- [ ] **Restart.** Restart deletes only what the story made (the press day opened from the owner's pre-mortem, then the owner's account), resets to step 0 with fresh actors, and keeps the facilitator account.
-- [ ] **The story bar.** At the top, full width, in the acting role's colour: the owner's in the accent, the facilitator's in ink, the room's on paper with heavy ink rules. It names the role in capitals ("THE OWNER", "THE FACILITATOR", "THE ROOM"), then the step's what in large display type and its why below it. When the role changes, the bar wipes in from the left and every frame's border takes the new colour. A small control row holds "N / 10", "Next step" ("Working…" while busy) and "Restart". → and space press Next unless focus is in a text field.
-- [ ] **Frames.** One or two frames side by side, each drawn at a fixed device size (laptop 1280×800, shared screen 1600×900, phone 390×844), scaled to fit, keeping proportions. Each frame's share of the width follows its device's aspect ratio, so both fill the height; zooming out makes them larger. A frame is remounted when its panel changes so it borrows that actor's session.
-- [ ] **It can't go stale.** `test_demo_story.py` plays every step through `Story.step` and the window's API, reaching edition day closed, and checks each step's frames, the owner's go/no-go call and the follow-up edition statuses.
-- [ ] **Both themes.** The window's chrome uses the existing tokens.
+- [x] **Demo API, DEBUG only.** `GET /api/demo/` returns `{"step", "of", "actor", "what", "why", "busy", "finished", "shown", "panels"}`: `actor` is `owner`, `facilitator` or `room`; `what` says what the step shown does and `why` why it matters (before the first step, an opening line; after a refused call, what was refused and that Next tries again); `shown` lists the one or two panels the step shows, in order; `panels` maps each shown panel to its path. Nothing says what the next step is. `POST /api/demo/next/` (CSRF; no sign-in) returns `202`, or `409 {"error": "..."}` while a step runs or after the last one. `POST /api/demo/restart/` (CSRF) returns `202`. All three answer `404` unless `DEBUG` is on and a demo is running, and `/demo/` and `/api/demo/` are laptop-only through the tunnel. The fields go into the branch's unmerged `0023_demo_state` migration, rewritten in place.
+- [x] **Panel sessions, DEBUG only.** A request carrying `X-Demo-Panel: console`, `phone` or `owner` is served with that actor's session, only for `GET`. Any other method with the header gets `403`, and the response sets no cookies. The frontend sends the header from the frame's name (`demo-panel:<name>`). Through the tunnel the header is ignored.
+- [x] **Restart.** Restart deletes only what the story made (the press day opened from the owner's pre-mortem, then the owner's account), resets to step 0 with fresh actors, and keeps the facilitator account.
+- [x] **The story bar.** At the top, full width, in the acting role's colour: the owner's in the accent, the facilitator's in ink, the room's on paper with heavy ink rules. It names the role in capitals ("THE OWNER", "THE FACILITATOR", "THE ROOM"), then the step's what in large display type and its why below it. When the role changes, the bar wipes in from the left and every frame's border takes the new colour. A small control row holds "N / 10", "Next step" ("Working…" while busy) and "Restart". → and space press Next unless focus is in a text field.
+- [x] **Frames.** One or two frames side by side, each drawn at a fixed device size (laptop 1280×800, shared screen 1600×900, phone 390×844), scaled to fit, keeping proportions. Each frame's share of the width follows its device's aspect ratio, so both fill the height; zooming out makes them larger. A frame is remounted when its panel changes so it borrows that actor's session.
+- [x] **It can't go stale.** `test_demo_story.py` plays every step through `Story.step` and the window's API, reaching edition day closed, and checks each step's frames, the owner's go/no-go call and the follow-up edition statuses.
+- [x] **Both themes.** The window's chrome uses the existing tokens.
 
 ## Edge cases
 
@@ -58,3 +58,8 @@ Issue: none · Depends on: demo-cast · Builder: agent · Status: approved (v3)
 - **By hand:** `make demo STORY=1` in Chromium at 1600 px and at 67% zoom, through all ten steps.
 
 ## Deviations
+
+- **The owner's frame is the laptop view (1280×800) in every step,** not a phone: the owner's pages are laptop pages, and on press day the owner's frame shows only at print, alongside the screen.
+- **A refused call reads "Refused: <reason>. Press Next to try again."** in the why line; the what line stays on the last step done.
+- **Frame borders are outlines,** drawn in padding outside the scaled page so they never shrink or clip it; the room's are double, like its bar's rules.
+- **By hand:** `make demo STORY=1` was run in Chromium at 1600×900 through all ten steps (about 2 minutes; step 6, on the record, takes the longest at about 35 seconds), with no console errors. Zoom and the dark theme were not checked by hand.
