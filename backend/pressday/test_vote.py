@@ -5,7 +5,7 @@ import json
 import pytest
 from django.test import Client
 
-from .conftest import PASSWORD, Clock, advance_to, facilitator_client, join, let_in, post, refusals
+from .conftest import Clock, advance_to, facilitator_client, join, let_in, post, refusals
 from .models import Ballot, BoardItem, Contributor, PressDay, Seat, Session, Vote
 from .test_board import Board, elsewhere
 from .test_round import Room, base, console_state, person
@@ -575,34 +575,3 @@ def test_advancing_from_07_waits_for_the_tie_to_be_broken(tally):
     room.tie_break(room.top("bac"))
     assert refusals(room.console, room.press_day) == []
     assert post(room.console, url, {"phase": "07"}).status_code == 200
-
-
-# Who may
-
-
-def vote_endpoints(press_day: dict) -> list[str]:
-    return [f"{base(press_day)}/reveal/", f"{base(press_day)}/tie-break/"]
-
-
-def test_only_the_press_days_facilitator_can_reveal_or_break_a_tie(voting):
-    voting.everyone_votes()
-    other = facilitator_client("subeditor")
-    for url in vote_endpoints(voting.press_day):
-        assert post(other, url, {"top": [1, 2, 3]}).status_code == 404, url
-        assert post(Client(), url, {"top": [1, 2, 3]}).status_code == 401, url
-    assert not Session.objects.get().revealed
-
-
-def test_reveal_tie_break_and_votes_need_a_csrf_token(voting):
-    strict = Client(enforce_csrf_checks=True)
-    strict.login(username="editor", password=PASSWORD)
-    for url in vote_endpoints(voting.press_day):
-        assert post(strict, url, {"top": [1, 2, 3]}).status_code == 403, url
-    phone = Client(enforce_csrf_checks=True)
-    phone.cookies = voting.ben.cookies
-    assert cast(phone, voting.ballot(B1=2, A1=1)).status_code == 403
-    assert not Ballot.objects.exists()
-
-
-def test_a_browser_that_has_not_joined_cannot_vote(voting):
-    assert cast(Client(), voting.ballot(B1=2, A1=1)).status_code == 404

@@ -6,7 +6,6 @@ from django.test import Client
 
 from .conftest import (
     VALID,
-    add,
     advance_to,
     join,
     let_in,
@@ -14,7 +13,7 @@ from .conftest import (
     printed,
     run_and_print,
 )
-from .models import JOIN_CODE_ALPHABET, Contributor, Note, PressDay
+from .models import JOIN_CODE_ALPHABET, Contributor, PressDay
 from .views import lifecycle
 from .views.common import PRINTED_ERROR
 
@@ -156,37 +155,6 @@ def test_a_late_joiner_waits_until_the_facilitator_lets_them_in(console, press_d
 def test_an_on_time_contributor_is_never_waiting(press_day):
     state = join(Client(), press_day["join_code"], "Ana").json()
     assert (state["joined_late"], state["waiting"]) == (False, False)
-
-
-PHONE_WRITES = [
-    ("post", "/api/phone/confidence/"),
-    ("post", "/api/phone/notes/"),
-    ("patch", "/api/phone/notes/1/"),
-    ("delete", "/api/phone/notes/1/"),
-    ("post", "/api/phone/notes/1/already-said/"),
-    ("delete", "/api/phone/notes/1/already-said/"),
-    ("post", "/api/phone/notes/1/position/"),
-    ("post", "/api/phone/turn/"),
-    ("post", "/api/phone/questions/1/answer/"),
-    ("post", "/api/phone/votes/"),
-    ("post", "/api/phone/closing/"),
-    ("post", "/api/phone/owners-call/"),
-]
-
-
-def test_every_phone_write_refuses_someone_waiting_to_be_let_in(console, press_day, clock):
-    join(Client(), press_day["join_code"], "Ana")
-    advance_to(console, press_day, "04")
-    cy = Client()
-    join(cy, press_day["join_code"], "Cy")
-    for method, url in PHONE_WRITES:
-        response = cy.generic(method.upper(), url, "{}", content_type="application/json")
-        assert response.status_code == 409, url
-        assert response.json() == {"error": "Wait for the facilitator to let you in."}, url
-    assert not Note.objects.exists()
-
-    let_in(console, press_day, "Cy")
-    assert add(cy, "Nobody told me").status_code == 201
 
 
 def test_someone_waiting_is_not_counted_here_until_let_in(console, press_day):

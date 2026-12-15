@@ -2,23 +2,22 @@
 totals."""
 
 import json
-import re
 from datetime import timedelta
 
 import pytest
 from django.test import Client
 from django.utils import timezone
 
-from config.urls import urlpatterns
-
 from .conftest import (
-    PASSWORD,
     STATE_FIELDS,
     VALID,
+    WRITE_METHODS,
+    answers,
+    api_routes,
     email_for,
-    facilitator_client,
     join,
     keys,
+    phone_write_routes,
     post,
 )
 from .models import (
@@ -434,48 +433,6 @@ def test_the_null_totals_under_four_carry_nothing_either(closing):
         assert state["closing"]["totals"] == {"confidence": None, "said_everything": None}
 
 
-# Who may
-
-
-def correction_endpoints(press_day: dict, item: int) -> list[tuple[str, str]]:
-    return [
-        ("patch", f"{base(press_day)}/correction/{item}/"),
-        ("put", f"{base(press_day)}/correction/working/"),
-        ("post", f"{base(press_day)}/close/"),
-    ]
-
-
-def test_only_the_press_days_facilitator_can_correct_or_print(correcting):
-    other = facilitator_client("subeditor")
-    body = json.dumps({"fix": "Fix", "item": correcting.item("A1")})
-    for method, url in correction_endpoints(correcting.press_day, correcting.item("B1")):
-        for client, status in [(other, 404), (Client(), 401)]:
-            response = getattr(client, method)(url, data=body, content_type="application/json")
-            assert response.status_code == status, url
-    assert BoardItem.objects.get(pk=correcting.item("B1")).fix == ""
-    assert correcting.correction()["working"] == correcting.item("B1")
-
-
-def test_correction_print_and_closing_writes_need_a_csrf_token(closing):
-    strict = Client(enforce_csrf_checks=True)
-    strict.login(username="editor", password=PASSWORD)
-    body = json.dumps({"fix": "Fix", "item": closing.item("A1")})
-    for method, url in correction_endpoints(closing.press_day, closing.item("B1")):
-        response = getattr(strict, method)(url, data=body, content_type="application/json")
-        assert response.status_code == 403, url
-    phone = Client(enforce_csrf_checks=True)
-    phone.cookies = closing.ana.cookies
-    assert seal(phone, 3).status_code == 403
-    assert call(phone, {"call": "go"}).status_code == 403
-    day = PressDay.objects.get()
-    assert (day.printed_at, day.owners_call, person("Ana").seat.said_everything) == (None, "", None)
-
-
-def test_a_browser_that_has_not_joined_cannot_answer_or_call(closing):
-    assert seal(Client(), 3).status_code == 404
-    assert call(Client(), {"call": "go"}).status_code == 404
-
-
 # The record at print
 
 LIVE_MODELS = [Session, Seat, Note, Question, BoardItem, Ballot, Vote, OwnerReply]
@@ -703,36 +660,18 @@ def test_a_second_print_keeps_its_message(closing):
 
 
 def facilitator_write_routes(press_day: dict) -> list[str]:
-    """Every press-day route but reading it and printing, with any ids filled in."""
-    found = []
-    for pattern in urlpatterns:
-        route = str(pattern.pattern)
-        if not route.startswith("api/press-days/<int:pk>/") or route.endswith(
-            ("<int:pk>/", "close/")
-        ):
-            continue
-        found.append(
-            "/"
-            + re.sub(r"<int:(\w+)>", lambda m: str(press_day["id"]) if m[1] == "pk" else "1", route)
-        )
-    return found
-
-
-PHONE_WRITE_ROUTES = [
-    "/api/phone/confidence/", "/api/phone/notes/", "/api/phone/notes/1/",
-    "/api/phone/notes/1/already-said/", "/api/phone/notes/1/position/", "/api/phone/turn/",
-    "/api/phone/questions/1/answer/",
-    "/api/phone/votes/", "/api/phone/closing/", "/api/phone/owners-call/",
-]  # fmt: skip
+    """Every press-day route but reading it and printing."""
+    base = f"/api/press-days/{press_day['id']}/"
+    return [
+        url
+        for url in api_routes("api/press-days/<int:pk>/", press_day)
+        if url not in {base, f"{base}close/"}
+    ]
 
 
 def refused_as_printed(client: Client, url: str) -> bool:
     """Every write method the route takes is refused as printed; it must take at least one."""
-    answers = [
-        getattr(client, method)(url, data="{}", content_type="application/json")
-        for method in ["post", "patch", "put", "delete"]
-    ]
-    taken = [a for a in answers if a.status_code != 405]
+    taken = answers(client, url, WRITE_METHODS).values()
     return bool(taken) and all(printed_error(a) for a in taken)
 
 
@@ -742,7 +681,7 @@ def test_every_write_after_printing_is_refused(closing):
     assert len(routes) == 16
     for url in routes:
         assert refused_as_printed(closing.console, url), url
-    for url in PHONE_WRITE_ROUTES:
+    for url in phone_write_routes():
         assert refused_as_printed(closing.cy, url), url
 
 

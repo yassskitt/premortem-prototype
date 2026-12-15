@@ -4,10 +4,8 @@ import pytest
 from django.test import Client
 
 from .conftest import (
-    PASSWORD,
     add,
     advance_to,
-    facilitator_client,
     join,
     let_in,
     post,
@@ -668,45 +666,6 @@ def test_every_phase_has_its_budget(sharing, clock):
     clock.at(16 * 60 + 1)
     # 05 started at the clock's start too; its budget is 15 minutes.
     assert console_state(sharing.console, sharing.press_day)["over_time"]["minutes"] == 1
-
-
-# Signed out, another facilitator, CSRF
-
-
-def new_endpoints(press_day: dict) -> list[str]:
-    return [
-        f"{base(press_day)}/owner/",
-        f"{base(press_day)}/turn/next/",
-        f"{base(press_day)}/owner-replied/",
-        f"{base(press_day)}/owner-replied/1/acknowledge/",
-    ]
-
-
-def test_the_new_console_endpoints_need_the_facilitator(sharing):
-    other = facilitator_client("subeditor")
-    for url in new_endpoints(sharing.press_day):
-        assert post(Client(), url, {"turn": 0}).status_code == 401, url
-        assert post(other, url, {"turn": 0}).status_code == 404, url
-    assert not OwnerReply.objects.exists()
-    assert sharing.speaker() == "Ben"
-
-
-def test_the_new_writes_need_a_csrf_token(sharing):
-    strict = Client(enforce_csrf_checks=True)
-    strict.login(username="editor", password=PASSWORD)
-    for url in new_endpoints(sharing.press_day):
-        assert post(strict, url, {"turn": 0}).status_code == 403, url
-    phone = Client(enforce_csrf_checks=True)
-    phone.cookies = sharing.ben.cookies
-    assert pass_turn(phone, 0).status_code == 403
-    assert mark(phone, note_id("B1"), 1).status_code == 403
-    assert phone.delete(f"/api/phone/notes/{note_id('B1')}/already-said/").status_code == 403
-    assert Session.objects.get().turn_number == 0
-
-
-def test_a_browser_without_a_contributor_cannot_take_a_turn(sharing):
-    assert pass_turn(Client(), 0).status_code == 404
-    assert mark(Client(), note_id("A1"), 1).status_code == 404
 
 
 def test_the_round_leaves_out_whoever_is_still_waiting_to_be_let_in(room):
