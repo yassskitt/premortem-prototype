@@ -1,6 +1,7 @@
-import { cssRules, rawTextSizes } from "../cssRules";
-import uiCss from "./ui.css?raw";
+import { STYLESHEETS, cssRules, importedBy, joined, rawTextSizes } from "../cssRules";
 
+const COMPONENT_SHEETS = importedBy("ui/ui.css");
+const uiCss = joined("ui/ui.css");
 const RULES = cssRules(uiCss);
 
 function body(selector: string): string {
@@ -9,15 +10,29 @@ function body(selector: string): string {
   return (hits[0] as { body: string }).body;
 }
 
-test("component styles take every colour from the tokens", () => {
-  expect(uiCss).toContain(".ae-btn");
-  expect(uiCss.match(/#[0-9a-fA-F]{3,8}\b/g)).toBeNull();
-  expect(uiCss).not.toMatch(/\b(rgb|hsl)a?\(/);
+test("ui.css holds only its header and the @import lines that load the component stylesheets", () => {
+  expect(COMPONENT_SHEETS).toContain("ui/Button.css");
+  expect(STYLESHEETS["ui/ui.css"]?.replace(/\/\*[\s\S]*?\*\//g, "").trim().split("\n")).toEqual(
+    COMPONENT_SHEETS.map((path) => `@import "./${path.slice("ui/".length)}";`),
+  );
 });
 
-test("component transitions follow the reduced-motion switch", () => {
+test("component styles include the button", () => {
+  expect(uiCss).toContain(".ae-btn");
+});
+
+test.each(COMPONENT_SHEETS)("%s takes every colour from the tokens", (path) => {
+  const css = STYLESHEETS[path] ?? "";
+  expect(css.match(/#[0-9a-fA-F]{3,8}\b/g)).toBeNull();
+  expect(css).not.toMatch(/\b(rgb|hsl)a?\(/);
+});
+
+test("component transitions use the reduced-motion switch", () => {
   expect(uiCss).toContain("var(--motion)");
-  expect(uiCss).not.toMatch(/\b\d+ms\b/);
+});
+
+test.each(COMPONENT_SHEETS)("%s times no transition in raw milliseconds", (path) => {
+  expect(STYLESHEETS[path]).not.toMatch(/\b\d+ms\b/);
 });
 
 test("an icon button is a circle the size of the touch minimum", () => {
@@ -30,8 +45,11 @@ test("a monogram is a circle drawn with the round radius", () => {
   expect(body(".ae-monogram")).toContain("border-radius: var(--radius-round);");
 });
 
-test("text sizes with a token use it, outside the display face", () => {
-  expect(rawTextSizes(uiCss)).toEqual([]);
+test.each(COMPONENT_SHEETS)("%s uses the text size tokens, outside the display face", (path) => {
+  expect(rawTextSizes(STYLESHEETS[path] ?? "")).toEqual([]);
+});
+
+test("the kicker's size is its token", () => {
   expect(body(".ae-kicker")).toContain("font-size: var(--text-kicker);");
 });
 

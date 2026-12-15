@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 
 import { App } from "./App";
 import { cssRules } from "./cssRules";
+import layoutCss from "./layout.css?raw";
+import storyCss from "./Story.css?raw";
 import { addMonths, checks, DRAFT_KEY, type Draft, EMPTY_DRAFT, gateText, passedCount, rollOut } from "./storyDraft";
-import stylesCss from "./styles.css?raw";
 import { expectInOrder, visit } from "./testApi";
 
 const TODAY = "2026-10-16";
@@ -131,10 +132,10 @@ test("the criteria strip checks the first three here and leaves three for later"
   ]);
   expect(items.slice(0, 3).every((li) => li.classList.contains("story-criterion-here"))).toBe(true);
   expect(items.slice(3).every((li) => li.classList.contains("story-criterion-later"))).toBe(true);
-  expect(cssRules(stylesCss).find((r) => r.selector === ".story-criterion-here .story-criterion-num")?.body).toContain(
+  expect(cssRules(storyCss).find((r) => r.selector === ".story-criterion-here .story-criterion-num")?.body).toContain(
     "color: var(--accent);",
   );
-  expect(cssRules(stylesCss).find((r) => r.selector === ".story-criterion-later")?.body).toContain("opacity: 0.7;");
+  expect(cssRules(storyCss).find((r) => r.selector === ".story-criterion-later")?.body).toContain("opacity: 0.7;");
 });
 
 // Headline preview
@@ -227,7 +228,7 @@ test("Save is the only accent-filled control, closed until nothing is needed or 
   expect([...container.querySelectorAll(".ae-btn-primary")].map((el) => el.textContent)).toEqual(["Save the story→"]);
   expect(save()).toBeDisabled();
   expect(panel().getByText("Add 1 needed item to continue.")).toHaveClass("story-gate-text");
-  expect(cssRules(stylesCss).find((r) => r.selector === ".story-gate-text")?.body).toContain(
+  expect(cssRules(layoutCss).find((r) => r.selector === ".story-gate-text")?.body).toContain(
     "font-family: var(--font-display);",
   );
   expect(panel().getByText("Your answers stay in this browser until you save.")).toBeInTheDocument();
@@ -389,7 +390,7 @@ test("every control is at least the touch minimum tall", () => {
   for (const el of container.querySelectorAll("button, a")) {
     expect(el.matches(".ae-btn:not(.ae-btn-link), .story-plus, .story-option, .story-statuses button, .site-link"), el.textContent ?? "").toBe(true);
   }
-  const rules = cssRules(stylesCss);
+  const rules = cssRules(storyCss + layoutCss);
   expect(rules.find((r) => r.selector === ".story-plus")?.body).toContain("min-height: var(--touch-min);");
   expect(rules.find((r) => r.selector.includes(".story-option"))?.body).toContain("min-height: 60px;");
 });

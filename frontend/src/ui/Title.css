@@ -1,0 +1,52 @@
+/* Title */
+.ae-titleblock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ae-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.ae-title-sm {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.ae-title-lg {
+  font-size: 54px;
+}
+
+.ae-turn {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.ae-standfirst {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ink2);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+/* Phones: titles and headlines stay inside 360px. */
+@media (max-width: 480px) {
+  .ae-title {
+    font-size: 34px;
+  }
+
+  .ae-title-sm {
+    font-size: 28px;
+  }
+}

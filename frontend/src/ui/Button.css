@@ -1,0 +1,75 @@
+/* Button */
+.ae-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-5);
+  border: var(--border-hair) solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion),
+    border-color var(--motion);
+}
+
+.ae-btn-secondary {
+  font-weight: 400;
+}
+
+/* An icon-only button: a circle as tall and wide as the touch minimum. */
+.ae-btn-icon {
+  width: var(--touch-min);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.ae-btn-primary {
+  min-height: var(--touch-primary);
+  padding: 0 var(--space-6);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--onAccent);
+  font-size: var(--text-body);
+}
+
+.ae-btn-solid {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.ae-btn-fix {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ae-btn-block {
+  width: 100%;
+}
+
+.ae-btn:disabled,
+.ae-btn[aria-disabled="true"] {
+  border-color: var(--rule2);
+  background: var(--rule2);
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+.ae-btn-link {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

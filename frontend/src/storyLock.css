@@ -1,0 +1,15 @@
+/* A page whose story is locked once press day opens: the form as it was, every control off. */
+.read-only {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.story-locked {
+  margin: 0 auto var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: var(--border-heavy) solid var(--accent);
+  background: var(--paper);
+  max-width: 1200px;
+}

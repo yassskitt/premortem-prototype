@@ -1,0 +1,18 @@
+.item-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ae-board .select {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+}
+
+.ae-board .select input {
+  width: 24px;
+  height: 24px;
+}

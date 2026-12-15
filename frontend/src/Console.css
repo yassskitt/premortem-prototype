@@ -1,0 +1,14 @@
+.public-link {
+  overflow-wrap: anywhere;
+}
+
+.room .actions {
+  flex-shrink: 0;
+}
+
+/* An arrival who isn't on the owner's room list: the note wraps under the name. */
+.unlisted-line {
+  display: block;
+  color: var(--dim);
+  font-size: var(--text-hint);
+}

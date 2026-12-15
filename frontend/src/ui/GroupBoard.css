@@ -1,0 +1,53 @@
+/* GroupBoard */
+.ae-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-heavy) solid var(--ink);
+  list-style: none;
+}
+
+.ae-group {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  border-left: var(--border-hair) solid var(--rule);
+}
+
+.ae-group:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.ae-group-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-hair) solid var(--ink);
+}
+
+.ae-group-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.ae-group-pieces {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* lg: the shared screen, read from the back of the room. */
+.ae-board-lg .ae-group-name {
+  font-size: 28px;
+}
+
+.ae-board-lg .ae-piece-text {
+  font-size: 20px;
+}

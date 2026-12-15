@@ -1,0 +1,42 @@
+.send-count {
+  margin: 0;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.send-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.send-num {
+  font: 800 22px/1 var(--font-display);
+}
+
+.send-message-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.send-title {
+  margin: 0;
+  font: 800 20px/1.2 var(--font-display);
+}
+
+.send-to {
+  margin: 0;
+  font-weight: 600;
+}
+
+.send-sent {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+}

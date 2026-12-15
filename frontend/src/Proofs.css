@@ -1,0 +1,134 @@
+/* The facilitator's proofs */
+.pf {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-6);
+}
+
+.pf-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.pf-code {
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pf-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-7);
+  align-items: start;
+}
+
+.pf-columns > * {
+  min-width: 0;
+}
+
+.pf-main,
+.pf-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+@media (max-width: 760px) {
+  .pf-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pf-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.pf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pf-step {
+  flex: none;
+  width: 24px;
+}
+
+.pf-holds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pf-order {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.pf-order li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.pf-order .pf-owner {
+  border-top: var(--border-heavy) solid var(--accent);
+}
+
+.pf-order-n {
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.pf-owner .pf-order-n,
+.pf-owner .pf-order-tag {
+  color: var(--accent);
+}
+
+.pf-order-name {
+  font-weight: 700;
+}
+
+.pf-order-tag {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.pf-warn {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.pf-practice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.pf-practice p {
+  margin: 0;
+}

@@ -1,7 +1,7 @@
 import { complexities, lineCount } from "./complexity";
 import { MAX_COMPLEXITY, MAX_FILE_LINES } from "./budget";
 
-const SOURCES = import.meta.glob<string>("./**/*.{ts,tsx}", {
+const SOURCES = import.meta.glob<string>("./**/*.{ts,tsx,css}", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -9,6 +9,8 @@ const SOURCES = import.meta.glob<string>("./**/*.{ts,tsx}", {
 
 // Keyed by path under src, without the leading "./".
 const FILES = Object.fromEntries(Object.entries(SOURCES).map(([path, text]) => [path.slice(2), text]));
+
+const isStylesheet = (path: string) => path.endsWith(".css");
 
 const isTestCode = (path: string) =>
   /\.test\.tsx?$/.test(path) || path === "setupTests.ts" || path === "testApi.ts";
@@ -23,7 +25,7 @@ export function overBudget(figures: Record<string, number>, limit: number): stri
 function functionFigures(files: Record<string, string>): Record<string, number> {
   const figures: Record<string, number> = {};
   for (const [path, text] of Object.entries(files)) {
-    if (isTestCode(path)) continue;
+    if (isTestCode(path) || isStylesheet(path)) continue;
     for (const { name, score } of complexities(text)) {
       const key = `${path}:${name}`;
       figures[key] = Math.max(figures[key] ?? 0, score);
@@ -40,6 +42,10 @@ test("the glob reads app and test files", () => {
   expect(FILES).toHaveProperty(["Console.tsx"]);
   expect(FILES).toHaveProperty(["ui/Button.tsx"]);
   expect(FILES).toHaveProperty(["Console.test.tsx"]);
+});
+
+test("the glob reads stylesheets with their real line counts", () => {
+  expect(lineFigures(FILES)["layout.css"]).toBeGreaterThan(100);
 });
 
 test("no function scores above the complexity limit", () => {
