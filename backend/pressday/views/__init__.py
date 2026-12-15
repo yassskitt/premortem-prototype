@@ -28,6 +28,7 @@ from .actions import (
     votes,
     working,
 )
+from .demo import demo_next, demo_state
 from .lifecycle import (
     acknowledge,
     admit,
@@ -63,6 +64,8 @@ __all__ = [
     "collection",
     "confidence",
     "correction_item",
+    "demo_next",
+    "demo_state",
     "detail",
     "edition",
     "editions",

@@ -353,3 +353,19 @@ def open_press_day(
         )
         Session.objects.create(press_day=press_day, join_code=new_join_code())
     return press_day
+
+
+class DemoState(models.Model):
+    """Where the demo window's story stands: one row, written by `manage.py demo --story` and read
+    by the demo window's API and the panel sessions. Only a demo database ever holds one."""
+
+    step = models.PositiveSmallIntegerField(default=0)
+    label = models.CharField(max_length=200)
+    waiting_on_console = models.BooleanField(default=False)
+    finished = models.BooleanField(default=False)
+    # The window asked for the owner's next step; the demo clears it once the step is done.
+    next_requested = models.BooleanField(default=False)
+    # Each panel's page: console, screen, phone and owner, a path or null.
+    panels = models.JSONField(default=dict)
+    # The session key each read-only panel borrows: phone and owner.
+    sessions = models.JSONField(default=dict)

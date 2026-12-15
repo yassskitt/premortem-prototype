@@ -1,3 +1,4 @@
+import { demoPanel } from "./demoPanel";
 import type { Status } from "./storyDraft";
 
 /** An error response from the API: the server's message, and the status it came with. */
@@ -21,11 +22,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: "same-origin",
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": csrfToken(),
-      ...init?.headers,
-    },
+    // A demo panel's frame names its panel, so the API serves it that actor's session.
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken(), ...demoPanel(), ...init?.headers },
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string; needs_rejoin_code?: boolean };

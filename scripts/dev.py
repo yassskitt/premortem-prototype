@@ -3,6 +3,7 @@
 
 Usage: make dev   (the Makefile sets DJANGO_DEBUG=1)
        make demo [TO=<phase>]   (adds the demo cast; see backend/pressday/demo.py)
+       make demo STORY=1   (the owner's whole story at /demo/; see pressday/demo_story.py)
 
 Applies pending migrations, then starts both servers. Each reloads on its own when a file
 changes. Every output line is prefixed with the server it came from. Ctrl-C stops both, and
@@ -55,12 +56,19 @@ def default_commands() -> tuple[Command, list[Command]]:
     return _commands({})
 
 
-def demo_commands(to: str | None) -> tuple[Command, list[Command]]:
-    """As default_commands, on the demo database with a short writing time, plus the cast."""
+def demo_commands(to: str | None, story: bool = False) -> tuple[Command, list[Command]]:
+    """As default_commands, on the demo database with a short writing time, plus the cast; with
+    `story`, the cast plays the owner's whole story around press day."""
     setup, servers = _commands(
         {"DJANGO_DB_PATH": str(DEMO_DB), "DJANGO_WRITING_SECONDS": DEMO_WRITING_SECONDS}
     )
-    cast = [str(VENV_PYTHON), "manage.py", "demo", *(["--to", to] if to else [])]
+    cast = [
+        str(VENV_PYTHON),
+        "manage.py",
+        "demo",
+        *(["--to", to] if to else []),
+        *(["--story"] if story else []),
+    ]
     return setup, [*servers, Command("demo", cast, BACKEND, setup.env)]
 
 
@@ -227,11 +235,18 @@ def main(argv: list[str] | None = None) -> int:
         metavar="PHASE",
         help="add the demo cast on a fresh demo database; with a phase, fast-forward to it",
     )
+    parser.add_argument(
+        "--story",
+        action="store_true",
+        help="with --demo, play the owner's whole story in one demo window",
+    )
     options = parser.parse_args(argv)
+    if options.story and (options.demo is None or options.demo):
+        parser.error("--story goes with --demo and no phase (STORY=1 without TO)")
     if options.demo is None:
         setup, servers = default_commands()
     else:
-        setup, servers = demo_commands(options.demo or None)
+        setup, servers = demo_commands(options.demo or None, options.story)
     ports = (API_PORT, WEB_PORT)
     # Left alone while a port is taken: a demo already running may be using it.
     if options.demo is not None and not any(port_in_use(port) for port in ports):

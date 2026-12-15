@@ -67,6 +67,32 @@ class Correction:
 
 
 @dataclass(frozen=True)
+class OwnerStory:
+    """The owner's side of the demo window's story, before and after press day. Statuses go by
+    rank: the fixes are the top items that aren't accepted risks, the signs every printed item."""
+
+    account_name: str
+    email: str
+    # The story's name, which press day takes as the decision's: at most 40 characters.
+    story_name: str
+    # Each room member by cast name: the team and how they relate to the owner.
+    room: dict[str, tuple[str, str]]
+    skeptic: str
+    outsider_reason: str
+    facilitator_name: str
+    start: str
+    minutes: int
+    follow_up: tuple[str, ...]
+    gonogo_signs: tuple[str, ...]
+    gonogo_fixes: tuple[str, ...]
+    gonogo_call: str
+    gonogo_note: str
+    edition_day_signs: tuple[str, ...]
+    unpredicted: tuple[str, ...]
+    summary: str
+
+
+@dataclass(frozen=True)
 class Scenario:
     decision_name: str
     edition_date: str
@@ -83,6 +109,7 @@ class Scenario:
     corrections: tuple[Correction, ...]
     # The sign to watch for the first item on the watch list.
     watch_sign: str
+    owner_story: OwnerStory
 
     def text(self, key: str) -> str:
         return next(p.notes[key] for p in self.cast if key in p.notes)
@@ -217,6 +244,31 @@ SCENARIO = Scenario(
         ),
     ),
     watch_sign="A fee change reaches the invoices before finance has seen it.",
+    owner_story=OwnerStory(
+        account_name="Morgan Reyes",
+        email="morgan.reyes@example.com",
+        story_name="Checkout on the new payments provider",
+        room={
+            "Ana": ("Checkout", "reports"),
+            "Ben": ("Payments Eng", "peer"),
+            "Chloe": ("Support", "other"),
+            "Dev": ("Payments Eng", "reports"),
+            "Ezra": ("Finance", "peer"),
+        },
+        skeptic="Ben",
+        outsider_reason="Everyone in the room works on checkout day to day",
+        facilitator_name="Demo Facilitator",
+        start="10:00",
+        minutes=90,
+        follow_up=("under_way", "done"),
+        gonogo_signs=("no", "partly"),
+        gonogo_fixes=("done", "done"),
+        gonogo_call="modify",
+        gonogo_note="The switch moves to after the sales peak, with a two-week side-by-side run.",
+        edition_day_signs=("no", "no"),
+        unpredicted=("Two wallets launched late, after the provider's own review.",),
+        summary="The move held: no peak-season glitches, and refunds were handled by hand.",
+    ),
 )
 
 
@@ -314,10 +366,14 @@ def item_holding(board: list[dict], text: str) -> dict | None:
 class Member:
     """One cast member: one phone."""
 
-    def __init__(self, demo: Demo, person: Person) -> None:
+    def __init__(
+        self, demo: Demo, person: Person, http: Http | None = None, email: str | None = None
+    ) -> None:
         self.demo = demo
         self.person = person
-        self.http = Http(demo.api)
+        # In the demo window's story the owner joins from its own account's session.
+        self.http = http or Http(demo.api)
+        self._email = email
         self.gone = False
         self.rejoin_code = ""
         self.ready_at = 0.0
@@ -330,7 +386,7 @@ class Member:
 
     @property
     def email(self) -> str:
-        return f"{self.name.lower()}@example.com"
+        return self._email or f"{self.name.lower()}@example.com"
 
     def join(self, code: str) -> None:
         self.http.get("/api/csrf/")
@@ -684,6 +740,8 @@ class Demo:
         self.cast = [Member(self, person) for person in scenario.cast]
         self.facilitator: Facilitator | None = None
         self.press_day: dict = {}
+        # The press day recognises the owner by its account email, so nobody marks it.
+        self.owner_joins_by_email = False
 
     @property
     def base_path(self) -> str:
@@ -709,16 +767,19 @@ class Demo:
         token = self.press_day["screen_url"].removeprefix("/screen/").strip("/")
         return self.read(Http(self.api), f"/api/screen/{token}/", who)
 
-    def start(self) -> None:
-        """Sign in, create the press day, seat the cast and print where everything is."""
+    def sign_in(self) -> None:
         self.console.get("/api/csrf/")
         status, reply = self.console.post(
             "/api/auth/sign-in/", {"username": FACILITATOR, "password": self.password}
         )
         if status != 200:
             raise RuntimeError(f"couldn't sign in as {FACILITATOR}: {reply.get('error')}")
+
+    def start(self) -> None:
+        """Sign in, create the press day, seat the cast and print where everything is."""
+        self.sign_in()
         scenario = self.scenario
-        status, self.press_day = self.console.post(
+        status, press_day = self.console.post(
             "/api/press-days/",
             {
                 "decision_name": scenario.decision_name,
@@ -728,8 +789,14 @@ class Demo:
             },
         )
         if status != 201:
-            raise RuntimeError(f"couldn't create the press day: {self.press_day.get('error')}")
-        code = self.press_day["join_code"]
+            raise RuntimeError(f"couldn't create the press day: {press_day.get('error')}")
+        self.seat(press_day)
+
+    def seat(self, press_day: dict) -> None:
+        """Join the cast to `press_day` (its id, join code and screen URL) and print where
+        everything is."""
+        self.press_day = press_day
+        code = press_day["join_code"]
         for member in self.cast:
             member.join(code)
         if self.to is not None:
@@ -753,8 +820,13 @@ class Demo:
             role = "owner" if member.person.owner else ""
             seat = f"{member.name:<6}  {member.email:<{width}}  {member.rejoin_code}  {role}"
             lines.append(f"    {seat}".rstrip())
-        if self.to is None:
-            lines.append(f"  Mark {self.scenario.owner.name} as the owner, then run the room.")
+        owner = self.scenario.owner.name
+        if self.owner_joins_by_email:
+            lines.append(
+                f"  {owner} joined with their account email, so is the owner. Run the room."
+            )
+        elif self.to is None:
+            lines.append(f"  Mark {owner} as the owner, then run the room.")
         else:
             lines.append(f"  Fast-forwarding to {self.to}…")
         lines.append("")
