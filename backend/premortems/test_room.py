@@ -308,3 +308,18 @@ def test_progress_room_is_null_until_the_first_save_then_counts_the_owner(owner,
     }
     listed = owner.get("/api/pre-mortems/").json()["pre_mortems"][0]["progress"]
     assert listed["room"]["n"] == 10
+
+
+def test_a_member_deleted_while_the_save_waits_for_the_lock_is_refused(owner, pre_mortem):
+    sam, priya, marcus = save(owner, pre_mortem.pk, body(THREE)).json()["members"]
+    lock = PreMortem.objects.select_for_update
+
+    def delete_then_lock(*args, **kwargs):
+        # Another tab's save removes Priya after this request was checked, before its lock.
+        RoomMember.objects.filter(pk=priya["id"]).delete()
+        return lock(*args, **kwargs)
+
+    with mock.patch.object(PreMortem.objects, "select_for_update", side_effect=delete_then_lock):
+        response = save(owner, pre_mortem.pk, body([sam, priya, marcus]))
+    assert response.json() == {"error": NOT_IN_ROOM}
+    assert [m[1] for m in stored(pre_mortem)[0]] == ["Sam Lee", "Marcus Bell"]

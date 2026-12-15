@@ -12,14 +12,13 @@ import {
 } from "./api";
 import { goTo } from "./navigate";
 import { OwnerBar, ownerName } from "./OwnerBar";
+import { NAME_MAX, REASON_MAX } from "./storyDraft";
 import { canAcknowledge, estimate, GATE_OPEN, gate, isHold, people, type RoomCheck, roomChecks } from "./roomChecks";
 import { Button, CheckRow, Chip, type Choice, Choices, Field, Kicker, ownerSteps, PersonRow, StepTrack } from "./ui";
 
 const SIGN_IN = "/sign-in/";
 const HOME = "/home/";
-const NAME_MAX = 40;
 const TEAM_MAX = 60;
-const REASON_MAX = 500;
 
 const RELATIONSHIPS: Choice<Relationship>[] = [
   { value: "reports", label: "Reports to me" },
