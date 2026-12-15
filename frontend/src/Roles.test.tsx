@@ -281,6 +281,21 @@ test("saving shows the invite with its link, and copying it changes the line und
   expect(gateText()).toHaveTextContent("Invite copied. Send it however you usually reach Kitt.");
 });
 
+test("a save that makes a new link asks for it to be copied again", async () => {
+  const JO = { ...KITT, name: "Jo Park", sign_in: "jo@example.com", invite_url: "/invites/tok456/" };
+  const { user } = renderRoles(SAVED, {
+    "PUT /api/pre-mortems/42/roles/": () => Response.json({ ...SAVED, facilitator: JO }),
+  });
+  await heading();
+  await user.click(screen.getByRole("button", { name: "Copy invite" }));
+  expect(gateText()).toHaveTextContent("Invite copied. Send it however you usually reach Kitt.");
+  await name(user, "Jo Park", "jo@example.com");
+  await user.click(saveButton());
+  expect(await screen.findByText(`${window.location.origin}/invites/tok456/`)).toBeInTheDocument();
+  expect(gateText()).toHaveTextContent("Don’t forget to copy the invite.");
+  expect(screen.getByRole("button", { name: "Copy invite" })).toBeInTheDocument();
+});
+
 test("saved roles load prefilled, and the link goes once the facilitator changes", async () => {
   const { user } = renderRoles(SAVED);
   await heading();
