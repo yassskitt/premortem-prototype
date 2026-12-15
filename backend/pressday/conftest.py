@@ -35,17 +35,19 @@ VALID = {"decision_name": "Launch in April", "edition_date": "2027-04-01", "stor
 WRITE_METHODS = ["post", "patch", "put", "delete"]
 
 
-# The phone's routes that only read; every other phone route writes.
-PHONE_READS = {"/api/phone/", "/api/phone/editions/", "/api/phone/editions/1/"}
+# The phone's routes that only read, as the URL config names them; every other phone route writes.
+PHONE_READS = {"api/phone/", "api/phone/editions/", "api/phone/editions/<int:pk>/"}
 
 
-def api_routes(prefix: str, press_day: dict | None = None, other_id: int = 1) -> list[str]:
-    """Every route in the URL config under `prefix`, as a URL: the press day's id for `pk` when
-    one is given, and `other_id` for any other id."""
+def api_routes(
+    prefix: str, press_day: dict | None = None, other_id: int = 1, skip: set[str] = frozenset()
+) -> list[str]:
+    """Every route in the URL config under `prefix` but those in `skip`, as a URL: the press
+    day's id for `pk` when one is given, and `other_id` for any other id."""
     found = []
     for pattern in urlpatterns:
         route = str(pattern.pattern)
-        if not route.startswith(prefix):
+        if not route.startswith(prefix) or route in skip:
             continue
         found.append(
             "/"
@@ -59,7 +61,7 @@ def api_routes(prefix: str, press_day: dict | None = None, other_id: int = 1) ->
 
 
 def phone_write_routes(other_id: int = 1) -> list[str]:
-    return [url for url in api_routes("api/phone/", other_id=other_id) if url not in PHONE_READS]
+    return api_routes("api/phone/", other_id=other_id, skip=PHONE_READS)
 
 
 def answers(client: Client, url: str, methods: list[str]) -> dict[str, HttpResponse]:

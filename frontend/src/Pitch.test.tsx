@@ -5,8 +5,6 @@ import { cssRules } from "./cssRules";
 import stylesCss from "./styles.css?raw";
 import { expectInOrder, visit } from "./testApi";
 
-/** Each string must appear in the page's text after the one before it. */
-
 function renderAt(path: string) {
   visit(path);
   const fetch = vi.fn();
