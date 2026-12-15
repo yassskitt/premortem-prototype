@@ -283,23 +283,6 @@ def test_notes_keep_since_prompt_on_the_phone_after_writing(console, writing, an
     assert writing_counts(console, writing, ana)["phone"] == [False, True]
 
 
-def test_a_browser_without_an_active_contributor_cannot_write_notes(console, writing, ana):
-    add(ana, "No budget")
-    note_id = Note.objects.get().id
-    stranger = Client()
-    assert add(stranger, "Hello").status_code == 404
-    assert patch(stranger, note_id, {"text": "Hello"}).status_code == 404
-    assert delete(stranger, note_id).status_code == 404
-
-    contributor_id = Contributor.objects.get().id
-    post(console, f"/api/press-days/{writing['id']}/contributors/{contributor_id}/remove/")
-    assert add(ana, "Hello").status_code == 404
-    assert patch(ana, note_id, {"text": "Hello"}).status_code == 404
-    assert delete(ana, note_id).status_code == 404
-    # Kept until the sharing round ends.
-    assert Note.objects.get().text == "No budget"
-
-
 @pytest.mark.parametrize("phase", ["02", "03"])
 def test_notes_cannot_be_written_before_04(console, press_day, ana, phase):
     advance_to(console, press_day, phase)

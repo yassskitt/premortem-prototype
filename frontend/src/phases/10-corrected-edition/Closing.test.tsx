@@ -24,11 +24,6 @@ import {
 } from "../../testApi";
 
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
 beforeEach(() => visit("/join/"));
 
 const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";

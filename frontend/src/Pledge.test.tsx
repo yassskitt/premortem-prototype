@@ -27,10 +27,6 @@ beforeEach(() => {
   vi.mocked(goTo).mockClear();
 });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 function renderPledge(
   routes: Parameters<typeof stubApi>[0] = {},
   preMortem = PRE_MORTEM,

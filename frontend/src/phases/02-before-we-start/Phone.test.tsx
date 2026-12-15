@@ -6,13 +6,6 @@ import { JOINED_PHONE, joinPhoneApi, stubApi, visit } from "../../testApi";
 
 beforeEach(() => {
   visit("/join/");
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 test("in 02 the brief names the decision in its kicker and shows what success looks like", async () => {

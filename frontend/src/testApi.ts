@@ -377,23 +377,10 @@ export function sent(calls: { url: string; method: string; body: unknown }[], ur
 }
 
 export const SCREEN_IN_08: ScreenState = {
-  decision_name: "Launch in April",
-  edition_date: "2027-04-01",
-  story: "We ship on the first.",
-  success: "",
-  join_code: "ABC234",
+  ...SCREEN_ROOM,
   phase: phase("08"),
-  seconds_left: null,
-  phase_clock: null,
-  writing_seconds: 300,
-  prompt_at_seconds_left: 150,
-  notes_so_far: null,
   here: 2,
-  round: null,
-  board: null,
-  vote: null,
   correction: { working: 1, items: [ITEM_HIRED, ITEM_TESTED] },
-  closing: null,
 };
 
 export function visitScreen(state: ScreenState) {
@@ -403,31 +390,13 @@ export function visitScreen(state: ScreenState) {
   return server;
 }
 
+/** Ben's phone once he has sealed his first confidence answer. */
+export const BENS_PHONE: JoinedPhoneState = { ...JOINED_PHONE, id: 2, name: "Ben", confidence_sealed: true };
+
 export const BENS_PHONE_IN_08: JoinedPhoneState = {
-  removed: false,
-  id: 2,
-  joined_late: false,
-  waiting: false,
-  join_code: "ABC234",
-  name: "Ben",
-  rejoin_code: "K7M4QZ",
-  decision_name: "Launch in April",
-  edition_date: "2027-04-01",
-  story: "We ship on the first.",
-  success: "",
+  ...BENS_PHONE,
   phase: phase("08"),
-  seconds_left: null,
-  phase_clock: null,
-  prompt_at_seconds_left: 150,
-  confidence_sealed: true,
-  confidence_count: null,
-  owner: false,
-  round: null,
-  question: null,
-  vote: null,
   correction: { working: 2, items: [ITEM_HIRED, ITEM_TESTED] },
-  closing: null,
-  notes: [],
 };
 
 /** A press day in 08 with every earlier phase's record filled in. Ben joined in 05. */
@@ -566,4 +535,14 @@ export function printedState(): Partial<ConsoleState> {
       ],
     },
   };
+}
+
+/** Each of `strings` appears in `text`, each after the one before. */
+export function expectInOrder(text: string, strings: string[]) {
+  let from = 0;
+  for (const s of strings) {
+    const at = text.indexOf(s, from);
+    expect(at, `"${s}" after position ${from}`).toBeGreaterThanOrEqual(0);
+    from = at + s.length;
+  }
 }

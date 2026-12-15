@@ -1,22 +1,17 @@
-import json
-
 import pytest
 from django.conf import settings
 from django.test import Client
 
 from . import models
 from .conftest import (
-    PASSWORD,
     VALID,
-    add,
     advance_to,
     facilitator_client,
     join,
     post,
     printed,
-    texts,
 )
-from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, Note, PressDay, Seat, Session
+from .models import JOIN_CODE_ALPHABET, PHASES, Contributor, PressDay, Session
 from .views import lifecycle
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
@@ -152,46 +147,6 @@ def test_the_list_says_when_each_press_day_printed(console, clock):
     assert listed[done["id"]]["phase"] == {"code": "10", "name": "Corrected edition"}
 
 
-def facilitator_endpoints(press_day: dict, contributor_id: int) -> list[tuple[str, str]]:
-    base = f"/api/press-days/{press_day['id']}"
-    return [
-        ("get", f"{base}/"),
-        ("post", f"{base}/advance/"),
-        ("post", f"{base}/contributors/{contributor_id}/remove/"),
-        ("post", f"{base}/contributors/{contributor_id}/acknowledge/"),
-        ("post", f"{base}/contributors/{contributor_id}/rejoin-code/"),
-    ]
-
-
-def call(client: Client, method: str, url: str):
-    if method == "get":
-        return client.get(url)
-    return post(client, url, {"phase": "02"})
-
-
-def test_signed_out_every_facilitator_endpoint_returns_401(press_day):
-    contributor = join(Client(), press_day["join_code"], "Ana").json()
-    contributor_id = Contributor.objects.get(name="Ana").id
-    assert contributor["name"] == "Ana"
-    signed_out = Client()
-    assert signed_out.get("/api/press-days/").status_code == 401
-    assert post(signed_out, "/api/press-days/", VALID).status_code == 401
-    for method, url in facilitator_endpoints(press_day, contributor_id):
-        assert call(signed_out, method, url).status_code == 401, url
-
-
-def test_another_facilitators_press_day_is_not_found(press_day):
-    join(Client(), press_day["join_code"], "Ana")
-    contributor_id = Contributor.objects.get(name="Ana").id
-    other = facilitator_client("subeditor")
-    code_before = Seat.objects.get().rejoin_code
-    for method, url in facilitator_endpoints(press_day, contributor_id):
-        assert call(other, method, url).status_code == 404, url
-    assert Session.objects.get().phase == "02"
-    assert not Contributor.objects.get().removed
-    assert Seat.objects.get().rejoin_code == code_before
-
-
 def test_a_contributor_of_another_press_day_is_not_found(console, press_day):
     elsewhere = post(console, "/api/press-days/", VALID).json()
     join(Client(), elsewhere["join_code"], "Ana")
@@ -316,61 +271,3 @@ def test_screen_shows_the_room_without_names(console, press_day, clock, phase):
 
 def test_unknown_screen_token_is_not_found():
     assert Client().get("/api/screen/not-a-token/").status_code == 404
-
-
-# CSRF
-
-
-def test_every_write_refuses_a_request_without_a_csrf_token(press_day):
-    ana_code = join(Client(), press_day["join_code"], "Ana").json()["rejoin_code"]
-    contributor_id = Contributor.objects.get().id
-    strict = Client(enforce_csrf_checks=True)
-    strict.login(username="editor", password=PASSWORD)
-    base = f"/api/press-days/{press_day['id']}"
-    writes = [
-        ("/api/press-days/", VALID),
-        (f"{base}/advance/", {"phase": "02"}),
-        (f"{base}/contributors/{contributor_id}/remove/", None),
-        (f"{base}/contributors/{contributor_id}/acknowledge/", None),
-        (f"{base}/contributors/{contributor_id}/rejoin-code/", None),
-        ("/api/join/", {"code": press_day["join_code"], "name": "Ben", "email": "ben@example.com"}),
-    ]
-    for url, payload in writes:
-        assert post(strict, url, payload).status_code == 403, url
-    # Signed out, the CSRF check answers before the sign-in check.
-    assert post(Client(enforce_csrf_checks=True), "/api/press-days/", VALID).status_code == 403
-    assert PressDay.objects.count() == 1
-    assert Session.objects.get().phase == "02"
-    assert Contributor.objects.filter(removed=False).count() == 1
-    assert Seat.objects.get().rejoin_code == ana_code
-
-    strict.get("/api/csrf/")
-    token = strict.cookies["csrftoken"].value
-    created = post(strict, "/api/press-days/", VALID, HTTP_X_CSRFTOKEN=token)
-    assert created.status_code == 201
-    joined = post(strict, "/api/join/", writes[-1][1], HTTP_X_CSRFTOKEN=token)
-    assert joined.status_code == 201
-
-
-def test_a_move_needs_a_csrf_token(ana, three_notes):
-    strict = Client(enforce_csrf_checks=True)
-    strict.cookies = ana.cookies
-    assert (
-        post(strict, f"/api/phone/notes/{three_notes[2]}/position/", {"position": 1}).status_code
-        == 403
-    )
-    assert texts(ana) == ["One", "Two", "Three"]
-
-
-def test_phone_writes_need_a_csrf_token(writing, ana):
-    add(ana, "No budget")
-    note_id = Note.objects.get().id
-    strict = Client(enforce_csrf_checks=True)
-    strict.cookies = ana.cookies
-    assert post(strict, "/api/phone/notes/", {"text": "x"}).status_code == 403
-    assert post(strict, "/api/phone/confidence/", {"confidence": 3}).status_code == 403
-    body = json.dumps({"text": "x"})
-    url = f"/api/phone/notes/{note_id}/"
-    assert strict.patch(url, data=body, content_type="application/json").status_code == 403
-    assert strict.delete(url).status_code == 403
-    assert [n.text for n in Note.objects.all()] == ["No budget"]

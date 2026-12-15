@@ -3,16 +3,6 @@ import { render, screen, within } from "@testing-library/react";
 import { SharedScreen } from "../../SharedScreen";
 import { roomScreenApi, SCREEN_ROOM } from "../../testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 test("in 02 the join column says how joining works, with no account", async () => {
   roomScreenApi(SCREEN_ROOM);
   render(<SharedScreen token="tok" />);

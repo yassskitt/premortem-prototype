@@ -8,10 +8,6 @@ function Titled({ title }: { title: string | undefined }) {
   return null;
 }
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
 test("the tab shows the title while it is set, and gets its own back after", () => {
   const { rerender, unmount } = render(<Titled title="Screen · Q3 pricing" />);
   expect(document.title).toBe("Screen · Q3 pricing");

@@ -8,8 +8,11 @@ import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.http import HttpResponse
 from django.test import Client
 from django.utils import timezone
+
+from config.urls import urlpatterns
 
 from .models import Contributor, PressDay, Seat, Session
 from .views import access
@@ -27,6 +30,51 @@ PASSWORD = "correct horse battery"
 
 
 VALID = {"decision_name": "Launch in April", "edition_date": "2027-04-01", "story": "We ship."}
+
+
+WRITE_METHODS = ["post", "patch", "put", "delete"]
+
+
+# The phone's routes that only read, as the URL config names them; every other phone route writes.
+PHONE_READS = {"api/phone/", "api/phone/editions/", "api/phone/editions/<int:pk>/"}
+
+
+def api_routes(
+    prefix: str, press_day: dict | None = None, other_id: int = 1, skip: set[str] = frozenset()
+) -> list[str]:
+    """Every route in the URL config under `prefix` but those in `skip`, as a URL: the press
+    day's id for `pk` when one is given, and `other_id` for any other id."""
+    found = []
+    for pattern in urlpatterns:
+        route = str(pattern.pattern)
+        if not route.startswith(prefix) or route in skip:
+            continue
+        found.append(
+            "/"
+            + re.sub(
+                r"<int:(\w+)>",
+                lambda m: str(press_day["id"] if press_day and m[1] == "pk" else other_id),
+                route,
+            )
+        )
+    return found
+
+
+def phone_write_routes(other_id: int = 1) -> list[str]:
+    return api_routes("api/phone/", other_id=other_id, skip=PHONE_READS)
+
+
+def answers(client: Client, url: str, methods: list[str]) -> dict[str, HttpResponse]:
+    """The route's answer to each method, leaving out the methods it doesn't take."""
+    found = {}
+    for method in methods:
+        if method == "get":
+            response = client.get(url)
+        else:
+            response = getattr(client, method)(url, data="{}", content_type="application/json")
+        if response.status_code != 405:
+            found[method] = response
+    return found
 
 
 def post(client: Client, url: str, payload: object = None, **extra):

@@ -4,16 +4,6 @@ import type { Correction, Round, ScreenPiece } from "./api";
 import { SharedScreen } from "./SharedScreen";
 import { NOTES_DELETED, phase, roomScreenApi, SCREEN_ROOM, stubApi, useFakePolling, wait } from "./testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 const RATE_PRIVATELY = "Then rate your confidence privately. Only the room total is ever shown.";
 test("phase 02 shows the masthead's date, the join code, the story and the count", async () => {
   roomScreenApi(SCREEN_ROOM);

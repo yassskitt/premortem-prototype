@@ -14,8 +14,10 @@ import { SharedScreen } from "../../SharedScreen";
 import {
   ORDER_ANA,
   ORDER_BEN,
+  JOINED_PHONE,
   ORDER_CY,
   PERSON,
+  SCREEN_ROOM,
   blocked,
   consoleApi,
   phase,
@@ -30,11 +32,6 @@ import {
 
 const DEE = { id: 4, name: "Dee", owner: false };
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
 // The phone
 
 const B1: PhonePiece = {
@@ -44,35 +41,15 @@ const B1: PhonePiece = {
   text: "We hired late",
 };
 
-function phoneOf(
-  id: number,
-  changes: Partial<JoinedPhoneState> = {},
-): JoinedPhoneState {
+function phoneOf(id: number, changes: Partial<JoinedPhoneState> = {}): JoinedPhoneState {
   return {
-    removed: false,
+    ...JOINED_PHONE,
     id,
-    joined_late: false,
-    waiting: false,
-    join_code: "ABC234",
     name: { 1: "Ana", 2: "Ben", 3: "Cy" }[id] ?? "Dee",
-    rejoin_code: "K7M4QZ",
-    decision_name: "Launch in April",
-    edition_date: "2027-04-01",
-    story: "We ship on the first.",
-    success: "",
     phase: phase("05"),
-    seconds_left: null,
-    phase_clock: null,
-    prompt_at_seconds_left: 150,
     confidence_sealed: true,
-    confidence_count: null,
     owner: id === 1,
     round: round<PhonePiece>([]),
-    question: null,
-    vote: null,
-    correction: null,
-    closing: null,
-    notes: [],
     ...changes,
   };
 }
@@ -408,25 +385,7 @@ function screenOf(changes: Partial<Round<ScreenPiece>> = {}): ScreenState {
     { id: 19, speaker: "Cy", text: "No QA", also_said: 0 },
     { id: 20, speaker: "Ben", text: "We hired late", also_said: 2 },
   ];
-  return {
-    decision_name: "Launch in April",
-    edition_date: "2027-04-01",
-    story: "We ship on the first.",
-    success: "",
-    join_code: "ABC234",
-    phase: phase("05"),
-    seconds_left: null,
-    phase_clock: null,
-    writing_seconds: 300,
-    prompt_at_seconds_left: 150,
-    notes_so_far: null,
-    here: 3,
-    round: round(pieces, { chosen: true, piece: 20, ...changes }),
-    board: null,
-    vote: null,
-    correction: null,
-    closing: null,
-  };
+  return { ...SCREEN_ROOM, phase: phase("05"), round: round(pieces, { chosen: true, piece: 20, ...changes }) };
 }
 
 test("the screen shows the speaker now on the record, who is up next, and the pieces so far with +n", async () => {

@@ -3,19 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { App } from "./App";
 import { cssRules } from "./cssRules";
 import stylesCss from "./styles.css?raw";
-import { visit } from "./testApi";
-
-afterEach(() => vi.unstubAllGlobals());
-
-/** Each string must appear in the page's text after the one before it. */
-function expectInOrder(text: string, strings: string[]) {
-  let from = 0;
-  for (const s of strings) {
-    const at = text.indexOf(s, from);
-    expect(at, `"${s}" after position ${from}`).toBeGreaterThanOrEqual(0);
-    from = at + s.length;
-  }
-}
+import { expectInOrder, visit } from "./testApi";
 
 function renderAt(path: string) {
   visit(path);

@@ -6,7 +6,7 @@ import pytest
 from django.db import connection
 from django.test import Client
 
-from .conftest import PASSWORD, VALID, Clock, add, advance_to, facilitator_client, join, post
+from .conftest import VALID, Clock, add, advance_to, facilitator_client, join, post
 from .models import BoardItem, Question, Session
 from .test_round import (
     Room,
@@ -621,45 +621,3 @@ def test_board_writes_before_06b_are_refused(console, press_day, clock):
     assert post(room.console, url, {"version": 0, "piece": note_id("B1")}).status_code == 409
     url = f"{base(room.press_day)}/board/questions/"
     assert post(room.console, url, {"piece": note_id("B1"), "question": "Why?"}).status_code == 409
-
-
-# Signed out, another facilitator, CSRF
-
-
-def board_endpoints(press_day: dict) -> list[tuple[str, str]]:
-    return [
-        ("post", f"{base(press_day)}/board/merge/"),
-        ("post", f"{base(press_day)}/board/split/"),
-        ("patch", f"{base(press_day)}/board/items/1/"),
-        ("post", f"{base(press_day)}/board/questions/"),
-    ]
-
-
-def send(client: Client, method: str, url: str, payload: dict):
-    if method == "patch":
-        return client.patch(url, data=json.dumps(payload), content_type="application/json")
-    return post(client, url, payload)
-
-
-def test_the_board_endpoints_need_the_facilitator(board):
-    other = facilitator_client("subeditor")
-    payload = {"version": 0, "items": [1, 2], "piece": note_id("B1"), "question": "Why?"}
-    for method, url in board_endpoints(board.press_day):
-        assert send(Client(), method, url, payload).status_code == 401, url
-        assert send(other, method, url, payload).status_code == 404, url
-    assert board.version() == 0
-    assert not Question.objects.exists()
-
-
-def test_the_board_writes_and_answers_need_a_csrf_token(board):
-    board.ask(note_id("B1"), "Why?")
-    strict = Client(enforce_csrf_checks=True)
-    strict.login(username="editor", password=PASSWORD)
-    payload = {"version": 0, "items": [1, 2], "piece": note_id("B1"), "question": "Why?"}
-    for method, url in board_endpoints(board.press_day):
-        assert send(strict, method, url, payload).status_code == 403, url
-    phone = Client(enforce_csrf_checks=True)
-    phone.cookies = board.ben.cookies
-    assert answer(phone, Question.objects.get().id, "Because").status_code == 403
-    assert not Question.objects.get().answered
-    assert Question.objects.count() == 1

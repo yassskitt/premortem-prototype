@@ -31,11 +31,6 @@ import {
 import { ConsoleCorrection } from "./Correction";
 
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
 beforeEach(() => visit("/join/"));
 
 function correcting(items: ConsoleCorrectionItem[], working = items[0]?.id ?? null): Partial<ConsoleState> {

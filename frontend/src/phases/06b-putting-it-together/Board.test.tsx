@@ -5,13 +5,8 @@ import { PressDayConsole } from "../../Console";
 import { POLL_MS } from "../../poll";
 import { Phone } from "../../Phone";
 import { SharedScreen } from "../../SharedScreen";
-import { consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit, wait } from "../../testApi";
+import { BENS_PHONE, SCREEN_ROOM, consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit, wait } from "../../testApi";
 import { ConsoleBoard } from "./Board";
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
 
 // The console
 
@@ -204,32 +199,7 @@ test("with nothing shared the console says so and can still advance", async () =
 
 // The phone
 
-const BENS_PHONE: JoinedPhoneState = {
-  removed: false,
-  id: 2,
-  joined_late: false,
-  waiting: false,
-  join_code: "ABC234",
-  name: "Ben",
-  rejoin_code: "K7M4QZ",
-  decision_name: "Launch in April",
-  edition_date: "2027-04-01",
-  story: "We ship on the first.",
-  success: "",
-  phase: phase("06b"),
-  seconds_left: null,
-  phase_clock: null,
-  prompt_at_seconds_left: 150,
-  confidence_sealed: true,
-  confidence_count: null,
-  owner: false,
-  round: null,
-  question: null,
-  vote: null,
-  correction: null,
-  closing: null,
-  notes: [],
-};
+const BENS_PHONE_IN_06B: JoinedPhoneState = { ...BENS_PHONE, phase: phase("06b") };
 
 const MERGED = "Merged reasons keep your name and their +1s. Choosing the lead is next.";
 
@@ -239,7 +209,7 @@ beforeEach(() => visit("/join/"));
 
 test("without a question the phone says the facilitator is putting the pieces together", async () => {
   useFakePolling();
-  phoneApi(BENS_PHONE);
+  phoneApi(BENS_PHONE_IN_06B);
   render(<Phone />);
 
   expect(await shown(() => screen.getByText("The facilitator is putting the pieces together."))).toBeInTheDocument();
@@ -251,8 +221,8 @@ test("without a question the phone says the facilitator is putting the pieces to
 test("the phone shows the facilitator's question about a piece and sends the answer", async () => {
   useFakePolling();
   const calls = phoneApi(
-    { ...BENS_PHONE, question: QUESTION },
-    { "POST /api/phone/questions/9/answer/": () => BENS_PHONE },
+    { ...BENS_PHONE_IN_06B, question: QUESTION },
+    { "POST /api/phone/questions/9/answer/": () => BENS_PHONE_IN_06B },
   );
   render(<Phone />);
 
@@ -269,12 +239,12 @@ test("the phone shows the facilitator's question about a piece and sends the ans
 
 test("an answer that lands as the board is fixed says it wasn't sent, after the phase moves on", async () => {
   useFakePolling();
-  const server = { state: { ...BENS_PHONE, question: QUESTION } as JoinedPhoneState };
+  const server = { state: { ...BENS_PHONE_IN_06B, question: QUESTION } as JoinedPhoneState };
   stubApi({
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "GET /api/phone/": () => Response.json(server.state),
     "POST /api/phone/questions/9/answer/": () => {
-      server.state = { ...BENS_PHONE, phase: phase("08") };
+      server.state = { ...BENS_PHONE_IN_06B, phase: phase("08") };
       return Response.json({ error: "The board is fixed. Your answer wasn't sent." }, { status: 409 });
     },
   });
@@ -297,22 +267,8 @@ test("the screen shows the items as columns under their titles, with speakers an
     { id: 22, speaker: "Ana", text: "No budget", also_said: 0 },
   ];
   const state: ScreenState = {
-    decision_name: "Launch in April",
-    edition_date: "2027-04-01",
-    story: "We ship on the first.",
-    success: "",
-    join_code: "ABC234",
+    ...SCREEN_ROOM,
     phase: phase("06b"),
-    seconds_left: null,
-    phase_clock: null,
-    writing_seconds: 300,
-  prompt_at_seconds_left: 150,
-  notes_so_far: null,
-    here: 3,
-    round: null,
-    vote: null,
-    correction: null,
-    closing: null,
     board: {
       version: 5,
       items: [

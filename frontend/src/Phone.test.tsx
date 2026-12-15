@@ -7,12 +7,6 @@ import { JOINED_PHONE, joinPhoneApi, phase, STANDBY, stubApi, useFakePolling, vi
 
 beforeEach(() => {
   visit("/join/");
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("a new phone joins with the code from its link and sees the story", async () => {

@@ -4,16 +4,6 @@ import type { ScreenState } from "../../api";
 import { SharedScreen } from "../../SharedScreen";
 import { NOTES_DELETED, phase, roomScreenApi, SCREEN_ROOM, useFakePolling, wait } from "../../testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 test("in 04 the screen counts down and says alone, in silence", async () => {
   useFakePolling();
   const { server } = roomScreenApi({ ...SCREEN_ROOM, phase: phase("04"), seconds_left: 300 });

@@ -8,13 +8,6 @@ import { JOINED_PHONE, phase, stubApi, useFakePolling, visit, wait } from "../..
 
 beforeEach(() => {
   visit("/join/");
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 const WRITING: JoinedPhoneState = {

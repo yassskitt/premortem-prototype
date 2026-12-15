@@ -3,16 +3,6 @@ import { render, screen, within } from "@testing-library/react";
 import { PressDayConsole } from "../../Console";
 import { CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleServer, COUNTS_ONLY, REPLIES_LOCKED, useFakePolling, wait } from "../../testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 function noteCounts(): string[] {
   const list = screen.getByRole("list", { name: "Contributors · notes so far" });
   return within(list)

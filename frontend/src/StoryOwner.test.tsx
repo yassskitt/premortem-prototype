@@ -49,11 +49,6 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
 function renderAt(path: string, routes: Parameters<typeof stubApi>[0] = {}, draft?: Draft) {
   if (draft) window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   visit(path);

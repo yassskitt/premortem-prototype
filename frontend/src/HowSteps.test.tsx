@@ -4,18 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { cssRules } from "./cssRules";
 import stylesCss from "./styles.css?raw";
-import { visit } from "./testApi";
-
-afterEach(() => vi.unstubAllGlobals());
-
-function expectInOrder(text: string, strings: string[]) {
-  let from = 0;
-  for (const s of strings) {
-    const at = text.indexOf(s, from);
-    expect(at, `"${s}" after position ${from}`).toBeGreaterThanOrEqual(0);
-    from = at + s.length;
-  }
-}
+import { expectInOrder, visit } from "./testApi";
 
 function renderSteps() {
   visit("/how-it-works/steps/");

@@ -5,13 +5,6 @@ import { JOINED_PHONE, joinPhoneApi, phase, STANDBY, visit } from "../../testApi
 
 beforeEach(() => {
   visit("/join/");
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 test("in 03 the phone shows the date, the headline, the standby card and what makes a useful piece", async () => {

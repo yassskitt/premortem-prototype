@@ -3,16 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { PressDayConsole } from "../../Console";
 import { BEFORE_WE_START_SCRIPT, CONSOLE_ANA, CONSOLE_BEN, consoleServer, phase } from "../../testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 test("in 02 the console shows what success looks like between the story and the script", async () => {
   consoleServer({ success: "Every checkout on the new provider by March." });
   render(<PressDayConsole id={7} />);

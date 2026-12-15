@@ -77,14 +77,6 @@ def test_confidence_that_loses_a_race_with_an_advance_is_refused(press_day, ana)
     assert Seat.objects.get().confidence is None
 
 
-def test_a_browser_without_a_contributor_cannot_answer(console, press_day, ana):
-    assert seal(Client(), {"confidence": 4}).status_code == 404
-    contributor_id = Contributor.objects.get().id
-    post(console, f"/api/press-days/{press_day['id']}/contributors/{contributor_id}/remove/")
-    assert seal(ana, {"confidence": 4}).status_code == 404
-    assert Seat.objects.get().confidence is None
-
-
 def test_the_console_counts_sealed_answers_of_those_who_joined_in_02(console, press_day, ana):
     ben = Client()
     join(ben, press_day["join_code"], "Ben")
