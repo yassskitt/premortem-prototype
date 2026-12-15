@@ -1,6 +1,6 @@
 # Spec: proofs, and opening the room from the pre-mortem (press day step 1 of 3)
 
-Issue: none · Depends on: contributors-schedule · Builder: agent · Status: queued
+Issue: none · Depends on: contributors-schedule · Builder: agent · Status: built
 
 **Summary.** On press day the facilitator's home turns "Open proofs" on, as step 8 of the owner's journey (design `08-F-preflight`). Proofs is one last look: what prep checked, the holds the owner acknowledged with their reasons, the planned order on the record (owner last, with the skeptic and outsider tags shown only here), and three lines from practice. "Open the shared screen on the projector" creates the press day from the pre-mortem, so the room gets exactly the story the owner prepared, and opens the screen with the join code. "Open the room" then goes to the console. This is the link `contributors-schedule` left for step 8. A facilitator can still create a press day by hand on `/console/`, as the demo does.
 
