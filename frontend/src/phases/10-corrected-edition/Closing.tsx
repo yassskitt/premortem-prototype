@@ -79,16 +79,19 @@ interface ConsoleClosingProps {
   onEnd: () => Promise<unknown>;
 }
 
-/** Before print, whether the owner has recorded the call on their phone; never which. */
+/** Before print, whether the owner has recorded the call on their phone, never which. A call
+ * stands if its owner is removed after making it. */
 function OwnersDecisionStatus({ closing, owner }: { closing: ConsoleClosing; owner: string | null }) {
   return (
     <section aria-label="The owner's decision">
       <Kicker tone="dim">The owner's decision</Kicker>
-      {owner === null ? (
+      {closing.call_made ? (
+        <p>Recorded</p>
+      ) : owner === null ? (
         <p>No owner to decide</p>
       ) : (
         <>
-          <p>{closing.call_made ? "Recorded" : `Waiting for ${owner}…`}</p>
+          <p>Waiting for {owner}…</p>
           <p className="hint">{owner} records this on their phone.</p>
         </>
       )}

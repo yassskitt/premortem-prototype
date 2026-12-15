@@ -85,6 +85,10 @@ export function downloadCsv(state: ConsoleState): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = csvFileName(state);
+  // In the document while clicked, and the URL kept until the click has been handled, as some
+  // browsers need to start the download.
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

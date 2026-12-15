@@ -221,7 +221,7 @@ test("the console counts answers, never what, and prints the corrected edition",
 
   const decision = await shown(() => screen.getByRole("region", { name: "The owner's decision" }));
   expect(decision).toHaveTextContent("Recorded");
-  expect(decision).toHaveTextContent("Ana records this on their phone.");
+  expect(decision).not.toHaveTextContent("Waiting");
   const ratings = screen.getByRole("region", { name: "Private ratings · totals only" });
   expect(ratings).toHaveTextContent("Confidence2/5 in");
   expect(ratings).toHaveTextContent("Said everything?3/6 in");
@@ -250,6 +250,15 @@ test.each([
   const decision = await screen.findByRole("region", { name: "The owner's decision" });
   for (const line of lines) expect(decision).toHaveTextContent(line);
   expect(decision).not.toHaveTextContent("Recorded");
+});
+
+test("before print a call stays recorded after its owner is removed", async () => {
+  const contributors = CONSOLE_ROOM.map((c) => ({ ...c, owner: false }));
+  consoleServer({ ...printedState(), phase: phase("10"), printed_at: null, metrics: null, contributors, closing: COUNTS });
+  render(<PressDayConsole id={7} />);
+  const decision = await screen.findByRole("region", { name: "The owner's decision" });
+  expect(decision).toHaveTextContent("Recorded");
+  expect(decision).not.toHaveTextContent("No owner to decide");
 });
 
 const PRINTED_CONSOLE = (): ConsoleState => {
@@ -325,7 +334,8 @@ test("after print the console previews the export and downloads it", async () =>
       .map((line) => `${line}\r\n`)
       .join(""),
   );
-  expect(revokeObjectURL).toHaveBeenCalledWith("blob:record");
+  expect(link.isConnected).toBe(false);
+  await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:record"));
   click.mockRestore();
   vi.unstubAllGlobals();
 });
