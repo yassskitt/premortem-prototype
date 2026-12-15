@@ -16,7 +16,7 @@ from .schedule import (
     open_checks,
     story_passed,
 )
-from .test_api import TODAY, other_owners_pre_mortem
+from .test_api import TODAY, other_owners_pre_mortem, pledge
 from .test_invites import SAVED_AT, accept, account
 from .test_roles import roles
 from .test_roles import save as save_roles
@@ -372,3 +372,20 @@ def test_locking_needs_a_csrf_token(pre_mortem, confirmed):
 def test_another_account_sees_no_facilitators_progress(owner, pre_mortem, accepted):
     other = account("jo@example.com", "Jo Park")
     assert other.get(facilitator_url(pre_mortem.pk)).status_code == 404
+
+
+def test_the_detail_lists_the_press_days_holds_and_the_pledge(owner, pre_mortem, confirmed):
+    pledge(owner, pre_mortem.pk)
+    late = {**LOCK, "date": "2027-01-05", "minutes": 45}
+    assert (
+        lock(
+            owner, pre_mortem.pk, {**late, "gap_reason": "Board", "length_reason": "Top 3"}
+        ).status_code
+        == 200
+    )
+    detail = confirmed.get(facilitator_url(pre_mortem.pk)).json()
+    assert detail["holds"][-2:] == [
+        {"id": "S2", "reason": "Board"},
+        {"id": "S3", "reason": "Top 3"},
+    ]
+    assert detail["pledged"] is True

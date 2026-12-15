@@ -50,8 +50,9 @@ const atRoles = (preMortem: PreMortem) => pledged(preMortem) && preMortem.progre
 const atFacilitator = (preMortem: PreMortem) => pledged(preMortem) && preMortem.progress.roles !== null;
 /** The facilitator has confirmed: scheduling is open. */
 const atSchedule = (preMortem: PreMortem) => atFacilitator(preMortem) && preMortem.progress.schedule?.confirmed_at != null;
-/** Press day is locked: the proofs come next. */
-const atProofs = (preMortem: PreMortem) => atFacilitator(preMortem) && preMortem.progress.schedule?.date != null;
+/** Press day is locked with the facilitator confirmed: the proofs come next. A replaced facilitator
+ * keeps the date but must confirm again, so the home waits on them instead. */
+const atProofs = (preMortem: PreMortem) => atSchedule(preMortem) && preMortem.progress.schedule?.date != null;
 
 /** The owner's current step, 0-based, as the StepTrack counts it. */
 function currentStep(preMortem: PreMortem): number {

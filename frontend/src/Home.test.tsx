@@ -550,3 +550,13 @@ test.each([
   expect(link).toHaveLength(links);
   if (links) expect(link[0]).toHaveAttribute("href", "/facilitating/");
 });
+
+test("a facilitator replaced after locking: the date stays, and the home waits on the new one", async () => {
+  const progress = { ...withSchedule({ ...LOCKED, confirmed_at: null, practice: "" }), invite: { ...INVITE } };
+  renderHome("/home/", [{ ...PRICING, progress }], WAITING_ROUTES);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 6 of 11 · Facilitator");
+  expect(next().queryByText("Press day locked")).not.toBeInTheDocument();
+  expect(next().getByText("Waiting for Kitt to accept.")).toBeInTheDocument();
+  expect(next().getByRole("button", { name: /Schedule press day/ })).toBeDisabled();
+});
