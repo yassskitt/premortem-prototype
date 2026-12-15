@@ -1,6 +1,6 @@
 # Spec: the owner on press day (press day step 2 of 3)
 
-Issue: none · Depends on: press-day-proofs · Builder: agent · Status: queued
+Issue: none · Depends on: press-day-proofs · Builder: agent · Status: built
 
 **Summary.** On press day the owner is a contributor. Their laptop home goes quiet (design `08-O-today`): it says they join on their phone with the same code as everyone else, that they can't see the console or anyone's progress, that their answers are private too, and repeats their pledge. The debrief is locked until the edition prints. When the owner joins with the email their account uses, the press day marks them as its owner at once. The facilitator no longer has to, and they see the owner's welcome (design `08-P-owner-join`, which the phone mostly has already) with the planned order on the record.
 
