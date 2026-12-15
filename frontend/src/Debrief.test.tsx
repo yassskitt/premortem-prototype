@@ -5,32 +5,12 @@ import { App } from "./App";
 import { calendarFile } from "./debrief";
 import type { Debrief } from "./debriefApi";
 import { goTo } from "./navigate";
-import { stubApi, visit } from "./testApi";
+import { DEBRIEF, stubApi, visit } from "./testApi";
 
 vi.mock("./navigate", () => ({ goTo: vi.fn() }));
 
 const URL = "/api/pre-mortems/42/debrief/";
 
-const DEBRIEF: Debrief = {
-  decision_name: "Usage-based pricing launch",
-  press_date: "2026-12-03",
-  owner_name: "Dana Ortiz",
-  call: "modify",
-  items: [
-    { id: 7, rank: 1, title: "Date held over pilot evidence", fix: "Check on Dec 15", accepted: false, sign: "Pilot slips", owner_name: "dana ortiz", watch: false, raised_by: [{ id: 3, name: "Sam" }] },
-    { id: 8, rank: 2, title: "Customers hit with bill shock", fix: "Invoice preview", accepted: false, sign: "Tickets", owner_name: "Marcus", watch: false, raised_by: [] },
-    { id: 9, rank: 3, title: "Sales and pricing out of sync", fix: "We accept it", accepted: true, sign: "Lost deals", owner_name: "Sam", watch: false, raised_by: [] },
-    { id: 10, rank: 4, title: "Metering accuracy", fix: "", accepted: false, sign: "Drift", owner_name: "", watch: true, raised_by: [] },
-    { id: 11, rank: 5, title: "No rollback", fix: "", accepted: false, sign: "Outage", owner_name: "", watch: true, raised_by: [] },
-  ],
-  totals: {
-    confidence: { before: "71", after: "52", scale: 100, of: 5, shift: -19 },
-    said_everything: { average: "3.8", yes: null, of: 5, asked: 5 },
-  },
-  off_the_record: 4,
-  measures: { after_prompt: 6, new_voices: { raised: 5, of: 5 }, plan_changes: 2 },
-  dates: { follow_ups: "2026-12-04", follow_up_edition: "2026-12-17", go_no_go: "2027-01-01", edition_day: "2027-04-01" },
-};
 
 const QUESTION =
   "Thanks for Thursday's pre-mortem. If there's anything you didn't get to say about the usage-based pricing launch, reply to me directly. Anything goes.";

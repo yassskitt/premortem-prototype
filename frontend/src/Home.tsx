@@ -81,7 +81,9 @@ function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; curre
             <a href={page(p.id)} aria-current={p.id === current.id ? "page" : undefined} className="home-list-name">
               {p.name}
             </a>
-            {p.press_day?.printed ? (
+            {p.press_day?.follow_ups?.sent_at ? (
+              <span className="home-list-step">Step {SEND_STEP + 2} of 11 · Next editions</span>
+            ) : p.press_day?.printed ? (
               <span className="home-list-step">Step {SEND_STEP + 1} of 11 · Send follow-ups</span>
             ) : p.press_day !== null ? (
               <span className="home-list-step">Step {PRESS_DAY_STEP + 1} of 11 · Press day</span>

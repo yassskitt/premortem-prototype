@@ -150,8 +150,17 @@ export interface PreMortem extends StoryFields {
   pledged_at: string | null;
   created_at: string;
   progress: Progress;
-  /** The press day opened from this pre-mortem, null until it is: only whether it has printed. */
-  press_day: { printed: boolean } | null;
+  /** The press day opened from this pre-mortem, null until it is: only whether it has printed,
+   * and after that where the follow-ups stand. */
+  press_day: { printed: false; follow_ups: null } | { printed: true; follow_ups: FollowUps } | null;
+}
+
+/** The follow-ups after press day: when the owner marked them sent, whether they are overdue
+ * (K1), and the follow-up edition that comes next. */
+export interface FollowUps {
+  sent_at: string | null;
+  late: boolean;
+  follow_up_edition: string;
 }
 
 /** A story as a draft sends it: a draft with no status is sent as it is, and refused. */

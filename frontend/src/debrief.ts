@@ -112,7 +112,7 @@ export function correctionTitle(d: Debrief): string {
 }
 
 /** "Thursday" for an ISO date, the same wherever the browser is. */
-function weekday(iso: string): string {
+export function weekday(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 }
 
@@ -145,20 +145,27 @@ function dayAfter(iso: string): string {
   return next.toISOString().slice(0, 10);
 }
 
-/** One calendar file with the four next editions as all-day events, each linking back to the
- * debrief at `url`. `id` keeps each event's UID the same across downloads, so a calendar updates
- * them rather than adding copies. */
-export function calendarFile(d: Debrief, id: number, url: string, now: Date): string {
+/** One calendar file with the next editions as all-day events, each linking back to the page at
+ * `url`: all four from the debrief, or those from `from` on. `id` keeps each event's UID the same
+ * across downloads and pages, so a calendar updates them rather than adding copies. */
+export function calendarFile(
+  d: Debrief,
+  id: number,
+  url: string,
+  now: Date,
+  { from = "follow-ups", page = "Your debrief" }: { from?: string; page?: string } = {},
+): string {
   const escape = (text: string) => text.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
   const plan = midSentence(d.decision_name);
-  const events = nextEditions(d).flatMap((e) => [
+  const editions = nextEditions(d);
+  const events = editions.slice(editions.findIndex((e) => e.key === from)).flatMap((e) => [
     "BEGIN:VEVENT",
     `UID:pre-mortem-${id}-${e.key}@pre-mortem`,
     `DTSTAMP:${utcStamp(now)}`,
     `DTSTART;VALUE=DATE:${compact(e.date)}`,
     `DTEND;VALUE=DATE:${compact(dayAfter(e.date))}`,
     `SUMMARY:${escape(`${e.label}: ${plan}`)}`,
-    `DESCRIPTION:${escape(`Your debrief: ${url}`)}`,
+    `DESCRIPTION:${escape(`${page}: ${url}`)}`,
     `URL:${url}`,
     "END:VEVENT",
   ]);
