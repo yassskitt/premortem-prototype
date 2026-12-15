@@ -2,6 +2,7 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import path, re_path
 
 from accounts import views as accounts
+from premortems import facilitator_views as facilitating
 from premortems import views as premortems
 from pressday import views as pressday
 
@@ -22,6 +23,11 @@ urlpatterns = [
     path("api/pre-mortems/<int:pk>/pledge/", premortems.pledge),
     path("api/pre-mortems/<int:pk>/room/", premortems.room),
     path("api/pre-mortems/<int:pk>/roles/", premortems.roles),
+    path("api/pre-mortems/<int:pk>/schedule/", premortems.schedule),
+    path("api/facilitating/", facilitating.collection),
+    path("api/facilitating/<int:pk>/", facilitating.detail),
+    path("api/facilitating/<int:pk>/practice/", facilitating.practice),
+    path("api/facilitating/<int:pk>/confirm/", facilitating.confirm),
     path("api/invites/<str:token>/", premortems.invite),
     path("api/invites/<str:token>/accept/", premortems.accept_invite),
     path("api/invites/<str:token>/decline/", premortems.decline_invite),

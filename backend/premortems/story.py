@@ -18,7 +18,7 @@ EDITION_NOT_AFTER = "The edition date must be after the commitment date."
 REASON_NEEDED = "A committed decision needs a reason of at least 3 characters."
 
 
-def _date(value: object) -> date | None:
+def parse_date(value: object) -> date | None:
     if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
         return None
     try:
@@ -39,7 +39,7 @@ def clean_story(data: object, today: date) -> dict | str:
             return f"story.{field} must be 1-{limit} characters"
         story[field] = text
     for field in DATE_FIELDS:
-        day = _date(data.get(field))
+        day = parse_date(data.get(field))
         if day is None:
             return f"story.{field} must be a date as YYYY-MM-DD"
         story[field] = day

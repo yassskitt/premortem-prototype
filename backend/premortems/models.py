@@ -41,6 +41,11 @@ class PreMortem(models.Model):
     )
     skeptic_reason = models.CharField(max_length=REASON_MAX, blank=True)
     outsider_reason = models.CharField(max_length=REASON_MAX, blank=True)
+    press_date = models.DateField(null=True)
+    press_start = models.TimeField(null=True)
+    press_minutes = models.PositiveSmallIntegerField(null=True)
+    gap_reason = models.CharField(max_length=REASON_MAX, blank=True)
+    length_reason = models.CharField(max_length=REASON_MAX, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -77,6 +82,13 @@ class FacilitatorInvite(models.Model):
     )
     accepted_at = models.DateTimeField(null=True)
     declined_at = models.DateTimeField(null=True)
+
+    class Practice(models.TextChoices):
+        DONE = "done"
+        SKIPPED = "skipped"
+
+    practice = models.CharField(max_length=7, choices=Practice.choices, blank=True)
+    confirmed_at = models.DateTimeField(null=True)
 
     class Meta:
         constraints = [

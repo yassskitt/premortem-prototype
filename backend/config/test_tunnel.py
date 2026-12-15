@@ -173,6 +173,8 @@ INVITE_PATHS = [
     "/api/invites/abc/decline/",
     "/facilitating/3/practice/",
     "/api/facilitating/3/",
+    "/api/facilitating/3/confirm/",
+    "/api/pre-mortems/3/schedule/",
 ]
 
 
