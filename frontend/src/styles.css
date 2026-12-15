@@ -4424,3 +4424,94 @@ body {
   border-radius: var(--radius-none);
   text-align: left;
 }
+
+/* Edition day: the signs on its front page, each sign's answer and who raised it, the tally, and
+ * the people to follow up with. Rows wrap on a phone, so nothing scrolls sideways. */
+.edition-signs,
+.edition-unpredicted,
+.edition-tally,
+.edition-pieces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edition-signs li,
+.edition-pieces li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--rule2);
+  overflow-wrap: anywhere;
+}
+
+.edition-sign,
+.edition-record,
+.edition-not-yet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-record {
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--rule2);
+}
+
+.edition-unpredicted li,
+.edition-tally li,
+.edition-person-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.edition-tally li {
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.edition-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.edition-add .ae-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.edition-monograms,
+.edition-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.edition-person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.edition-person-active {
+  padding: var(--space-4);
+  border: var(--border-field) solid var(--ink);
+}
+
+.edition-record-text {
+  white-space: pre-line;
+}

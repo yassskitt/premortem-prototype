@@ -175,6 +175,8 @@ export interface CheckInsProgress {
   /** Go/no-go's day has ended unsaved. */
   gonogo_late: boolean;
   edition_day: string;
+  /** When the owner finished edition day, closing the story. */
+  closed_at: string | null;
 }
 
 /** The follow-ups after press day: when the owner marked them sent, whether they are overdue

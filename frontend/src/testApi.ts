@@ -650,6 +650,7 @@ export const DEBRIEF: Debrief = {
     follow_up: { saved_at: null, fixes: {} },
     gonogo: { saved_at: null, call: null, note: "", signs: {}, fixes: {} },
   },
+  edition_day: { closed_at: null, signs: {}, unpredicted: [], summary: "", people: [] },
 };
 
 /** The routes an owner's page on the debrief loads from: Dana signed in, and the debrief. */
