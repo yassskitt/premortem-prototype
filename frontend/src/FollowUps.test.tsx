@@ -186,3 +186,10 @@ test("before print the page says so", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("not printed yet");
   expect(screen.getByRole("link", { name: "Back to your home" })).toHaveAttribute("href", "/pre-mortems/42/");
 });
+
+test("one shared piece reads as one piece, and no plan change as none", async () => {
+  const items = DEBRIEF.items.map((i) => (i.watch ? i : { ...i, accepted: true }));
+  renderSend({ ...DEBRIEF, shared: 1, items, measures: { ...DEBRIEF.measures, plan_changes: 0 } });
+  await screen.findByRole("heading", { level: 1 });
+  expect(messageText("Thank the room")).toContain("You brought 1 piece, and none of them changed the plan.");
+});

@@ -15,7 +15,7 @@ export interface Measure {
   read: string;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function offTheRecord(n: number): Measure {
   return {
@@ -103,7 +103,7 @@ export function youOwn(d: Debrief): string {
   return owned.length === 0 ? "None" : plural(owned.length, "item", "items");
 }
 
-const COUNT_WORDS = ["", "one", "two", "three", "four", "five"];
+export const COUNT_WORDS = ["", "one", "two", "three", "four", "five"];
 
 /** "The correction · the lead and two more" */
 export function correctionTitle(d: Debrief): string {

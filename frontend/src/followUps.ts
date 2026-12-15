@@ -3,26 +3,15 @@
  * Never who raised an item. */
 
 import type { Debrief, DebriefItem } from "./debriefApi";
-import { isYours, topItems, watchItems, weekday } from "./debrief";
+import { COUNT_WORDS, isYours, plural, topItems, watchItems, weekday } from "./debrief";
+import { weekdayDay } from "./pressDay";
 import { midSentence } from "./roleChecks";
-import { shortDay } from "./storyDraft";
+import { shortDay, subtractDays } from "./storyDraft";
 
-const NUMBER_WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-const inWords = (n: number) => NUMBER_WORDS[n] ?? String(n);
+const inWords = (n: number) => (n === 0 ? "none" : (COUNT_WORDS[n] ?? String(n)));
 
 /** "Fri Dec 4" for an ISO date, the same wherever the browser is. */
-export function weekdayShort(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`)
-    .toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
-    .replace(",", "");
-}
-
-/** The day after an ISO date. */
-function nextDay(iso: string): string {
-  const day = new Date(`${iso}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
-}
+export const weekdayShort = (iso: string) => weekdayDay(iso).replace(",", "");
 
 /** "A", "A and B", "A, B and C" */
 function names(list: string[]): string {
@@ -31,11 +20,11 @@ function names(list: string[]): string {
 
 /** "yesterday's" on the day after press day, else "Thursday's". */
 function whichDay(pressDate: string, today: string): string {
-  return today === nextDay(pressDate) ? "yesterday’s" : `${weekday(pressDate)}’s`;
+  return today === subtractDays(pressDate, -1) ? "yesterday’s" : `${weekday(pressDate)}’s`;
 }
 
 export function thankTheRoom(d: Debrief, today: string): string {
-  return `Thank you for ${whichDay(d.press_date, today)} pre-mortem on ${midSentence(d.decision_name)}. You brought ${d.shared} pieces, and ${inWords(d.measures.plan_changes)} of them changed the plan. I know some weren’t easy to say about my own plan. I’m glad you did.`;
+  return `Thank you for ${whichDay(d.press_date, today)} pre-mortem on ${midSentence(d.decision_name)}. You brought ${plural(d.shared, "piece", "pieces")}, and ${inWords(d.measures.plan_changes)} of them changed the plan. I know some weren’t easy to say about my own plan. I’m glad you did.`;
 }
 
 const DECISIONS = {

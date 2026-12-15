@@ -14,14 +14,16 @@ FOLLOW_UPS_AFTER_DAYS = 1
 FOLLOW_UP_EDITION_AFTER_DAYS = 14
 
 
+def follow_up_edition(press_date: date) -> date:
+    return press_date + timedelta(days=FOLLOW_UP_EDITION_AFTER_DAYS)
+
+
 def next_editions(press_date: date, commitment_date: date, edition_date: date) -> dict:
     """The four dates after press day, counted from the locked press date so they read the same
     in every time zone."""
     return {
         "follow_ups": (press_date + timedelta(days=FOLLOW_UPS_AFTER_DAYS)).isoformat(),
-        "follow_up_edition": (
-            press_date + timedelta(days=FOLLOW_UP_EDITION_AFTER_DAYS)
-        ).isoformat(),
+        "follow_up_edition": follow_up_edition(press_date).isoformat(),
         "go_no_go": (commitment_date - timedelta(days=LEAD_DAYS)).isoformat(),
         "edition_day": edition_date.isoformat(),
     }
@@ -40,9 +42,7 @@ def follow_ups(pre_mortem: PreMortem, today: date) -> dict:
     return {
         "sent_at": sent_at.isoformat() if sent_at else None,
         "late": follow_ups_late(press_date, sent_at, today),
-        "follow_up_edition": (
-            press_date + timedelta(days=FOLLOW_UP_EDITION_AFTER_DAYS)
-        ).isoformat(),
+        "follow_up_edition": follow_up_edition(press_date).isoformat(),
     }
 
 
