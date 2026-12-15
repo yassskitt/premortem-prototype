@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 
-import {
-  ApiError,
-  confirmSetup,
-  type FacilitatedDetail,
-  getFacilitated,
-  primeCsrf,
-  recordPractice,
-  signedInOwner,
-} from "./api";
+import { ApiError, primeCsrf, signedInOwner } from "./api";
+import { confirmSetup, type FacilitatedDetail, getFacilitated, recordPractice } from "./facilitatingApi";
 import { FacilitatorBar } from "./FacilitatorBar";
 import { goTo } from "./navigate";
 import { firstWord, midSentence } from "./roleChecks";

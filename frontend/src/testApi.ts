@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, FacilitatedDetail, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { FacilitatedDetail } from "./facilitatingApi";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
@@ -579,6 +580,8 @@ export const FACILITATED: FacilitatedDetail = {
   edition_date: "2027-04-01",
   owner: "Dana Ortiz",
   pledged: true,
+  pledged_at: "2026-10-16T10:00:00+00:00",
+  facilitator_name: "Kitt Morgan",
   room: [{ name: "Sam Lee", team: "Sales Ops" }],
   skeptic: "Sam Lee",
   outsider: null,
@@ -587,5 +590,8 @@ export const FACILITATED: FacilitatedDetail = {
   practice: "" as const,
   confirmed_at: null,
   story_passed: 8,
+  needed: [],
+  open_holds: [],
+  press_day: null,
   writing_seconds: 240,
 };

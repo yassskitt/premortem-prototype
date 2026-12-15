@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 import { App } from "./App";
 import { goTo } from "./navigate";
@@ -57,7 +57,39 @@ test("a scheduled session shows when, the proofs preview and what's not open yet
   expect(screen.getByText("Opens 30 minutes before start: Dec 3, 9:30am.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open proofs" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Test the shared screen" })).toBeDisabled();
-  expect(screen.getAllByText("Not open yet in the alpha.")).toHaveLength(2);
+  expect(screen.getByText("Not open yet in the alpha.")).toBeInTheDocument();
+});
+
+test("Open proofs opens 30 minutes before the start, on the browser's clock", async () => {
+  vi.setSystemTime(new Date(2026, 11, 3, 9, 29));
+  renderHome([SCHEDULED]);
+  expect(await screen.findByRole("button", { name: "Open proofs" })).toBeDisabled();
+  expect(screen.getByText("Opens 30 minutes before start: Dec 3, 9:30am.")).toBeInTheDocument();
+});
+
+test("left open, the home turns Open proofs on when the time comes", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(new Date(2026, 11, 3, 9, 29, 45));
+  renderHome([SCHEDULED]);
+  expect(await screen.findByRole("button", { name: "Open proofs" })).toBeDisabled();
+  act(() => vi.advanceTimersByTime(30_000));
+  expect(screen.getByRole("link", { name: "Open proofs" })).toHaveAttribute("href", "/facilitating/42/proofs/");
+});
+
+test("from 30 minutes before the start, Open proofs goes to the proofs", async () => {
+  vi.setSystemTime(new Date(2026, 11, 3, 9, 30));
+  renderHome([SCHEDULED]);
+  expect(await screen.findByRole("link", { name: "Open proofs" })).toHaveAttribute("href", "/facilitating/42/proofs/");
+  expect(screen.queryByText(/Opens 30 minutes before start/)).toBeNull();
+});
+
+test("once the press day is open, the session goes to the console", async () => {
+  vi.setSystemTime(new Date(2026, 11, 3, 9, 40));
+  renderHome([{ ...SCHEDULED, press_day: { id: 7, screen_url: "/screen/tok/", phase: "02", join_code: "4F2KQR" } }]);
+  expect(await screen.findByText("Press day open")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Go to the console" })).toHaveAttribute("href", "/press-days/7/");
+  expect(screen.queryByText("Run the session")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open proofs" })).toBeNull();
 });
 
 test("before scheduling, it says so and counts the story from the API", async () => {

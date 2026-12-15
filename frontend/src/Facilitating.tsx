@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 
-import { ApiError, type FacilitatedDetail, getFacilitated, listFacilitating, signedInOwner } from "./api";
+import { ApiError, signedInOwner } from "./api";
+import { type FacilitatedDetail, getFacilitated, listFacilitating } from "./facilitatingApi";
+import { useClock } from "./clock";
 import { FacilitatorBar } from "./FacilitatorBar";
 import { goTo } from "./navigate";
-import { timeRange, weekdayDay } from "./pressDay";
+import { minutesToStart, timeRange, weekdayDay } from "./pressDay";
 import { firstWord, holdsLine } from "./roleChecks";
 import { daysBetween, shortDay, today } from "./storyDraft";
 import { Button, Kicker } from "./ui";
@@ -13,8 +15,10 @@ const NOT_OPEN = "Not open yet in the alpha.";
 const OPENS_BEFORE_MINUTES = 30;
 
 const practicePage = (id: number) => `/facilitating/${id}/practice/`;
+const proofsPage = (id: number) => `/facilitating/${id}/proofs/`;
+const consolePage = (id: number) => `/press-days/${id}/`;
 
-function rolesDetail(d: FacilitatedDetail): string {
+export function rolesDetail(d: FacilitatedDetail): string {
   if (d.skeptic && d.outsider) return "Skeptic + outsider";
   if (d.skeptic) return "Skeptic";
   if (d.outsider) return "Outsider";
@@ -119,8 +123,53 @@ function OnPressDay({ d }: { d: FacilitatedDetail }) {
   );
 }
 
-function Session({ d, now }: { d: FacilitatedDetail; now: string }) {
+/** Whether proofs can be opened: from 30 minutes before the start, on the browser's clock. */
+function proofsOpen(d: FacilitatedDetail, clock: Date): boolean {
   const { date, start } = d.schedule;
+  return date !== null && start !== null && minutesToStart(date, start, clock) <= OPENS_BEFORE_MINUTES;
+}
+
+function Next({ d, clock }: { d: FacilitatedDetail; clock: Date }) {
+  const { date, start } = d.schedule;
+  if (d.press_day) {
+    return (
+      <section className="fh-next" aria-label="Next">
+        <span className="fh-when-text">
+          <Kicker tone="dim">Next · CTA 4 · Step 8</Kicker>
+          <span className="home-next-title">Press day open</span>
+        </span>
+        <Button variant="primary" href={consolePage(d.press_day.id)}>
+          Go to the console
+        </Button>
+      </section>
+    );
+  }
+  const open = proofsOpen(d, clock);
+  return (
+    <section className="fh-next" aria-label="Next">
+      <span className="fh-when-text">
+        <Kicker tone="dim">Next · CTA 4 · Step 8</Kicker>
+        <span className="home-next-title">Run the session</span>
+        {date && start && !open && (
+          <span className="story-small">
+            Opens {OPENS_BEFORE_MINUTES} minutes before start: {shortDay(date)}, {before(start, OPENS_BEFORE_MINUTES)}.
+          </span>
+        )}
+      </span>
+      {open ? (
+        <Button variant="primary" href={proofsPage(d.id)}>
+          Open proofs
+        </Button>
+      ) : (
+        <Button variant="primary" disabled>
+          Open proofs
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function Session({ d, now, clock }: { d: FacilitatedDetail; now: string; clock: Date }) {
   return (
     <article className="fh-session" aria-label={d.name}>
       <div className="story-intro">
@@ -132,23 +181,7 @@ function Session({ d, now }: { d: FacilitatedDetail; now: string }) {
         <Proofs d={d} />
         <OnPressDay d={d} />
       </div>
-      <section className="fh-next" aria-label="Next">
-        <span className="fh-when-text">
-          <Kicker tone="dim">Next · CTA 4 · Step 8</Kicker>
-          <span className="home-next-title">Run the session</span>
-          {date && start && (
-            <span className="story-small">
-              Opens {OPENS_BEFORE_MINUTES} minutes before start: {shortDay(date)}, {before(start, OPENS_BEFORE_MINUTES)}.
-            </span>
-          )}
-        </span>
-        <span className="fh-when-text">
-          <Button variant="primary" disabled>
-            Open proofs
-          </Button>
-          <span className="story-small">{NOT_OPEN}</span>
-        </span>
-      </section>
+      <Next d={d} clock={clock} />
     </article>
   );
 }
@@ -185,6 +218,7 @@ export function Facilitating() {
     };
   }, []);
 
+  const clock = useClock();
   const now = today();
   return (
     <div className="site">
@@ -200,7 +234,7 @@ export function Facilitating() {
             <Kicker tone="dim">Sessions you're facilitating · {loaded.sessions.length}</Kicker>
             {loaded.sessions.length === 0 && <p className="story-standfirst">When an owner invites you, open their link.</p>}
             {loaded.sessions.map((d) => (
-              <Session key={d.id} d={d} now={now} />
+              <Session key={d.id} d={d} now={now} clock={clock} />
             ))}
           </>
         )}

@@ -9,6 +9,7 @@ import { OwnerSignIn } from "./OwnerSignIn";
 import { Phone } from "./Phone";
 import { Pledge } from "./Pledge";
 import { Practice } from "./Practice";
+import { Proofs } from "./Proofs";
 import { Roles } from "./Roles";
 import { Room } from "./Room";
 import { Home } from "./Home";
@@ -162,6 +163,7 @@ const ROUTES: [RegExp, Page][] = [
   [/^\/invites\/([^/]+)\/?$/, (m) => <Invite token={decodeURIComponent(String(m[1]))} />],
   [/^\/facilitating\/?$/, () => <Facilitating />],
   [/^\/facilitating\/(\d+)\/practice\/?$/, (m) => <Practice id={Number(m[1])} />],
+  [/^\/facilitating\/(\d+)\/proofs\/?$/, (m) => <Proofs id={Number(m[1])} />],
 ];
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
@@ -170,7 +172,8 @@ const ROUTES: [RegExp, Page][] = [
  * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/, its room at
  * /pre-mortems/<id>/room/, its roles at /pre-mortems/<id>/roles/, its schedule at
  * /pre-mortems/<id>/schedule/, the facilitator's invite at /invites/<token>/, their home at
- * /facilitating/ and their practice run at /facilitating/<id>/practice/. Any address
+ * /facilitating/, their practice run at /facilitating/<id>/practice/ and their proofs at
+ * /facilitating/<id>/proofs/. Any address
  * the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;

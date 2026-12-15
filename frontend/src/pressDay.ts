@@ -40,6 +40,20 @@ export function timeRange(start: string, minutes: number): string {
   return `${first}–${clock(endAt)}${half(endAt)}`;
 }
 
+/** Whole minutes from `now` to a press day's start, in the browser's own time zone; negative once
+ * it has started. */
+export function minutesToStart(date: string, start: string, now: Date): number {
+  const [y, mo, d] = date.split("-").map(Number) as [number, number, number];
+  const [h, mi] = start.split(":").map(Number) as [number, number];
+  return Math.ceil((new Date(y, mo - 1, d, h, mi).getTime() - now.getTime()) / 60_000);
+}
+
+/** "9:34am", a moment's time on the browser's clock. */
+export function clockTime(at: Date): string {
+  const h = at.getHours();
+  return `${h % 12 || 12}:${String(at.getMinutes()).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
+}
+
 /** Copy for the room: what it is, when, who facilitates, and what to bring. */
 export function roomMessage(p: {
   name: string;
