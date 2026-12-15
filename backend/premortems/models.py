@@ -1,3 +1,5 @@
+import secrets
+
 from django.conf import settings
 from django.db import models
 
@@ -6,6 +8,7 @@ DECISION_MAX = 300
 SUCCESS_MAX = 500
 REASON_MAX = 500
 TEAM_MAX = 60
+FACILITATOR_MAX = 150
 
 
 class PreMortem(models.Model):
@@ -30,6 +33,14 @@ class PreMortem(models.Model):
     pledged_at = models.DateTimeField(null=True)
     room_saved_at = models.DateTimeField(null=True)
     room_hold_reason = models.CharField(max_length=REASON_MAX, blank=True)
+    skeptic = models.ForeignKey(
+        "RoomMember", null=True, on_delete=models.SET_NULL, related_name="skeptic_of"
+    )
+    outsider = models.ForeignKey(
+        "RoomMember", null=True, on_delete=models.SET_NULL, related_name="outsider_of"
+    )
+    skeptic_reason = models.CharField(max_length=REASON_MAX, blank=True)
+    outsider_reason = models.CharField(max_length=REASON_MAX, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -46,3 +57,32 @@ class RoomMember(models.Model):
     team = models.CharField(max_length=TEAM_MAX, blank=True)
     relationship = models.CharField(max_length=7, choices=Relationship.choices)
     position = models.PositiveSmallIntegerField()
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(24)
+
+
+class FacilitatorInvite(models.Model):
+    """The link the owner copies to ask someone to facilitate; one live invite per pre-mortem."""
+
+    pre_mortem = models.ForeignKey(PreMortem, on_delete=models.CASCADE, related_name="invites")
+    name = models.CharField(max_length=FACILITATOR_MAX)
+    sign_in = models.CharField(max_length=FACILITATOR_MAX)
+    token = models.CharField(max_length=64, unique=True, default=new_token)
+    created_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    accepted_at = models.DateTimeField(null=True)
+    declined_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["pre_mortem"],
+                condition=models.Q(declined_at__isnull=True),
+                name="one_live_invite_per_pre_mortem",
+            )
+        ]
