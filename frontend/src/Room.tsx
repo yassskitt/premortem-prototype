@@ -178,7 +178,7 @@ function RoomPage({ id, loaded }: { id: number; loaded: Extract<Loaded, { state:
         relationship,
       }));
       await saveRoom(id, { members: sent, hold_reason: reason ?? "" });
-      goTo(`/pre-mortems/${id}/`);
+      goTo(`/pre-mortems/${id}/roles/`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

@@ -15,8 +15,9 @@ async function signOutAndLeave(): Promise<void> {
   goTo("/");
 }
 
-/** The site bar for a signed-in owner: where they are, and who they are with a way to sign out. */
-export function OwnerBar({ owner, children }: { owner: Owner; children: ReactNode }) {
+/** The site bar for a signed-in owner: where they are, and who they are with a way to sign out.
+ * `home`, when given, adds a "Home" link to it. */
+export function OwnerBar({ owner, home, children }: { owner: Owner; home?: string; children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <header className="site-bar">
@@ -24,6 +25,11 @@ export function OwnerBar({ owner, children }: { owner: Owner; children: ReactNod
         Pre-Mortem <span className="site-dim">{children}</span>
       </span>
       <span className="site-nav">
+        {home && (
+          <a href={home} className="site-link site-ink">
+            Home
+          </a>
+        )}
         {owner.facilitator && (
           <a href="/console/" className="site-link site-ink">
             Console

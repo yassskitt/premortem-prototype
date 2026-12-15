@@ -97,11 +97,31 @@ export interface RoomProgress {
   hold_reason: string;
 }
 
+/** The roles as last saved: who facilitates, who is tagged, and which of R1 and R2 fail now. */
+export interface RolesProgress {
+  facilitator: string;
+  skeptic: string | null;
+  outsider: string | null;
+  skeptic_reason: string;
+  outsider_reason: string;
+  needed: ("R1" | "R2")[];
+}
+
+export type InviteState = "invited" | "accepted" | "declined" | "expired";
+
+/** The facilitator's invite: made when the roles are first saved. */
+export interface InviteProgress {
+  state: InviteState;
+  created_at: string;
+  accepted_at: string | null;
+  expires_at: string;
+}
+
 /** Where the contributor steps stand: each null until that step is saved. */
 export interface Progress {
   room: RoomProgress | null;
-  roles: null;
-  invite: null;
+  roles: RolesProgress | null;
+  invite: InviteProgress | null;
   schedule: null;
 }
 
@@ -181,6 +201,44 @@ export function getRoom(id: number): Promise<Room> {
 /** Save the room's list in place of the last one; members sent with an id keep it. */
 export function saveRoom(id: number, room: { members: RoomMember[]; hold_reason: string }): Promise<Room> {
   return send<Room>("PUT", `/api/pre-mortems/${id}/room/`, room);
+}
+
+/** The facilitator as named, with their invite; `invite_url` is a path on this site. */
+export interface Facilitator {
+  name: string;
+  sign_in: string;
+  state: InviteState;
+  invite_url: string;
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
+}
+
+export interface Roles {
+  facilitator: Facilitator | null;
+  skeptic_id: number | null;
+  outsider_id: number | null;
+  skeptic_reason: string;
+  outsider_reason: string;
+}
+
+export interface RolesToSave {
+  facilitator: { name: string; sign_in: string };
+  skeptic_id: number | null;
+  outsider_id: number | null;
+  skeptic_reason: string;
+  outsider_reason: string;
+  remove_member_id: number | null;
+}
+
+/** Who facilitates one of the signed-in owner's pre-mortems, and who is tagged in its room. */
+export function getRoles(id: number): Promise<Roles> {
+  return request<Roles>(`/api/pre-mortems/${id}/roles/`);
+}
+
+/** Save the roles; the invite is kept for the same facilitator and replaced for anyone else. */
+export function saveRoles(id: number, roles: RolesToSave): Promise<Roles> {
+  return send<Roles>("PUT", `/api/pre-mortems/${id}/roles/`, roles);
 }
 
 export interface Phase {

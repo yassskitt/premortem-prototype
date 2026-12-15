@@ -3,6 +3,7 @@ export { CheckRow } from "./CheckRow";
 export { Chip } from "./Chip";
 export { SUCCESS_LOOKS_LIKE, voteCount } from "./copy";
 export { type Choice, Choices } from "./Choices";
+export { CopyBlock } from "./CopyBlock";
 export { CONFIDENCE_START, ConfidenceRating } from "./ConfidenceRating";
 export { Field } from "./Field";
 export { Group, GroupBoard } from "./GroupBoard";
