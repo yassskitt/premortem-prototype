@@ -273,7 +273,7 @@ test("on the pitch only Test your decision is filled with the accent", () => {
 });
 
 test("an address the app doesn't know shows the pitch", () => {
-  for (const path of ["/home/", "/pre-mortems/3/", "/nowhere"]) {
+  for (const path of ["/nowhere", "/pre-mortems/3/other/"]) {
     const { unmount } = renderAt(path);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The plan failed.");
     unmount();

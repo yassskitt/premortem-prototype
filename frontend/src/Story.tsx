@@ -1,10 +1,24 @@
 import { useEffect, useState } from "react";
 
+import {
+  ApiError,
+  createPreMortem,
+  getPreMortem,
+  type Owner,
+  type PreMortem,
+  primeCsrf,
+  signedInOwner,
+  updatePreMortem,
+} from "./api";
 import { formatEditionDay } from "./headline";
+import { goTo } from "./navigate";
+import { OwnerBar } from "./OwnerBar";
+import { draftOf, storyOf } from "./ownerStory";
 import {
   addMonths,
   canAcknowledge,
   checks,
+  clearDraft,
   commitPassed,
   daysBetween,
   type Draft,
@@ -38,6 +52,7 @@ import {
 
 const ACCOUNT = "/account/";
 const SIGN_IN = "/sign-in/";
+const HOME = "/home/";
 const ROLL_OUT_REASON = "Testing how it's carried out.";
 
 const CRITERIA: [string, string, boolean][] = [
@@ -56,7 +71,11 @@ const STATUSES: { value: Status; label: string; sub: string }[] = [
   { value: "committed", label: "Committed", sub: "Announced or underway" },
 ];
 
-function StoryBar() {
+/** A signed-in owner's own bar; otherwise the invitation to sign in. */
+function StoryBar({ owner, editing }: { owner?: Owner; editing: boolean }) {
+  if (owner) {
+    return <OwnerBar owner={owner}>{editing ? "· The story" : "· The story · Step 2 of 11"}</OwnerBar>;
+  }
   return (
     <header className="site-bar">
       <a href="/" className="site-link">
@@ -148,10 +167,84 @@ function HoldBox({
   );
 }
 
-/** Step 2: the owner names the decision and its dates, and the checks say when it's ready to save. */
-export function Story() {
-  const [draft, setDraft] = useState<Draft>(loadDraft);
-  useEffect(() => saveDraft(draft), [draft]);
+/** Save a signed-in owner's story: a new one goes on to its pledge, an edit back to its page. A
+ * new story was the browser's draft, so that draft is done with. */
+async function saveStory(draft: Draft, editing?: PreMortem): Promise<void> {
+  await primeCsrf();
+  if (editing) {
+    await updatePreMortem(editing.id, storyOf(draft));
+    goTo(`/pre-mortems/${editing.id}/`);
+    return;
+  }
+  const created = await createPreMortem(storyOf(draft));
+  clearDraft();
+  goTo(`/pre-mortems/${created.id}/pledge/`);
+}
+
+/** Save, and what still stands in the way. Signed out, saving goes on to make the account. */
+function StoryGate({
+  gate,
+  draft,
+  owner,
+  editing,
+}: {
+  gate: string | null;
+  draft: Draft;
+  owner?: Owner;
+  editing?: PreMortem;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSave() {
+    setError(null);
+    setBusy(true);
+    try {
+      await saveStory(draft, editing);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="story-gate">
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {gate || owner ? (
+        <Button variant="primary" arrow disabled={gate !== null || busy} onClick={onSave}>
+          Save the story
+        </Button>
+      ) : (
+        <Button variant="primary" arrow href={ACCOUNT}>
+          Save the story
+        </Button>
+      )}
+      <p className={gate ? "story-gate-text site-accent" : "story-gate-text"}>
+        {gate ?? (owner ? "Ready. Save it to your pre-mortems." : "Ready. Next, save it to an account.")}
+      </p>
+      {!owner && <p className="story-small">Your answers stay in this browser until you save.</p>}
+    </div>
+  );
+}
+
+/** The draft being written: a saved story's when editing one, else the one this browser keeps,
+ * which every change is written back to. */
+function useDraft(editing?: PreMortem) {
+  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing) : loadDraft()));
+  useEffect(() => {
+    if (!editing) saveDraft(draft);
+  }, [draft, editing]);
+  return [draft, setDraft] as const;
+}
+
+/** Step 2: the owner names the decision and its dates, and the checks say when it's ready to save.
+ * Signed in (`owner`), it saves straight to their pre-mortems, or replaces the story of `editing`. */
+export function Story({ owner, editing }: { owner?: Owner; editing?: PreMortem } = {}) {
+  const [draft, setDraft] = useDraft(editing);
   const update = (change: Partial<Draft>) =>
     setDraft((d) => ({ ...d, ...change }));
 
@@ -167,12 +260,12 @@ export function Story() {
 
   return (
     <div className="site">
-      <StoryBar />
+      <StoryBar owner={owner} editing={editing !== undefined} />
       <StepTrack steps={ownerSteps(1)} className="story-track" />
       <main className="story">
         <div className="story-form">
           <div className="story-intro">
-            <Kicker>Test your decision · CTA 1</Kicker>
+            {!editing && <Kicker>Test your decision · CTA 1</Kicker>}
             <h1 className="story-title">
               Which story do you want to <em>prevent?</em>
             </h1>
@@ -364,28 +457,77 @@ export function Story() {
               onAcknowledge={() => update({ acked: true })}
             />
           )}
-          <div className="story-gate">
-            {gate ? (
-              <Button variant="primary" arrow disabled>
-                Save the story
-              </Button>
-            ) : (
-              <Button variant="primary" arrow href={ACCOUNT}>
-                Save the story
-              </Button>
-            )}
-            <p
-              className={
-                gate ? "story-gate-text site-accent" : "story-gate-text"
-              }
-            >
-              {gate ?? "Ready. Next, save it to an account."}
-            </p>
-            <p className="story-small">
-              Your answers stay in this browser until you save.
-            </p>
-          </div>
+          <StoryGate gate={gate} draft={draft} owner={owner} editing={editing} />
         </aside>
+      </main>
+    </div>
+  );
+}
+
+/** /story/: the story form, signed in or not. Until the check returns it is the signed-out form,
+ * which it stays if the check fails. */
+export function NewStory() {
+  const [owner, setOwner] = useState<Owner | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    signedInOwner().then(
+      (me) => {
+        if (live && me.username !== null) setOwner(me);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return <Story owner={owner} />;
+}
+
+type Editing =
+  | { state: "loading" }
+  | { state: "not found" }
+  | { state: "ready"; owner: Owner; preMortem: PreMortem };
+
+/** /pre-mortems/<id>/edit/: the form, filled in from the saved story. */
+export function EditStory({ id }: { id: number }) {
+  const [loaded, setLoaded] = useState<Editing>({ state: "loading" });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([signedInOwner(), getPreMortem(id)]).then(
+      ([owner, preMortem]) => {
+        if (live) setLoaded({ state: "ready", owner, preMortem });
+      },
+      (e: unknown) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 401) goTo(SIGN_IN);
+        else if (e instanceof ApiError && e.status === 404) setLoaded({ state: "not found" });
+        else setError((e as Error).message);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (loaded.state === "ready") return <Story owner={loaded.owner} editing={loaded.preMortem} />;
+  return (
+    <div className="site">
+      <main className="story">
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {loaded.state === "not found" && (
+          <div className="story-intro">
+            <p role="alert">not found</p>
+            <Button variant="link" href={HOME}>
+              Go to your pre-mortems
+            </Button>
+          </div>
+        )}
       </main>
     </div>
   );

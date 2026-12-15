@@ -1,3 +1,4 @@
+import type { PreMortem } from "./api";
 import type { Draft, Status } from "./storyDraft";
 import { shortDate } from "./storyDraft";
 
@@ -20,6 +21,21 @@ export function storyOf(draft: Draft) {
     edition_date: draft.horizon,
     status,
     committed_reason: status === "committed" ? draft.reason : "",
+  };
+}
+
+/** A saved story as the form edits it: the reverse of storyOf. A committed story was saved with
+ * its hold acknowledged. */
+export function draftOf(preMortem: PreMortem): Draft {
+  return {
+    name: preMortem.name,
+    stmt: preMortem.decision,
+    success: preMortem.success,
+    commit: preMortem.commitment_date,
+    horizon: preMortem.edition_date,
+    status: preMortem.status,
+    reason: preMortem.committed_reason,
+    acked: preMortem.status === "committed",
   };
 }
 
