@@ -141,6 +141,8 @@ def test_paced_fast_forward_waits_for_the_cast(room, settings):
     demo.run_until(lambda: demo.phase() == "06b", steps=3000)
     pieces = [p["text"] for item in demo.console()["board"]["items"] for p in item["pieces"]]
     assert len(pieces) == 9
+    round_ = demo.console()["round"]
+    assert round_["over"] and round_["passes_in_a_row"] == round_["round_ends_at"] == 6
     deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
     assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
 
@@ -158,6 +160,8 @@ def test_fast_forward_ends_writing_once_the_prompt_is_out_and_everyone_has_writt
 def test_fast_forward_hands_over_at_the_phase_and_the_cast_carries_on(room):
     demo = room(to="07")
     demo.run_until(lambda: demo.phase() == "07")
+    round_ = demo.console()["round"]
+    assert round_["over"] and round_["passes_in_a_row"] == round_["round_ends_at"] == 6
     demo.run_until(lambda: demo.console()["vote"]["in"] == 6)
     for _ in range(3):
         demo.demo.step()

@@ -66,12 +66,13 @@ def _round(press_day: PressDay, surface: str) -> dict | None:
             shown["speaker_id"] = p.seat.contributor_id
         return shown
 
-    return {
-        "order": [
-            {"id": i, "name": everyone[i].name, "owner": i == press_day.owner_id}
-            for i in session.turn_order
-            if not everyone[i].removed
-        ],
+    order = [
+        {"id": i, "name": everyone[i].name, "owner": i == press_day.owner_id}
+        for i in session.turn_order
+        if not everyone[i].removed
+    ]
+    shown = {
+        "order": order,
         "speaker": None
         if speaker_id is None
         else {"id": speaker_id, "name": everyone[speaker_id].name},
@@ -82,6 +83,12 @@ def _round(press_day: PressDay, surface: str) -> dict | None:
         "over": speaker_id is None,
         "pieces": [piece(p) for p in pieces],
     }
+    if surface == "console":
+        ends_at = len(order) if session.round_ends_at is None else session.round_ends_at
+        # A pass counted before its maker was removed can leave the count past N until Next.
+        shown["passes_in_a_row"] = min(session.passes_in_a_row, ends_at)
+        shown["round_ends_at"] = ends_at
+    return shown
 
 
 def _board(press_day: PressDay, surface: str) -> dict | None:

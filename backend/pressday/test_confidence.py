@@ -112,10 +112,12 @@ def test_each_phone_sees_the_consoles_confidence_count_only_in_02(console, press
 
 
 # And from 05, the sharing round, where names and shared pieces are on the record.
+SHARED_ROUND_FIELDS = {"order", "speaker", "pass", "turn", "chosen", "piece", "over", "pieces"}
 ROUND_FIELDS = {
-    "order", "speaker", "pass", "turn", "chosen", "piece", "over", "pieces", "speaker_id",
-    "also_said",
-}  # fmt: skip
+    "console": SHARED_ROUND_FIELDS | {"also_said", "passes_in_a_row", "round_ends_at"},
+    "screen": SHARED_ROUND_FIELDS | {"also_said"},
+    "phone": SHARED_ROUND_FIELDS | {"speaker_id"},
+}
 
 
 def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
@@ -153,7 +155,8 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
             )
         for where, state in state_endpoints().items():
             surface = "phone" if where.endswith("phone") else where
-            allowed = STATE_FIELDS[surface] | (ROUND_FIELDS if phase == "05" else set())
+            in_round = ROUND_FIELDS.get(surface, set()) if phase == "05" else set()
+            allowed = STATE_FIELDS[surface] | in_round
             # Nobody's number is carried, not even to its own phone, which shows only "Sealed".
             assert keys(state) <= allowed, (phase, where, keys(state) - allowed)
             text = json.dumps(state)

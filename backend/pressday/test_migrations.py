@@ -18,7 +18,8 @@ EMAIL = [("pressday", "0010_contributor_email")]
 PERCENT = [("pressday", "0011_confidence_percent")]
 ACCEPTED = [("pressday", "0012_correction_accepted")]
 SUCCESS = [("pressday", "0013_press_day_success")]
-LATEST = [("pressday", "0014_note_position")]
+POSITION = [("pressday", "0014_note_position")]
+LATEST = [("pressday", "0015_session_passes_in_a_row")]
 
 
 def migrate(targets):
@@ -306,3 +307,27 @@ def test_the_success_migration_leaves_an_existing_press_day_without_one(transact
 
     press_day = apps.get_model("pressday", "PressDay").objects.get(pk=old.pk)
     assert (press_day.story, press_day.success) == ("We ship.", "")
+
+
+def test_the_passes_migration_starts_a_live_round_with_no_passes_in_a_row(transactional_db):
+    apps = migrate(POSITION)
+    OldPressDay = apps.get_model("pressday", "PressDay")
+    OldSession = apps.get_model("pressday", "Session")
+    facilitator = get_user_model().objects.create_user("editor", password=PASSWORD)
+    press_day = OldPressDay.objects.create(
+        facilitator_id=facilitator.id,
+        decision_name="Launch in April",
+        edition_date=date(2027, 4, 1),
+        story="We ship.",
+        screen_token="token",
+    )
+    old = OldSession.objects.create(
+        press_day=press_day, join_code="ABC234", phase="05", pass_number=2, pass_shared=True
+    )
+
+    apps = migrate(LATEST)
+
+    Session = apps.get_model("pressday", "Session")
+    session = Session.objects.get(pk=old.pk)
+    assert (session.pass_number, session.passes_in_a_row, session.round_ends_at) == (2, 0, None)
+    assert not hasattr(session, "pass_shared")

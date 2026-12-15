@@ -285,11 +285,9 @@ def test_a_stale_turn_or_someone_elses_turn_is_refused(sharing):
 def test_a_note_already_on_the_record_cannot_be_shared(sharing):
     share(sharing.ben, note_id("B1"), 0)
     sharing.next()  # skips Cy: Ana's turn
-    pass_turn(sharing.ana, sharing.turn())
-    sharing.next()  # pass 2: Ben has nothing left, Cy nothing: Ana
-    assert sharing.speaker() == "Ana"
     share(sharing.ana, note_id("A1"), sharing.turn())
-    sharing.next()  # pass 3
+    sharing.next()  # pass 2: Ben has nothing left, Cy nothing: Ana, with A2 still to share
+    assert sharing.speaker() == "Ana"
     refused = share(sharing.ana, note_id("A1"), sharing.turn())
     assert refused.status_code == 409
 
@@ -307,7 +305,8 @@ def test_next_before_the_speaker_chose_counts_as_a_pass(sharing):
     assert response.status_code == 200
     assert response.json()["round"]["speaker"]["name"] == "Ana"
     assert Note.objects.get(text="B1").shared_at is None
-    assert Session.objects.get().pass_shared is False
+    # Ben's pass, then the skip over Cy.
+    assert Session.objects.get().passes_in_a_row == 2
 
 
 def test_a_stale_next_is_refused(sharing):
@@ -362,6 +361,116 @@ def test_with_no_notes_at_all_the_round_is_over_at_once(console, press_day, cloc
     post(console, f"{base(press_day)}/advance/", {"phase": "04"})
     assert console_state(console, press_day)["round"]["over"] is True
     assert post(console, f"{base(press_day)}/advance/", {"phase": "05"}).status_code == 200
+
+
+# Passes in a row
+
+
+def in_a_row(room: Room) -> tuple[int, int]:
+    state = console_state(room.console, room.press_day)["round"]
+    return state["passes_in_a_row"], state["round_ends_at"]
+
+
+def test_the_round_starts_with_no_passes_in_a_row(sharing):
+    assert in_a_row(sharing) == (0, 3)
+
+
+def test_a_phone_pass_adds_one_and_a_share_sets_the_count_to_0(sharing):
+    pass_turn(sharing.ben, 0)
+    assert in_a_row(sharing) == (1, 3)
+    sharing.next()  # Next after choosing adds nothing; the skip over Cy adds 1
+    assert in_a_row(sharing) == (2, 3)
+    share(sharing.ana, note_id("A1"), sharing.turn())
+    assert in_a_row(sharing) == (0, 3)
+
+
+def test_the_round_ends_after_a_mid_pass_share_once_everyone_passed_in_a_row(sharing):
+    # Ben passes, Cy is skipped, Ana shares mid-pass: under a whole-pass rule the round would
+    # end at the next wrap; here it needs three passes in a row from Ana's share.
+    pass_turn(sharing.ben, 0)
+    sharing.next()
+    share(sharing.ana, note_id("A1"), sharing.turn())
+    sharing.next()  # pass 2: Ben still has B1
+    assert (sharing.speaker(), in_a_row(sharing)) == ("Ben", (0, 3))
+    pass_turn(sharing.ben, sharing.turn())
+    sharing.next()  # Cy skipped: 2 in a row, Ana's turn
+    assert (sharing.speaker(), in_a_row(sharing)) == ("Ana", (2, 3))
+    pass_turn(sharing.ana, sharing.turn())
+    sharing.next()
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert (state["over"], state["pass"]) == (True, 2)
+    assert in_a_row(sharing) == (3, 3)
+
+
+def test_passes_in_a_row_carry_across_a_pass_boundary(sharing):
+    share(sharing.ben, note_id("B1"), 0)
+    sharing.next()  # Cy skipped (1)
+    pass_turn(sharing.ana, sharing.turn())  # 2
+    sharing.next()  # wraps to pass 2; Ben has nothing left: skipped, 3 in a row
+    state = console_state(sharing.console, sharing.press_day)["round"]
+    assert (state["over"], state["pass"]) == (True, 2)
+    assert in_a_row(sharing) == (3, 3)
+
+
+def test_the_count_is_frozen_when_the_round_ends(sharing):
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Cy').id}/remove/")
+    pass_turn(sharing.ben, 0)
+    sharing.next()
+    pass_turn(sharing.ana, sharing.turn())
+    sharing.next()
+    assert in_a_row(sharing) == (2, 2)
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
+    assert in_a_row(sharing) == (2, 2)
+
+
+def test_removing_someone_lowers_n_and_can_end_the_round(sharing):
+    pass_turn(sharing.ben, 0)
+    sharing.next()  # Cy skipped: 2 in a row, Ana's turn
+    assert in_a_row(sharing) == (2, 3)
+    removed = post(
+        sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ana').id}/remove/"
+    )
+    state = removed.json()["round"]
+    assert (state["over"], state["passes_in_a_row"], state["round_ends_at"]) == (True, 2, 2)
+
+
+def test_the_count_never_reads_past_where_the_round_ends(sharing):
+    pass_turn(sharing.ben, 0)
+    sharing.next()  # Cy skipped
+    pass_turn(sharing.ana, sharing.turn())  # 3 in a row
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
+    assert in_a_row(sharing) == (2, 2)  # before Next
+    sharing.next()
+    assert in_a_row(sharing) == (2, 2)
+
+
+def test_removed_people_are_skipped_without_counting(sharing):
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Cy').id}/remove/")
+    pass_turn(sharing.ben, 0)
+    sharing.next()  # Cy is removed: not counted; Ana's turn
+    assert (sharing.speaker(), in_a_row(sharing)) == ("Ana", (1, 2))
+
+
+def test_one_person_in_the_order_ends_the_round_on_their_first_pass(console, press_day, clock):
+    ana = Client()
+    join(ana, press_day["join_code"], "Ana")
+    mark_owner(console, press_day, person("Ana").id)
+    advance_to(console, press_day, "04")
+    add(ana, "A1")
+    advance_to(console, press_day, "05")
+    pass_turn(ana, 0)
+    next_speaker(console, press_day, current_turn(console, press_day))
+    state = console_state(console, press_day)["round"]
+    assert (state["over"], state["passes_in_a_row"], state["round_ends_at"]) == (True, 1, 1)
+
+
+def test_only_the_console_sees_passes_in_a_row(sharing):
+    for state in [
+        sharing.ana.get("/api/phone/").json(),
+        Client().get(f"/api{sharing.press_day['screen_url']}").json(),
+    ]:
+        assert "passes_in_a_row" not in state["round"]
+        assert "round_ends_at" not in state["round"]
 
 
 # Removed during 05

@@ -515,11 +515,11 @@ test("looking back shows each finished phase read-only, with no Advance", async 
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
 
-  const expected: [string, string][] = [
+  const expected: [string, string | RegExp][] = [
     ["02 Before we start", "ABC234"],
     ["03 The headline", "Launch in April"],
     ["04 Off the record", "Ana2BenJoined later"],
-    ["05 On the record", "Everyone has passed"],
+    ["05 On the record", /The round is complete\.Everyone passed in a row.*Passes in a row1\/1 · round ends at 1/],
     ["06b Putting it together", "How late?"],
     ["07 Choosing the lead", "Hiring"],
   ];
@@ -884,7 +884,7 @@ test("in 05 an owner reply comes before over time, the oldest reply first", asyn
   consoleServer({
     phase: phase("05"),
     contributors: [{ ...CONSOLE_ANA, owner: true }],
-    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [] },
+    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [], passes_in_a_row: 0, round_ends_at: 0 },
     over_time: { phase: phase("05"), minutes: 3 },
     owner_replies: [
       { id: 4, speaker: null, at, acknowledged: true },
@@ -995,7 +995,7 @@ test("in 05 a late join comes before an owner reply", async () => {
   consoleServer({
     phase: phase("05"),
     contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN],
-    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [] },
+    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [], passes_in_a_row: 0, round_ends_at: 0 },
     owner_replies: [{ id: 5, speaker: null, at: "2027-04-01T10:03:00+00:00", acknowledged: false }],
   });
   render(<PressDayConsole id={7} />);

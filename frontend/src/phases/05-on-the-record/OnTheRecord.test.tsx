@@ -20,6 +20,7 @@ import {
   SCREEN_ROOM,
   blocked,
   consoleApi,
+  consoleRound,
   phase,
   phoneApi,
   round,
@@ -440,7 +441,7 @@ const CONSOLE_B1: ConsolePiece = {
 
 test("once the speaker has chosen, the console's Next speaker is the accent action and Pass is gone", async () => {
   useFakePolling();
-  const sharing = round([CONSOLE_B1], { chosen: true, piece: 20 });
+  const sharing = consoleRound([CONSOLE_B1], { chosen: true, piece: 20 });
   const { calls } = consoleApi(
     { phase: phase("05"), round: sharing, advance: blocked("The sharing round isn't over") },
     {
@@ -478,7 +479,7 @@ test("once the speaker has chosen, the console's Next speaker is the accent acti
 
 test("the console's turn card says the speaker is choosing, then that they passed", async () => {
   useFakePolling();
-  const { server } = consoleApi({ phase: phase("05"), round: round([]) });
+  const { server } = consoleApi({ phase: phase("05"), round: consoleRound([]) });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -486,7 +487,7 @@ test("the console's turn card says the speaker is choosing, then that they passe
   expect(within(choosing).getByText("Choosing a note…")).toBeInTheDocument();
   expect(within(choosing).queryByText("Ben passed")).not.toBeInTheDocument();
 
-  server.state = { ...server.state, round: round([], { chosen: true }) };
+  server.state = { ...server.state, round: consoleRound([], { chosen: true }) };
   await wait(1000);
   const passed = await shown(() => screen.getByRole("region", { name: "Speaking: Ben" }));
   expect(within(passed).getByText("Ben passed")).toBeInTheDocument();
@@ -496,10 +497,10 @@ test("the console's turn card says the speaker is choosing, then that they passe
 test("before the speaker chooses, the console's Pass moves on and Next speaker waits", async () => {
   useFakePolling();
   const { calls } = consoleApi(
-    { phase: phase("05"), round: round([]) },
+    { phase: phase("05"), round: consoleRound([]) },
     {
       "POST /api/press-days/7/turn/next/": () => ({
-        round: round([], { speaker: { id: 3, name: "Cy" }, turn: 5 }),
+        round: consoleRound([], { speaker: { id: 3, name: "Cy" }, turn: 5 }),
       }),
     },
   );
@@ -522,7 +523,7 @@ test("the console's rail marks done, now, next and the owner last, and everyone 
     within(screen.getByRole("list", { name: "Turn order this pass" }))
       .getAllByRole("listitem")
       .map((li) => li.textContent);
-  const { server } = consoleApi({ phase: phase("05"), round: round([], { order: [ORDER_BEN, ORDER_CY, DEE, ORDER_ANA] }) });
+  const { server } = consoleApi({ phase: phase("05"), round: consoleRound([], { order: [ORDER_BEN, ORDER_CY, DEE, ORDER_ANA] }) });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -531,10 +532,10 @@ test("the console's rail marks done, now, next and the owner last, and everyone 
   const items = () => within(screen.getByRole("list", { name: "Turn order this pass" })).getAllByRole("listitem");
   expect(items().map((li) => li.getAttribute("aria-current"))).toEqual(["step", null, null, null]);
 
-  server.state = { ...server.state, round: round([], { order: [ORDER_BEN, ORDER_CY, DEE, ORDER_ANA], speaker: { id: 3, name: "Cy" } }) };
+  server.state = { ...server.state, round: consoleRound([], { order: [ORDER_BEN, ORDER_CY, DEE, ORDER_ANA], speaker: { id: 3, name: "Cy" } }) };
   await shown(() => expect(rail()).toEqual(["BBendone", "CCynow", "DDeenext", "AAnalast"]));
 
-  server.state = { ...server.state, round: round([], { order: [ORDER_BEN, ORDER_CY, DEE, ORDER_ANA], speaker: null, over: true }) };
+  server.state = { ...server.state, round: consoleRound([], { order: [ORDER_BEN, ORDER_CY, DEE, ORDER_ANA], speaker: null, over: true }) };
   await shown(() => expect(rail()).toEqual(["BBendone", "CCydone", "DDeedone", "AAnadone"]));
   expect(items().map((li) => li.getAttribute("aria-current"))).toEqual([null, null, null, null]);
 });
@@ -542,7 +543,7 @@ test("the console's rail marks done, now, next and the owner last, and everyone 
 test("the console's record is newest first, with +n on a piece others also said", async () => {
   useFakePolling();
   const older: ConsolePiece = { id: 19, speaker: "Cy", text: "No QA", also_said: [] };
-  consoleApi({ phase: phase("05"), round: round([older, CONSOLE_B1], { chosen: true, piece: 20 }) });
+  consoleApi({ phase: phase("05"), round: consoleRound([older, CONSOLE_B1], { chosen: true, piece: 20 }) });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -557,18 +558,52 @@ test("the console's record is newest first, with +n on a piece others also said"
   expect(pieces[1]).not.toHaveTextContent("+");
 });
 
-test("once a pass shares nothing the console says everyone has passed and can advance", async () => {
+function passesInARow(): { text: string; filled: number; pips: number } {
+  const panel = screen.getByText("Passes in a row").closest(".passes-in-a-row") as HTMLElement;
+  const pips = panel.querySelector(".streak-pips") as HTMLElement;
+  return {
+    text: panel.querySelector(".passes-in-a-row-count")?.textContent ?? "",
+    filled: pips.querySelectorAll(".streak-pip-filled").length,
+    pips: pips.children.length,
+  };
+}
+
+test.each([
+  [0, "0/3 · round ends at 3", 0],
+  [2, "2/3 · round ends at 3", 2],
+])(
+  "while the round runs, the console counts %i passes in a row under the turn",
+  async (count, text, filled) => {
+    useFakePolling();
+    consoleApi({ phase: phase("05"), round: consoleRound([], { passes_in_a_row: count }) });
+    render(<PressDayConsole id={7} />);
+    await wait(0);
+
+    await shown(() => screen.getByRole("region", { name: "Speaking: Ben" }));
+    expect(passesInARow()).toEqual({ text, filled, pips: 3 });
+    expect(screen.getByText(String(count), { selector: "b" })).toBeInTheDocument();
+    const pips = screen.getByText("Passes in a row").closest(".passes-in-a-row")?.querySelector(".streak-pips");
+    expect(pips).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByText("The round is complete.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next speaker" })).toBeInTheDocument();
+  },
+);
+
+test("once everyone has passed in a row the console says the round is complete and can advance", async () => {
   useFakePolling();
   consoleApi({
     phase: phase("05"),
-    round: round([CONSOLE_B1], { speaker: null, over: true }),
+    round: consoleRound([CONSOLE_B1], { speaker: null, over: true, passes_in_a_row: 3 }),
   });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
-  expect(
-    await shown(() => screen.getByText("Everyone has passed")),
-  ).toBeInTheDocument();
+  const complete = (await shown(() => screen.getByText("The round is complete."))).closest("[role=status]");
+  expect(complete).toHaveTextContent(
+    "The round is complete.Everyone passed in a row. Discussion and clarifying questions are now unlocked.",
+  );
+  expect(screen.queryByText("Everyone has passed")).not.toBeInTheDocument();
+  expect(passesInARow()).toEqual({ text: "3/3 · round ends at 3", filled: 3, pips: 3 });
   expect(
     screen.queryByRole("button", { name: "Next speaker" }),
   ).not.toBeInTheDocument();
@@ -581,7 +616,7 @@ test("once a pass shares nothing the console says everyone has passed and can ad
 
 test("while the round runs, Put it together waits with its hint", async () => {
   useFakePolling();
-  consoleApi({ phase: phase("05"), round: round([]), advance: blocked("The sharing round isn't over") });
+  consoleApi({ phase: phase("05"), round: consoleRound([]), advance: blocked("The sharing round isn't over") });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -607,7 +642,7 @@ test("Owner replied puts an L2 Note in the banner, cueing the owner and naming w
     acknowledged: false,
   };
   const { calls } = consoleApi(
-    { phase: phase("05"), round: round([]), contributors: ROOM },
+    { phase: phase("05"), round: consoleRound([]), contributors: ROOM },
     {
       "POST /api/press-days/7/owner-replied/": () => ({
         owner_replies: [reply],
@@ -660,7 +695,7 @@ test("with only the owner left to speak, the cue names nobody next", async () =>
   useFakePolling();
   consoleApi({
     phase: phase("05"),
-    round: round([], { speaker: { id: 3, name: "Cy" } }),
+    round: consoleRound([], { speaker: { id: 3, name: "Cy" } }),
     contributors: ROOM,
     owner_replies: [
       { id: 5, speaker: "Cy", at: "2027-04-01T10:03:00+00:00", acknowledged: false },
@@ -686,7 +721,7 @@ test("an owner reply between turns says so, and with no owner the cue stands in 
   };
   consoleApi({
     phase: phase("05"),
-    round: round([], { speaker: null, over: true }),
+    round: consoleRound([], { speaker: null, over: true }),
     owner_replies: [reply],
   });
   render(<PressDayConsole id={7} />);
@@ -746,7 +781,7 @@ test("the speaker's phone and every phone once the round is over say nothing abo
 
 test("in 05 the console says there are no replies until the round ends, the owner included", async () => {
   useFakePolling();
-  consoleApi({ phase: phase("05"), round: round([CONSOLE_B1], { chosen: true, piece: 20 }) });
+  consoleApi({ phase: phase("05"), round: consoleRound([CONSOLE_B1], { chosen: true, piece: 20 }) });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
