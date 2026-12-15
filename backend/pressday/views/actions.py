@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -15,6 +15,7 @@ from ..models import (
     OwnerReply,
     PressDay,
     Question,
+    RevoteVote,
     Seat,
     Session,
     Vote,
@@ -44,7 +45,15 @@ from .common import (
 )
 from .phases.board import _cut_title, _take_version
 from .phases.round import ROUND_FIELDS, _available, _move_on, _pieces, _speaker_id, _writing_closed
-from .phases.vote import _owing, _standing, _votes_due
+from .phases.vote import (
+    _owing,
+    _places,
+    _revote_open,
+    _revote_owing,
+    _settled,
+    _tie,
+    _votes_due,
+)
 from .projections import _console_state, _phone_state
 
 
@@ -247,9 +256,7 @@ def reveal(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
         if _owing(press_day).exists():
             return _error("Not everyone has voted.", 409)
         session.revealed = True
-        _ranked, places = _standing(press_day)
-        if all(len(place) == 1 for place in places):
-            session.top_items = [place[0] for place in places]
+        session.top_items = _settled(_places(press_day))
         session.save(update_fields=["revealed", "top_items"])
     return JsonResponse(_console_state(press_day))
 
@@ -271,20 +278,87 @@ def tie_break(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         return _error("Reveal the votes first.", 409)
     if session.top_items is not None:
         return _error("There is no tie to break.", 409)
-    _ranked, places = _standing(press_day)
+    if _revote_open(session):
+        return _error(REVOTE_RUNNING, 409)
+    places = _places(press_day)
     if (
         len(top) != len(places)
         or len(set(top)) != len(top)
         or any(item not in place for item, place in zip(top, places, strict=False))
     ):
         return _error(TOP_ERROR, 400)
-    # Conditional, so of two tie-breaks at once only the first is kept.
-    settled = Session.objects.filter(
-        press_day=press_day, phase=VOTING_PHASE, top_items__isnull=True
-    ).update(top_items=top)
+    return _settle(press_day, top)
+
+
+def _settle(press_day: PressDay, top: list[int]) -> JsonResponse:
+    # Conditional, so of two settlements at once only the first is kept, and none lands once a
+    # revote has been called.
+    settled = (
+        Session.objects.filter(press_day=press_day, phase=VOTING_PHASE, top_items__isnull=True)
+        .filter(Q(revote_items__isnull=True) | Q(revote_shown=True))
+        .update(top_items=top)
+    )
     if not settled:
         return _error("There is no tie to break.", 409)
     press_day.refresh_from_db()
+    return JsonResponse(_console_state(press_day))
+
+
+REVOTE_RUNNING = "Wait for the revote."
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def carry(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    session = press_day.session
+    if session.phase != VOTING_PHASE:
+        return _error("Ties are broken only while choosing the lead.", 409)
+    if _revote_open(session):
+        return _error(REVOTE_RUNNING, 409)
+    tie = _tie(press_day)
+    if tie is None:
+        return _error("There is no tie to break.", 409)
+    if not tie["carry"]:
+        return _error("Only a pair tied at third place can be carried.", 409)
+    above = [place[0] for place in _places(press_day) if len(place) == 1]
+    return _settle(press_day, above + tie["items"])
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def revote(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    with transaction.atomic():
+        # Locked, so the tie it opens on is still the tie when it opens.
+        press_day = _locked(press_day)
+        session = press_day.session
+        if session.phase != VOTING_PHASE:
+            return _error("Ties are broken only while choosing the lead.", 409)
+        tie = _tie(press_day)
+        if tie is None:
+            return _error("There is no tie to break.", 409)
+        if session.revote_items is not None:
+            return _error("The revote has already been called.", 409)
+        if not tie["revote"]:
+            return _error("A revote is only between two tied items.", 409)
+        session.revote_items = tie["items"]
+        session.save(update_fields=["revote_items"])
+    return JsonResponse(_console_state(press_day))
+
+
+@require_http_methods(["POST"])
+@_own_press_day
+def revote_show(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    with transaction.atomic():
+        # Locked, so no revote lands between the count and the showing.
+        press_day = _locked(press_day)
+        session = press_day.session
+        if session.phase != VOTING_PHASE or not _revote_open(session):
+            return _error("There is no revote to show.", 409)
+        if _revote_owing(press_day).exists():
+            return _error("Not everyone has revoted.", 409)
+        session.revote_shown = True
+        session.top_items = _settled(_places(press_day))
+        session.save(update_fields=["revote_shown", "top_items"])
     return JsonResponse(_console_state(press_day))
 
 
@@ -704,5 +778,34 @@ def votes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
         Vote.objects.bulk_create(
             Vote(ballot=cast, item_id=item, count=n) for item, n in ballot.items()
         )
+    contributor.press_day = press_day
+    return JsonResponse(_phone_state(contributor), status=201)
+
+
+NO_REVOTE = "No revote is open."
+
+
+@require_http_methods(["POST"])
+@_phone_write
+def revote_cast(request: HttpRequest, contributor: Contributor) -> JsonResponse:
+    session = contributor.press_day.session
+    if session.phase != VOTING_PHASE or not _revote_open(session):
+        return _error(NO_REVOTE, 409)
+    data = json_object(request)
+    item = _board_number(data.get("item")) if data else None
+    if item not in session.revote_items:
+        return _error("item must be one of the two tied items' ids", 400)
+    if RevoteVote.objects.filter(seat__contributor=contributor).exists():
+        return _error("Your revote is already in.", 409)
+    with transaction.atomic():
+        # Locked, so the revote can't land after the facilitator has shown it.
+        press_day = _locked(contributor.press_day)
+        if press_day.session.phase != VOTING_PHASE or not _revote_open(press_day.session):
+            return _error(NO_REVOTE, 409)
+        try:
+            with transaction.atomic():
+                RevoteVote.objects.create(seat=contributor.seat, item_id=item)
+        except IntegrityError:
+            return _error("Your revote is already in.", 409)
     contributor.press_day = press_day
     return JsonResponse(_phone_state(contributor), status=201)

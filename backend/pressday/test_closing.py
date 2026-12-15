@@ -678,7 +678,7 @@ def refused_as_printed(client: Client, url: str) -> bool:
 def test_every_write_after_printing_is_refused(closing):
     closing.print()
     routes = facilitator_write_routes(closing.press_day)
-    assert len(routes) == 16
+    assert len(routes) == 19
     for url in routes:
         assert refused_as_printed(closing.console, url), url
     for url in phone_write_routes():

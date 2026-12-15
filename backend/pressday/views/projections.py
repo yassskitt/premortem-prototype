@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from itertools import takewhile
 
 from django.conf import settings
 from django.db.models import Count, Prefetch, Q
@@ -39,7 +40,19 @@ from .phases.advance import advance_refusals
 from .phases.board import _board_items
 from .phases.correction import _missing, _top_items, _working_item
 from .phases.round import _pieces, _speaker_id, _turn_order
-from .phases.vote import _ballots, _item_votes, _owing, _standing, _votes_due
+from .phases.vote import (
+    _ballots,
+    _item_votes,
+    _owing,
+    _places,
+    _revote_counts,
+    _revote_open,
+    _revote_owing,
+    _revotes,
+    _standing,
+    _tie,
+    _votes_due,
+)
 
 
 def _round(press_day: PressDay, surface: str) -> dict | None:
@@ -159,20 +172,48 @@ def _vote(press_day: PressDay, surface: str, contributor: Contributor | None = N
             if ballot is None
             else [{"item": v.item_id, "votes": v.count} for v in ballot.votes.order_by("id")]
         )
+    shown["tie"] = _tie(press_day)
+    shown["revote"] = _revote(press_day, surface, contributor)
     if session.revealed:
-        ranked, places = _standing(press_day)
+        ranked, _ = _standing(press_day)
+        places = _places(press_day)
         undecided = session.top_items is None
         tied = {i for place in places if len(place) > 1 for i in place} if undecided else set()
-        if not undecided:
-            # The settled top items first, in the order the tie-break gave them.
-            order = {item: place for place, item in enumerate(session.top_items)}
-            ranked.sort(key=lambda pair: order.get(pair[0].id, len(order)))
+        # The settled places first, in the order the tie-break or a revote gave them.
+        settled = session.top_items
+        if undecided:
+            settled = [p[0] for p in takewhile(lambda place: len(place) == 1, places)]
+        order = {item: place for place, item in enumerate(settled)}
+        ranked.sort(key=lambda pair: order.get(pair[0].id, len(order)))
         shown["results"] = [
             {"id": i.id, "title": i.title, "votes": total, "tied": i.id in tied}
             for i, total in ranked
         ]
         if surface == "console" and undecided:
             shown["places"] = places
+    return shown
+
+
+def _revote(press_day: PressDay, surface: str, contributor: Contributor | None) -> dict | None:
+    """The quick revote as `surface` may see it. The console has it once called, with the counts
+    only once shown; the screen and phones only while it is open, as how many are in and, on a
+    phone, the pair and its own choice."""
+    session = press_day.session
+    if session.revote_items is None or (surface != "console" and not _revote_open(session)):
+        return None
+    revotes = _revotes(press_day)
+    if surface == "phone":
+        titles = dict(session.board_items.values_list("id", "title"))
+        mine = revotes.filter(seat__contributor=contributor).values_list("item", flat=True)
+        return {
+            "items": [{"id": i, "title": titles[i]} for i in session.revote_items],
+            "mine": mine.first(),
+        }
+    cast = revotes.count()
+    shown = {"in": cast, "of": cast + _revote_owing(press_day).count()}
+    if surface == "console":
+        counts = _revote_counts(press_day) if session.revote_shown else None
+        shown |= {"items": session.revote_items, "shown": session.revote_shown, "counts": counts}
     return shown
 
 

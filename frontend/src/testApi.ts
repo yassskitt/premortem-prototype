@@ -457,6 +457,8 @@ export function inEight(): Partial<ConsoleState> {
       results: [{ id: 1, title: "Hiring", votes: 2, tied: false }],
       top: [1],
       voted: ["Ana"],
+      tie: null,
+      revote: null,
     },
     correction: {
       working: 1,

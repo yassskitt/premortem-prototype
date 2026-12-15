@@ -29,7 +29,7 @@ function rank(place: number): string {
   return place === 0 ? "The lead" : `No. ${place + 1}`;
 }
 
-const MORE = ["The lead", "The lead and one more", "The lead and two more"];
+const MORE = ["The lead", "The lead and one more", "The lead and two more", "The lead and three more"];
 
 type Tag = "Done" | "Now" | "Next";
 

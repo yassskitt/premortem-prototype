@@ -118,6 +118,10 @@ class Session(models.Model):
     # The board item ids the correction works on, the lead first; null until settled, which is at
     # the reveal, or at the tie-break when a tie decides them.
     top_items = models.JSONField(null=True, blank=True)
+    # A quick revote between two tied items, once per press day: the pair, null until called;
+    # each phone's choice stays hidden until the facilitator shows the revote.
+    revote_items = models.JSONField(null=True, blank=True)
+    revote_shown = models.BooleanField(default=False)
     # The correction (08). The top item the screen and phones show; the lead when unset.
     working_item = models.ForeignKey(
         "BoardItem", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -264,6 +268,13 @@ class Vote(models.Model):
     ballot = models.ForeignKey(Ballot, on_delete=models.CASCADE, related_name="votes")
     item = models.ForeignKey(BoardItem, on_delete=models.CASCADE, related_name="votes")
     count = models.PositiveSmallIntegerField()
+
+
+class RevoteVote(models.Model):
+    """A seat's one vote in the quick revote, for one of the two tied items."""
+
+    seat = models.OneToOneField(Seat, on_delete=models.CASCADE, related_name="revote")
+    item = models.ForeignKey(BoardItem, on_delete=models.CASCADE, related_name="+")
 
 
 class EditionItem(models.Model):

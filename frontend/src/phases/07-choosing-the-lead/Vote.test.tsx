@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import type { ConsoleVote, JoinedPhoneState, PhoneVote, ScreenState, Vote } from "../../api";
+import type { ConsoleVote, JoinedPhoneState, PhoneVote, ScreenState, ScreenVote, Vote } from "../../api";
 import { PressDayConsole } from "../../Console";
 import { Phone } from "../../Phone";
 import { SharedScreen } from "../../SharedScreen";
@@ -12,10 +12,13 @@ const ITEMS = [
   { id: 3, title: "No budget" },
 ];
 
-const OPEN: Vote = { due: 3, in: 0, of: 3, revealed: false, results: null, top: null };
+/** Before a revote is called, every surface has it null. */
+type NoRevote = Vote & { revote: null };
+
+const OPEN: NoRevote = { due: 3, in: 0, of: 3, revealed: false, results: null, top: null, tie: null, revote: null };
 
 /** Revealed: We hired late 5, Nobody tested 3, No budget 1, the lead settled. */
-const REVEALED: Vote = {
+const REVEALED: NoRevote = {
   ...OPEN,
   in: 3,
   revealed: true,
@@ -38,11 +41,13 @@ const TIED: ConsoleVote = {
   ],
   top: null,
   places: [[1, 2], [1, 2], [3]],
+  tie: { place: "lead", items: [1, 2], votes: 4, carry: false, revote: true },
+  revote: null,
 };
 
 // The phone
 
-const PHONE_VOTE: PhoneVote = { ...OPEN, items: ITEMS, mine: null };
+const PHONE_VOTE: PhoneVote = { ...OPEN, items: ITEMS, mine: null, revote: null };
 
 const BENS_PHONE_IN_07: JoinedPhoneState = { ...BENS_PHONE, phase: phase("07"), vote: PHONE_VOTE };
 
@@ -65,7 +70,7 @@ test("the vote counter allows three votes, at most two on one item, and sends on
   });
   render(<Phone />);
 
-  await shown(() => screen.getByRole("heading", { name: "Choose the lead" }));
+  await shown(() => screen.getByRole("heading", { name: "Which sank it most?" }));
   const send = screen.getByRole("button", { name: "Send votes" });
   expect(send).toBeDisabled();
   expect(screen.getByText(VOTES_PRIVATE)).toBeInTheDocument();
@@ -95,7 +100,7 @@ test("a one-item board takes two votes", async () => {
   phoneApi(onPhone({ due: 2, items: [ITEMS[0]!] }));
   render(<Phone />);
 
-  await shown(() => screen.getByRole("heading", { name: "Choose the lead" }));
+  await shown(() => screen.getByRole("heading", { name: "Which sank it most?" }));
   add("We hired late");
   add("We hired late");
   expect(screen.getByRole("button", { name: "Send votes" })).toBeEnabled();
@@ -125,7 +130,7 @@ test("a refused ballot stays on the phone with the reason", async () => {
   });
   render(<Phone />);
 
-  await shown(() => screen.getByRole("heading", { name: "Choose the lead" }));
+  await shown(() => screen.getByRole("heading", { name: "Which sank it most?" }));
   add("We hired late");
   add("Nobody tested");
   add("No budget");
@@ -159,7 +164,7 @@ test("after the reveal the phone shows the results", async () => {
 const TALLIES_HIDDEN = "Tallies stay hidden from everyone, you included, until everyone has voted.";
 
 function voting(vote: Partial<ConsoleVote>) {
-  return { phase: phase("07"), vote: { ...OPEN, voted: [], ...vote } };
+  return { phase: phase("07"), vote: { ...OPEN, voted: [], ...vote } as ConsoleVote };
 }
 
 test("before the reveal the console shows who has voted and how many, never what", async () => {
@@ -167,7 +172,9 @@ test("before the reveal the console shows who has voted and how many, never what
   consoleApi({ ...voting({ in: 2, voted: ["Ana", "Ben"] }), advance: blocked("Reveal the votes first") });
   render(<PressDayConsole id={7} />);
 
-  expect(await shown(() => screen.getByText("Votes in: 2 of 3"))).toBeInTheDocument();
+  expect(await shown(() => screen.getByText("2 of 3 locked in"))).toHaveClass("ae-votes-in");
+  expect(screen.getByText("Votes in")).toBeInTheDocument();
+  expect(screen.queryByText("Votes in: 2 of 3")).not.toBeInTheDocument();
   const voted = screen.getByRole("list", { name: "Voted" });
   expect(within(voted).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Ana", "Ben"]);
   expect(screen.queryByRole("list", { name: "Results" })).not.toBeInTheDocument();
@@ -216,6 +223,7 @@ test("the tie-break picker sends the top items in order, the lead first", async 
         ],
         top: [2, 1, 3],
         places: undefined,
+        tie: null,
       },
       advance: { allowed: true, blocked_by: [] },
     }),
@@ -247,11 +255,11 @@ test("the tie-break picker sends the top items in order, the lead first", async 
 
 // The shared screen
 
-function onScreen(vote: Vote): ScreenState {
+function onScreen(vote: ScreenVote): ScreenState {
   return { ...SCREEN_ROOM, phase: phase("07"), vote };
 }
 
-function screenApi(vote: Vote) {
+function screenApi(vote: ScreenVote) {
   visit("/screen/tok/");
   stubApi({ "GET /api/screen/tok/": () => Response.json(onScreen(vote)) });
 }
