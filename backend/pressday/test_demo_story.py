@@ -82,7 +82,7 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     state = window.state()
     assert (state["step"], state["of"], state["actor"]) == (1, 10, "owner")
     assert state["what"] == "Morgan puts a decision to the test."
-    assert (state["shown"], state["panels"]) == (["owner"], {"owner": "/"})
+    assert (state["shown"], state["panels"]) == (["owner"], {"owner": "/story/"})
     assert state["log"] == [
         {"kind": "step", "step": 1, "actor": "owner", "text": "Morgan puts a decision to the test."}
     ]
@@ -104,6 +104,11 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
         "text": played.steps[0].subs[0].note,
     }
     assert state["progress"][0] == {"parts": 4, "done": 1}
+    # Each part shows its own page: the written-up decision on the completed form, then the
+    # pledge, then the room, then (below) the roles.
+    assert state["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/edit/"}
+    assert window.press()["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/pledge/"}
+    assert window.press()["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/room/"}
     state = finish(window)
     pre_mortem.refresh_from_db()
     assert pre_mortem.pledged_at is not None

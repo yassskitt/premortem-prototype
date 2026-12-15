@@ -114,7 +114,8 @@ class Story:
             "console": None,
             "screen": None,
             "phone": None,
-            "owner": "/",
+            # The new story form the owner starts on.
+            "owner": "/story/",
         }
         name = self.scenario.owner.name
         self.demo.cast = [
@@ -495,7 +496,8 @@ class Story:
         reply, outcome = self._call(self.owner, "POST", "/api/owners/", body)
         if outcome == DONE:
             self.pre_mortem = reply["pre_mortem"]["id"]
-            self.panels["owner"] = self._path()
+            # The written-up decision, on the now-completed story form.
+            self.panels["owner"] = self._path("edit")
         return outcome
 
     def _pledge(self) -> str:
