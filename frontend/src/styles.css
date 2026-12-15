@@ -4643,6 +4643,15 @@ body {
   pointer-events: none;
 }
 
+.demo-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  margin: 0;
+  color: var(--dim);
+  font-size: var(--text-ui);
+}
+
 .demo-controls {
   display: flex;
   align-items: center;

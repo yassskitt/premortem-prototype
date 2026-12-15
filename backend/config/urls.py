@@ -89,6 +89,7 @@ urlpatterns = [
     path("api/phone/editions/<int:pk>/", pressday.edition),
     path("api/screen/<str:token>/", pressday.screen),
     path("api/demo/", pressday.demo_state),
+    path("api/demo/play/", pressday.demo_play),
     path("api/demo/next/", pressday.demo_next),
     path("api/demo/restart/", pressday.demo_restart),
     # Pages the browser can load directly; the app routes them itself.

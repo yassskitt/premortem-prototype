@@ -13,6 +13,7 @@ const SETUP: DemoState = {
   what: "Morgan puts a decision to the test.",
   why: "Morgan names the bet and invites the people most likely to see it fail.",
   busy: false,
+  played: true,
   finished: false,
   shown: ["owner"],
   panels: { owner: "/pre-mortems/7/roles/" },
@@ -102,43 +103,67 @@ test("each frame's share of the width follows its device", async () => {
   expect(frames().map((f) => f.name)).toEqual(["", "demo-panel:owner"]);
 });
 
-test("next step, the right arrow and space each ask for the next step", async () => {
-  const after = { ...FACILITATOR_TURN };
+test("a step lands first: play, the right arrow and space each play it", async () => {
+  const landed = { ...FACILITATOR_TURN, played: false };
+  const playing = { ...landed, busy: true };
+  const calls = renderWindow(landed, { "POST /api/demo/play/": () => Response.json(playing, { status: 202 }) });
+  expect(await screen.findByText(landed.why)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Next step/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /Play/ }));
+  expect(await screen.findByRole("button", { name: /Playing…/ })).toBeDisabled();
+  expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/play/"]);
+});
+
+test("once a step has played, next step lands on the next", async () => {
+  const after = { ...FACILITATOR_TURN, played: false };
   const calls = renderWindow(SETUP, { "POST /api/demo/next/": () => Response.json(after, { status: 202 }) });
   await userEvent.click(await screen.findByRole("button", { name: /Next step/ }));
+  await screen.findByRole("heading", { name: after.what });
+  expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/next/"]);
+});
+
+test("the arrow and space press the main button, and other keys don't", async () => {
+  const calls = renderWindow(SETUP, { "POST /api/demo/next/": () => Response.json(SETUP, { status: 202 }) });
+  await screen.findByRole("button", { name: /Next step/ });
   fireEvent.keyDown(document.body, { key: "ArrowRight" });
   fireEvent.keyDown(document.body, { key: " " });
   fireEvent.keyDown(document.body, { key: "ArrowLeft" });
-  await screen.findByRole("heading", { name: after.what });
-  expect(calls.filter((c) => c.method === "POST" && c.url === "/api/demo/next/")).toHaveLength(3);
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(2));
 });
 
 test("space after restart moves the story on rather than restarting again", async () => {
   const calls = renderWindow(SETUP, {
-    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 0 }, { status: 202 }),
-    "POST /api/demo/next/": () => Response.json(SETUP, { status: 202 }),
+    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 1, played: false }, { status: 202 }),
+    "POST /api/demo/play/": () => Response.json(SETUP, { status: 202 }),
   });
   const restart = await screen.findByRole("button", { name: "Restart" });
   await userEvent.click(restart);
   restart.focus();
   fireEvent.keyDown(restart, { key: " " });
-  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/restart/", "/api/demo/next/"]));
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/restart/", "/api/demo/play/"]));
 });
 
-test("next step is off and says so while a step runs", async () => {
+test("the main button is off and says so while a step plays", async () => {
   const calls = renderWindow({ ...PRESS_DAY, busy: true });
-  expect(await screen.findByRole("button", { name: /Working…/ })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: /Playing…/ })).toBeDisabled();
   fireEvent.keyDown(document.body, { key: "ArrowRight" });
   expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
 
-test("restart asks for the story to play again", async () => {
+test("the story ends on a link to how it works, and restart plays it again", async () => {
   const calls = renderWindow({ ...SETUP, step: 10, finished: true }, {
-    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 0, busy: true }, { status: 202 }),
+    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 1, busy: true }, { status: 202 }),
   });
-  expect(await screen.findByRole("button", { name: /Next step/ })).toBeDisabled();
+  expect(await screen.findByRole("link", { name: /How it works/ })).toHaveAttribute("href", "/how-it-works/");
+  expect(screen.queryByRole("button", { name: /Next step|Play/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Restart" }));
   expect(calls.some((c) => c.method === "POST" && c.url === "/api/demo/restart/")).toBe(true);
+});
+
+test("a frame whose page isn't open yet says so", async () => {
+  renderWindow({ ...PRESS_DAY, step: 3, actor: "facilitator", played: false, shown: ["console", "screen"], panels: { console: "/facilitating/7/practice/" } });
+  expect(await screen.findByText("Not open yet.")).toBeInTheDocument();
+  expect(frames().map((f) => f.title)).toEqual(["The facilitator's console"]);
 });
 
 test("a refused press is said", async () => {

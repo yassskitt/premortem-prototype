@@ -1,10 +1,11 @@
 """The demo window's story: the owner's whole pre-mortem around one press day, played at /demo/.
 
 Every actor is scripted and acts only through the API the browsers use: the owner with its own
-account, the facilitator `demo`, and the cast on their phones. The window's "Next step" asks for
-one of ten steps; the story runs its calls in order, which on press day means playing the room to
-the start of a phase or two. The story's state, and the sessions the read-only panels borrow,
-live in the one DemoState row, which the window's API reads and writes.
+account, the facilitator `demo`, and the cast on their phones. The story has ten steps. The window
+lands on a step and says why it matters; "Play" runs the step's calls in order (on press day,
+playing the room to the start of a phase or two), and "Next step" lands on the next one. The
+story's state, and the sessions the read-only panels borrow, live in the one DemoState row, which
+the window's API reads and writes.
 """
 
 from __future__ import annotations
@@ -28,12 +29,6 @@ EDITION_DAYS = 120
 UNSURE = "early"
 DONE = "done"
 RUNNING = "running"
-
-
-OPENING = (
-    "{owner}'s decision, put to the test.",
-    "A pre-mortem imagines the decision has already failed, so the risks surface before it ships.",
-)
 
 
 @dataclass(frozen=True)
@@ -92,6 +87,9 @@ class Story:
         self.room: dict[str, int] = {}
         self.invite_url = ""
         self.items: list[dict] = []
+        # The step the window shows, and how many steps have been played: the shown step has
+        # been played once done passes it.
+        self.at = 0
         self.done = 0
         # The next call of the running (or refused) step.
         self.call = 0
@@ -208,19 +206,16 @@ class Story:
         self._save()
         self.demo.say("")
         self.demo.say(f"Demo window: {self.demo.web}/demo/")
-        self.demo.say("  Next step, → or space moves the story on; Restart plays it again.")
+        self.demo.say("  Play, then Next step (or → or space); Restart plays it again.")
         self.demo.say("")
+
+    @property
+    def played(self) -> bool:
+        return self.done > self.at
 
     @property
     def finished(self) -> bool:
         return self.done >= len(self.steps)
-
-    def _shown(self) -> Step:
-        """The step the window shows: the last one done, or the opening before the first."""
-        if self.done:
-            return self.steps[self.done - 1]
-        what, why = (line.format(owner=self.scenario.owner.name) for line in OPENING)
-        return Step("owner", what, why, ("owner",), ())
 
     def _sessions(self) -> dict:
         phone = next(m for m in self.demo.cast if not m.person.owner)
@@ -231,14 +226,15 @@ class Story:
         }
 
     def _save(self) -> None:
-        shown = self._shown()
+        shown = self.steps[self.at]
         DemoState.objects.update(
-            step=self.done,
+            step=self.at + 1,
             of=len(self.steps),
             actor=shown.actor,
             what=shown.what,
             why=self.refused or shown.why,
             busy=self.running,
+            played=self.played,
             finished=self.finished,
             shown=list(shown.shown),
             panels={name: self.panels[name] for name in shown.shown},
@@ -246,17 +242,23 @@ class Story:
         )
 
     def step(self) -> None:
-        """One tick: take a restart or a Next, or carry on with the running step."""
+        """One tick: take a restart, a Play or a Next step, or carry on with the running step."""
         state = DemoState.objects.get()
         if not self.running and state.restart_requested:
             self._restart()
-            DemoState.objects.update(restart_requested=False, next_requested=False)
-        elif not self.running and state.next_requested and not self.finished:
+            DemoState.objects.update(
+                restart_requested=False, play_requested=False, next_requested=False
+            )
+        elif not self.running and state.play_requested and not self.played:
             self.running = True
             # Busy in the same write, so no second press is taken while this step starts.
-            DemoState.objects.update(next_requested=False, busy=True)
+            DemoState.objects.update(play_requested=False, busy=True)
+        elif not self.running and state.next_requested:
+            if self.played and not self.finished:
+                self.at += 1
+            DemoState.objects.update(next_requested=False)
         if self.running:
-            self._run(self.steps[self.done])
+            self._run(self.steps[self.at])
         self._save()
 
     def _run(self, step: Step) -> None:
@@ -267,7 +269,7 @@ class Story:
         if outcome != DONE:
             self.running = False
             reason = outcome.rstrip(".")
-            self.refused = f"Refused: {reason}. Press Next to try again."
+            self.refused = f"Refused: {reason}. Press Play to try again."
             self.demo.say(f"Refused: {outcome}")
             return
         self.call += 1
@@ -365,6 +367,8 @@ class Story:
         if outcome == DONE:
             self.panels["owner"] = self._path("roles")
             self.invite_url = reply["facilitator"]["invite_url"]
+            # Where the facilitator's turn starts: the invite, before it's accepted.
+            self.panels["console"] = self.invite_url
         return outcome
 
     def _schedule(self) -> str:
@@ -415,7 +419,7 @@ class Story:
             console=f"/press-days/{press_day['id']}/",
             screen=press_day["screen_url"],
             phone="/join/",
-            owner="/join/",
+            owner=self._path(),
         )
         return DONE
 

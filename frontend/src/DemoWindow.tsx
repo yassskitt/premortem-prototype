@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { ApiError, post, primeCsrf, request } from "./api";
 import { DEMO_PANEL_PREFIX } from "./demoPanel";
+import { HOW } from "./Pitch";
 import { usePoll } from "./poll";
 import { Button, Kicker } from "./ui";
 
@@ -16,6 +17,9 @@ export interface DemoState {
   what: string;
   why: string;
   busy: boolean;
+  /** The step shown has played: Next step lands on the next one. */
+  played: boolean;
+  /** The last step has played: the window points to how it works. */
   finished: boolean;
   /** The one or two panels the step shows, in order, and each one's page. */
   shown: PanelName[];
@@ -52,7 +56,8 @@ const PANEL: Record<PanelName, { title: string; device: Device }> = {
 
 interface FrameProps {
   panel: PanelName;
-  path: string;
+  /** Null until the step's play opens the page, such as the shared screen before press day. */
+  path: string | null;
 }
 
 /** A page drawn at its device's size and scaled to fit the cell; it takes no clicks. */
@@ -76,16 +81,20 @@ function ScaledFrame({ panel, path }: FrameProps) {
       <Kicker tone="dim">{title}</Kicker>
       <div className="demo-fit" ref={cell}>
         <div className="demo-device" style={{ width: device.width * scale, height: device.height * scale }}>
-          <iframe
-            title={title}
-            src={path}
-            // The frame's name carries its panel through every page it moves to; see demoPanel.ts.
-            // The shared screen needs no session.
-            name={panel === "screen" ? undefined : DEMO_PANEL_PREFIX + panel}
-            tabIndex={-1}
-            className="demo-frame"
-            style={{ width: device.width, height: device.height, transform: `scale(${scale})` }}
-          />
+          {path === null ? (
+            <p className="demo-empty">Not open yet.</p>
+          ) : (
+            <iframe
+              title={title}
+              src={path}
+              // The frame's name carries its panel through every page it moves to; see demoPanel.ts.
+              // The shared screen needs no session.
+              name={panel === "screen" ? undefined : DEMO_PANEL_PREFIX + panel}
+              tabIndex={-1}
+              className="demo-frame"
+              style={{ width: device.width, height: device.height, transform: `scale(${scale})` }}
+            />
+          )}
         </div>
       </div>
     </section>
@@ -95,11 +104,10 @@ function ScaledFrame({ panel, path }: FrameProps) {
 function Stage({ state }: { state: DemoState }) {
   return (
     <div className="demo-stage">
-      {state.shown.map((panel) => {
-        const path = state.panels[panel];
+      {state.shown.map((panel) => (
         // Keyed by panel, so a frame is made afresh, with its actor's session, when the panel changes.
-        return path ? <ScaledFrame key={panel} panel={panel} path={path} /> : null;
-      })}
+        <ScaledFrame key={panel} panel={panel} path={state.panels[panel] ?? null} />
+      ))}
     </div>
   );
 }
@@ -108,7 +116,16 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/** The demo window at /demo/: the whole story as a presentation, moved on by Next, → or space. */
+type Press = "play" | "next" | "restart";
+
+/** What the main button does now: play the step shown, land on the next one, or neither. */
+function nextPress(state: DemoState | undefined): "play" | "next" | null {
+  if (!state || state.busy || state.finished) return null;
+  return state.played ? "next" : "play";
+}
+
+/** The demo window at /demo/: the story as a presentation in ten steps, each landed on, then played.
+ * Play and Next step take turns on one button (or → or space); the last step ends on how it works. */
 export function DemoWindow() {
   const load = useCallback(() => request<DemoState>("/api/demo/"), []);
   const { data, error, replace } = usePoll(load);
@@ -118,7 +135,7 @@ export function DemoWindow() {
   }, []);
 
   const press = useCallback(
-    async (button: "next" | "restart") => {
+    async (button: Press) => {
       setRefused("");
       // A clicker's next key goes to the window, not to the button just pressed.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -131,17 +148,19 @@ export function DemoWindow() {
     [replace],
   );
 
-  const canGo = data !== undefined && !data.busy && !data.finished;
+  const go = nextPress(data);
+  const finished = data?.finished ?? false;
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.key !== "ArrowRight" && event.key !== " ") || isTyping(event.target)) return;
       // Space would otherwise also press whichever button has focus, such as Restart.
       event.preventDefault();
-      if (canGo) void press("next");
+      if (go) void press(go);
+      else if (finished) window.location.assign(HOW);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canGo, press]);
+  }, [go, finished, press]);
 
   if (error instanceof ApiError && error.status === 404) {
     return (
@@ -172,9 +191,17 @@ export function DemoWindow() {
         <span className="demo-count" aria-label={`Step ${data.step} of ${data.of}`}>
           {data.step} / {data.of}
         </span>
-        <Button variant="primary" arrow disabled={!canGo} onClick={() => void press("next")}>
-          {data.busy ? "Working…" : "Next step"}
-        </Button>
+        {data.finished ? (
+          <Button variant="primary" arrow href={HOW}>
+            How it works
+          </Button>
+        ) : (
+          <Button variant="primary" arrow disabled={!go} onClick={() => {
+              if (go) void press(go);
+            }}>
+            {data.busy ? "Playing…" : data.played ? "Next step" : "Play"}
+          </Button>
+        )}
         <Button onClick={() => void press("restart")}>Restart</Button>
       </footer>
     </main>

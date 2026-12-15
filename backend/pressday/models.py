@@ -367,8 +367,12 @@ class DemoState(models.Model):
     what = models.CharField(max_length=300)
     why = models.CharField(max_length=300)
     busy = models.BooleanField(default=False)
+    # The step shown has been played; the last one played is the end of the story.
+    played = models.BooleanField(default=False)
     finished = models.BooleanField(default=False)
-    # The window asked for the next step, or a replay; the demo clears each once it takes it.
+    # The window asked to play the step shown, to land on the next one, or for a replay; the demo
+    # clears each once it takes it.
+    play_requested = models.BooleanField(default=False)
     next_requested = models.BooleanField(default=False)
     restart_requested = models.BooleanField(default=False)
     # The one or two panels the step shows, in order, and each one's page.
