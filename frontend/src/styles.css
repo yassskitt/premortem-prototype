@@ -3887,3 +3887,36 @@ body {
 .pf-practice p {
   margin: 0;
 }
+
+/* The owner's welcome: the room's planned order on the record, the owner last. */
+.owner-order {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: owner-order;
+}
+
+.owner-order li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+  font-size: var(--text-ui);
+  counter-increment: owner-order;
+}
+
+.owner-order li::before {
+  content: counter(owner-order);
+  min-width: 14px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.owner-order .owner-order-you {
+  font-weight: 700;
+}
+
+.owner-order .owner-order-you::before {
+  color: var(--accent);
+}

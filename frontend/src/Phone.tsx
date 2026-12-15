@@ -32,6 +32,9 @@ export const ownerWelcomeTitle = (name: string) => `Hi ${name}. Today you go las
 export const OWNER_SAME_SCREENS = "Same screens as everyone else. In every round, your turn comes after all contributors.";
 export const OWNER_PLEDGE_KICKER = "Your pledge";
 export const OWNER_PLEDGE = "I'll go last. I won't rebut until the round ends.";
+export const OWNER_PLEDGE_SEEN = "Contributors see you've agreed. Replies stay locked while others are on the record.";
+export const OWNER_ORDER_KICKER = "Order on the record";
+export const OWNER_ORDER_YOU = "You";
 export const OWNER_RATINGS_PRIVATE = "Your ratings are private too.";
 export const OWNER_RATINGS_COUNT = "Even on your own plan, they count only in room totals.";
 export const READ_THE_STORY = "Read the story";
@@ -213,8 +216,9 @@ function EditionsButton({ count, onOpen }: { count: number; onOpen: () => void }
   );
 }
 
-/** 02's first screen for the plan's owner: they go last, and their ratings are private too. */
-function OwnerWelcome({ name, onRead }: { name: string; onRead: () => void }) {
+/** 02's first screen for the plan's owner: they go last, and their ratings are private too.
+ * `order` is the room their pre-mortem planned, when the press day was opened from one. */
+function OwnerWelcome({ name, order, onRead }: { name: string; order: string[] | null; onRead: () => void }) {
   return (
     <>
       <Kicker>{OWNER_WELCOME_KICKER}</Kicker>
@@ -222,6 +226,19 @@ function OwnerWelcome({ name, onRead }: { name: string; onRead: () => void }) {
       <p>{OWNER_SAME_SCREENS}</p>
       <Kicker>{OWNER_PLEDGE_KICKER}</Kicker>
       <p>{OWNER_PLEDGE}</p>
+      <p className="hint">{OWNER_PLEDGE_SEEN}</p>
+      {order && (
+        <section>
+          <Kicker>{OWNER_ORDER_KICKER}</Kicker>
+          <ol className="owner-order" aria-label={OWNER_ORDER_KICKER}>
+            {[...order, OWNER_ORDER_YOU].map((who, i) => (
+              <li key={i} className={i === order.length ? "owner-order-you" : undefined}>
+                {who}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <section className="ae-paper">
         <p className="label">{OWNER_RATINGS_PRIVATE}</p>
         <p className="hint">{OWNER_RATINGS_COUNT}</p>
@@ -451,7 +468,7 @@ function InThePressDay({ state, initial, rejoined, act, chrome, onJoinAnother }:
     return (
       <>
         {lostConnection}
-        <OwnerWelcome name={state.name} onRead={() => setReadWelcome(true)} />
+        <OwnerWelcome name={state.name} order={state.owner_order} onRead={() => setReadWelcome(true)} />
         {footer}
       </>
     );

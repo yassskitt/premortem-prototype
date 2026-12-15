@@ -77,6 +77,7 @@ const OWNER_WELCOME = [
   "Same screens as everyone else. In every round, your turn comes after all contributors.",
   "Your pledge",
   "I'll go last. I won't rebut until the round ends.",
+  "Contributors see you've agreed. Replies stay locked while others are on the record.",
   "Your ratings are private too.",
   "Even on your own plan, they count only in room totals.",
 ];
@@ -96,6 +97,30 @@ test("in 02 the owner is welcomed first, then reads the story", async () => {
   expect(screen.getByRole("heading", { name: "You're in, Ana" })).toBeInTheDocument();
   expect(screen.getByText("We ship on the first.")).toBeInTheDocument();
   expect(screen.queryByText("You're in · owner")).not.toBeInTheDocument();
+});
+
+test("the owner of a pre-mortem's press day sees the room's order with themselves last", async () => {
+  joinPhoneApi({ ...JOINED_PHONE, owner: true, owner_order: ["Sam Lee", "Priya Raman", "Marcus Bell"] });
+  render(<Phone />);
+
+  const order = await screen.findByRole("list", { name: "Order on the record" });
+  expect(screen.getByText("Order on the record")).toBeInTheDocument();
+  expect(within(order).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "Sam Lee",
+    "Priya Raman",
+    "Marcus Bell",
+    "You",
+  ]);
+  expect(within(order).getByText("You")).toHaveClass("owner-order-you");
+});
+
+test("without a pre-mortem the welcome shows no order", async () => {
+  joinPhoneApi({ ...JOINED_PHONE, owner: true });
+  render(<Phone />);
+
+  await screen.findByRole("heading", { name: "Hi Ana. Today you go last." });
+  expect(screen.queryByText("Order on the record")).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Order on the record" })).not.toBeInTheDocument();
 });
 
 test("a contributor who isn't the owner never sees the welcome", async () => {

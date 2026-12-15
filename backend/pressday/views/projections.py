@@ -36,6 +36,7 @@ from .common import (
     _seconds_left,
     _waiting,
 )
+from .joining import is_owners_email
 from .phases.advance import advance_refusals
 from .phases.board import _board_items
 from .phases.closing import _said_count
@@ -454,6 +455,15 @@ def _live_console(press_day: PressDay) -> dict:
     }
 
 
+def _recognised_owner(press_day: PressDay) -> int | None:
+    """The contributor who joined with the email of the account that prepared the pre-mortem;
+    None for a press day not opened from one, or when they aren't in it."""
+    if press_day.pre_mortem is None:
+        return None
+    username = press_day.pre_mortem.owner.get_username()
+    return next((c.id for c in _active(press_day) if is_owners_email(c.email, username)), None)
+
+
 def _console_state(press_day: PressDay) -> dict:
     if press_day.printed_at is None:
         live = _live_console(press_day)
@@ -496,6 +506,7 @@ def _console_state(press_day: PressDay) -> dict:
         "contributors": live["contributors"],
         "advance": _advance(press_day),
         "next_order": _next_order(press_day),
+        "recognised_owner": _recognised_owner(press_day),
     }
 
 

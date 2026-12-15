@@ -96,6 +96,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     contributors: [],
     advance: { allowed: true, blocked_by: [] },
     next_order: null,
+    recognised_owner: null,
     ...changes,
   };
 }
@@ -281,6 +282,7 @@ export const JOINED_PHONE: JoinedPhoneState = {
   confidence_sealed: false,
   confidence_count: null,
   owner: false,
+  owner_order: null,
   round: null,
   question: null,
   vote: null,

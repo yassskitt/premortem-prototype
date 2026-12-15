@@ -119,6 +119,31 @@ def test_an_owner_joining_after_04_is_an_ordinary_contributor(ready, opened):  #
     assert owner_of(opened) == "Sam"
 
 
+def recognised(console: Client, press_day: dict) -> str | None:
+    state = console.get(f"/api/press-days/{press_day['id']}/").json()
+    names = {c["id"]: c["name"] for c in state["contributors"]}
+    return names.get(state["recognised_owner"])
+
+
+def test_the_console_names_who_was_recognised_even_once_someone_else_is_marked(
+    ready,  # noqa: F811
+    opened,
+):
+    joins(opened, "Sam", "sam@example.com")
+    assert recognised(ready, opened) is None
+    joins(opened, "Dana", DANA)
+    assert recognised(ready, opened) == "Dana"
+    assert mark(ready, opened, "Sam").status_code == 200
+    assert recognised(ready, opened) == "Dana"
+
+
+def test_a_console_made_press_day_recognises_no_one(ready, pre_mortem):  # noqa: F811
+    by_hand = {"decision_name": "Launch", "edition_date": "2027-04-01", "story": "We ship."}
+    press_day = post(ready, "/api/press-days/", by_hand).json()
+    joins(press_day, "Dana", DANA)
+    assert recognised(ready, press_day) is None
+
+
 # The order on the owner's phone.
 
 

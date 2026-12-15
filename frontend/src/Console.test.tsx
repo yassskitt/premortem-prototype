@@ -118,6 +118,25 @@ test("the Mark owner icon marks that person as the owner", async () => {
   expect(calls.find((c) => c.url === "/api/press-days/7/owner/")?.body).toEqual({ contributor: 2 });
 });
 
+test("the owner recognised by their account email shows it, and can still be changed", async () => {
+  const ana = { ...CONSOLE_ANA, owner: true };
+  consoleServer({ phase: phase("02"), here: 2, contributors: [ana, CONSOLE_BEN], recognised_owner: 1 });
+  render(<PressDayConsole id={7} />);
+
+  await screen.findByRole("button", { name: "Remove Ben" });
+  expect(roomRow("Ana")).toHaveTextContent(/^Ana · ana@example.com · Owner · Recognised by their account email\.$/);
+  expect(roomRow("Ben")).toHaveTextContent(/^Ben · ben@example.com$/);
+  expectIconButton("Mark Ben as the owner");
+});
+
+test("past the owner phases the recognised owner's hint goes", async () => {
+  consoleServer({ phase: phase("05"), here: 2, contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN], recognised_owner: 1 });
+  render(<PressDayConsole id={7} />);
+
+  await screen.findByRole("button", { name: "Remove Ben" });
+  expect(roomRow("Ana")).toHaveTextContent(/^Ana · ana@example.com · Owner$/);
+});
+
 test("outside the owner phases a row has only the rejoin code and Remove icons", async () => {
   consoleServer({ phase: phase("05"), here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN] });
   render(<PressDayConsole id={7} />);

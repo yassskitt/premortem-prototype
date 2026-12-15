@@ -150,6 +150,8 @@ export interface PreMortem extends StoryFields {
   pledged_at: string | null;
   created_at: string;
   progress: Progress;
+  /** The press day opened from this pre-mortem, null until it is: only whether it has printed. */
+  press_day: { printed: boolean } | null;
 }
 
 /** A story as a draft sends it: a draft with no status is sent as it is, and refused. */
@@ -717,6 +719,8 @@ export interface ConsoleState extends PressDaySummary {
   /** Live in 04: who the round would take, in order, if it started now, the owner last once
    * marked; null in every other phase and once printed. */
   next_order: NextInOrder[] | null;
+  /** The contributor who joined with the email of the account that prepared the pre-mortem. */
+  recognised_owner: number | null;
 }
 
 export interface NextInOrder {
@@ -776,6 +780,8 @@ export interface JoinedPhoneState {
   /** In 02, how many who joined on time have saved their confidence; null otherwise. */
   confidence_count: ConfidenceCount | null;
   owner: boolean;
+  /** For the owner in 02, the room their pre-mortem planned, by name in order; null otherwise. */
+  owner_order: string[] | null;
   round: Round<PhonePiece> | null;
   /** The oldest question to this contributor still waiting for an answer. */
   question: PhoneQuestion | null;
