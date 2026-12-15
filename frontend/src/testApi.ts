@@ -625,6 +625,7 @@ export const OWNED: PreMortem = {
 /** A printed press day's debrief, as the owner reads it. */
 export const DEBRIEF: Debrief = {
   decision_name: "Usage-based pricing launch",
+  commitment_date: "2027-01-15",
   press_date: "2026-12-03",
   owner_name: "Dana Ortiz",
   call: "modify",
@@ -645,4 +646,19 @@ export const DEBRIEF: Debrief = {
   measures: { after_prompt: 6, new_voices: { raised: 5, of: 5 }, plan_changes: 2 },
   dates: { follow_ups: "2026-12-04", follow_up_edition: "2026-12-17", go_no_go: "2027-01-01", edition_day: "2027-04-01" },
   follow_ups: { sent_at: null, late: false, follow_up_edition: "2026-12-17" },
+  check_ins: {
+    follow_up: { saved_at: null, fixes: {} },
+    gonogo: { saved_at: null, call: null, note: "", signs: {}, fixes: {} },
+  },
+  edition_day: { closed_at: null, signs: {}, unpredicted: [], summary: "", people: [] },
 };
+
+/** The routes an owner's page on the debrief loads from: Dana signed in, and the debrief. */
+export function debriefRoutes(debrief: Debrief, routes: Record<string, Handler> = {}): Record<string, Handler> {
+  return {
+    "GET /api/auth/me/": () => Response.json({ username: "dana@example.com", name: "Dana Ortiz", facilitator: false }),
+    "GET /api/csrf/": () => Response.json({ ok: true }),
+    "GET /api/pre-mortems/42/debrief/": () => Response.json(debrief),
+    ...routes,
+  };
+}

@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ApiError, type Owner, signedInOwner } from "./api";
 import {
   calendarFile,
   correctionTitle,
@@ -14,15 +13,12 @@ import {
   watchItems,
   youOwn,
 } from "./debriefModel";
-import { type Debrief as DebriefData, getDebrief } from "./debriefApi";
+import type { Debrief as DebriefData } from "./debriefApi";
 import { CALLS, REVISED_HEADLINE, TOO_FEW } from "./edition";
 import { formatEditionDate } from "./headline";
-import { goTo } from "./navigate";
-import { OwnerBar } from "./OwnerBar";
+import { OwnerDebriefShell } from "./OwnerDebriefShell";
 import { shortDay } from "./storyDraft";
 import { Button, Chip, CopyBlock, Headline, Masthead } from "./ui";
-
-const SIGN_IN = "/sign-in/";
 
 export const ONLY_YOU = "Only you can open this page";
 export const PRIVACY =
@@ -31,11 +27,6 @@ export const NO_EMAILS = "No emails. Add these to your calendar; each links back
 
 export const intro = (first: string) =>
   `${first}, here's how the room went. The team saw totals at close; this adds a read on how freely they disagreed. It never names anyone. Copy what you want to share.`;
-
-type Loaded =
-  | { state: "loading" }
-  | { state: "refused"; owner: Owner; message: string }
-  | { state: "ready"; owner: Owner; debrief: DebriefData };
 
 function Stat({ label, children, accent }: { label: string; children: string; accent?: boolean }) {
   return (
@@ -232,69 +223,24 @@ function DebriefPage({ d, id }: { d: DebriefData; id: number }) {
   );
 }
 
-async function load(id: number): Promise<Loaded> {
-  const owner = await signedInOwner();
-  try {
-    return { state: "ready", owner, debrief: await getDebrief(id) };
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
-      return { state: "refused", owner, message: e.message };
-    }
-    throw e;
-  }
-}
-
 /** The owner's private debrief, once press day has printed: the edition, how freely the room
  * disagreed, what to do this week and the next editions' dates. */
 export function Debrief({ id }: { id: number }) {
-  const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    load(id).then(
-      (result) => {
-        if (live) setLoaded(result);
-      },
-      (e: unknown) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 401) goTo(SIGN_IN);
-        else setError((e as Error).message);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [id]);
-
   return (
-    <div className="site">
-      {loaded.state !== "loading" && (
-        <OwnerBar owner={loaded.owner} home={`/pre-mortems/${id}/`}>
-          · Your debrief
-        </OwnerBar>
-      )}
-      <p className="debrief-lock">
-        <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <rect x="3.5" y="9" width="13" height="9" rx="1.5" />
-          <path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3" />
-        </svg>
-        {ONLY_YOU}
-      </p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
+    <OwnerDebriefShell
+      id={id}
+      bar="· Your debrief"
+      above={
+        <p className="debrief-lock">
+          <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="3.5" y="9" width="13" height="9" rx="1.5" />
+            <path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3" />
+          </svg>
+          {ONLY_YOU}
         </p>
-      )}
-      {loaded.state === "refused" && (
-        <main className="debrief">
-          <p role="alert">{loaded.message}</p>
-          <Button variant="link" href={`/pre-mortems/${id}/`}>
-            Back to your home
-          </Button>
-        </main>
-      )}
-      {loaded.state === "ready" && <DebriefPage d={loaded.debrief} id={id} />}
-    </div>
+      }
+    >
+      {(d) => <DebriefPage d={d} id={id} />}
+    </OwnerDebriefShell>
   );
 }

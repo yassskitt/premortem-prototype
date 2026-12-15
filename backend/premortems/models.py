@@ -9,6 +9,16 @@ SUCCESS_MAX = 500
 REASON_MAX = 500
 TEAM_MAX = 60
 FACILITATOR_MAX = 150
+GONOGO_NOTE_MAX = 1000
+SUMMARY_MAX = 1000
+UNPREDICTED_MAX = 10
+LINE_MAX = 280
+
+
+class GoNoGoCall(models.TextChoices):
+    GO = "go"
+    MODIFY = "modify"
+    PAUSE = "pause"
 
 
 class PreMortem(models.Model):
@@ -48,6 +58,15 @@ class PreMortem(models.Model):
     length_reason = models.CharField(max_length=REASON_MAX, blank=True)
     # Set once, when the owner marks the follow-ups after press day as sent.
     follow_ups_sent_at = models.DateTimeField(null=True)
+    # The check-ins after press day, private to the owner. A later save replaces the earlier one.
+    follow_up_saved_at = models.DateTimeField(null=True)
+    gonogo_call = models.CharField(max_length=6, choices=GoNoGoCall.choices, blank=True)
+    gonogo_note = models.CharField(max_length=GONOGO_NOTE_MAX, blank=True)
+    gonogo_saved_at = models.DateTimeField(null=True)
+    # Edition day: what nobody predicted, the owner's summary, and when the story was closed.
+    edition_day_summary = models.CharField(max_length=SUMMARY_MAX, blank=True)
+    unpredicted = models.JSONField(default=list)
+    closed_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -99,4 +118,59 @@ class FacilitatorInvite(models.Model):
                 condition=models.Q(declined_at__isnull=True),
                 name="one_live_invite_per_pre_mortem",
             )
+        ]
+
+
+class FixStatus(models.Model):
+    """Where one fix of the printed edition stood at a check-in, as the owner marked it. Each
+    stage keeps its own answer, so go/no-go never overwrites the follow-up edition's."""
+
+    class Stage(models.TextChoices):
+        FOLLOW_UP = "follow_up"
+        GONOGO = "gonogo"
+
+    class Status(models.TextChoices):
+        DONE = "done"
+        UNDER_WAY = "under_way"
+        NOT_STARTED = "not_started"
+
+    pre_mortem = models.ForeignKey(PreMortem, on_delete=models.CASCADE, related_name="fix_statuses")
+    edition_item = models.ForeignKey(
+        "pressday.EditionItem", on_delete=models.CASCADE, related_name="+"
+    )
+    stage = models.CharField(max_length=9, choices=Stage.choices)
+    status = models.CharField(max_length=11, choices=Status.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["edition_item", "stage"], name="fix_status_per_stage")
+        ]
+
+
+class SignCheck(models.Model):
+    """Whether one sign to watch of the printed edition had shown up at a check-in."""
+
+    class Stage(models.TextChoices):
+        GONOGO = "gonogo"
+        EDITION_DAY = "edition_day"
+
+    class Status(models.TextChoices):
+        YES = "yes"
+        PARTLY = "partly"
+        NO = "no"
+        EARLY = "early"
+
+    pre_mortem = models.ForeignKey(PreMortem, on_delete=models.CASCADE, related_name="sign_checks")
+    edition_item = models.ForeignKey(
+        "pressday.EditionItem", on_delete=models.CASCADE, related_name="+"
+    )
+    stage = models.CharField(max_length=11, choices=Stage.choices)
+    status = models.CharField(max_length=6, choices=Status.choices)
+    # What the owner saw, kept on edition day only.
+    note = models.CharField(max_length=LINE_MAX, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["edition_item", "stage"], name="sign_check_per_stage")
         ]

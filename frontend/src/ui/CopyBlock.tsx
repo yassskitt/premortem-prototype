@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Button } from "./Button";
 
@@ -16,6 +16,8 @@ export interface CopyBlockProps {
   /** Leaves the button out while there is nothing to copy yet. */
   disabled?: boolean;
   onCopied?: () => void;
+  /** Makes the text an editable field, the label naming it; each change comes here. */
+  onEdit?: (text: string) => void;
   className?: string;
 }
 
@@ -28,8 +30,10 @@ export function CopyBlock({
   note,
   disabled,
   onCopied,
+  onEdit,
   className,
 }: CopyBlockProps) {
+  const labelId = useId();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,8 +50,20 @@ export function CopyBlock({
 
   return (
     <div className={["ae-copy", className].filter(Boolean).join(" ")}>
-      <span className="ae-copy-label">{label}</span>
-      <p className="ae-copy-text">{children ?? text}</p>
+      <span className="ae-copy-label" id={labelId}>
+        {label}
+      </span>
+      {onEdit ? (
+        <textarea
+          className="ae-copy-text ae-copy-edit"
+          aria-labelledby={labelId}
+          value={text}
+          rows={8}
+          onChange={(e) => onEdit(e.target.value)}
+        />
+      ) : (
+        <p className="ae-copy-text">{children ?? text}</p>
+      )}
       <span className="ae-copy-foot">
         {!disabled && (
           <Button variant={copied ? "secondary" : "solid"} onClick={copy}>

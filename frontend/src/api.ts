@@ -46,6 +46,10 @@ export function post<T>(path: string, body?: unknown): Promise<T> {
   return send<T>("POST", path, body);
 }
 
+export function put<T>(path: string, body: unknown): Promise<T> {
+  return send<T>("PUT", path, body);
+}
+
 /** Ask Django to set the CSRF cookie; call once before the first write. */
 export function primeCsrf(): Promise<unknown> {
   return request("/api/csrf/");
@@ -151,8 +155,28 @@ export interface PreMortem extends StoryFields {
   created_at: string;
   progress: Progress;
   /** The press day opened from this pre-mortem, null until it is: only whether it has printed,
-   * and after that where the follow-ups stand. */
-  press_day: { printed: false; follow_ups: null } | { printed: true; follow_ups: FollowUps } | null;
+   * and after that where the follow-ups and check-ins stand. */
+  press_day:
+    | { printed: false; follow_ups: null; check_ins: null }
+    | { printed: true; follow_ups: FollowUps; check_ins: CheckInsProgress }
+    | null;
+}
+
+/** The owner's call at go/no-go for the commitment date. */
+export type GoNoGoCall = "go" | "modify" | "pause";
+
+/** Where the check-ins after press day stand: each one's date and when it was saved. */
+export interface CheckInsProgress {
+  follow_up_edition: string;
+  follow_up_saved_at: string | null;
+  go_no_go: string;
+  gonogo_saved_at: string | null;
+  gonogo_call: GoNoGoCall | null;
+  /** Go/no-go's day has ended unsaved. */
+  gonogo_late: boolean;
+  edition_day: string;
+  /** When the owner finished edition day, closing the story. */
+  closed_at: string | null;
 }
 
 /** The follow-ups after press day: when the owner marked them sent, whether they are overdue

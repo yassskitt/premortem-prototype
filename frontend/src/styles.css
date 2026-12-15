@@ -4309,3 +4309,209 @@ body {
   gap: var(--space-2);
   align-items: center;
 }
+
+/* The check-ins after press day: the follow-up edition and go/no-go. Rows wrap to a column on a
+ * phone, so nothing scrolls sideways. */
+.checkin {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.checkin-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-hint);
+  color: var(--dim);
+}
+
+.checkin-dates li[aria-current="step"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.checkin-fix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.checkin-fix-head,
+.checkin-sign {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.checkin-sign {
+  padding: 10px 0;
+  border-top: var(--border-hair) solid var(--rule2);
+}
+
+.checkin-rank {
+  font: 800 22px/1 var(--font-display);
+}
+
+.checkin-fix-text {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkin .ae-choices {
+  margin: 0;
+}
+
+.checkin-save {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.checkin-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.checkin-tally b {
+  font: 800 22px/1 var(--font-display);
+}
+
+.checkin-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.checkin-main,
+.checkin-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.checkin-warn {
+  margin: 0;
+}
+
+.checkin-calls {
+  flex-direction: column;
+}
+
+.checkin-calls button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 10px var(--space-4);
+  border-radius: var(--radius-none);
+  text-align: left;
+}
+
+/* Edition day: the signs on its front page, each sign's answer and who raised it, the tally, and
+ * the people to follow up with. Rows wrap on a phone, so nothing scrolls sideways. */
+.edition-signs,
+.edition-unpredicted,
+.edition-tally,
+.edition-pieces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edition-signs li,
+.edition-pieces li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--rule2);
+  overflow-wrap: anywhere;
+}
+
+.edition-sign,
+.edition-record,
+.edition-not-yet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-record {
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--rule2);
+}
+
+.edition-unpredicted li,
+.edition-tally li,
+.edition-person-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.edition-tally li {
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.edition-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.edition-add .ae-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.edition-monograms,
+.edition-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.edition-person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.edition-person-active {
+  padding: var(--space-4);
+  border: var(--border-field) solid var(--ink);
+}
+
+.edition-record-text {
+  white-space: pre-line;
+}

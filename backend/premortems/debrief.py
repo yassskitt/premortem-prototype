@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 
 from pressday.models import EditionItem, PressDay
 
+from .check_ins import check_ins_json
+from .edition_day import edition_day_json
 from .invites import first_word
 from .models import PreMortem
 from .schedule import LEAD_DAYS
@@ -27,6 +29,10 @@ def next_editions(press_date: date, commitment_date: date, edition_date: date) -
         "go_no_go": (commitment_date - timedelta(days=LEAD_DAYS)).isoformat(),
         "edition_day": edition_date.isoformat(),
     }
+
+
+def editions_of(pre_mortem: PreMortem, press_day: PressDay) -> dict:
+    return next_editions(pre_mortem.press_date, pre_mortem.commitment_date, press_day.edition_date)
 
 
 def follow_ups_late(press_date: date, sent_at: datetime | None, today: date) -> bool:
@@ -82,6 +88,7 @@ def debrief_json(pre_mortem: PreMortem, press_day: PressDay, today: date) -> dic
     metrics = press_day.metrics
     return {
         "decision_name": press_day.decision_name,
+        "commitment_date": pre_mortem.commitment_date.isoformat(),
         "press_date": pre_mortem.press_date.isoformat(),
         "owner_name": owner_join_name(press_day, pre_mortem),
         "call": press_day.owners_call or None,
@@ -96,8 +103,8 @@ def debrief_json(pre_mortem: PreMortem, press_day: PressDay, today: date) -> dic
             "new_voices": metrics["new_voices"],
             "plan_changes": sum(not i.watch and not i.accepted for i in items),
         },
-        "dates": next_editions(
-            pre_mortem.press_date, pre_mortem.commitment_date, press_day.edition_date
-        ),
+        "dates": editions_of(pre_mortem, press_day),
         "follow_ups": follow_ups(pre_mortem, today),
+        "check_ins": check_ins_json(pre_mortem),
+        "edition_day": edition_day_json(pre_mortem, press_day),
     }
