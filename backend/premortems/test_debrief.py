@@ -124,6 +124,8 @@ def test_the_owner_reads_the_debrief_once_printed(owner, pre_mortem, opened, pri
         ],
         "totals": TOTALS,
         "off_the_record": 4,
+        "shared": 5,
+        "contributors": 3,
         "measures": {
             "after_prompt": 6,
             "new_voices": {"raised": 4, "of": 5},
@@ -135,6 +137,7 @@ def test_the_owner_reads_the_debrief_once_printed(owner, pre_mortem, opened, pri
             "go_no_go": "2027-01-01",
             "edition_day": "2027-04-01",
         },
+        "follow_ups": {"sent_at": None, "late": False, "follow_up_edition": "2026-12-17"},
     }
 
 

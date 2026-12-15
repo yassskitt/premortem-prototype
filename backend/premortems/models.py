@@ -46,6 +46,8 @@ class PreMortem(models.Model):
     press_minutes = models.PositiveSmallIntegerField(null=True)
     gap_reason = models.CharField(max_length=REASON_MAX, blank=True)
     length_reason = models.CharField(max_length=REASON_MAX, blank=True)
+    # Set once, when the owner marks the follow-ups after press day as sent.
+    follow_ups_sent_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

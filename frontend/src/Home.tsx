@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError, getRoles, getRoom, type KeptHold, listPreMortems, type Owner, type PreMortem, signedInOwner } from "./api";
 import { listFacilitating } from "./facilitatingApi";
@@ -6,6 +6,7 @@ import { FacilitatorNext, TheRoom, type Waiting } from "./FacilitatorWait";
 import { goTo } from "./navigate";
 import { OwnerBar } from "./OwnerBar";
 import { OwnerPressDay, PRESS_DAY_STEP, pressDayBar, SEND_STEP } from "./OwnerPressDay";
+import { StepRow } from "./StepRow";
 import { holdsLine } from "./roleChecks";
 import { timeRange, weekdayDay } from "./pressDay";
 import { isHold } from "./roomChecks";
@@ -80,7 +81,9 @@ function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; curre
             <a href={page(p.id)} aria-current={p.id === current.id ? "page" : undefined} className="home-list-name">
               {p.name}
             </a>
-            {p.press_day?.printed ? (
+            {p.press_day?.follow_ups?.sent_at ? (
+              <span className="home-list-step">Step {SEND_STEP + 2} of 11 · Next editions</span>
+            ) : p.press_day?.printed ? (
               <span className="home-list-step">Step {SEND_STEP + 1} of 11 · Send follow-ups</span>
             ) : p.press_day !== null ? (
               <span className="home-list-step">Step {PRESS_DAY_STEP + 1} of 11 · Press day</span>
@@ -219,17 +222,6 @@ function DecisionState({ rows, id }: { rows: Check[]; id: number }) {
     );
   }
   return rows.some((r) => r.level === "note") ? <Chip level="note" /> : <Chip level="clear" />;
-}
-
-function StepRow({ n, name, detail, children }: { n: string; name: string; detail: string; children: ReactNode }) {
-  return (
-    <li className="home-step">
-      <span className="home-step-num">{n}</span>
-      <span className="home-step-name">{name}</span>
-      <span className="home-step-detail">{detail}</span>
-      <span className="home-step-state">{children}</span>
-    </li>
-  );
 }
 
 /** The room's row: its saved size with a way to edit it, or whether it is next. */

@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
-from .debrief import debrief_json, printed_press_day
+from .debrief import debrief_json, follow_ups, printed_press_day
 from .invites import first_word, holds, is_invitee
 from .models import FacilitatorInvite, PreMortem, RoomMember
 from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
@@ -161,7 +161,12 @@ def _press_day_progress(pre_mortem: PreMortem) -> dict | None:
     press_day = pre_mortem.press_days.first()
     if press_day is None:
         return None
-    return {"printed": press_day.printed_at is not None}
+    printed = press_day.printed_at is not None
+    return {
+        "printed": printed,
+        # Null until printed: the follow-ups come after press day.
+        "follow_ups": follow_ups(pre_mortem, timezone.localdate()) if printed else None,
+    }
 
 
 def _for_edit(pk: int, related: str = "") -> PreMortem:
@@ -693,4 +698,18 @@ def debrief(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
     press_day = printed_press_day(pre_mortem)
     if press_day is None:
         return JsonResponse({"error": NOT_PRINTED}, status=409)
-    return JsonResponse(debrief_json(pre_mortem, press_day))
+    return JsonResponse(debrief_json(pre_mortem, press_day, timezone.localdate()))
+
+
+@require_http_methods(["POST"])
+@_own_pre_mortem
+def follow_ups_sent(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """Records that the follow-ups went out, once: a second Done keeps the first time."""
+    press_day = printed_press_day(pre_mortem)
+    if press_day is None:
+        return JsonResponse({"error": NOT_PRINTED}, status=409)
+    PreMortem.objects.filter(pk=pre_mortem.pk, follow_ups_sent_at__isnull=True).update(
+        follow_ups_sent_at=timezone.now()
+    )
+    pre_mortem.refresh_from_db()
+    return JsonResponse(debrief_json(pre_mortem, press_day, timezone.localdate()))

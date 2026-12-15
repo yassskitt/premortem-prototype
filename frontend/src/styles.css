@@ -4244,3 +4244,68 @@ body {
     font-size: 24px;
   }
 }
+
+/* Send follow-ups (step 10): three messages to copy, the next editions and Done. The page
+ * keeps to the screen's width, so the StepTrack scrolls inside it. */
+.send {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.send-count {
+  margin: 0;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.send-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.send-num {
+  font: 800 22px/1 var(--font-display);
+}
+
+.send-message-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.send-title {
+  margin: 0;
+  font: 800 20px/1.2 var(--font-display);
+}
+
+.send-to {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The decision and the hand-offs run over several lines, as they paste. */
+.send-copy .ae-copy-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.send-sent {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.home-k1 {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}

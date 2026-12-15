@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
 import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, PreMortem, Round, ScreenState } from "./api";
+import type { Debrief } from "./debriefApi";
 import type { FacilitatedDetail } from "./facilitatingApi";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
@@ -619,4 +620,29 @@ export const OWNED: PreMortem = {
   created_at: "2026-10-16T09:00:00+00:00",
   progress: { room: null, roles: null, invite: null, schedule: null },
   press_day: null,
+};
+
+/** A printed press day's debrief, as the owner reads it. */
+export const DEBRIEF: Debrief = {
+  decision_name: "Usage-based pricing launch",
+  press_date: "2026-12-03",
+  owner_name: "Dana Ortiz",
+  call: "modify",
+  items: [
+    { id: 7, rank: 1, title: "Date held over pilot evidence", fix: "Check on Dec 15", accepted: false, sign: "Pilot slips", owner_name: "dana ortiz", watch: false, raised_by: [{ id: 3, name: "Sam" }] },
+    { id: 8, rank: 2, title: "Customers hit with bill shock", fix: "Invoice preview", accepted: false, sign: "Tickets", owner_name: "Marcus", watch: false, raised_by: [] },
+    { id: 9, rank: 3, title: "Sales and pricing out of sync", fix: "We accept it", accepted: true, sign: "Lost deals", owner_name: "Sam", watch: false, raised_by: [] },
+    { id: 10, rank: 4, title: "Metering accuracy", fix: "", accepted: false, sign: "Drift", owner_name: "", watch: true, raised_by: [] },
+    { id: 11, rank: 5, title: "No rollback", fix: "", accepted: false, sign: "Outage", owner_name: "", watch: true, raised_by: [] },
+  ],
+  totals: {
+    confidence: { before: "71", after: "52", scale: 100, of: 5, shift: -19 },
+    said_everything: { average: "3.8", yes: null, of: 5, asked: 5 },
+  },
+  off_the_record: 4,
+  shared: 14,
+  contributors: 6,
+  measures: { after_prompt: 6, new_voices: { raised: 5, of: 5 }, plan_changes: 2 },
+  dates: { follow_ups: "2026-12-04", follow_up_edition: "2026-12-17", go_no_go: "2027-01-01", edition_day: "2027-04-01" },
+  follow_ups: { sent_at: null, late: false, follow_up_edition: "2026-12-17" },
 };

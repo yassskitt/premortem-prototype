@@ -4,6 +4,7 @@ import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Debrief } from "./Debrief";
+import { FollowUps } from "./FollowUps";
 import { Facilitating } from "./Facilitating";
 import { Invite } from "./Invite";
 import { OwnerSignIn } from "./OwnerSignIn";
@@ -161,6 +162,7 @@ const ROUTES: [RegExp, Page][] = [
   [/^\/pre-mortems\/(\d+)\/roles\/?$/, (m) => <Roles id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/schedule\/?$/, (m) => <Schedule id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/debrief\/?$/, (m) => <Debrief id={Number(m[1])} />],
+  [/^\/pre-mortems\/(\d+)\/follow-ups\/?$/, (m) => <FollowUps id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/?$/, (m) => <Home id={Number(m[1])} />],
   [/^\/invites\/([^/]+)\/?$/, (m) => <Invite token={decodeURIComponent(String(m[1]))} />],
   [/^\/facilitating\/?$/, () => <Facilitating />],
@@ -173,7 +175,7 @@ const ROUTES: [RegExp, Page][] = [
  * a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
  * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/, its room at
  * /pre-mortems/<id>/room/, its roles at /pre-mortems/<id>/roles/, its schedule at
- * /pre-mortems/<id>/schedule/, their debrief at /pre-mortems/<id>/debrief/, the facilitator's
+ * /pre-mortems/<id>/schedule/, their debrief at /pre-mortems/<id>/debrief/, their follow-ups at /pre-mortems/<id>/follow-ups/, the facilitator's
  * invite at /invites/<token>/, their home at /facilitating/, their practice run at /facilitating/<id>/practice/ and their proofs at
  * /facilitating/<id>/proofs/. Any address
  * the app doesn't know shows the pitch. */

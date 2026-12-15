@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import type { FollowUps, PreMortem } from "./api";
 import { App } from "./App";
 import { goTo } from "./navigate";
 import { subtractDays } from "./storyDraft";
@@ -21,7 +22,7 @@ const PRICING = {
   pledged_at: "2026-10-16T15:00:00+00:00" as string | null,
   created_at: "2026-10-16T09:00:00+00:00",
   progress: NO_PROGRESS,
-  press_day: null as { printed: boolean } | null,
+  press_day: null as PreMortem["press_day"],
 };
 const HIRING = {
   ...PRICING,
@@ -562,7 +563,7 @@ test("a facilitator replaced after locking: the date stays, and the home waits o
   expect(next().getByRole("button", { name: /Schedule press day/ })).toBeDisabled();
 });
 
-const ON_PRESS_DAY = { ...PRICING, progress: withSchedule(LOCKED), press_day: { printed: false } };
+const ON_PRESS_DAY = { ...PRICING, progress: withSchedule(LOCKED), press_day: { printed: false, follow_ups: null } };
 const PRESS_DAY_COPY = [
   "Kitt runs press day. You join on your phone with the same code as everyone else, write your own pieces, and go last.",
   "What changes for you today",
@@ -612,14 +613,23 @@ test("the press day's start reads in the afternoon too", async () => {
   expect(within(screen.getByRole("banner")).getByText("· Press day · today 1:30 PM")).toBeInTheDocument();
 });
 
+const FOLLOW_UPS: FollowUps = { sent_at: null, late: false, follow_up_edition: "2026-12-17" };
+const printedWith = (followUps: FollowUps) => ({
+  ...ON_PRESS_DAY,
+  press_day: { printed: true, follow_ups: followUps },
+});
+
 test("once printed, the home's next step is follow-ups, with the way to the debrief", async () => {
-  renderHome("/home/", [{ ...ON_PRESS_DAY, press_day: { printed: true } }], WAITING_ROUTES);
+  renderHome("/home/", [printedWith(FOLLOW_UPS)], WAITING_ROUTES);
   expect(await heading()).toHaveTextContent("Usage-based pricing launch");
 
   expect(within(screen.getByRole("banner")).getByText("· Press day")).toBeInTheDocument();
   const next = screen.getByRole("region", { name: "Next" });
   expect(within(next).getByText("Next · CTA 5 · Send follow-ups")).toBeInTheDocument();
-  expect(within(next).getByRole("button", { name: "Send follow-ups" })).toBeDisabled();
+  expect(within(next).getByRole("link", { name: "Send follow-ups" })).toHaveAttribute(
+    "href",
+    `/pre-mortems/${ON_PRESS_DAY.id}/follow-ups/`,
+  );
   expect(within(next).getByRole("link", { name: "Your debrief" })).toHaveAttribute(
     "href",
     `/pre-mortems/${ON_PRESS_DAY.id}/debrief/`,
@@ -628,4 +638,31 @@ test("once printed, the home's next step is follow-ups, with the way to the debr
   expect(screen.queryByText("Today you're one of the contributors.")).not.toBeInTheDocument();
   expect(screen.queryByText("Debrief · locked until close")).not.toBeInTheDocument();
   expect(whereThisPlanIs()[9]).toHaveAttribute("aria-current", "step");
+});
+
+const sendRow = () => screen.getByText("Send follow-ups", { selector: ".home-step-name" }).closest("li") as HTMLElement;
+
+test("before follow-ups are sent, the step-10 row says so and there is no K1 Note", async () => {
+  renderHome("/home/", [printedWith(FOLLOW_UPS)], WAITING_ROUTES);
+  await heading();
+  expect(sendRow()).toHaveTextContent("10Send follow-upsNot sentNext");
+  expect(screen.queryByText("Follow-ups not sent yet")).not.toBeInTheDocument();
+});
+
+test("follow-ups overdue show a K1 Note on the home", async () => {
+  renderHome("/home/", [printedWith({ ...FOLLOW_UPS, late: true })], WAITING_ROUTES);
+  await heading();
+  const note = screen.getByText("Follow-ups not sent yet").closest("p") as HTMLElement;
+  expect(note).toHaveTextContent("Note K1 Follow-ups not sent yet");
+});
+
+test("once sent, the step-10 row reads the day with a tick, and next is the follow-up edition", async () => {
+  renderHome("/home/", [printedWith({ ...FOLLOW_UPS, sent_at: "2026-12-04T15:00:00+00:00" })], WAITING_ROUTES);
+  await heading();
+  expect(sendRow()).toHaveTextContent("10Send follow-upsSent Dec 4✓");
+  expect(next().getByText("Next · Follow-up edition · Dec 17")).toBeInTheDocument();
+  expect(next().queryByRole("link", { name: "Send follow-ups" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Follow-ups not sent yet")).not.toBeInTheDocument();
+  expect(screen.getByText("Step 11 of 11 · Next editions")).toBeInTheDocument();
+  expect(whereThisPlanIs()[10]).toHaveAttribute("aria-current", "step");
 });

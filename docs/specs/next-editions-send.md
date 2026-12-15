@@ -1,6 +1,6 @@
 # Spec: send follow-ups (next editions step 2 of 4)
 
-Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: queued
+Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: built
 
 **Summary.** The day after press day, the owner closes the loop (design `10-O-send`, step 10, CTA 5). The page offers three messages to paste wherever the team talks: "Thank the room", "Share what you decided" and "Hand off the fixes". Each is written from the edition, and the page counts how many have been copied. Nothing is sent. "Done" records that follow-ups went out. If that hasn't happened by the next day, the owner's home shows a Note (K1).
 
@@ -19,11 +19,11 @@ Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: qu
 
 ## Acceptance criteria
 
-- [ ] **Schema.** `PreMortem` gains `follow_ups_sent_at` (null). One new migration.
-- [ ] **API.** `POST /api/pre-mortems/<id>/follow-ups/` sets `follow_ups_sent_at` if it is null and returns the debrief body. It answers `409` before print. Owner-only, CSRF.
-- [ ] **Page.** `/pre-mortems/<id>/follow-ups/` shows the copy of `docs/design/design-reference/specs/10-O-send.md`: "· Next editions · Step 10 of 11", "Send follow-ups · CTA 5 · by {Fri Dec 4}", "Close the loop while the room remembers.", "Three messages to paste where your team talks. Nothing is sent from here.", the three blocks (title, "To:", the why line, the message in a CopyBlock), "{k} of 3 copied", "Next editions" with the three remaining dates, "Download .ics" (one file with all three) with "One calendar file with all three. Each links back here.", "Done" (the page's only accent control), and "Not sent by {Dec 4}? Your home shows a Note (K1). The thank-you names people only by role in the plan, never who added a +1."
-- [ ] **No names beyond the edition.** The three messages use only the decision's name, counts, the call, and each top item's title, fix, sign and fix owner; watch-list items appear in the decision message as "Watching: {sign}". `raised_by` is never used here.
-- [ ] **Owner home.** The debrief's "Send follow-ups" is enabled. Once Done, the step-10 row reads "Sent {Dec 4}" ✓ and Next moves to "Follow-up edition · {Dec 17}". Past the due date without Done, the home shows a K1 Note "Follow-ups not sent yet".
+- [x] **Schema.** `PreMortem` gains `follow_ups_sent_at` (null). One new migration.
+- [x] **API.** `POST /api/pre-mortems/<id>/follow-ups/` sets `follow_ups_sent_at` if it is null and returns the debrief body. It answers `409` before print. Owner-only, CSRF.
+- [x] **Page.** `/pre-mortems/<id>/follow-ups/` shows the copy of `docs/design/design-reference/specs/10-O-send.md`: "· Next editions · Step 10 of 11", "Send follow-ups · CTA 5 · by {Fri Dec 4}", "Close the loop while the room remembers.", "Three messages to paste where your team talks. Nothing is sent from here.", the three blocks (title, "To:", the why line, the message in a CopyBlock), "{k} of 3 copied", "Next editions" with the three remaining dates, "Download .ics" (one file with all three) with "One calendar file with all three. Each links back here.", "Done" (the page's only accent control), and "Not sent by {Dec 4}? Your home shows a Note (K1). The thank-you names people only by role in the plan, never who added a +1."
+- [x] **No names beyond the edition.** The three messages use only the decision's name, counts, the call, and each top item's title, fix, sign and fix owner; watch-list items appear in the decision message as "Watching: {sign}". `raised_by` is never used here.
+- [x] **Owner home.** The debrief's "Send follow-ups" is enabled. Once Done, the step-10 row reads "Sent {Dec 4}" ✓ and Next moves to "Follow-up edition · {Dec 17}". Past the due date without Done, the home shows a K1 Note "Follow-ups not sent yet".
 - [ ] **Both themes and 360 px.**
 
 ## Edge cases
@@ -45,4 +45,16 @@ Issue: none · Depends on: next-editions-debrief · Builder: agent · Status: qu
 
 ## Deviations
 
-- (none yet)
+- **The debrief API** gains `shared` (pieces shared in the room), `contributors` (contributors not removed, the owner included) and `follow_ups` (`sent_at`, `late`, `follow_up_edition`), which the messages and Done need. The owner's `press_day` progress carries the same `follow_ups` once printed, and `null` before.
+- **"Send follow-ups" is on the owner's home**, not the debrief page: the debrief has no such control, and the disabled button was the home's. It now links to the new page.
+- **The step-10 row.** The printed home had no step rows, so one row, "10 · Send follow-ups", was added under the Next block, reading "Not sent" with Next, or "Sent {Dec 4}" ✓. The row component moved out of `Home.tsx` into `StepRow.tsx` unchanged, so both homes share it. Once sent, the StepTrack moves to step 11 and the pre-mortem list reads "Step 11 of 11 · Next editions", so they agree with the row.
+- **K1** shows on the home as a Note chip with "K1 Follow-ups not sent yet". The home had no Notes block to put it in.
+- **"Other than the owner"** uses the debrief's `owner_name`, as "You own" does. With no contributor marked as the owner, that is the account's first name.
+- **Messages, where the spec leaves the wording open:**
+  - Thank the room spells the plan-change count in words ("two"), as the design does, and "none" for zero.
+  - The decision opens "Decision: {call}." with the call in words ("we’re changing the plan before committing"), or "no call made yet". Each top item is "{rank}. {title} → {fix} ({owner})", with the owner's own as "me".
+  - A watch-list item with no sign is watched by its title, since the sign is optional at correction.
+  - Hand off the fixes is one message, as in the design, with a paragraph per fix owner. Each paragraph lists the owner's items as "{title} → {fix}. Watch for: {sign}." The message ends "I’ll check in on {follow-up edition date} to see where these are." Owners are grouped by name, ignoring case.
+- **Done** records the send and goes back to the home, rather than to the design's step-11 page, which isn't built. Once sent, the page shows "✓ Sent {Dec 4}" in place of Done.
+- **The calendar file** reuses the debrief's events from the follow-up edition on, keeping their UIDs, so a calendar updates the debrief's events rather than adding copies. Each event's description reads "Follow-ups: {link}".
+- **Both themes and 360 px** is unticked because `make check` can't see it. Screenshots of the page at 360 px and 1100 px in light and dark showed no horizontal scroll, with colours only from the tokens. To prove it, open the page on staging at 360 px in each theme.

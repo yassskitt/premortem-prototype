@@ -1,7 +1,7 @@
 """The owner's private debrief of a printed press day: the edition, the room's totals and counts,
 who raised each top item, and the dates of the next editions."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from pressday.models import EditionItem, PressDay
 
@@ -14,16 +14,35 @@ FOLLOW_UPS_AFTER_DAYS = 1
 FOLLOW_UP_EDITION_AFTER_DAYS = 14
 
 
+def follow_up_edition(press_date: date) -> date:
+    return press_date + timedelta(days=FOLLOW_UP_EDITION_AFTER_DAYS)
+
+
 def next_editions(press_date: date, commitment_date: date, edition_date: date) -> dict:
     """The four dates after press day, counted from the locked press date so they read the same
     in every time zone."""
     return {
         "follow_ups": (press_date + timedelta(days=FOLLOW_UPS_AFTER_DAYS)).isoformat(),
-        "follow_up_edition": (
-            press_date + timedelta(days=FOLLOW_UP_EDITION_AFTER_DAYS)
-        ).isoformat(),
+        "follow_up_edition": follow_up_edition(press_date).isoformat(),
         "go_no_go": (commitment_date - timedelta(days=LEAD_DAYS)).isoformat(),
         "edition_day": edition_date.isoformat(),
+    }
+
+
+def follow_ups_late(press_date: date, sent_at: datetime | None, today: date) -> bool:
+    """K1: the follow-ups are due by the end of the day after press day."""
+    return sent_at is None and today > press_date + timedelta(days=FOLLOW_UPS_AFTER_DAYS)
+
+
+def follow_ups(pre_mortem: PreMortem, today: date) -> dict:
+    """Whether the owner has marked the follow-ups as sent, whether K1 is up, and the date of
+    the follow-up edition that comes next."""
+    sent_at = pre_mortem.follow_ups_sent_at
+    press_date = pre_mortem.press_date
+    return {
+        "sent_at": sent_at.isoformat() if sent_at else None,
+        "late": follow_ups_late(press_date, sent_at, today),
+        "follow_up_edition": follow_up_edition(press_date).isoformat(),
     }
 
 
@@ -54,11 +73,12 @@ def printed_press_day(pre_mortem: PreMortem) -> PressDay | None:
     return pre_mortem.press_days.filter(printed_at__isnull=False).first()
 
 
-def debrief_json(pre_mortem: PreMortem, press_day: PressDay) -> dict:
+def debrief_json(pre_mortem: PreMortem, press_day: PressDay, today: date) -> dict:
     """The debrief of a printed press day. Only counts and totals of how the room went; the
     one thing kept by person is who raised each top item, for the owner alone."""
     items = list(press_day.edition_items.all())
     names = dict(press_day.contributors.values_list("id", "name"))
+    kept = press_day.contributors.filter(removed=False).count()
     metrics = press_day.metrics
     return {
         "decision_name": press_day.decision_name,
@@ -68,6 +88,8 @@ def debrief_json(pre_mortem: PreMortem, press_day: PressDay) -> dict:
         "items": [_item(i, names) for i in items],
         "totals": press_day.totals,
         "off_the_record": metrics["notes"]["deleted_unshared"],
+        "shared": metrics["notes"]["shared"],
+        "contributors": kept,
         "measures": {
             # Records printed before this count was kept have none.
             "after_prompt": metrics["notes"].get("after_prompt"),
@@ -77,4 +99,5 @@ def debrief_json(pre_mortem: PreMortem, press_day: PressDay) -> dict:
         "dates": next_editions(
             pre_mortem.press_date, pre_mortem.commitment_date, press_day.edition_date
         ),
+        "follow_ups": follow_ups(pre_mortem, today),
     }

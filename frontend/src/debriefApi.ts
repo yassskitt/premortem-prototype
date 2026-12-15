@@ -1,4 +1,4 @@
-import { type OwnersCall, request, type Totals } from "./api";
+import { type FollowUps, type OwnersCall, post, request, type Totals } from "./api";
 
 /** An item of the printed edition: a top item, or one on the watch list with no fix or owner. */
 export interface DebriefItem {
@@ -29,6 +29,10 @@ export interface Debrief {
   totals: Totals;
   /** Notes written privately and deleted unshared after the sharing round. */
   off_the_record: number;
+  /** Pieces shared in the room. */
+  shared: number;
+  /** Contributors kept on the record: everyone who took part and wasn't removed. */
+  contributors: number;
   measures: {
     /** Notes written from Off the record's prompt on; null on a record printed before it was kept. */
     after_prompt: number | null;
@@ -38,9 +42,15 @@ export interface Debrief {
     plan_changes: number;
   };
   dates: { follow_ups: string; follow_up_edition: string; go_no_go: string; edition_day: string };
+  follow_ups: FollowUps;
 }
 
 /** The debrief; a 409 until the press day opened from the pre-mortem has printed. */
 export function getDebrief(id: number): Promise<Debrief> {
   return request<Debrief>(`/api/pre-mortems/${id}/debrief/`);
+}
+
+/** Records that the follow-ups went out; the first time stands. Answers with the debrief. */
+export function markFollowUpsSent(id: number): Promise<Debrief> {
+  return post<Debrief>(`/api/pre-mortems/${id}/follow-ups/`);
 }
