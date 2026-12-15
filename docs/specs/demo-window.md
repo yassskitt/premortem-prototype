@@ -64,6 +64,6 @@ Issue: none · Depends on: demo-cast · Builder: agent · Status: built (v5)
 - **The owner's frame is the laptop view (1280×800) in every step,** not a phone: the owner's pages are laptop pages, and on press day the owner's frame shows only at print, alongside the screen.
 - **A refused call reads "Refused: <reason>. Press Play to try again."** in the why line.
 - **Frame borders are outlines,** drawn in padding outside the scaled page so they never shrink or clip it; the room's are double, like its bar's rules.
-- **Two of the ten steps have one part,** so twenty presses became seventeen: ten for Next step (the last a link) and seven for Play.
+- **Two of the ten steps have one part,** so twenty presses became eighteen: eight for Play, nine for Next step, and the How it works link.
 - **"Not open yet." shows in a frame before its page exists:** only the shared screen when step 3 lands.
-- **By hand:** `make demo STORY=1` was run in Chromium at 1600×900 through all seventeen presses (Play in the bar, Next step below; steps 4 and 5 played as they landed, and every part's note showed), ending on the "How it works" link to `/how-it-works/`, with no console errors. Zoom and the dark theme were not checked by hand.
+- **By hand:** `make demo STORY=1` was run in Chromium at 1600×900 through all eighteen presses (Play in the bar, Next step below; steps 4 and 5 played as they landed, and every part's note showed), ending on the "How it works" link to `/how-it-works/`, with no console errors. Zoom and the dark theme were not checked by hand.

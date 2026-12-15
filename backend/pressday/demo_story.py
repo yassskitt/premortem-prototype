@@ -336,7 +336,7 @@ class Story:
         self._save()
         self.demo.say("")
         self.demo.say(f"Demo window: {self.demo.web}/demo/")
-        self.demo.say("  Play, then Next step (→ or space press either); Restart plays it again.")
+        self.demo.say("  Play, then Next step (→ or space presses either). Restart plays it again.")
         self.demo.say("")
 
     @property
