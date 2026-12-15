@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from .demo import SCENARIO, Demo, Facilitator, Http, ballot, ensure_facilitator, wait_for_api
-from .models import Contributor, EditionItem, Note, PressDay, Seat
+from .models import Contributor, EditionItem, Note, PressDay, Seat, Session
 
 PASSWORD = "a demo passphrase"
 
@@ -143,6 +143,16 @@ def test_paced_fast_forward_waits_for_the_cast(room, settings):
     assert len(pieces) == 9
     deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
     assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
+
+
+def test_fast_forward_ends_writing_once_the_prompt_is_out_and_everyone_has_written(room, settings):
+    demo = room(to="06b")
+    demo.run_until(lambda: demo.phase() == "05")
+    session = Session.objects.get()
+    writing_lasted = session.phase_started_at - session.writing_started_at
+    prompt_at = settings.WRITING_SECONDS // 2
+    assert prompt_at <= writing_lasted.total_seconds() < settings.WRITING_SECONDS
+    assert Note.objects.count() == sum(len(p.notes) for p in SCENARIO.cast)
 
 
 def test_fast_forward_hands_over_at_the_phase_and_the_cast_carries_on(room):

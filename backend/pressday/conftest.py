@@ -226,6 +226,7 @@ STATE_FIELDS = {
         "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
         "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
         "email", "writing_seconds", "notes_since_prompt", "advance", "allowed", "blocked_by",
+        "next_order",
     },
     "screen": _ANY_STATE | {"writing_seconds", "prompt_at_seconds_left", "notes_so_far"},
     "phone": _ANY_STATE | {

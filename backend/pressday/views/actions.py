@@ -394,11 +394,14 @@ def notes(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     text = _note_text(request)
     if text is None:
         return _error(NOTE_LENGTH_ERROR, 400)
-    refused = _writing_closed(contributor)
-    if refused is not None:
-        return refused
-    last = contributor.seat.notes.aggregate(last=Max("position"))["last"] or 0
-    Note.objects.create(seat=contributor.seat, text=text, position=last + 1)
+    with transaction.atomic():
+        # Locked, so the writing check and the new note see one state of the session.
+        contributor.press_day = _locked(contributor.press_day)
+        refused = _writing_closed(contributor)
+        if refused is not None:
+            return refused
+        last = contributor.seat.notes.aggregate(last=Max("position"))["last"] or 0
+        Note.objects.create(seat=contributor.seat, text=text, position=last + 1)
     return JsonResponse(_phone_state(contributor), status=201)
 
 
@@ -408,21 +411,22 @@ def note(request: HttpRequest, contributor: Contributor, note_id: int) -> JsonRe
     found = contributor.seat.notes.filter(pk=note_id).first()
     if found is None:
         return _error("not found", 404)
-    if request.method == "DELETE":
+    text = None
+    if request.method == "PATCH":
+        text = _note_text(request)
+        if text is None:
+            return _error(NOTE_LENGTH_ERROR, 400)
+    with transaction.atomic():
+        # Locked, so the writing check and the change see one state of the session.
+        contributor.press_day = _locked(contributor.press_day)
         refused = _writing_closed(contributor)
         if refused is not None:
             return refused
-        found.delete()
-        return JsonResponse(_phone_state(contributor))
-
-    text = _note_text(request)
-    if text is None:
-        return _error(NOTE_LENGTH_ERROR, 400)
-    refused = _writing_closed(contributor)
-    if refused is not None:
-        return refused
-    found.text = text
-    found.save(update_fields=["text"])
+        if text is None:
+            found.delete()
+        else:
+            found.text = text
+            found.save(update_fields=["text"])
     return JsonResponse(_phone_state(contributor))
 
 

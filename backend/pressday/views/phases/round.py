@@ -60,11 +60,17 @@ def _move_on(session: Session, start: int) -> None:
     session.current_piece = None
 
 
-def _start_round(press_day: PressDay) -> None:
-    """Fixes the order: everyone in the room now, in join order, with the owner moved last."""
-    session = press_day.session
+def _turn_order(press_day: PressDay) -> list[int]:
+    """The contributor ids in turn order: everyone in the room now, in join order, with the
+    owner, once marked, moved last."""
     ids = [c.id for c in _in_room(press_day) if c.id != press_day.owner_id]
-    session.turn_order = [*ids, press_day.owner_id]
+    return ids if press_day.owner_id is None else [*ids, press_day.owner_id]
+
+
+def _start_round(press_day: PressDay) -> None:
+    """Fixes the order the round is taken in."""
+    session = press_day.session
+    session.turn_order = _turn_order(press_day)
     session.pass_number = 1
     session.pass_shared = False
     _move_on(session, 0)

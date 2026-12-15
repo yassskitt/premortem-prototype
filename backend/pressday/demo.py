@@ -526,8 +526,10 @@ class Facilitator:
             return
         if not all(m.ordered or m.gone for m in self.demo.cast):
             return
-        if state["seconds_left"]:
-            self.demo.wait(state["seconds_left"])
+        # Everyone has written: writing may end as soon as the prompt is out.
+        until_prompt = state["seconds_left"] - state["prompt_at_seconds_left"]
+        if until_prompt > 0:
+            self.demo.wait(until_prompt)
             return
         self._advance(state)
 

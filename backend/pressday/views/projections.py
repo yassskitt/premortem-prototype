@@ -38,7 +38,7 @@ from .common import (
 from .phases.advance import advance_refusals
 from .phases.board import _board_items
 from .phases.correction import _missing, _top_items, _working_item
-from .phases.round import _pieces, _speaker_id
+from .phases.round import _pieces, _speaker_id, _turn_order
 from .phases.vote import _ballots, _item_votes, _owing, _standing, _votes_due
 
 
@@ -413,7 +413,17 @@ def _console_state(press_day: PressDay) -> dict:
         "owner_replies": live["owner_replies"],
         "contributors": live["contributors"],
         "advance": _advance(press_day),
+        "next_order": _next_order(press_day),
     }
+
+
+def _next_order(press_day: PressDay) -> list[dict] | None:
+    """Live in Off the record: who the sharing round would take, in order, if it started now."""
+    if press_day.printed_at is not None or press_day.session.phase != WRITING_PHASE:
+        return None
+    ids = _turn_order(press_day)
+    names = dict(_active(press_day).filter(pk__in=ids).values_list("id", "name"))
+    return [{"id": i, "name": names[i], "owner": i == press_day.owner_id} for i in ids]
 
 
 def _advance(press_day: PressDay) -> dict:

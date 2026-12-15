@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from .conftest import add, advance_to, join, let_in, post, printed, refusals, texts
 from .models import Contributor, Note, PressDay, Session
-from .views import actions
+from .views import access, actions
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
 
@@ -50,23 +50,27 @@ def test_time_left_is_null_outside_04(console, press_day, ana, clock, phase):
     assert seconds_left(Client(), f"/api{press_day['screen_url']}") is None
 
 
-def test_advancing_from_04_waits_for_the_writing_time(console, writing, clock):
+@pytest.mark.parametrize(("elapsed", "allowed"), [(149, False), (150, True), (299.9, True)])
+def test_04_may_end_early_only_from_the_prompt_on(console, writing, clock, elapsed, allowed):
     url = f"/api/press-days/{writing['id']}/advance/"
-    post(
-        console,
-        f"/api/press-days/{writing['id']}/owner/",
-        {"contributor": Contributor.objects.get().id},
-    )
-    clock.at(299.9)
-    assert refusals(console, writing) == ["Writing time isn't over"]
-    refused = post(console, url, {"phase": "04"})
-    assert refused.status_code == 409
-    assert refused.json() == {"error": "Writing time isn't over"}
-    assert Session.objects.get().phase == "04"
+    ana_id = Contributor.objects.get().id
+    post(console, f"/api/press-days/{writing['id']}/owner/", {"contributor": ana_id})
+    clock.at(elapsed)
+    assert refusals(console, writing) == ([] if allowed else ["Writing time isn't over"])
+    response = post(console, url, {"phase": "04"})
+    if allowed:
+        assert response.json()["phase"]["code"] == "05"
+        assert Session.objects.get().turn_order == [ana_id]
+    else:
+        assert response.json() == {"error": "Writing time isn't over"}
+        assert Session.objects.get().phase == "04"
 
-    clock.at(300)
-    assert refusals(console, writing) == []
-    assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
+
+def test_ending_04_early_still_needs_the_owner(console, writing, clock):
+    clock.at(200)
+    assert refusals(console, writing) == ["Mark the owner first"]
+    refused = post(console, f"/api/press-days/{writing['id']}/advance/", {"phase": "04"})
+    assert refused.json() == {"error": "Mark the owner first"}
 
 
 def test_a_shorter_writing_time_counts_down_from_its_own_length(
@@ -82,12 +86,12 @@ def test_a_shorter_writing_time_counts_down_from_its_own_length(
     )
     assert seconds_left(ana, "/api/phone/") == 60
 
-    clock.at(59.9)
-    assert seconds_left(ana, "/api/phone/") == 1
+    clock.at(29.9)
+    assert seconds_left(ana, "/api/phone/") == 31
     assert post(console, url, {"phase": "04"}).status_code == 409
 
-    clock.at(60)
-    assert seconds_left(ana, "/api/phone/") == 0
+    clock.at(30)
+    assert seconds_left(ana, "/api/phone/") == 30
     assert post(console, url, {"phase": "04"}).json()["phase"]["code"] == "05"
 
 
@@ -450,6 +454,44 @@ def test_a_move_that_loses_the_race_with_the_end_of_04_is_refused(
     assert refused.json() == {"error": "Writing time is over"}
     monkeypatch.undo()
     assert [n.position for n in Note.objects.order_by("id")] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("write", ["add", "edit", "delete"])
+def test_a_note_write_that_loses_the_race_with_an_early_advance_is_refused(
+    writing, ana, clock, monkeypatch, write
+):
+    add(ana, "No budget")
+    note_id = Note.objects.get().id
+    real = access._waiting
+
+    def advanced_meanwhile(contributor):
+        Session.objects.filter(press_day_id=writing["id"]).update(phase="05")
+        return real(contributor)
+
+    monkeypatch.setattr(access, "_waiting", advanced_meanwhile)
+    clock.at(200)
+    sent = {
+        "add": lambda: add(ana, "Late"),
+        "edit": lambda: patch(ana, note_id, {"text": "Late"}),
+        "delete": lambda: delete(ana, note_id),
+    }[write]()
+    assert sent.status_code == 409
+    assert sent.json() == {"error": "Writing time is over"}
+    assert [n.text for n in Note.objects.all()] == ["No budget"]
+
+
+def test_a_note_added_after_an_early_advance_is_refused(console, writing, ana, clock):
+    post(
+        console,
+        f"/api/press-days/{writing['id']}/owner/",
+        {"contributor": Contributor.objects.get().id},
+    )
+    clock.at(200)
+    post(console, f"/api/press-days/{writing['id']}/advance/", {"phase": "04"})
+    refused = add(ana, "Late")
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "Writing time is over"}
+    assert Note.objects.count() == 0
 
 
 def test_the_phone_state_gives_no_position(ana, three_notes):
