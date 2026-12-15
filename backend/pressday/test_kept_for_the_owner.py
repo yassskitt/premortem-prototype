@@ -1,7 +1,7 @@
 """What printing keeps for the owner's debrief: who raised each top item, for a press day opened
 from a pre-mortem, and how many notes came after Off the record's prompt."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.conf import settings
@@ -72,6 +72,8 @@ def test_print_keeps_the_authors_of_each_top_items_pieces_in_board_order(closing
     shares_into("Ana", "A3", "B1")
     clock.at(12)
     shares_into("Dee", "D2", "B1")
+    # Dee wrote D1 before anyone else wrote anything; the board orders by sharing, not writing.
+    Note.objects.filter(text="D1").update(created_at=clock.start - timedelta(seconds=100))
     with_watch_item("Ben")
     assert closing.print().status_code == 200
     # Cy marked C1 as already said against B1, so who added a +1 isn't kept.

@@ -147,7 +147,7 @@ def test_two_people_with_the_same_name_are_two_entries(owner, pre_mortem, opened
 
 def test_with_the_owner_unmarked_the_account_name_stands_in(owner, pre_mortem, opened, print_it):  # noqa: F811
     PressDay.objects.filter(pk=opened["id"]).update(owner=None)
-    assert owner.get(debrief_url(pre_mortem.pk)).json()["owner_name"] == "Dana Ortiz"
+    assert owner.get(debrief_url(pre_mortem.pk)).json()["owner_name"] == "Dana"
 
 
 def test_a_record_printed_before_the_prompt_count_has_none(owner, pre_mortem, opened, print_it):  # noqa: F811

@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from pressday.models import EditionItem, PressDay
 
+from .invites import first_word
 from .models import PreMortem
 from .schedule import LEAD_DAYS
 
@@ -27,11 +28,11 @@ def next_editions(press_date: date, commitment_date: date, edition_date: date) -
 
 
 def owner_join_name(press_day: PressDay, pre_mortem: PreMortem) -> str:
-    """The name the owner joined press day with, which fixes were assigned by; the account's
-    first name when no contributor is marked as the owner any more."""
+    """The name the owner joined press day with, which fixes were assigned by; the first word of
+    the account's name when no contributor is marked as the owner any more."""
     if press_day.owner is not None:
         return press_day.owner.name
-    return pre_mortem.owner.first_name
+    return first_word(pre_mortem.owner.first_name, "")
 
 
 def _item(item: EditionItem, names: dict[int, str]) -> dict:

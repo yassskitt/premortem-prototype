@@ -12,6 +12,18 @@ Next milestone: Public release as a reference repo.
 - [ ] **A redundant guard on the room totals** (uncertain): `_closing` in `backend/pressday/views.py` sends `press_day.totals if printed else None`, but `totals` is only set by `close()` in the same save that sets `printed`, so it is always null before printing (`guards-need-a-path`). Smallest fix: send `press_day.totals`. *(raised 2026-12-04, slice 7 review)*
 - [ ] **`_in_room`'s printed branch has no test**: in `backend/pressday/views/common.py`, `_in_room` returns every active contributor once printed, because the seats (and `late_acknowledged`) are gone. Deleting that branch leaves every test green, though `here` would then drop late joiners after print (`tests-can-fail`). Smallest fix: a test that lets a late joiner in, prints, and checks `here` on the console and the screen. *(raised 2026-12-12, design-late-join-catch-up review)*
 - [ ] **Guards on the quick revote that nothing reaches** (uncertain): the phase checks in `revote`, `revote_show` and `revote_cast` (`backend/pressday/views/actions.py`), `revote_items or []` in `_revote_counts` (`views/phases/vote.py`), and the `= 0` defaults in `revoteOutcome` (`frontend/src/phases/07-choosing-the-lead/Tie.tsx`) guard states the current code can't produce, since an open revote can't outlive 07 (`guards-need-a-path`). Smallest fix: drop the `or []` and the defaults, and keep the phase checks only as `tie_break`'s pattern. *(raised 2026-12-15, gaps-07-choosing-the-lead review)*
+- [ ] **The debrief's calendar, dates and copy button repeat existing helpers**:
+  - `calendarFile` in `frontend/src/debrief.ts` repeats `icsFile`'s escaping and assembly (`frontend/src/pressDay.ts`), and its `dayAfter` repeats `subtractDays(x, -1)`.
+  - The four next-edition dates are worked out both in `backend/premortems/debrief.py` and by `nextEditions` in `pressDay.ts` (`one-home-per-decision`).
+  - `CopyLink` in `frontend/src/Debrief.tsx` is a third copy of the clipboard button, after `ui/CopyBlock.tsx` and `Schedule.tsx` (`reuse-before-adding`).
+  - Fix: one calendar-file builder that takes a list of events, and have the schedule's sentence read the dates the server computes.
+  - trigger: public release as a reference repo, or the next change to a calendar file or the next-edition dates.
+  - *(raised 2026-12-15, next-editions-debrief review)*
+- [ ] **The demo can't reach the phone notice or the debrief** (uncertain whether `demo-shows-the-feature` covers features that only exist for a press day opened from a pre-mortem):
+  - `backend/pressday/demo.py` opens its press day by hand, so `keeps_authors` is always false there and there is no debrief to open.
+  - Fix: let the demo open its press day from a pre-mortem.
+  - trigger: public release as a reference repo.
+  - *(raised 2026-12-15, next-editions-debrief review)*
 
 ## Deferred: trigger stated
 - [ ] **Move from SQLite to Postgres**: trigger: before any deployment with more than one process or real data. *(raised at creation)*

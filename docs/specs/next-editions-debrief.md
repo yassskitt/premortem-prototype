@@ -66,6 +66,7 @@ Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder
   - "Question to send" over the copyable question;
   - "Back to your home" under the `409`.
   - "Say what changed your mind." reads "name the piece that changed the plan", because the record doesn't keep which piece did.
+- **The correction list** marks the owner's own items "You" without the design's "· check on Dec 15". The item's fix text can run to 280 characters, too long for that column.
 - **Three things** shows one or two items under the design's heading, as "Go first next time." is cut.
 - **The record API** adds `id` to each item, for the follow-up and go/no-go saves in later steps. It also adds `decision_name`, `press_date`, `owner_name` and `measures.plan_changes`. `measures.after_prompt` is null for a record printed before the count was kept, and Prompt lift is then left out.
 - **Not built:** the design's "Open the full session record" link and its "Opened from the link on your phone at close" line. The owner has no session record page, and the debrief opens from the home.
