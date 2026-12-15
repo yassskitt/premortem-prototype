@@ -2,9 +2,9 @@
 
 Every actor is scripted and acts only through the API the browsers use: the owner with its own
 account, the facilitator `demo`, and the cast on their phones. The window's "Next step" asks for
-one step; the story runs it, which on press day means playing the room to the start of the next
-phase. The story's state, and the sessions the read-only panels borrow, live in the one DemoState
-row, which the window's API reads and writes.
+one of ten steps; the story runs its calls in order, which on press day means playing the room to
+the start of a phase or two. The story's state, and the sessions the read-only panels borrow,
+live in the one DemoState row, which the window's API reads and writes.
 """
 
 from __future__ import annotations
@@ -26,27 +26,27 @@ from .models import DemoState, PressDay
 COMMITMENT_DAYS = 30
 EDITION_DAYS = 120
 UNSURE = "early"
-# Press day, one step per phase: the room is played to the start of each.
-PHASE_STEPS = (
-    ("03", "The headline"),
-    ("04", "Off the record"),
-    ("05", "On the record"),
-    ("06b", "Putting it together"),
-    ("07", "Choosing the lead"),
-    ("08", "The correction"),
-    ("10", "Corrected edition"),
-)
 DONE = "done"
 RUNNING = "running"
 
 
+OPENING = (
+    "{owner}'s decision, put to the test.",
+    "A pre-mortem imagines the decision has already failed, so the risks surface before it ships.",
+)
+
+
 @dataclass(frozen=True)
 class Step:
-    act: str  # setup, press_day or after
     actor: str  # owner, facilitator or room
-    title: str
-    # DONE, RUNNING (call again on the next tick) or the error that stopped it.
-    run: Callable[[], str]
+    what: str
+    why: str
+    # The panels the window shows for this step, in order: one or two of console, screen,
+    # phone and owner.
+    shown: tuple[str, ...]
+    # The step's calls, in order. Each returns DONE, RUNNING (call again on the next tick) or the
+    # error that stopped it; a refused call is tried again by the next press, not the whole step.
+    runs: tuple[Callable[[], str], ...]
 
 
 def session_key(jar: CookieJar) -> str | None:
@@ -93,8 +93,10 @@ class Story:
         self.invite_url = ""
         self.items: list[dict] = []
         self.done = 0
+        # The next call of the running (or refused) step.
+        self.call = 0
         self.running = False
-        self.last = "The story starts."
+        self.refused = ""
         self.panels: dict[str, str | None] = {
             "console": None,
             "screen": None,
@@ -114,44 +116,95 @@ class Story:
 
     def _steps(self) -> list[Step]:
         owner = self.scenario.owner.name
-        steps = [
-            Step("setup", "owner", f"{owner} writes the story and makes an account", self._story),
-            Step("setup", "owner", f"{owner} agrees to go last and not to rebut", self._pledge),
-            Step("setup", "owner", f"{owner} lists who's in the room", self._room),
+        return [
             Step(
-                "setup", "owner", f"{owner} tags the skeptic and invites a facilitator", self._roles
+                "owner",
+                f"{owner} puts a decision to the test.",
+                f"{owner} names the bet, promises to listen last without rebutting, and invites "
+                "the people most likely to see it fail, a skeptic among them.",
+                ("owner",),
+                (self._story, self._pledge, self._room, self._roles),
             ),
-            Step("setup", "facilitator", "The facilitator accepts the invite", self._accept),
-            Step("setup", "facilitator", "The facilitator runs the practice", self._practice),
-            Step("setup", "facilitator", "The facilitator confirms the setup", self._confirm),
-            Step("setup", "owner", f"{owner} schedules press day for today", self._schedule),
-            Step("press_day", "facilitator", "The facilitator opens press day", self._open),
-        ]
-        steps += [
-            Step("press_day", "room", f"The room moves on to {code} · {name}", self._phase(code))
-            for code, name in PHASE_STEPS
-        ]
-        owners = (
-            ("reads the private debrief", self._debrief),
-            ("sends the follow-ups", self._follow_ups),
-            ("saves the follow-up edition", self._follow_up_edition),
-            ("makes the go/no-go call", self._go_no_go),
-            ("marks edition day and closes the story", self._edition_day),
-        )
-        steps.append(
             Step(
-                "after", "facilitator", "The facilitator prints the corrected edition", self._print
-            )
-        )
-        steps += [Step("after", "owner", f"{owner} {what}", run) for what, run in owners]
-        return steps
+                "facilitator",
+                "A neutral facilitator takes it on.",
+                f"{owner} doesn't run the session, so the room can speak without managing "
+                "the owner's reaction.",
+                ("console",),
+                (self._accept, self._practice, self._confirm),
+            ),
+            Step(
+                "facilitator",
+                "Press day opens.",
+                "Everyone joins on their own phone, and the shared screen keeps the room on one "
+                "question at a time.",
+                ("console", "screen"),
+                (self._schedule, self._open),
+            ),
+            Step(
+                "room",
+                "The headline: it has already failed.",
+                "Imagining the failure as fact makes people name risks they would otherwise "
+                "keep quiet.",
+                ("screen", "phone"),
+                (self._phase("03"),),
+            ),
+            Step(
+                "room",
+                "Off the record.",
+                "Each person writes their reasons privately first, so the loudest voice can't "
+                "set the agenda.",
+                ("screen", "phone"),
+                (self._phase("04"),),
+            ),
+            Step(
+                "room",
+                "On the record.",
+                "Reasons are read aloud and grouped, so the room sees which risks many people "
+                "share.",
+                ("screen", "console"),
+                (self._phase("05"), self._phase("06b")),
+            ),
+            Step(
+                "room",
+                "The lead and the correction.",
+                f"The room votes for the risk that matters most and agrees on a fix, while "
+                f"{owner} listens instead of rebutting.",
+                ("screen", "phone"),
+                (self._phase("07"), self._phase("08")),
+            ),
+            Step(
+                "room",
+                "The corrected edition is printed.",
+                "The decision now carries its biggest risks and their fixes, in writing, for "
+                f"{owner} to act on.",
+                ("screen", "owner"),
+                (self._phase("10"), self._print),
+            ),
+            Step(
+                "owner",
+                f"{owner} acts on it.",
+                "The private debrief and the follow-ups turn what the room said into work "
+                "someone owns.",
+                ("owner",),
+                (self._debrief, self._follow_ups, self._follow_up_edition),
+            ),
+            Step(
+                "owner",
+                f"{owner} makes the call.",
+                "Go, no-go or modify is decided with the evidence in hand, and edition day "
+                "later checks which risks came true.",
+                ("owner",),
+                (self._go_no_go, self._edition_day),
+            ),
+        ]
 
     # The demo's state, for the window
 
     def start(self) -> None:
         self.demo.sign_in()
         DemoState.objects.all().delete()
-        DemoState.objects.create(label="", panels=self.panels)
+        DemoState.objects.create()
         self._save()
         self.demo.say("")
         self.demo.say(f"Demo window: {self.demo.web}/demo/")
@@ -163,13 +216,11 @@ class Story:
         return self.done >= len(self.steps)
 
     def _shown(self) -> Step:
-        """The step whose screen the window shows: the last one done, or the first."""
-        return self.steps[max(self.done - 1, 0)]
-
-    def _caption(self) -> str:
-        if self.finished:
-            return f"{self.last} That's the whole story."
-        return f"{self.last} Next: {self.steps[self.done].title}."
+        """The step the window shows: the last one done, or the opening before the first."""
+        if self.done:
+            return self.steps[self.done - 1]
+        what, why = (line.format(owner=self.scenario.owner.name) for line in OPENING)
+        return Step("owner", what, why, ("owner",), ())
 
     def _sessions(self) -> dict:
         phone = next(m for m in self.demo.cast if not m.person.owner)
@@ -184,12 +235,13 @@ class Story:
         DemoState.objects.update(
             step=self.done,
             of=len(self.steps),
-            act=shown.act,
             actor=shown.actor,
-            label=self._caption(),
+            what=shown.what,
+            why=self.refused or shown.why,
             busy=self.running,
             finished=self.finished,
-            panels=self.panels,
+            shown=list(shown.shown),
+            panels={name: self.panels[name] for name in shown.shown},
             sessions=self._sessions(),
         )
 
@@ -208,16 +260,21 @@ class Story:
         self._save()
 
     def _run(self, step: Step) -> None:
-        outcome = step.run()
+        self.refused = ""
+        outcome = step.runs[self.call]()
         if outcome == RUNNING:
             return
-        self.running = False
-        if outcome == DONE:
-            self.done += 1
-            self.last = f"{step.title}."
-        else:
-            self.last = f"{step.title} was refused: {outcome}. Press Next to try again."
+        if outcome != DONE:
+            self.running = False
+            reason = outcome.rstrip(".")
+            self.refused = f"Refused: {reason}. Press Next to try again."
             self.demo.say(f"Refused: {outcome}")
+            return
+        self.call += 1
+        if self.call == len(step.runs):
+            self.running = False
+            self.call = 0
+            self.done += 1
 
     def _restart(self) -> None:
         """Deletes only what the story made, then starts it again with fresh actors."""
@@ -383,7 +440,7 @@ class Story:
             return RUNNING
         _, outcome = self._call(self.demo.console, "POST", self.demo.base_path + "/close/")
         if outcome == DONE:
-            self.panels.update(console=None, screen=None, phone=None, owner=self._path())
+            self.panels["owner"] = self._path()
         return outcome
 
     # After print: the owner

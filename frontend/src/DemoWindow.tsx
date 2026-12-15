@@ -11,12 +11,15 @@ type Actor = "owner" | "facilitator" | "room";
 export interface DemoState {
   step: number;
   of: number;
-  act: "setup" | "press_day" | "after";
   actor: Actor;
-  caption: string;
+  /** What happens in the step shown, and why it matters. */
+  what: string;
+  why: string;
   busy: boolean;
   finished: boolean;
-  panels: Record<PanelName, string | null>;
+  /** The one or two panels the step shows, in order, and each one's page. */
+  shown: PanelName[];
+  panels: Partial<Record<PanelName, string>>;
 }
 
 interface Device {
@@ -34,22 +37,27 @@ export function fit(cell: { width: number; height: number }, device: Device): nu
   return Math.min(cell.width / device.width, cell.height / device.height);
 }
 
-const WHOSE: Record<Actor, string> = {
-  owner: "The owner's laptop",
-  facilitator: "The facilitator's laptop",
-  room: "Press day · the room",
+const ROLE: Record<Actor, string> = {
+  owner: "The owner",
+  facilitator: "The facilitator",
+  room: "The room",
+};
+
+const PANEL: Record<PanelName, { title: string; device: Device }> = {
+  console: { title: "The facilitator's console", device: LAPTOP },
+  screen: { title: "The shared screen", device: SHARED_SCREEN },
+  phone: { title: "A contributor's phone", device: PHONE },
+  owner: { title: "The owner's laptop", device: LAPTOP },
 };
 
 interface FrameProps {
-  title: string;
-  path: string | null;
-  device: Device;
-  /** The panel whose actor's session the frame borrows; the shared screen needs none. */
-  panel?: PanelName;
+  panel: PanelName;
+  path: string;
 }
 
 /** A page drawn at its device's size and scaled to fit the cell; it takes no clicks. */
-function ScaledFrame({ title, path, device, panel }: FrameProps) {
+function ScaledFrame({ panel, path }: FrameProps) {
+  const { title, device } = PANEL[panel];
   const cell = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
@@ -62,48 +70,36 @@ function ScaledFrame({ title, path, device, panel }: FrameProps) {
     return () => observer.disconnect();
   }, [device]);
   return (
-    <section className="demo-cell" aria-label={title}>
+    // Each cell's share of the width follows its device's proportions, so side by side both fill
+    // the height.
+    <section className="demo-cell" aria-label={title} style={{ flexGrow: device.width / device.height }}>
       <Kicker tone="dim">{title}</Kicker>
       <div className="demo-fit" ref={cell}>
-        {path === null ? (
-          <p className="demo-empty">Not in this act.</p>
-        ) : (
-          <div className="demo-device" style={{ width: device.width * scale, height: device.height * scale }}>
-            <iframe
-              title={title}
-              src={path}
-              // The frame's name carries its panel through every page it moves to; see demoPanel.ts.
-              name={panel ? DEMO_PANEL_PREFIX + panel : undefined}
-              tabIndex={-1}
-              className="demo-frame"
-              style={{ width: device.width, height: device.height, transform: `scale(${scale})` }}
-            />
-          </div>
-        )}
+        <div className="demo-device" style={{ width: device.width * scale, height: device.height * scale }}>
+          <iframe
+            title={title}
+            src={path}
+            // The frame's name carries its panel through every page it moves to; see demoPanel.ts.
+            // The shared screen needs no session.
+            name={panel === "screen" ? undefined : DEMO_PANEL_PREFIX + panel}
+            tabIndex={-1}
+            className="demo-frame"
+            style={{ width: device.width, height: device.height, transform: `scale(${scale})` }}
+          />
+        </div>
       </div>
     </section>
   );
 }
 
 function Stage({ state }: { state: DemoState }) {
-  const { panels, act, actor } = state;
-  if (act === "press_day") {
-    return (
-      <div className="demo-stage demo-stage-press-day">
-        <ScaledFrame title="Facilitator's console" path={panels.console} device={LAPTOP} panel="console" />
-        <ScaledFrame title="Shared screen" path={panels.screen} device={SHARED_SCREEN} />
-        <ScaledFrame title="A contributor's phone" path={panels.phone} device={PHONE} panel="phone" />
-        <ScaledFrame title="The owner's phone" path={panels.owner} device={PHONE} panel="owner" />
-      </div>
-    );
-  }
-  // One large frame: in setup, whoever acted last; after print, the owner.
-  const panel: PanelName = act === "setup" && actor === "facilitator" ? "console" : "owner";
-  const title = WHOSE[panel === "console" ? "facilitator" : "owner"];
   return (
     <div className="demo-stage">
-      {/* Keyed by panel, so the frame is made afresh with the new actor's session. */}
-      <ScaledFrame key={panel} title={title} path={panels[panel]} device={LAPTOP} panel={panel} />
+      {state.shown.map((panel) => {
+        const path = state.panels[panel];
+        // Keyed by panel, so a frame is made afresh, with its actor's session, when the panel changes.
+        return path ? <ScaledFrame key={panel} panel={panel} path={path} /> : null;
+      })}
     </div>
   );
 }
@@ -156,31 +152,31 @@ export function DemoWindow() {
   }
   if (!data) return <main className="page demo-window" aria-busy="true" />;
 
-  const whose: Actor = data.act === "after" ? "owner" : data.act === "press_day" ? "room" : data.actor;
   return (
-    <main className="demo-window">
-      {/* Keyed by actor, so the marker's animation plays again at each change of hands. */}
-      <div key={whose} className={`demo-actor demo-actor-${whose}`} data-testid="demo-actor">
-        {WHOSE[whose]}
-      </div>
-      <header className="demo-bar">
-        <p className="demo-caption" aria-live="polite">
-          {data.caption}
-        </p>
-        <span className="demo-count">
-          Step {data.step} of {data.of}
-        </span>
-        <Button variant="primary" arrow disabled={!canGo} onClick={() => void press("next")}>
-          {data.busy ? "Working…" : "Next step"}
-        </Button>
-        <Button onClick={() => void press("restart")}>Restart</Button>
+    <main className={`demo-window demo-role-${data.actor}`} data-testid="demo-window">
+      {/* Keyed by actor, so the bar wipes in again at each change of hands. */}
+      <header key={data.actor} className="demo-story" data-testid="demo-story">
+        <p className="demo-role">{ROLE[data.actor]}</p>
+        <h1 className="demo-what" aria-live="polite">
+          {data.what}
+        </h1>
+        <p className="demo-why">{data.why}</p>
+      </header>
+      <Stage state={data} />
+      <footer className="demo-controls">
         {refused && (
           <p className="demo-hint" role="alert">
             {refused}
           </p>
         )}
-      </header>
-      <Stage state={data} />
+        <span className="demo-count" aria-label={`Step ${data.step} of ${data.of}`}>
+          {data.step} / {data.of}
+        </span>
+        <Button variant="primary" arrow disabled={!canGo} onClick={() => void press("next")}>
+          {data.busy ? "Working…" : "Next step"}
+        </Button>
+        <Button onClick={() => void press("restart")}>Restart</Button>
+      </footer>
     </main>
   );
 }

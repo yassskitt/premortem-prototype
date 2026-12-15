@@ -12,7 +12,6 @@ from .common import _error
 NOT_FOUND = "not found"
 FINISHED = "The story is over. Restart to play it again."
 BUSY = "The last step is still running."
-PANELS = ("console", "screen", "phone", "owner")
 
 
 def _running() -> DemoState | None:
@@ -23,12 +22,13 @@ def _state_json(state: DemoState) -> dict:
     return {
         "step": state.step,
         "of": state.of,
-        "act": state.act,
         "actor": state.actor,
-        "caption": state.label,
+        "what": state.what,
+        "why": state.why,
         "busy": state.busy or state.next_requested or state.restart_requested,
         "finished": state.finished,
-        "panels": {name: state.panels.get(name) for name in PANELS},
+        "shown": state.shown,
+        "panels": {name: state.panels.get(name) for name in state.shown},
     }
 
 

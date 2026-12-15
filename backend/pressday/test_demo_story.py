@@ -56,47 +56,43 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     window = Window(room, played)
     assert "Demo window: http://localhost:5173/demo/" in room.printed
     state = window.state()
-    assert (state["step"], state["of"], state["act"], state["actor"]) == (0, 22, "setup", "owner")
-    assert state["panels"]["owner"] == "/"
-    assert state["caption"].endswith("Next: Morgan writes the story and makes an account.")
+    assert (state["step"], state["of"], state["actor"]) == (0, 10, "owner")
+    assert state["what"] == "Morgan's decision, put to the test."
+    assert (state["shown"], state["panels"]) == (["owner"], {"owner": "/"})
     # Nothing happens until Next.
     played.step()
     assert not PreMortem.objects.exists()
 
-    for _ in range(4):
-        state = window.next()
+    # 1. The owner sets up the test.
+    state = window.next()
     pre_mortem = PreMortem.objects.get()
     assert pre_mortem.owner.username == SCENARIO.owner_story.email
     assert pre_mortem.pledged_at is not None
     room_names = sorted(pre_mortem.room.values_list("name", flat=True))
     assert room_names == ["Ana", "Ben", "Chloe", "Dev", "Ezra"]
-    assert (state["act"], state["actor"]) == ("setup", "owner")
-    assert state["panels"]["owner"] == f"/pre-mortems/{pre_mortem.pk}/roles/"
+    assert (state["step"], state["actor"], state["what"]) == (
+        1,
+        "owner",
+        "Morgan puts a decision to the test.",
+    )
+    assert state["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/roles/"}
     assert panel("owner", "/api/auth/me/")["username"] == SCENARIO.owner_story.email
 
-    # The facilitator's turn, scripted too: the frame switches to the facilitator's laptop.
+    # 2. The facilitator takes it on: the frame switches to the facilitator's laptop.
     state = window.next()
-    assert (state["actor"], state["panels"]["console"]) == ("facilitator", played.invite_url)
-    assert panel("console", "/api/auth/me/")["username"] == FACILITATOR
-    window.next()
-    state = window.next()
-    assert state["panels"]["console"] == f"/facilitating/{pre_mortem.pk}/practice/"
+    assert state["actor"] == "facilitator"
+    assert state["panels"] == {"console": f"/facilitating/{pre_mortem.pk}/practice/"}
     invite = pre_mortem.invites.get()
     assert (invite.practice, invite.confirmed_at is not None) == ("done", True)
-    state = window.next()
-    assert (state["actor"], state["panels"]["owner"]) == (
-        "owner",
-        f"/pre-mortems/{pre_mortem.pk}/schedule/",
-    )
+    assert panel("console", "/api/auth/me/")["username"] == FACILITATOR
 
+    # 3. Press day opens: the console and the shared screen.
     state = window.next()
     press_day = PressDay.objects.get()
-    assert (state["act"], state["actor"]) == ("press_day", "facilitator")
+    assert state["actor"] == "facilitator"
     assert state["panels"] == {
         "console": f"/press-days/{press_day.pk}/",
         "screen": f"/screen/{press_day.screen_token}/",
-        "phone": "/join/",
-        "owner": "/join/",
     }
     # The owner joined from its own account, by its email, so press day recognised it.
     press_day.refresh_from_db()
@@ -105,37 +101,55 @@ def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     first_contributor = next(p.name for p in SCENARIO.cast if not p.owner)
     assert panel("phone", "/api/phone/")["name"] == first_contributor
 
-    # One press per phase.
-    for code in ("03", "04", "05", "06b", "07", "08", "10"):
+    # 4 to 7. The room, a phase or two a press, with the screen and one more frame.
+    for code, shown in (
+        ("03", ["screen", "phone"]),
+        ("04", ["screen", "phone"]),
+        ("06b", ["screen", "console"]),
+        ("08", ["screen", "phone"]),
+    ):
         state = window.next()
-        assert (state["act"], state["actor"]) == ("press_day", "room")
-        assert room.phase() == code
+        assert (state["actor"], state["shown"], room.phase()) == ("room", shown, code)
+        assert list(state["panels"]) == shown
+
+    # 8. The corrected edition is printed: the screen and the owner's laptop.
     state = window.next()
     press_day.refresh_from_db()
     assert press_day.printed_at is not None
     assert press_day.owners_call == SCENARIO.owners_call
-    assert (state["act"], state["panels"]["owner"]) == ("after", f"/pre-mortems/{pre_mortem.pk}/")
-    assert state["panels"]["console"] is None
+    assert state["panels"] == {
+        "screen": f"/screen/{press_day.screen_token}/",
+        "owner": f"/pre-mortems/{pre_mortem.pk}/",
+    }
 
-    for _ in range(5):
-        state = window.next()
-    assert state["finished"] and state["step"] == state["of"]
-    assert state["panels"]["owner"] == f"/pre-mortems/{pre_mortem.pk}/edition-day/"
+    # 9 and 10. The owner acts on it and makes the call.
+    state = window.next()
     pre_mortem.refresh_from_db()
     assert pre_mortem.follow_ups_sent_at is not None
-    assert pre_mortem.gonogo_call == SCENARIO.owner_story.gonogo_call
-    assert pre_mortem.closed_at is not None
     follow_up = FixStatus.objects.filter(stage="follow_up").order_by("edition_item__rank")
     assert list(follow_up.values_list("status", flat=True)) == list(SCENARIO.owner_story.follow_up)
+    state = window.next()
+    assert state["finished"] and state["step"] == state["of"] == 10
+    assert state["panels"] == {"owner": f"/pre-mortems/{pre_mortem.pk}/edition-day/"}
+    pre_mortem.refresh_from_db()
+    assert pre_mortem.gonogo_call == SCENARIO.owner_story.gonogo_call
+    assert pre_mortem.closed_at is not None
     assert SignCheck.objects.filter(stage="edition_day").exists()
     assert window.http.post("/api/demo/next/")[0] == 409
+
+
+def test_no_step_says_what_comes_next(story):
+    _, played = story
+    for step in played.steps:
+        assert 1 <= len(step.shown) <= 2
+        assert step.why and "next" not in f"{step.what} {step.why}".lower()
 
 
 def test_restart_deletes_only_the_storys_data_and_plays_again(story):
     room, played = story
     window = Window(room, played)
     elsewhere = get_user_model().objects.create_user("someone@example.com", password=PASSWORD)
-    for _ in range(9):
+    for _ in range(3):
         window.next()
     # A press day the story didn't open stays.
     body = {
@@ -152,13 +166,13 @@ def test_restart_deletes_only_the_storys_data_and_plays_again(story):
     assert window.state()["busy"]
     played.step()
     state = window.state()
-    assert (state["step"], state["act"], state["busy"]) == (0, "setup", False)
+    assert (state["step"], state["actor"], state["busy"]) == (0, "owner", False)
     assert list(PressDay.objects.values_list("pk", flat=True)) == [other["id"]]
     assert not PreMortem.objects.exists()
     users = set(get_user_model().objects.values_list("username", flat=True))
     assert users == {FACILITATOR, elsewhere.username}
     # And it plays again from the first step.
-    for _ in range(9):
+    for _ in range(3):
         window.next()
     assert PressDay.objects.count() == 2
     replayed = PressDay.objects.exclude(pk=other["id"]).get()
@@ -168,7 +182,7 @@ def test_restart_deletes_only_the_storys_data_and_plays_again(story):
 def test_restart_mid_step_lets_the_step_finish_first(story):
     room, played = story
     window = Window(room, played)
-    for _ in range(9):
+    for _ in range(3):
         window.next()
     # 03 takes several ticks: the cast seals its confidences first.
     assert window.http.post("/api/demo/next/")[0] == 202
@@ -196,7 +210,7 @@ def test_no_second_press_is_taken_while_a_step_starts(story):
         pressed_during.append(window.http.post("/api/demo/next/")[0])
         return DONE
 
-    played.steps[0] = Step("setup", "owner", "A step", slow)
+    played.steps[0] = Step("owner", "A step.", "Why.", ("owner",), (slow,))
     assert window.http.post("/api/demo/next/")[0] == 202
     played.step()
     assert pressed_during == [409]
@@ -204,21 +218,28 @@ def test_no_second_press_is_taken_while_a_step_starts(story):
     assert played.done == 1
 
 
-def test_a_refused_step_is_said_and_tried_again(story):
+def test_a_refused_call_is_said_and_tried_again_from_itself(story):
     room, played = story
     window = Window(room, played)
-    for _ in range(4):
-        window.next()
-    # Skipping the facilitator's turn: scheduling is refused until the setup is confirmed.
-    played.done = 7
+    window.next()
+    calls: list[str] = []
+    answers = iter(["The room is full.", DONE])
+
+    def first() -> str:
+        calls.append("first")
+        return DONE
+
+    def flaky() -> str:
+        calls.append("flaky")
+        return next(answers)
+
+    played.steps[1] = Step("facilitator", "A step.", "Why.", ("console",), (first, flaky))
     state = window.next()
-    assert state["step"] == 7
-    assert "was refused" in state["caption"]
-    assert "Press Next to try again." in state["caption"]
-    played.done = 4
-    for _ in range(4):
-        state = window.next()
-    assert state["step"] == 8
+    assert state["step"] == 1
+    assert state["why"] == ("Refused: The room is full. Press Next to try again.")
+    state = window.next()
+    assert (state["step"], state["actor"], state["why"]) == (2, "facilitator", "Why.")
+    assert calls == ["first", "flaky", "flaky"]
 
 
 def test_by_rank_reads_statuses_in_rank_order_and_is_unsure_past_them():
@@ -232,7 +253,9 @@ def test_by_rank_reads_statuses_in_rank_order_and_is_unsure_past_them():
 @pytest.fixture
 def running(db, settings):
     settings.DEBUG = True
-    return DemoState.objects.create(label="Next: the story.", of=21, panels={"owner": "/"})
+    return DemoState.objects.create(
+        what="The story.", why="Because.", of=10, shown=["owner"], panels={"owner": "/"}
+    )
 
 
 @pytest.fixture
@@ -252,13 +275,14 @@ def test_the_window_reads_where_the_story_stands(running):
     body = Client().get("/api/demo/").json()
     assert body == {
         "step": 0,
-        "of": 21,
-        "act": "setup",
+        "of": 10,
         "actor": "owner",
-        "caption": "Next: the story.",
+        "what": "The story.",
+        "why": "Because.",
         "busy": False,
         "finished": False,
-        "panels": {"console": None, "screen": None, "phone": None, "owner": "/"},
+        "shown": ["owner"],
+        "panels": {"owner": "/"},
     }
 
 
