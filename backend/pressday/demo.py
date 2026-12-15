@@ -192,7 +192,7 @@ SCENARIO = Scenario(
             owner=True,
         ),
     ),
-    owners_call="hold",
+    owners_call="modify",
     groups=(("a1", "m1", "d2"), ("b1", "b2")),
     titles={"a1": "We rushed to hit the date", "b1": "No real-world test and no way back"},
     question=("e1", "Which fee change do you mean?"),

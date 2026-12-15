@@ -735,21 +735,19 @@ def owners_call(request: HttpRequest, contributor: Contributor) -> JsonResponse:
     press_day = contributor.press_day
     if press_day.owner_id != contributor.id:
         return _error("Only the owner makes the call.", 403)
-    # Conditional, so the call is made once, by the owner, before printing.
-    made = PressDay.objects.filter(
-        pk=press_day.pk,
-        owner=contributor,
-        session__phase=CLOSING_PHASE,
-        printed_at__isnull=True,
-        owners_call="",
-    ).update(owners_call=call)
-    if not made:
-        press_day.refresh_from_db()
-        if press_day.owners_call:
-            return _error("You've already made the call.", 409)
+    # Conditional, so the call is made only by the owner, before printing: first made (201),
+    # then changed (200) until print.
+    open_to_call = PressDay.objects.filter(
+        pk=press_day.pk, owner=contributor, session__phase=CLOSING_PHASE, printed_at__isnull=True
+    )
+    if open_to_call.filter(owners_call="").update(owners_call=call):
+        status = 201
+    elif open_to_call.exclude(owners_call="").update(owners_call=call):
+        status = 200
+    else:
         return _error("The call is made only before the corrected edition prints.", 409)
     contributor.refresh_from_db()
-    return JsonResponse(_phone_state(contributor), status=201)
+    return JsonResponse(_phone_state(contributor), status=status)
 
 
 VOTES_ERROR = (

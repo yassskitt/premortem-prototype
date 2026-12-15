@@ -67,9 +67,11 @@ class PressDay(models.Model):
         "Contributor", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     # Corrected edition (10). The owner's call stands if the owner is removed after making it.
-    owners_call = models.CharField(max_length=7, blank=True)
+    owners_call = models.CharField(max_length=10, blank=True)
     # Set once, at print, when the session and everything under it is deleted.
     printed_at = models.DateTimeField(null=True, blank=True)
+    # Set once, after print, when the facilitator ends the press day for everyone.
+    ended_at = models.DateTimeField(null=True, blank=True)
     # The room totals, computed once at print; a total over too few people is null.
     totals = models.JSONField(null=True, blank=True)
     # Each phase entered, as {"phase": code, "started_at": ISO time}, oldest first.

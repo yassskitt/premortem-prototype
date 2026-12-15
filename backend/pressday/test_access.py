@@ -33,7 +33,7 @@ def refused_by_all(client: Client, url: str, methods: list[str], status: int, er
 
 def test_the_sweeps_reach_every_route():
     # A new route changes these counts, as a prompt to check that a sweep below covers it.
-    assert len(api_routes("api/press-days/")) == 23
+    assert len(api_routes("api/press-days/")) == 24
     assert len(phone_write_routes()) == 11
 
 

@@ -129,12 +129,12 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     watch = state["correction"]["watch"]
     assert [(w["rank"], w["title"]) for w in watch][0] == (4, SCENARIO.text("e1"))
     assert watch[0]["sign"] == SCENARIO.watch_sign
-    assert state["closing"]["call"] == "hold"
+    assert state["closing"]["call"] == "modify"
     totals = state["closing"]["totals"]
     # The cast's answers, sealed on the percent and 1-5 scales.
     assert totals == {
-        "confidence": {"before": "54", "after": "60", "scale": 100},
-        "said_everything": {"average": "3.7", "yes": None, "of": 6},
+        "confidence": {"before": "54", "after": "60", "scale": 100, "of": 6, "shift": 6},
+        "said_everything": {"average": "3.7", "yes": None, "of": 6, "asked": 6},
     }
     assert state["metrics"]["notes"]["deleted_unshared"] == 1
 

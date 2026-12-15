@@ -50,6 +50,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "story": "We ship.",
         "success": "",
         "phase": {"code": "02", "name": "Before we start"},
+        "ended_at": None,
         "seconds_left": None,
         "phase_clock": {"budget_seconds": 180, "elapsed_seconds": 0},
         "prompt_at_seconds_left": 150,

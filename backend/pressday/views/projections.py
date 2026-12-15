@@ -38,6 +38,7 @@ from .common import (
 )
 from .phases.advance import advance_refusals
 from .phases.board import _board_items
+from .phases.closing import _said_count
 from .phases.correction import _missing, _top_items, _watch_items, _working_item
 from .phases.round import _pieces, _speaker_id, _turn_order
 from .phases.vote import (
@@ -299,7 +300,8 @@ def _closing(press_day: PressDay, surface: str, contributor: Contributor | None 
     """Corrected edition as `surface` may see it; None before 10. Before printing the console
     gets only how many have answered each question, and a phone only whether it has; nobody
     gets anyone's answer. From printing, every surface gets the call and the totals, and the
-    counts and flags are null: the seats they came from are gone."""
+    counts and flags are null: the seats they came from are gone. The owner's name is kept
+    with the call, and is null with no owner."""
     printed = press_day.printed_at is not None
     if not printed and not _reached(press_day, CLOSING_PHASE):
         return None
@@ -307,6 +309,7 @@ def _closing(press_day: PressDay, surface: str, contributor: Contributor | None 
         "printed": printed,
         "call": (press_day.owners_call or None) if printed else None,
         "totals": press_day.totals if printed else None,
+        "owner_name": press_day.owner.name if printed and press_day.owner else None,
     }
     if printed:
         flags = {
@@ -318,15 +321,14 @@ def _closing(press_day: PressDay, surface: str, contributor: Contributor | None 
         seats = Seat.objects.filter(session__press_day=press_day).select_related("contributor")
         everyone = list(seats)
         active = [s for s in everyone if not s.contributor.removed]
-        in_room = [s for s in active if not _waiting(s.contributor)]
         confidence_in = sum(c.closing_confidence is not None for c in everyone)
-        said_in = sum(c.said_everything is not None for c in everyone)
+        said_in, said_of = _said_count(press_day)
         shown |= {
             "confidence_in": confidence_in,
             "confidence_of": confidence_in
             + sum(c.confidence is not None and c.closing_confidence is None for c in active),
             "said_in": said_in,
-            "said_of": said_in + sum(c.said_everything is None for c in in_room),
+            "said_of": said_of,
             "call_made": bool(press_day.owners_call),
         }
     if surface == "phone":
@@ -375,6 +377,10 @@ def _notes_written(contributor: Contributor, kept: int) -> int | None:
 
 def _printed_at(press_day: PressDay) -> str | None:
     return None if press_day.printed_at is None else press_day.printed_at.isoformat()
+
+
+def _ended_at(press_day: PressDay) -> str | None:
+    return None if press_day.ended_at is None else press_day.ended_at.isoformat()
 
 
 def _printed_contributors(press_day: PressDay) -> list[dict]:
@@ -471,6 +477,7 @@ def _console_state(press_day: PressDay) -> dict:
         "phase": _phase(_phase_code(press_day)),
         "phases": [_phase(code) for code in PHASES],
         "printed_at": _printed_at(press_day),
+        "ended_at": _ended_at(press_day),
         "seconds_left": _seconds_left(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
         "writing_seconds": settings.WRITING_SECONDS,
@@ -563,6 +570,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "story": press_day.story,
         "success": press_day.success,
         "phase": _phase(_phase_code(press_day)),
+        "ended_at": _ended_at(press_day),
         "seconds_left": _seconds_left(press_day),
         "phase_clock": _phase_clock(press_day),
         "prompt_at_seconds_left": _prompt_at_seconds_left(),
@@ -586,6 +594,7 @@ def _screen_state(press_day: PressDay) -> dict:
         "success": press_day.success,
         "join_code": None if press_day.printed_at is not None else press_day.session.join_code,
         "phase": _phase(_phase_code(press_day)),
+        "ended_at": _ended_at(press_day),
         "seconds_left": _seconds_left(press_day),
         "phase_clock": _phase_clock(press_day),
         "writing_seconds": settings.WRITING_SECONDS,

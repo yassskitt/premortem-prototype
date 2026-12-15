@@ -14,6 +14,7 @@ from ...models import (
     Question,
     Seat,
 )
+from ..common import _waiting
 from .correction import _top_items, _watch_items
 from .round import _pieces
 from .vote import _item_votes
@@ -28,23 +29,46 @@ def _average(values: list[int], places: str = "0.1") -> str:
     return str(mean.quantize(Decimal(places), rounding=ROUND_HALF_UP))
 
 
+def _said_count(press_day: PressDay) -> tuple[int, int]:
+    """How many have answered "Said everything?", and of how many asked: those who answered,
+    a contributor removed since included, and everyone in the room who hasn't."""
+    seats = Seat.objects.filter(session__press_day=press_day).select_related("contributor")
+    said_in = 0
+    unanswered = 0
+    for seat in seats:
+        if seat.said_everything is not None:
+            said_in += 1
+        elif not seat.contributor.removed and not _waiting(seat.contributor):
+            unanswered += 1
+    return said_in, said_in + unanswered
+
+
+def _confidence_total(both: list[Seat]) -> dict | None:
+    """Before and after over those who answered both, with the shift between them in the
+    rounded points the room is shown."""
+    if len(both) < MIN_FOR_TOTAL:
+        return None
+    before = _average([c.confidence for c in both], "1")
+    after = _average([c.closing_confidence for c in both], "1")
+    shift = int(after) - int(before)
+    return {"before": before, "after": after, "scale": 100, "of": len(both), "shift": shift}
+
+
 def _totals(press_day: PressDay) -> dict:
     """The room totals, over everyone who answered, a contributor removed since included. A
     total over fewer than MIN_FOR_TOTAL people is None. Only those who answered the opening
     confidence can answer the closing one, so the confidence totals cover those who answered
     both."""
     everyone = list(Seat.objects.filter(session__press_day=press_day))
-    both = [c for c in everyone if c.closing_confidence is not None]
     said = [c.said_everything for c in everyone if c.said_everything is not None]
     return {
-        "confidence": {
-            "before": _average([c.confidence for c in both], "1"),
-            "after": _average([c.closing_confidence for c in both], "1"),
-            "scale": 100,
+        "confidence": _confidence_total([c for c in everyone if c.closing_confidence is not None]),
+        "said_everything": {
+            "average": _average(said),
+            "yes": None,
+            "of": len(said),
+            "asked": _said_count(press_day)[1],
         }
-        if len(both) >= MIN_FOR_TOTAL
-        else None,
-        "said_everything": {"average": _average(said), "yes": None, "of": len(said)}
         if len(said) >= MIN_FOR_TOTAL
         else None,
     }
@@ -124,4 +148,26 @@ def _metrics(press_day: PressDay, printed_at: datetime) -> dict:
         },
         "ballots": {"cast": Ballot.objects.filter(seat__session__press_day=press_day).count()},
         "phases": _phases(press_day, printed_at),
+        "new_voices": _new_voices(press_day),
     }
+
+
+def _new_voices(press_day: PressDay) -> dict | None:
+    """Of the contributors other than the owner in the sharing round's order, how many shared
+    a piece the owner hadn't marked as already said with a note of their own. None with no
+    owner, or over fewer than MIN_FOR_TOTAL, so it can't single anyone out."""
+    owner_id = press_day.owner_id
+    if owner_id is None:
+        return None
+    others = [i for i in press_day.session.turn_order if i != owner_id]
+    if len(others) < MIN_FOR_TOTAL:
+        return None
+    raised = (
+        _pieces(press_day)
+        .filter(seat__contributor_id__in=others)
+        .exclude(also_said__seat__contributor_id=owner_id)
+        .values("seat__contributor_id")
+        .distinct()
+        .count()
+    )
+    return {"raised": raised, "of": len(others)}
