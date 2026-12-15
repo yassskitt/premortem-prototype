@@ -71,4 +71,4 @@ Issue: none · Depends on: gaps-07-choosing-the-lead · Builder: agent · Status
 
 ## Deviations
 
-- (none yet)
+- **Handed over before building: the revote line can't be built as written.** The criterion has the console's "✓ Revote: …" line add "{title} moves to the watch list." when the revote's loser is on the watch list. That line is drawn in live 07 (`revoteOutcome` in `phases/07-choosing-the-lead/Tie.tsx`, fed only `vote`), but the spec puts the watch list only in `correction.watch`, and `_correction` is null until 08 (`views/projections.py`). So the console has no watch list to check right after "Show the revote". Working it out on the client from `vote.results` would duplicate `_watch_items`, against "Watch-list rule, in one place". A person needs to choose: expose the watch list in 07 once the top items are settled (for example `vote.watch` from `_watch_items`, with its allow-list entries), or show the line only when looking back at 07 from 08 on.
