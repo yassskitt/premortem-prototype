@@ -136,7 +136,8 @@ class Story:
                 if stage.act():
                     self.stage += 1
                 if stage.by == "owner":
-                    state.next_requested = False
+                    # Only the press this step answered: a later one waits for the next step.
+                    DemoState.objects.filter(pk=state.pk).update(next_requested=False)
         if self.seated and not self.printed:
             self.demo.step()
         done = self.finished
@@ -149,7 +150,6 @@ class Story:
             label=label,
             waiting_on_console=waiting,
             finished=done,
-            next_requested=state.next_requested,
             panels=self.panels,
             sessions=self._sessions(),
         )
@@ -198,7 +198,6 @@ class Story:
         if reply is None:
             return False
         self.pre_mortem = reply["pre_mortem"]["id"]
-        self.printed = True
         self.panels["owner"] = self._path()
         return True
 
@@ -335,5 +334,6 @@ class Story:
         detail = self._facilitating()
         if detail is None or detail["press_day"]["join_code"] is not None:
             return False
+        self.printed = True
         self.panels["owner"] = self._path()
         return True

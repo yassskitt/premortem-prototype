@@ -94,10 +94,16 @@ def test_the_story_runs_from_the_owners_story_to_a_closed_edition_day(story):
     owner_phone = Client(HTTP_X_DEMO_PANEL="owner").get("/api/phone/").json()
     assert owner_phone["name"] == SCENARIO.owner.name
     phone = Client(HTTP_X_DEMO_PANEL="phone").get("/api/phone/").json()
-    assert phone["name"] == SCENARIO.cast[0].name
+    assert phone["name"] == next(p.name for p in SCENARIO.cast if not p.owner)
 
+    # The story's own loop runs the cast; the test plays the facilitator.
     room.demo.facilitator = Facilitator(room.demo, room.demo.console, "10")
-    room.run_until(lambda: room.phase() == "10" and closing_answered(room))
+    for _ in range(400):
+        if room.phase() == "10" and closing_answered(room):
+            break
+        played.step()
+    else:
+        raise AssertionError(f"press day never reached 10:\n{room.printed[-2000:]}")
     as_facilitator(room, room.demo.base_path + "/close/")
     played.step()
     assert not window(room)["waiting_on_console"]
