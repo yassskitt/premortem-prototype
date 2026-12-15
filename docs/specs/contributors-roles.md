@@ -1,6 +1,6 @@
 # Spec: assign roles and copy the facilitator invite (contributors step 2 of 4)
 
-Issue: none · Depends on: contributors-room · Builder: agent · Status: queued
+Issue: none · Depends on: contributors-room · Builder: agent · Status: built
 
 **Summary.** "Continue to roles" leads to the roles page (design `05-O-roles` and its Needed variant `05-O-roles--block-owner`). The owner names a facilitator and gives that person's sign-in, then picks a skeptic and an outsider from the room. Checks R1–R4 run as they go. The facilitator can't be the owner or someone in the room (Needed). A missing skeptic or outsider is a Hold, acknowledged with a reason. Saving makes a one-use invite link, valid for 14 days, which the owner copies and sends themselves; nothing is emailed. Facilitators sign in with an existing account (one added with `make facilitator`), as the person decided, so the invite names that account's sign-in.
 
