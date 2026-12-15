@@ -278,8 +278,8 @@ test("pledged with the room saved, roles are next everywhere", async () => {
   expect(track()[3]).toHaveClass("ae-step-done");
 
   expect(next().getByText("Next · Roles")).toBeInTheDocument();
-  expect(next().getByRole("button", { name: /Assign roles/ })).toBeDisabled();
-  expect(next().getByText("Not open yet in the alpha.")).toBeInTheDocument();
+  expect(next().getByRole("link", { name: /Assign roles/ })).toHaveAttribute("href", "/pre-mortems/42/roles/");
+  expect(next().queryByText("Not open yet in the alpha.")).not.toBeInTheDocument();
   expect(next().queryByText("Test the room")).not.toBeInTheDocument();
 
   const rows = within(byStep()).getAllByRole("listitem").map((li) => li.textContent);
@@ -321,4 +321,79 @@ test("a room of nine or more shows a Hold chip and lists its acknowledged hold a
   expect(byStep()).toHaveTextContent(
     "Acknowledged holds: D6 Already committed. Board signed off · C3 Room of 10. Every region lead has to hear this",
   );
+});
+
+const ROLES = {
+  facilitator: "Kitt Morgan",
+  skeptic: "Sam Lee",
+  outsider: "Priya Raman",
+  skeptic_reason: "",
+  outsider_reason: "",
+  needed: [] as string[],
+};
+const INVITE = {
+  state: "invited",
+  created_at: "2026-10-16T17:00:00+00:00",
+  accepted_at: null,
+  expires_at: "2026-10-30T17:00:00+00:00",
+};
+const withRoles = (roles: object = {}) => ({
+  ...room(6),
+  roles: { ...ROLES, ...roles },
+  invite: INVITE,
+});
+
+test("pledged with the roles saved, the facilitator is next everywhere", async () => {
+  const { container } = renderHome("/home/", [{ ...PRICING, progress: withRoles() }, HIRING]);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 6 of 11 · Facilitator");
+  expect(track()[5]).toHaveAttribute("aria-current", "step");
+  expect(track()[5]).toHaveTextContent("Facilitator");
+  expect(track()[4]).toHaveClass("ae-step-done");
+
+  expect(next().getByText("Next · Facilitator")).toBeInTheDocument();
+  expect(next().getByRole("link", { name: /Edit roles/ })).toHaveAttribute("href", "/pre-mortems/42/roles/");
+
+  const rows = within(byStep()).getAllByRole("listitem").map((li) => li.textContent);
+  expect(rows.slice(3, 5)).toEqual(["05RolesFacilitator, skeptic, outsider✓", "06FacilitatorInvited Oct 16Next"]);
+  expect(within(byStep()).getAllByText("Next")).toHaveLength(1);
+  expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
+  expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
+});
+
+test("missing tags show a Hold each and list their acknowledged reasons", async () => {
+  const progress = withRoles({
+    skeptic: null,
+    outsider: null,
+    skeptic_reason: "Everyone doubts it",
+    outsider_reason: "Nobody outside knows billing",
+  });
+  renderHome("/home/", [{ ...PRICING, progress }]);
+  await heading();
+  expect(within(stepRow("05")).getAllByText("Hold")).toHaveLength(2);
+  expect(byStep()).toHaveTextContent(
+    "Acknowledged holds: R3 No skeptic. Everyone doubts it · R4 No outsider. Nobody outside knows billing",
+  );
+});
+
+test("a skeptic taken out of the room is a Hold with no reason listed", async () => {
+  renderHome("/home/", [{ ...PRICING, progress: withRoles({ skeptic: null }) }]);
+  await heading();
+  expect(within(stepRow("05")).getAllByText("Hold")).toHaveLength(1);
+  expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
+});
+
+test("a facilitator who is now in the room shows Needed on the roles row", async () => {
+  renderHome("/home/", [{ ...PRICING, progress: withRoles({ needed: ["R2"], skeptic: null }) }]);
+  await heading();
+  expect(within(stepRow("05")).getByText("Needed")).toBeInTheDocument();
+  expect(within(stepRow("05")).queryByText("Hold")).not.toBeInTheDocument();
+});
+
+test("roles saved before the pledge leave the pledge next", async () => {
+  renderHome("/home/", [{ ...PRICING, pledged_at: null, progress: withRoles() }]);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 3 of 11 · Owner pledge");
+  expect(within(stepRow("06")).getByText("Later")).toBeInTheDocument();
+  expect(stepRow("03")).toContainElement(within(byStep()).getByText("Next"));
 });

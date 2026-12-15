@@ -1204,3 +1204,41 @@
   flex: none;
   margin-left: auto;
 }
+
+/* CopyBlock: nothing is sent; a paper box of text with a button that copies it. */
+.ae-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 18px;
+  border: var(--border-hair) solid var(--rule);
+  background: var(--paper);
+}
+
+.ae-copy-label {
+  color: var(--dim);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ae-copy-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ae-copy-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ae-copy-note {
+  color: var(--dim);
+  font-size: var(--text-caption);
+}

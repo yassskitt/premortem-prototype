@@ -6,6 +6,7 @@ import { PressDayConsole, PressDayList } from "./Console";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { Phone } from "./Phone";
 import { Pledge } from "./Pledge";
+import { Roles } from "./Roles";
 import { Room } from "./Room";
 import { Home } from "./Home";
 import { HowSteps } from "./HowSteps";
@@ -151,14 +152,15 @@ const ROUTES: [RegExp, Page][] = [
   [/^\/pre-mortems\/(\d+)\/pledge\/?$/, (m) => <Pledge id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/edit\/?$/, (m) => <EditStory id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/room\/?$/, (m) => <Room id={Number(m[1])} />],
+  [/^\/pre-mortems\/(\d+)\/roles\/?$/, (m) => <Roles id={Number(m[1])} />],
   [/^\/pre-mortems\/(\d+)\/?$/, (m) => <Home id={Number(m[1])} />],
 ];
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
  * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
  * a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
- * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/ and its room at
- * /pre-mortems/<id>/room/. Any address
+ * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/, its room at
+ * /pre-mortems/<id>/room/ and its roles at /pre-mortems/<id>/roles/. Any address
  * the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;

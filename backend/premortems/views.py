@@ -13,14 +13,16 @@ from django.views.decorators.http import require_http_methods
 from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
-from .models import PreMortem, RoomMember
-from .room import clean_room, people
+from .models import FacilitatorInvite, PreMortem, RoomMember
+from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
+from .room import HOLD_AT, clean_room, people
 from .story import clean_story
 
 AGREE_TO_BOTH = "agree to both promises"
 NOT_IN_ROOM = "Someone in this list was taken out of the room elsewhere. Reload and try again."
 EMAIL_TAKEN = "An account with this email already exists. Sign in instead."
 ALREADY_SIGNED_IN = "You're already signed in."
+SAVED_ELSEWHERE = "The roles were saved elsewhere at the same time. Reload and try again."
 
 
 def _error(message: str) -> JsonResponse:
@@ -51,7 +53,50 @@ def _room_progress(pre_mortem: PreMortem) -> dict | None:
     }
 
 
+def _invite(pre_mortem: PreMortem) -> FacilitatorInvite | None:
+    """The pre-mortem's invite: each save of the roles keeps one or makes one in its place."""
+    return pre_mortem.invites.first()
+
+
+def _state(invite: FacilitatorInvite) -> str:
+    return invite_state(invite.accepted_at, invite.declined_at, invite.expires_at, timezone.now())
+
+
+def _owner(pre_mortem: PreMortem) -> tuple[str, str]:
+    return pre_mortem.owner.first_name, pre_mortem.owner.get_username()
+
+
+def _when(moment) -> str | None:
+    return moment.isoformat() if moment else None
+
+
+def _roles_progress(pre_mortem: PreMortem, invite: FacilitatorInvite | None) -> dict | None:
+    if invite is None:
+        return None
+    room = list(pre_mortem.room.values_list("name", flat=True))
+    return {
+        "facilitator": invite.name,
+        "skeptic": pre_mortem.skeptic.name if pre_mortem.skeptic else None,
+        "outsider": pre_mortem.outsider.name if pre_mortem.outsider else None,
+        "skeptic_reason": pre_mortem.skeptic_reason,
+        "outsider_reason": pre_mortem.outsider_reason,
+        "needed": needed(invite.name, invite.sign_in, _owner(pre_mortem), room),
+    }
+
+
+def _invite_progress(invite: FacilitatorInvite | None) -> dict | None:
+    if invite is None:
+        return None
+    return {
+        "state": _state(invite),
+        "created_at": invite.created_at.isoformat(),
+        "accepted_at": _when(invite.accepted_at),
+        "expires_at": invite.expires_at.isoformat(),
+    }
+
+
 def pre_mortem_json(pre_mortem: PreMortem) -> dict:
+    invite = _invite(pre_mortem)
     return {
         "id": pre_mortem.pk,
         "name": pre_mortem.name,
@@ -66,8 +111,8 @@ def pre_mortem_json(pre_mortem: PreMortem) -> dict:
         # Where the contributor steps (04-07) stand; each is null until that step is saved.
         "progress": {
             "room": _room_progress(pre_mortem),
-            "roles": None,
-            "invite": None,
+            "roles": _roles_progress(pre_mortem, invite),
+            "invite": _invite_progress(invite),
             "schedule": None,
         },
     }
@@ -230,3 +275,92 @@ def room(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
             return _error(NOT_IN_ROOM)
         pre_mortem.refresh_from_db()
     return JsonResponse(_room_json(pre_mortem))
+
+
+def _roles_json(pre_mortem: PreMortem) -> dict:
+    invite = _invite(pre_mortem)
+    facilitator = None
+    if invite is not None:
+        facilitator = {
+            "name": invite.name,
+            "sign_in": invite.sign_in,
+            "state": _state(invite),
+            "invite_url": f"/invites/{invite.token}/",
+            "created_at": invite.created_at.isoformat(),
+            "expires_at": invite.expires_at.isoformat(),
+            "accepted_at": _when(invite.accepted_at),
+        }
+    return {
+        "facilitator": facilitator,
+        "skeptic_id": pre_mortem.skeptic_id,
+        "outsider_id": pre_mortem.outsider_id,
+        "skeptic_reason": pre_mortem.skeptic_reason,
+        "outsider_reason": pre_mortem.outsider_reason,
+    }
+
+
+def _replace_invite(pre_mortem: PreMortem, facilitator: dict) -> None:
+    """Keeps the invite when the same person is named and it is still open or accepted; otherwise
+    deletes it, so its link stops working, and makes a fresh one."""
+    invite = _invite(pre_mortem)
+    if invite is not None:
+        if keeps_invite(_state(invite), (invite.name, invite.sign_in), facilitator):
+            return
+        invite.delete()
+    now = timezone.now()
+    FacilitatorInvite.objects.create(
+        pre_mortem=pre_mortem, created_at=now, expires_at=expires(now), **facilitator
+    )
+
+
+def _save_roles(pk: int, roles: dict) -> str | None:
+    """Checks the roles against the room under the pre-mortem's lock, then saves them; the reason
+    they were refused, changing nothing, or None."""
+    with transaction.atomic():
+        pre_mortem = PreMortem.objects.select_for_update().select_related("owner").get(pk=pk)
+        room = dict(pre_mortem.room.values_list("pk", "name"))
+        refused = check_room(roles, room, _owner(pre_mortem))
+        if refused:
+            return refused
+        if roles["remove_member_id"] is not None:
+            RoomMember.objects.filter(pk=roles["remove_member_id"]).delete()
+            if people(len(room) - 1) < HOLD_AT:
+                pre_mortem.room_hold_reason = ""
+        _replace_invite(pre_mortem, roles["facilitator"])
+        pre_mortem.skeptic_id = roles["skeptic_id"]
+        pre_mortem.outsider_id = roles["outsider_id"]
+        pre_mortem.skeptic_reason = roles["skeptic_reason"]
+        pre_mortem.outsider_reason = roles["outsider_reason"]
+        pre_mortem.save(
+            update_fields=[
+                "room_hold_reason",
+                "skeptic",
+                "outsider",
+                "skeptic_reason",
+                "outsider_reason",
+            ]
+        )
+    return None
+
+
+@require_http_methods(["GET", "PUT"])
+@_own_pre_mortem
+def roles(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """Who facilitates and who is tagged skeptic and outsider; a PUT saves them and keeps or
+    replaces the facilitator's invite."""
+    if request.method == "PUT":
+        data = json_object(request)
+        if data is None:
+            return _error("body must be a JSON object")
+        cleaned = clean_roles(data)
+        if isinstance(cleaned, str):
+            return _error(cleaned)
+        try:
+            refused = _save_roles(pre_mortem.pk, cleaned)
+        except IntegrityError:
+            # Another save made the invite between this one's read and its write.
+            refused = SAVED_ELSEWHERE
+        if refused:
+            return _error(refused)
+        pre_mortem.refresh_from_db()
+    return JsonResponse(_roles_json(pre_mortem))

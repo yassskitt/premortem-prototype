@@ -21,6 +21,7 @@ urlpatterns = [
     path("api/pre-mortems/<int:pk>/", premortems.detail),
     path("api/pre-mortems/<int:pk>/pledge/", premortems.pledge),
     path("api/pre-mortems/<int:pk>/room/", premortems.room),
+    path("api/pre-mortems/<int:pk>/roles/", premortems.roles),
     path("api/press-days/", pressday.collection),
     path("api/press-days/<int:pk>/", pressday.detail),
     path("api/press-days/<int:pk>/advance/", pressday.advance),

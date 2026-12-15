@@ -229,7 +229,7 @@ test("Continue saves the list, keeping ids, and goes back to the pre-mortem", as
   await user.click(within(priya).getByRole("radio", { name: "Peer" }));
   await user.click(continueButton());
 
-  await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/pre-mortems/42/"));
+  await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/pre-mortems/42/roles/"));
   const put = calls.find((c) => c.method === "PUT");
   expect(put?.csrf).toBe("tok");
   expect(put?.body).toEqual({
