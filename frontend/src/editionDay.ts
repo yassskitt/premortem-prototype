@@ -2,11 +2,12 @@
  * the notes to copy for them, the line for the team update and the record of the day. Names
  * come only from who raised each top item, which only the owner's debrief carries. */
 
-import { type CalendarEvent, calendar, COUNT_WORDS, topItems } from "./debrief";
+import { type CalendarEvent, calendar, COUNT_WORDS, plural, topItems } from "./debrief";
 import type { Debrief, DebriefItem, EditionDay, SignStatus } from "./debriefApi";
 import { monthOf } from "./pressDay";
 import { firstWord, midSentence } from "./roleChecks";
-import { shortDate, shortDay } from "./storyDraft";
+import { shortDate, shortDay, subtractDays } from "./storyDraft";
+import { list } from "./words";
 
 export const editionDayPage = (id: number) => `/pre-mortems/${id}/edition-day/`;
 
@@ -37,7 +38,7 @@ export function fullDay(iso: string): string {
   });
 }
 
-const signs = (n: number) => `${n} ${n === 1 ? "sign" : "signs"}`;
+const signs = (n: number) => plural(n, "sign", "signs");
 
 /** "In December the room set 7 signs to watch. Mark which showed up. …" */
 export function roomSet(d: Debrief): string {
@@ -121,15 +122,12 @@ export function draftNote(d: Debrief, saved: EditionDay, person: Person, acts: A
   return lines.join("\n\n");
 }
 
-const listed = (words: string[]) =>
-  words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-
 /** The thank-you for the team update, naming only the people marked to credit. */
 export function teamUpdate(d: Debrief, saved: EditionDay, credited: Person[]): string {
   const month = monthOf(d.press_date);
   const ids = [...new Set(saved.people.flatMap((p) => p.items))];
-  const pieces = listed(d.items.filter((i) => ids.includes(i.id)).map((i) => midSentence(bare(i.title))));
-  const who = credited.length ? `${listed(credited.map((p) => firstWord(p.name)))} raised` : "the room raised";
+  const pieces = list(d.items.filter((i) => ids.includes(i.id)).map((i) => midSentence(bare(i.title))));
+  const who = credited.length ? `${list(credited.map((p) => firstWord(p.name)))} raised` : "the room raised";
   return `A thank-you from the ${midSentence(d.decision_name)}: in ${month}’s pre-mortem, ${who} pieces that showed up, including ${pieces}. Because they were said early, we could act on them. Keep raising these.`;
 }
 
@@ -139,11 +137,11 @@ export const notShownUp = (d: Debrief, answers: Record<string, SignStatus>) =>
 
 /** "Sam and Lee flagged date held over pilot evidence." */
 export const flagged = (item: DebriefItem) =>
-  `${listed(item.raised_by.map((p) => firstWord(p.name)))} flagged ${midSentence(bare(item.title))}.`;
+  `${list(item.raised_by.map((p) => firstWord(p.name)))} flagged ${midSentence(bare(item.title))}.`;
 
 /** The thanks for those whose piece hasn't shown up (yet). */
 export function thanksAnyway(d: Debrief, item: DebriefItem): string {
-  const names = listed([...new Set(item.raised_by.map((p) => firstWord(p.name)))]);
+  const names = list([...new Set(item.raised_by.map((p) => firstWord(p.name)))]);
   return `Hi ${names}, in ${monthOf(d.press_date)}'s pre-mortem you raised the risk: "${bare(item.title)}". It hasn't shown up so far, and saying it early still counted. Thank you.`;
 }
 
@@ -177,11 +175,9 @@ export function projectRecord(d: Debrief, saved: EditionDay): string {
 
 /** A calendar file reminding the owner of edition day a week from `today`. */
 export function reminderFile(d: Debrief, id: number, url: string, today: string, now: Date): string {
-  const next = new Date(`${today}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 7);
   const event: CalendarEvent = {
     uid: `pre-mortem-${id}-edition-day-reminder@pre-mortem`,
-    date: next.toISOString().slice(0, 10),
+    date: subtractDays(today, -7),
     summary: `Edition day: ${midSentence(d.decision_name)}`,
     description: `Edition day: ${url}`,
     url,

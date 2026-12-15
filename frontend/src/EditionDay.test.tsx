@@ -48,7 +48,11 @@ const SAVED: EditionDay = {
     { id: 4, name: "Marcus Bell", items: [8] },
   ],
 };
-const CLOSED: EditionDay = { ...SAVED, closed_at: "2027-04-01T16:00:00+00:00" };
+const CLOSED: EditionDay = {
+  ...SAVED,
+  signs: { ...SAVED.signs, "11": { status: "early", note: "" } },
+  closed_at: "2027-04-01T16:00:00+00:00",
+};
 
 function renderPage(debrief: Debrief = CHECKED_IN, saved: EditionDay = SAVED) {
   visit("/pre-mortems/42/edition-day/");
@@ -225,9 +229,14 @@ test("pieces not shown up get a thanks, the off-the-record count stays, and Fini
   expect(off.getByText("Re-send the open question to give them another way in.")).toBeInTheDocument();
   expect(screen.getByText(LAST_EDITION)).toBeInTheDocument();
 
+  await user.click(region("Marcus Bell").getByRole("button", { name: "Credit in update" }));
   await user.click(screen.getByRole("button", { name: "Finish edition day" }));
   expect(calls.filter((c) => c.url === FINISH && c.method === "POST")).toHaveLength(1);
   expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Edition day saved. The story is closed.");
+  // The done page keeps the actions picked in this visit.
+  expect(region("For your team update").getByText(/in December’s pre-mortem, Marcus raised pieces/)).toBeInTheDocument();
+  // Marcus's own note, and the same note in the document of all.
+  expect(region("Notes to the people who said it · 0 of 3 copied").getAllByText(/I'd like to credit you in the team update\. OK\?/)).toHaveLength(2);
 });
 
 test("with no sign come true, step 3 shows only the pieces not shown up and the off-the-record panel", async () => {
@@ -247,6 +256,7 @@ test("once closed, the page is the read-only record with everything to copy", as
   expect(screen.getByText("Nothing has been sent. Everything you might want to share is below, ready to copy.")).toBeInTheDocument();
   const results = within(screen.getByRole("list", { name: "Edition day results" })).getAllByRole("listitem");
   expect(results.map((r) => r.textContent)).toEqual(["2 happened", "1 partly", "1 not seen", "1 still open"]);
+  // Too early counts as still open, with the unanswered.
 
   const notes = region("Notes to the people who said it · 0 of 3 copied");
   expect(notes.getByText("Marcus Bell")).toBeInTheDocument();
@@ -265,7 +275,7 @@ test("once closed, the page is the read-only record with everything to copy", as
       "2 · Tickets: Partly",
       "3 · Lost deals: Not seen",
       "Watching · Drift: Happened",
-      "Watching · Outage: Still open",
+      "Watching · Outage: Too early",
       "Unpredicted: A partner double-counted usage",
       "Summary: Mostly as feared.",
     ].join("\n"),
@@ -278,4 +288,14 @@ test("once closed, the page is the read-only record with everything to copy", as
   expect(screen.getByRole("link", { name: "Back to your debrief" })).toHaveAttribute("href", "/pre-mortems/42/debrief/");
   expect(screen.getByRole("link", { name: "Start a new pre-mortem" })).toHaveAttribute("href", "/story/");
   expect(screen.getByText(WORKSPACE_ONLY)).toBeInTheDocument();
+});
+
+test("a top item whose authors were all removed names nobody, and isn't called the watch list", async () => {
+  const { user } = renderPage(DEBRIEF);
+  await user.click(await screen.findByRole("button", { name: "Start edition day" }));
+  await user.click(within(screen.getByRole("radiogroup", { name: "Status for: Tickets" })).getByRole("radio", { name: "It happened" }));
+  const billing = region("Customers hit with bill shock");
+  expect(billing.getByRole("textbox", { name: "What did you see?" })).toBeInTheDocument();
+  expect(billing.queryByText("On the record from")).not.toBeInTheDocument();
+  expect(billing.queryByText(FROM_THE_WATCH_LIST)).not.toBeInTheDocument();
 });

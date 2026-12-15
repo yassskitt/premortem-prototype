@@ -146,20 +146,20 @@ function AfterPrint({
       <WhereThisPlanIs step={checkIns.closed_at ? OWNER_STEPS.length : sent ? SEND_STEP + 1 : SEND_STEP} />
       <section aria-label="Next" className="home-next">
         <div className="home-next-text">
-          <Kicker tone="accent">{sent ? checkInNext(checkIns) : SEND_NEXT}</Kicker>
+          <Kicker tone="accent">{sent || checkIns.closed_at ? checkInNext(checkIns) : SEND_NEXT}</Kicker>
         </div>
         <span className="owner-today-next">
           <Button variant="secondary" href={debriefPage(preMortem.id)}>
             Your debrief
           </Button>
-          {!sent && (
+          {!sent && !checkIns.closed_at && (
             <Button variant="primary" arrow href={followUpsPage(preMortem.id)}>
               Send follow-ups
             </Button>
           )}
         </span>
       </section>
-      {followUps.late && (
+      {followUps.late && !checkIns.closed_at && (
         <p className="home-k1">
           <Chip level="note" /> <strong>K1</strong> {K1}
         </p>

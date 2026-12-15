@@ -23,6 +23,7 @@ import {
 import { EditionDayDone, EditionDaySteps, FollowUpPeople, type Step } from "./EditionDayFollowUp";
 import { OwnerDebriefShell } from "./OwnerDebriefShell";
 import { ownerFirst } from "./debrief";
+import { midSentence } from "./roleChecks";
 import { longDay, shortDay, today } from "./storyDraft";
 import { Button, Choices, Field, Kicker, Monogram } from "./ui";
 
@@ -33,7 +34,7 @@ export const FROM_THE_WATCH_LIST = "From the watch list";
 
 /** "1 · Date held over pilot evidence · You", or "Watching · metering accuracy". */
 function itemLine(d: Debrief, item: DebriefItem): string {
-  if (item.watch) return `Watching · ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}`;
+  if (item.watch) return `Watching · ${midSentence(item.title)}`;
   const owner = fixOwner(d, item);
   return owner ? `${item.rank} · ${item.title} · ${owner}` : `${item.rank} · ${item.title}`;
 }
@@ -116,15 +117,17 @@ function Sign({
             maxLength={LINE_MAX}
             onChange={(e) => onNote(e.target.value)}
           />
-          <div className="edition-record">
-            <span className="debrief-kicker">On the record from</span>
-            {item.raised_by.length ? (
-              <span className="edition-names">{item.raised_by.map((p) => p.name).join(", ")}</span>
-            ) : (
-              <span className="edition-names">{FROM_THE_WATCH_LIST}</span>
-            )}
-            {item.raised_by.length > 0 && <span className="debrief-small debrief-ink2">{AUTHORS}</span>}
-          </div>
+          {item.watch ? (
+            <span className="debrief-small debrief-ink2">{FROM_THE_WATCH_LIST}</span>
+          ) : (
+            item.raised_by.length > 0 && (
+              <div className="edition-record">
+                <span className="debrief-kicker">On the record from</span>
+                <span className="edition-names">{item.raised_by.map((p) => p.name).join(", ")}</span>
+                <span className="debrief-small debrief-ink2">{AUTHORS}</span>
+              </div>
+            )
+          )}
         </>
       )}
     </div>

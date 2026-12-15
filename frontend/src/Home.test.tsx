@@ -749,3 +749,11 @@ test("a closed story reads its day in the side list and on its row, with every s
   expect(steps.every((s) => s.textContent?.startsWith("✓"))).toBe(true);
   expect(steps.some((s) => s.hasAttribute("aria-current"))).toBe(false);
 });
+
+test("a story closed before the follow-ups were sent reads closed, not send follow-ups", async () => {
+  renderHome("/home/", [printedWith({ ...FOLLOW_UPS, late: true }, { closed_at: "2027-04-01T16:00:00+00:00" })], WAITING_ROUTES);
+  await heading();
+  expect(next().getByText("Closed Apr 1")).toBeInTheDocument();
+  expect(next().queryByRole("link", { name: "Send follow-ups" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Follow-ups not sent yet")).not.toBeInTheDocument();
+});

@@ -14,6 +14,8 @@ from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
 from .check_ins import (
+    CLOSED,
+    Closed,
     check_ins_progress,
     clean_follow_up,
     clean_gonogo,
@@ -22,8 +24,6 @@ from .check_ins import (
 )
 from .debrief import debrief_json, editions_of, follow_ups, printed_press_day
 from .edition_day import (
-    CLOSED,
-    Closed,
     clean_edition_day,
     edition_day_json,
     finish,
@@ -744,7 +744,10 @@ def _check_in(request: HttpRequest, pre_mortem: PreMortem, clean, save) -> JsonR
     cleaned = clean(body, list(press_day.edition_items.all()))
     if isinstance(cleaned, str):
         return _error(cleaned)
-    save(pre_mortem, cleaned, timezone.now())
+    try:
+        save(pre_mortem, cleaned, timezone.now())
+    except Closed:
+        return JsonResponse({"error": CLOSED}, status=409)
     pre_mortem.refresh_from_db()
     return JsonResponse(debrief_json(pre_mortem, press_day, timezone.localdate()))
 

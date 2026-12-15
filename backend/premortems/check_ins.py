@@ -10,6 +10,8 @@ from pressday.models import EditionItem
 
 from .models import GONOGO_NOTE_MAX, FixStatus, GoNoGoCall, PreMortem, SignCheck
 
+CLOSED = "edition day is closed"
+
 # Longer than any item id; refused before int(), which won't read more than 4,300 digits.
 ID_DIGITS_MAX = 18
 
@@ -77,6 +79,19 @@ def clean_gonogo(body: dict, items: list[EditionItem]) -> dict | str:
     return {"signs": signs, "fixes": fixes, "call": call, "note": note}
 
 
+class Closed(Exception):
+    """The pre-mortem was closed on edition day, so it takes no more writes."""
+
+
+def locked_open(pre_mortem: PreMortem) -> PreMortem:
+    """Inside a transaction: the pre-mortem locked and read afresh; raises Closed once edition
+    day has closed it. Every write after press day goes through here."""
+    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
+    if locked.closed_at is not None:
+        raise Closed
+    return locked
+
+
 def _replace(model: type[FixStatus] | type[SignCheck], pre_mortem: PreMortem, stage: str, statuses):
     model.objects.filter(pre_mortem=pre_mortem, stage=stage).delete()
     model.objects.bulk_create(
@@ -87,7 +102,7 @@ def _replace(model: type[FixStatus] | type[SignCheck], pre_mortem: PreMortem, st
 
 @transaction.atomic
 def save_follow_up(pre_mortem: PreMortem, fixes: dict[int, str], now: datetime) -> None:
-    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
+    locked = locked_open(pre_mortem)
     _replace(FixStatus, locked, FixStatus.Stage.FOLLOW_UP, fixes)
     locked.follow_up_saved_at = now
     locked.save(update_fields=["follow_up_saved_at"])
@@ -95,7 +110,7 @@ def save_follow_up(pre_mortem: PreMortem, fixes: dict[int, str], now: datetime) 
 
 @transaction.atomic
 def save_gonogo(pre_mortem: PreMortem, cleaned: dict, now: datetime) -> None:
-    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
+    locked = locked_open(pre_mortem)
     _replace(FixStatus, locked, FixStatus.Stage.GONOGO, cleaned["fixes"])
     _replace(SignCheck, locked, SignCheck.Stage.GONOGO, cleaned["signs"])
     locked.gonogo_call = cleaned["call"]

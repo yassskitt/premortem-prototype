@@ -10,9 +10,8 @@ from django.test import Client
 from pressday.conftest import console, press_day  # noqa: F401
 from pressday.models import Contributor, EditionItem, PressDay
 
-from .check_ins import NOT_IN_EDITION, UNKNOWN_STATUS
+from .check_ins import CLOSED, NOT_IN_EDITION, UNKNOWN_STATUS
 from .edition_day import (
-    CLOSED,
     NOTE_TOO_LONG,
     NOTES_NOT_TEXT,
     SUMMARY_NOT_TEXT,
@@ -23,7 +22,7 @@ from .edition_day import (
 )
 from .models import PreMortem, SignCheck
 from .test_api import VALID, sign_up
-from .test_check_ins import elsewhere, items, put  # noqa: F401
+from .test_check_ins import elsewhere, follow_up_url, go_no_go_url, gonogo_body, items, put  # noqa: F401
 from .test_debrief import debrief_url, person, phones, print_it  # noqa: F401
 from .test_press_day_owner import opened  # noqa: F401
 from .test_proofs import open_room, ready  # noqa: F401
@@ -275,3 +274,11 @@ def test_no_other_surface_carries_the_people(
         assert reply.status_code == 200, surface
         text = json.dumps(reply.json())
         assert '"people"' not in text and "raised_by" not in text, surface
+
+
+def test_after_closing_the_check_ins_are_refused_too(owner, pre_mortem, items):  # noqa: F811
+    owner.post(finish_url(pre_mortem.pk))
+    for url in [follow_up_url, go_no_go_url]:
+        response = put(owner, url(pre_mortem.pk), gonogo_body(items))
+        assert (response.status_code, response.json()) == (409, {"error": CLOSED})
+    assert not SignCheck.objects.exists()

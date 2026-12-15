@@ -8,10 +8,9 @@ from django.db import transaction
 
 from pressday.models import EditionItem, PressDay
 
-from .check_ins import NOT_IN_EDITION, clean_statuses, item_id
+from .check_ins import NOT_IN_EDITION, clean_statuses, item_id, locked_open
 from .models import LINE_MAX, SUMMARY_MAX, UNPREDICTED_MAX, PreMortem, SignCheck
 
-CLOSED = "edition day is closed"
 NOTES_NOT_TEXT = "notes must map an answered sign's id to text"
 NOTE_TOO_LONG = f"a note can be at most {LINE_MAX} characters"
 UNPREDICTED_NOT_A_LIST = "unpredicted must be a list of text"
@@ -21,10 +20,6 @@ SUMMARY_NOT_TEXT = "the summary must be text"
 SUMMARY_TOO_LONG = f"the summary can be at most {SUMMARY_MAX} characters"
 
 CAME_TRUE = (SignCheck.Status.YES, SignCheck.Status.PARTLY)
-
-
-class Closed(Exception):
-    """The pre-mortem was closed on edition day, so it takes no more writes."""
 
 
 def _clean_notes(value: object, signs: dict[int, str]) -> dict[int, str] | str:
@@ -77,18 +72,10 @@ def clean_edition_day(body: dict, items: list[EditionItem]) -> dict | str:
     return {"signs": signs, "notes": notes, "unpredicted": unpredicted, "summary": summary}
 
 
-def _open(pre_mortem: PreMortem) -> PreMortem:
-    """Inside a transaction: the pre-mortem locked and read afresh; raises Closed once closed."""
-    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
-    if locked.closed_at is not None:
-        raise Closed
-    return locked
-
-
 @transaction.atomic
 def save_edition_day(pre_mortem: PreMortem, cleaned: dict) -> None:
     """Replaces the earlier save; raises Closed once the pre-mortem is closed."""
-    locked = _open(pre_mortem)
+    locked = locked_open(pre_mortem)
     stage = SignCheck.Stage.EDITION_DAY
     SignCheck.objects.filter(pre_mortem=locked, stage=stage).delete()
     SignCheck.objects.bulk_create(
@@ -109,7 +96,7 @@ def save_edition_day(pre_mortem: PreMortem, cleaned: dict) -> None:
 @transaction.atomic
 def finish(pre_mortem: PreMortem, now: datetime) -> None:
     """Closes the pre-mortem; raises Closed when it already is."""
-    locked = _open(pre_mortem)
+    locked = locked_open(pre_mortem)
     locked.closed_at = now
     locked.save(update_fields=["closed_at"])
 
