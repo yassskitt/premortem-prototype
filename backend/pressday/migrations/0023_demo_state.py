@@ -27,6 +27,8 @@ class Migration(migrations.Migration):
                 ("actor", models.CharField(default="owner", max_length=11)),
                 ("what", models.CharField(max_length=300)),
                 ("why", models.CharField(max_length=300)),
+                ("note", models.CharField(default="", max_length=300)),
+                ("has_play", models.BooleanField(default=True)),
                 ("busy", models.BooleanField(default=False)),
                 ("played", models.BooleanField(default=False)),
                 ("finished", models.BooleanField(default=False)),

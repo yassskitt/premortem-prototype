@@ -28,6 +28,8 @@ def _state_json(state: DemoState) -> dict:
         "actor": state.actor,
         "what": state.what,
         "why": state.why,
+        "note": state.note,
+        "has_play": state.has_play,
         "busy": state.busy
         or state.play_requested
         or state.next_requested

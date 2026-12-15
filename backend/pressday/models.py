@@ -366,6 +366,10 @@ class DemoState(models.Model):
     actor = models.CharField(max_length=11, default="owner")
     what = models.CharField(max_length=300)
     why = models.CharField(max_length=300)
+    # The part of the step playing, or played last; and whether the step has a Play (a step of
+    # one part plays as it lands).
+    note = models.CharField(max_length=300, default="")
+    has_play = models.BooleanField(default=True)
     busy = models.BooleanField(default=False)
     # The step shown has been played; the last one played is the end of the story.
     played = models.BooleanField(default=False)

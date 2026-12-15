@@ -9,7 +9,7 @@ from django.test import Client
 from premortems.models import FixStatus, PreMortem, SignCheck
 
 from .demo import FACILITATOR, SCENARIO, Http, ensure_facilitator
-from .demo_story import DONE, Step, Story, by_rank
+from .demo_story import DONE, Step, Story, Sub, by_rank
 from .models import DemoState, PressDay
 from .test_demo import PASSWORD, Room
 
@@ -19,7 +19,7 @@ def story(live_server, clock, settings, transactional_db):
     settings.DEBUG = True
     ensure_facilitator(PASSWORD)
     room = Room(live_server, clock)
-    played = Story(room.demo)
+    played = Story(room.demo, note_seconds=0)
     played.start()
     return room, played
 
@@ -52,9 +52,13 @@ class Window:
         return state
 
     def next(self) -> dict:
-        """Lands on the next step and plays it: the presenter's two presses."""
+        """Lands on the next step and plays it: the presenter's two presses, or one for a step
+        of one part, which plays as it lands."""
         landed = self.press("next")
-        assert not landed["played"], landed
+        if not landed["has_play"]:
+            assert landed["played"], landed
+            return landed
+        assert not landed["played"] and not landed["note"], landed
         return self.play()
 
 
@@ -214,9 +218,8 @@ def test_restart_mid_step_lets_the_step_finish_first(story):
     window.play()
     for _ in range(2):
         window.next()
-    window.press("next")
-    # 03 takes several ticks: the cast seals its confidences first.
-    assert window.http.post("/api/demo/play/")[0] == 202
+    # 03 plays as it lands, and takes several ticks: the cast seals its confidences first.
+    assert window.http.post("/api/demo/next/")[0] == 202
     played.step()
     assert played.running
     assert window.http.post("/api/demo/restart/")[0] == 202
@@ -242,11 +245,12 @@ def test_no_second_press_is_taken_while_a_step_starts(story):
         pressed_during.append(window.http.post("/api/demo/next/")[0])
         return DONE
 
-    played.steps[0] = Step("owner", "A step.", "Why.", ("owner",), (slow,))
+    played.steps[0] = Step("owner", "A step.", "Why.", ("owner",), (Sub("A", slow), Sub("B", slow)))
     assert window.http.post("/api/demo/play/")[0] == 202
     played.step()
     assert pressed_during == [409, 409]
     played.step()
+    assert pressed_during == [409, 409, 409, 409]
     assert played.done == 1
 
 
@@ -265,13 +269,71 @@ def test_a_refused_call_is_said_and_tried_again_from_itself(story):
         calls.append("flaky")
         return next(answers)
 
-    played.steps[1] = Step("facilitator", "A step.", "Why.", ("console",), (first, flaky))
+    played.steps[1] = Step(
+        "facilitator", "A step.", "Why.", ("console",), (Sub("First.", first), Sub("Flaky.", flaky))
+    )
     state = window.next()
     assert (state["step"], state["played"]) == (2, False)
     assert state["why"] == "Refused: The room is full. Press Play to try again."
+    assert state["note"] == "Flaky."
     state = window.play()
     assert (state["step"], state["played"], state["why"]) == (2, True, "Why.")
     assert calls == ["first", "flaky", "flaky"]
+
+
+def test_a_step_of_one_part_has_no_play_and_plays_as_it_lands(story):
+    room, played = story
+    window = Window(room, played)
+    window.play()
+    window.next()
+    window.next()
+    assert played.at == 2 and played.played
+    assert window.http.post("/api/demo/next/")[0] == 202
+    played.step()
+    state = window.state()
+    # 03: the window lands on the headline already playing, with its note and no Play.
+    assert (state["step"], state["has_play"], state["busy"]) == (4, False, True)
+    assert state["note"] == played.steps[3].subs[0].note
+    assert window.http.post("/api/demo/play/")[1] == {"error": "The step is still playing."}
+
+
+def test_each_part_shows_its_note_for_at_least_its_time(story, monkeypatch):
+    room, played = story
+    window = Window(room, played)
+    now = [100.0]
+    monkeypatch.setattr("pressday.demo_story.time.monotonic", lambda: now[0])
+    played.note_seconds = 3
+    ran: list[str] = []
+
+    def part(name: str):
+        def run() -> str:
+            ran.append(name)
+            return DONE
+
+        return run
+
+    played.steps[0] = Step(
+        "owner",
+        "A step.",
+        "Why.",
+        ("owner",),
+        (Sub("First.", part("a")), Sub("Second.", part("b"))),
+    )
+    assert window.http.post("/api/demo/play/")[0] == 202
+    played.step()
+    assert (ran, window.state()["note"]) == (["a"], "First.")
+    now[0] += 2.9
+    played.step()
+    assert (ran, window.state()["note"]) == (["a"], "First.")
+    now[0] += 0.2
+    played.step()
+    played.step()
+    assert (ran, window.state()["note"]) == (["a", "b"], "Second.")
+    assert not window.state()["played"]
+    now[0] += 3
+    played.step()
+    state = window.state()
+    assert (state["played"], state["note"]) == (True, "Second.")
 
 
 def test_by_rank_reads_statuses_in_rank_order_and_is_unsure_past_them():
@@ -311,6 +373,8 @@ def test_the_window_reads_where_the_story_stands(running):
         "actor": "owner",
         "what": "The story.",
         "why": "Because.",
+        "note": "",
+        "has_play": True,
         "busy": False,
         "played": False,
         "finished": False,

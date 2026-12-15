@@ -4540,8 +4540,10 @@ body {
 }
 
 .demo-story {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
   padding: var(--space-5) var(--space-6);
   color: var(--demo-on-role);
   background: var(--demo-role);
@@ -4553,6 +4555,36 @@ body {
   color: var(--ink);
   background: var(--paper);
   border-block: 6px double var(--ink);
+}
+
+.demo-story-text {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Play sits in the story bar, in the bar's colours turned over. */
+.demo-play {
+  flex: none;
+  min-height: var(--touch-primary);
+  padding: var(--space-3) var(--space-6);
+  border: var(--border-field) solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--demo-role);
+  background: var(--demo-on-role);
+  font-family: var(--font-sans);
+  font-size: clamp(17px, 1.4vw, 22px);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo-role-room .demo-play {
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.demo-play:disabled {
+  cursor: progress;
+  opacity: 0.75;
 }
 
 .demo-role {
@@ -4659,12 +4691,19 @@ body {
   gap: var(--space-4);
 }
 
+/* The note on the part playing: what the frames are showing right now. */
+.demo-note {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.5vw, 26px);
+  line-height: 1.3;
+}
+
 .demo-count,
 .demo-hint {
   margin: 0;
   color: var(--dim);
 }
 
-.demo-hint {
-  margin-right: auto;
-}
+

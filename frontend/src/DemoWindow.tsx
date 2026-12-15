@@ -16,6 +16,10 @@ export interface DemoState {
   /** What happens in the step shown, and why it matters. */
   what: string;
   why: string;
+  /** The part of the step playing, or played last; empty before Play. */
+  note: string;
+  /** A step of one part plays as the window lands on it, so it has no Play. */
+  has_play: boolean;
   busy: boolean;
   /** The step shown has played: Next step lands on the next one. */
   played: boolean;
@@ -118,14 +122,16 @@ function isTyping(target: EventTarget | null): boolean {
 
 type Press = "play" | "next" | "restart";
 
-/** What the main button does now: play the step shown, land on the next one, or neither. */
-function nextPress(state: DemoState | undefined): "play" | "next" | null {
+/** What → and space press now: Next step once the step has played, else its Play, or nothing. */
+function keyPress(state: DemoState | undefined): "play" | "next" | null {
   if (!state || state.busy || state.finished) return null;
-  return state.played ? "next" : "play";
+  if (state.played) return "next";
+  return state.has_play ? "play" : null;
 }
 
-/** The demo window at /demo/: the story as a presentation in ten steps, each landed on, then played.
- * Play and Next step take turns on one button (or → or space); the last step ends on how it works. */
+/** The demo window at /demo/: the story as a presentation in ten steps. The window lands on a step
+ * and says why; Play, in the story bar, plays its parts with a note for each; Next step, below,
+ * waits until it has played. The last step ends on how it works. */
 export function DemoWindow() {
   const load = useCallback(() => request<DemoState>("/api/demo/"), []);
   const { data, error, replace } = usePoll(load);
@@ -148,7 +154,7 @@ export function DemoWindow() {
     [replace],
   );
 
-  const go = nextPress(data);
+  const go = keyPress(data);
   const finished = data?.finished ?? false;
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -171,18 +177,29 @@ export function DemoWindow() {
   }
   if (!data) return <main className="page demo-window" aria-busy="true" />;
 
+  const canNext = !data.busy && data.played && !data.finished;
   return (
     <main className={`demo-window demo-role-${data.actor}`} data-testid="demo-window">
       {/* Keyed by actor, so the bar wipes in again at each change of hands. */}
       <header key={data.actor} className="demo-story" data-testid="demo-story">
-        <p className="demo-role">{ROLE[data.actor]}</p>
-        <h1 className="demo-what" aria-live="polite">
-          {data.what}
-        </h1>
-        <p className="demo-why">{data.why}</p>
+        <div className="demo-story-text">
+          <p className="demo-role">{ROLE[data.actor]}</p>
+          <h1 className="demo-what" aria-live="polite">
+            {data.what}
+          </h1>
+          <p className="demo-why">{data.why}</p>
+        </div>
+        {data.has_play && !data.played && (
+          <button type="button" className="demo-play" disabled={data.busy} onClick={() => void press("play")}>
+            {data.busy ? "Playing…" : "▶ Play"}
+          </button>
+        )}
       </header>
       <Stage state={data} />
       <footer className="demo-controls">
+        <p className="demo-note" aria-live="polite" data-testid="demo-note">
+          {data.note}
+        </p>
         {refused && (
           <p className="demo-hint" role="alert">
             {refused}
@@ -196,10 +213,8 @@ export function DemoWindow() {
             How it works
           </Button>
         ) : (
-          <Button variant="primary" arrow disabled={!go} onClick={() => {
-              if (go) void press(go);
-            }}>
-            {data.busy ? "Playing…" : data.played ? "Next step" : "Play"}
+          <Button variant="primary" arrow disabled={!canNext} onClick={() => void press("next")}>
+            Next step
           </Button>
         )}
         <Button onClick={() => void press("restart")}>Restart</Button>

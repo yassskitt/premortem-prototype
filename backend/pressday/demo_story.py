@@ -31,6 +31,20 @@ DONE = "done"
 RUNNING = "running"
 
 
+# The least time a substep's note stays up, so the presenter can read it before the next.
+NOTE_SECONDS = 3.0
+
+
+@dataclass(frozen=True)
+class Sub:
+    """One part of a step: a note for the window, and the call that plays it."""
+
+    note: str
+    # DONE, RUNNING (call again on the next tick) or the error that stopped it; a refused call is
+    # tried again by the next Play, not the whole step.
+    run: Callable[[], str]
+
+
 @dataclass(frozen=True)
 class Step:
     actor: str  # owner, facilitator or room
@@ -39,9 +53,13 @@ class Step:
     # The panels the window shows for this step, in order: one or two of console, screen,
     # phone and owner.
     shown: tuple[str, ...]
-    # The step's calls, in order. Each returns DONE, RUNNING (call again on the next tick) or the
-    # error that stopped it; a refused call is tried again by the next press, not the whole step.
-    runs: tuple[Callable[[], str], ...]
+    # The step's parts, in order. A step of one part plays as soon as the window lands on it, so
+    # it has no Play.
+    subs: tuple[Sub, ...]
+
+    @property
+    def has_play(self) -> bool:
+        return len(self.subs) > 1
 
 
 def session_key(jar: CookieJar) -> str | None:
@@ -71,8 +89,11 @@ def closing_answered(console: dict) -> bool:
 
 
 class Story:
-    def __init__(self, demo: Demo, today: date | None = None) -> None:
+    def __init__(
+        self, demo: Demo, today: date | None = None, note_seconds: float = NOTE_SECONDS
+    ) -> None:
         self.demo = demo
+        self.note_seconds = note_seconds
         self.scenario = demo.scenario
         self.owner_story = demo.scenario.owner_story
         self.today = today or timezone.localdate()
@@ -93,6 +114,9 @@ class Story:
         self.done = 0
         # The next call of the running (or refused) step.
         self.call = 0
+        # When the running part began, and once it's done, when its note may give way.
+        self.began: float | None = None
+        self.until: float | None = None
         self.running = False
         self.refused = ""
         self.panels: dict[str, str | None] = {
@@ -121,7 +145,27 @@ class Story:
                 f"{owner} names the bet, promises to listen last without rebutting, and invites "
                 "the people most likely to see it fail, a skeptic among them.",
                 ("owner",),
-                (self._story, self._pledge, self._room, self._roles),
+                (
+                    Sub(
+                        f"{owner} writes up the decision: what's changing, by when, and what "
+                        "success looks like.",
+                        self._story,
+                    ),
+                    Sub(
+                        f"{owner} promises to speak last on press day and not to rebut.",
+                        self._pledge,
+                    ),
+                    Sub(
+                        f"{owner} lists the room: {len(self.owner_story.room)} people from the "
+                        "teams the decision touches.",
+                        self._room,
+                    ),
+                    Sub(
+                        f"{owner} tags {self.owner_story.skeptic} as the skeptic and invites a "
+                        "facilitator.",
+                        self._roles,
+                    ),
+                ),
             ),
             Step(
                 "facilitator",
@@ -129,7 +173,18 @@ class Story:
                 f"{owner} doesn't run the session, so the room can speak without managing "
                 "the owner's reaction.",
                 ("console",),
-                (self._accept, self._practice, self._confirm),
+                (
+                    Sub(f"The facilitator accepts {owner}'s invite.", self._accept),
+                    Sub(
+                        "They run a short practice of the moments where the facilitator's "
+                        "voice matters.",
+                        self._practice,
+                    ),
+                    Sub(
+                        f"They confirm the setup, so {owner} can schedule press day.",
+                        self._confirm,
+                    ),
+                ),
             ),
             Step(
                 "facilitator",
@@ -137,7 +192,18 @@ class Story:
                 "Everyone joins on their own phone, and the shared screen keeps the room on one "
                 "question at a time.",
                 ("console", "screen"),
-                (self._schedule, self._open),
+                (
+                    Sub(
+                        f"{owner} schedules press day for today, "
+                        f"{self.owner_story.minutes} minutes.",
+                        self._schedule,
+                    ),
+                    Sub(
+                        "The facilitator opens press day, and everyone joins on their phone "
+                        "with a code.",
+                        self._open,
+                    ),
+                ),
             ),
             Step(
                 "room",
@@ -145,7 +211,13 @@ class Story:
                 "Imagining the failure as fact makes people name risks they would otherwise "
                 "keep quiet.",
                 ("screen", "phone"),
-                (self._phase("03"),),
+                (
+                    Sub(
+                        "Every screen shows the same headline, in the past tense: the decision "
+                        "has failed.",
+                        self._phase("03"),
+                    ),
+                ),
             ),
             Step(
                 "room",
@@ -153,7 +225,13 @@ class Story:
                 "Each person writes their reasons privately first, so the loudest voice can't "
                 "set the agenda.",
                 ("screen", "phone"),
-                (self._phase("04"),),
+                (
+                    Sub(
+                        "Each person writes their reasons on their own phone; nobody sees "
+                        "anyone else's.",
+                        self._phase("04"),
+                    ),
+                ),
             ),
             Step(
                 "room",
@@ -161,7 +239,16 @@ class Story:
                 "Reasons are read aloud and grouped, so the room sees which risks many people "
                 "share.",
                 ("screen", "console"),
-                (self._phase("05"), self._phase("06b")),
+                (
+                    Sub(
+                        f"In turn, each person reads one reason aloud while {owner} stays silent.",
+                        self._phase("05"),
+                    ),
+                    Sub(
+                        "The facilitator groups the reasons that say the same thing.",
+                        self._phase("06b"),
+                    ),
+                ),
             ),
             Step(
                 "room",
@@ -169,7 +256,17 @@ class Story:
                 f"The room votes for the risk that matters most and agrees on a fix, while "
                 f"{owner} listens instead of rebutting.",
                 ("screen", "phone"),
-                (self._phase("07"), self._phase("08")),
+                (
+                    Sub(
+                        "The room votes on which risk leads the corrected edition.",
+                        self._phase("07"),
+                    ),
+                    Sub(
+                        "Together they write the correction: what changes, who owns it, and "
+                        "the sign to watch.",
+                        self._phase("08"),
+                    ),
+                ),
             ),
             Step(
                 "room",
@@ -177,7 +274,17 @@ class Story:
                 "The decision now carries its biggest risks and their fixes, in writing, for "
                 f"{owner} to act on.",
                 ("screen", "owner"),
-                (self._phase("10"), self._print),
+                (
+                    Sub(
+                        "The corrected edition is set: a new headline, the old one struck through.",
+                        self._phase("10"),
+                    ),
+                    Sub(
+                        f"The room gives its closing confidence, {owner} makes the call, and "
+                        "the edition prints.",
+                        self._print,
+                    ),
+                ),
             ),
             Step(
                 "owner",
@@ -185,7 +292,20 @@ class Story:
                 "The private debrief and the follow-ups turn what the room said into work "
                 "someone owns.",
                 ("owner",),
-                (self._debrief, self._follow_ups, self._follow_up_edition),
+                (
+                    Sub(
+                        f"{owner} reads the private debrief: every risk the room raised, ranked.",
+                        self._debrief,
+                    ),
+                    Sub(
+                        f"{owner} sends each fix's owner a follow-up.",
+                        self._follow_ups,
+                    ),
+                    Sub(
+                        f"A month on, {owner} records how each fix is going.",
+                        self._follow_up_edition,
+                    ),
+                ),
             ),
             Step(
                 "owner",
@@ -193,7 +313,17 @@ class Story:
                 "Go, no-go or modify is decided with the evidence in hand, and edition day "
                 "later checks which risks came true.",
                 ("owner",),
-                (self._go_no_go, self._edition_day),
+                (
+                    Sub(
+                        f"{owner} makes the go/no-go call, with the evidence in hand.",
+                        self._go_no_go,
+                    ),
+                    Sub(
+                        f"On edition day, {owner} checks which risks came true and closes "
+                        "the story.",
+                        self._edition_day,
+                    ),
+                ),
             ),
         ]
 
@@ -206,7 +336,7 @@ class Story:
         self._save()
         self.demo.say("")
         self.demo.say(f"Demo window: {self.demo.web}/demo/")
-        self.demo.say("  Play, then Next step (or → or space); Restart plays it again.")
+        self.demo.say("  Play, then Next step (→ or space press either); Restart plays it again.")
         self.demo.say("")
 
     @property
@@ -233,6 +363,9 @@ class Story:
             actor=shown.actor,
             what=shown.what,
             why=self.refused or shown.why,
+            note=self._note(),
+            # A refused step offers Play again, even a step of one part.
+            has_play=shown.has_play or bool(self.refused),
             busy=self.running,
             played=self.played,
             finished=self.finished,
@@ -240,6 +373,15 @@ class Story:
             panels={name: self.panels[name] for name in shown.shown},
             sessions=self._sessions(),
         )
+
+    def _note(self) -> str:
+        """The part playing, or the last one once the step has played; nothing before Play."""
+        step = self.steps[self.at]
+        if self.played:
+            return step.subs[-1].note
+        if self.running or self.call or self.refused:
+            return step.subs[self.call].note
+        return ""
 
     def step(self) -> None:
         """One tick: take a restart, a Play or a Next step, or carry on with the running step."""
@@ -256,24 +398,42 @@ class Story:
         elif not self.running and state.next_requested:
             if self.played and not self.finished:
                 self.at += 1
-            DemoState.objects.update(next_requested=False)
+                # A step of one part plays as it lands.
+                self.running = not self.steps[self.at].has_play
+            # Busy in the same write, as for Play.
+            DemoState.objects.update(next_requested=False, busy=self.running)
         if self.running:
             self._run(self.steps[self.at])
         self._save()
 
     def _run(self, step: Step) -> None:
+        now = time.monotonic()
+        if self.until is not None:
+            # The part is done; its note stays up for the rest of its time.
+            if now >= self.until:
+                self._next_part(step)
+            return
+        if self.began is None:
+            self.began = now
         self.refused = ""
-        outcome = step.runs[self.call]()
+        outcome = step.subs[self.call].run()
         if outcome == RUNNING:
             return
         if outcome != DONE:
             self.running = False
+            self.began = None
             reason = outcome.rstrip(".")
             self.refused = f"Refused: {reason}. Press Play to try again."
             self.demo.say(f"Refused: {outcome}")
             return
+        self.until = self.began + self.note_seconds
+        if now >= self.until:
+            self._next_part(step)
+
+    def _next_part(self, step: Step) -> None:
+        self.began = self.until = None
         self.call += 1
-        if self.call == len(step.runs):
+        if self.call == len(step.subs):
             self.running = False
             self.call = 0
             self.done += 1
