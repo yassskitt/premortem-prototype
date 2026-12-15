@@ -16,16 +16,16 @@ Issue: none · Depends on: gaps-04-off-the-record · Builder: agent · Status: b
 
 ## Acceptance criteria
 
-- [ ] **Schema.** `Session` gains `passes_in_a_row` (small positive integer, default 0) and loses `pass_shared`, in one new migration. The migration records why dropping it is safe: it matters only inside a live round, and a round in progress at deploy starts its count at 0, which can only make it longer.
-- [ ] **The rule, in `views/phases/round.py`.** `_start_round` sets the count to 0. A share (`turn` with a note) sets it to 0. A pass (`turn` without one, or `turn_next` before the speaker chose) adds 1. `_move_on` adds 1 for each person it skips with nothing to share. It skips removed people without counting them, and ends the round (no speaker) as soon as the count reaches N. A pass still begins when the order wraps (`pass_number` + 1), whatever was shared. `ROUND_FIELDS` follows.
-- [ ] **Console state.** The console's `round` gains `passes_in_a_row` and `round_ends_at` (N). The screen's and phone's `round` don't. The backend tests' shared `ROUND_FIELDS` set is split per surface, so the console's list names the two and the screen's and phone's lists refuse them.
-- [ ] **The status panel.** In `phases/05-on-the-record/`, under the turn card, "Passes in a row" with "{k}/{N} · round ends at {N}" (k in bold) and N pips, k of them filled. The pips are `aria-hidden`; the text carries the count. It shows while the round is on and when looking back.
-- [ ] **Round complete.** When the round is over, the console's "Everyone has passed" becomes a status block: the title "The round is complete." and "Everyone passed in a row. Discussion and clarifying questions are now unlocked." The panel then reads "{N}/{N}".
-- [ ] **Line 92.** "Next speaker" and "Pass" are unchanged.
-- [ ] **Demo.** The paced and fast-forward demo rounds still end. `test_demo.py` asserts that the console's `passes_in_a_row` equals `round_ends_at` once the round is over.
-- [ ] **The gap list.** Lines 94 and 98 are ticked `[x]`. Line 92 is ticked with the note "Kept “Next speaker”: the speaker puts a piece on the record from their phone."
+- [x] **Schema.** `Session` gains `passes_in_a_row` (small positive integer, default 0) and loses `pass_shared`, in one new migration. The migration records why dropping it is safe: it matters only inside a live round, and a round in progress at deploy starts its count at 0, which can only make it longer.
+- [x] **The rule, in `views/phases/round.py`.** `_start_round` sets the count to 0. A share (`turn` with a note) sets it to 0. A pass (`turn` without one, or `turn_next` before the speaker chose) adds 1. `_move_on` adds 1 for each person it skips with nothing to share. It skips removed people without counting them, and ends the round (no speaker) as soon as the count reaches N. A pass still begins when the order wraps (`pass_number` + 1), whatever was shared. `ROUND_FIELDS` follows.
+- [x] **Console state.** The console's `round` gains `passes_in_a_row` and `round_ends_at` (N). The screen's and phone's `round` don't. The backend tests' shared `ROUND_FIELDS` set is split per surface, so the console's list names the two and the screen's and phone's lists refuse them.
+- [x] **The status panel.** In `phases/05-on-the-record/`, under the turn card, "Passes in a row" with "{k}/{N} · round ends at {N}" (k in bold) and N pips, k of them filled. The pips are `aria-hidden`; the text carries the count. It shows while the round is on and when looking back.
+- [x] **Round complete.** When the round is over, the console's "Everyone has passed" becomes a status block: the title "The round is complete." and "Everyone passed in a row. Discussion and clarifying questions are now unlocked." The panel then reads "{N}/{N}".
+- [x] **Line 92.** "Next speaker" and "Pass" are unchanged.
+- [x] **Demo.** The paced and fast-forward demo rounds still end. `test_demo.py` asserts that the console's `passes_in_a_row` equals `round_ends_at` once the round is over.
+- [x] **The gap list.** Lines 94 and 98 are ticked `[x]`. Line 92 is ticked with the note "Kept “Next speaker”: the speaker puts a piece on the record from their phone."
 - [ ] **Both themes and 360 px.**
-- [ ] **`make check` passes, within the complexity budget.**
+- [x] **`make check` passes, within the complexity budget.**
 
 ## Edge cases
 
@@ -51,4 +51,9 @@ Issue: none · Depends on: gaps-04-off-the-record · Builder: agent · Status: b
 
 ## Deviations
 
-- (none yet)
+- **Schema:** the migration also adds `round_ends_at` (nullable), the frozen N the Assumptions describe; the Schema line names only `passes_in_a_row`. While the round is on, the console's `round_ends_at` is the live count of people still in the order.
+- **The count at the end is clamped to N.** A pass already counted stays counted when that person is removed later, so the count could read past N (a speaker passes, then someone else is removed before Next). When the round ends, the count is set to N, so the panel always reads "{N}/{N}". The same carry-over means a removal can end the round one pass sooner than a strict "everyone still here passed" would; the spec's removal edge case accepts that.
+- **Existing tests:** `test_a_note_already_on_the_record_cannot_be_shared` assumed the old end rule (it would now end the round first) and was rewritten to reach Ana's second turn by a share; `test_next_before_the_speaker_chose_counts_as_a_pass` checked `pass_shared` and now checks the count.
+- **The per-surface key set** the spec calls the backend tests' shared `ROUND_FIELDS` lives in `test_confidence.py`; it is now a dict keyed by surface.
+- **The design's `RoundRobin`** is the app's `Sharing` in `phases/05-on-the-record/Console.tsx`; the console's round type is `ConsoleRound` in `api.ts`.
+- **Both themes and 360 px:** left unticked because `make check` can't prove it. On `make demo TO=06b`, looking back at 05 was checked at 360 and 1440 px in light and dark: the round-complete block and "6/6 · round ends at 6" with six ink pips. The page's 374 px scroll width at 360 px comes from the phase strip and is the same on 04's look-back, so it predates this change.

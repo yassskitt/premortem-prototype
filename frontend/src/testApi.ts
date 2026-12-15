@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import type { ConsoleCorrectionItem, ConsoleState, FacilitatedDetail, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, FacilitatedDetail, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
@@ -175,6 +175,14 @@ export function round<Piece>(
     pieces,
     ...changes,
   };
+}
+
+/** The round as the console sees it: by default, nobody has passed yet. */
+export function consoleRound(
+  pieces: ConsolePiece[],
+  changes: Partial<ConsoleRound> = {},
+): ConsoleRound {
+  return { ...round(pieces), passes_in_a_row: 0, round_ends_at: 3, ...changes };
 }
 
 /** A console contributor's fields other than id, name and owner. */
@@ -420,6 +428,8 @@ export function inEight(): Partial<ConsoleState> {
       piece: null,
       over: true,
       pieces: [{ id: 20, speaker: "Ana", text: "We hired late", also_said: [] }],
+      passes_in_a_row: 1,
+      round_ends_at: 1,
     },
     board: {
       version: 2,

@@ -471,7 +471,7 @@ export interface PhonePiece {
 export interface Round<Piece> {
   /** Fixed on entering 05, the owner last; anyone removed since is left out. */
   order: InOrder[];
-  /** Null once a whole pass has shared nothing: the round is over. */
+  /** Null once everyone in the order has passed in a row: the round is over. */
   speaker: Speaker | null;
   pass: number;
   /** Goes up on every share, pass, Next or skip; a choice sent with an old one is refused. */
@@ -482,6 +482,13 @@ export interface Round<Piece> {
   piece: number | null;
   over: boolean;
   pieces: Piece[];
+}
+
+/** The console's round also counts the turns in a row that ended without a share. */
+export interface ConsoleRound extends Round<ConsolePiece> {
+  passes_in_a_row: number;
+  /** How many passes in a row end the round: everyone still in the order, frozen at the end. */
+  round_ends_at: number;
 }
 
 /** The facilitator's question to a piece's author; `closed` once it can no longer be answered. */
@@ -683,7 +690,7 @@ export interface ConsoleState extends PressDaySummary {
   confidence_expected: number | null;
   /** L3: the current phase is this many whole minutes past its budget; null within it. */
   over_time: { phase: Phase; minutes: number } | null;
-  round: Round<ConsolePiece> | null;
+  round: ConsoleRound | null;
   board: Board<ConsoleBoardPiece> | null;
   vote: ConsoleVote | null;
   correction: Correction<ConsoleCorrectionItem> | null;

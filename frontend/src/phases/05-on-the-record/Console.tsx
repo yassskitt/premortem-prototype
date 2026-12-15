@@ -1,4 +1,4 @@
-import { type ConsolePiece, type Round, acknowledgeOwnerReply, nextSpeaker, ownerReplied } from "../../api";
+import { type ConsolePiece, type ConsoleRound, acknowledgeOwnerReply, nextSpeaker, ownerReplied } from "../../api";
 import { railOf } from "../../turns";
 import { Button, CheckRow, Kicker, Piece, TurnCard, TurnRail } from "../../ui";
 import type { Check, ConsoleChecksProps, ConsoleViewProps } from "../types";
@@ -31,8 +31,31 @@ function Pieces({ pieces }: { pieces: ConsolePiece[] }) {
   );
 }
 
+/** How close the round is to its end: everyone still in the order passing in a row. */
+function PassesInARow({ count, endsAt }: { count: number; endsAt: number }) {
+  return (
+    <div className="passes-in-a-row">
+      <p className="passes-in-a-row-label">
+        <span>Passes in a row</span>
+        <span className="passes-in-a-row-count">
+          <b>{count}</b>/{endsAt} · round ends at {endsAt}
+        </span>
+      </p>
+      <span className="streak-pips" aria-hidden="true">
+        {Array.from({ length: endsAt }, (_, i) => (
+          <span key={i} className={i < count ? "streak-pip streak-pip-filled" : "streak-pip"} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export const ROUND_COMPLETE = "The round is complete.";
+export const ROUND_COMPLETE_HINT =
+  "Everyone passed in a row. Discussion and clarifying questions are now unlocked.";
+
 interface SharingProps {
-  round: Round<ConsolePiece>;
+  round: ConsoleRound;
   onNext: () => void;
   onOwnerReplied: () => void;
   /** Looking back at a finished 05: the order and the record, and no controls. */
@@ -64,8 +87,12 @@ function Sharing({ round, onNext, onOwnerReplied, readOnly = false }: SharingPro
           </p>
         </TurnCard>
       ) : (
-        <p role="status">Everyone has passed</p>
+        <div role="status" className="round-complete">
+          <p className="round-complete-title">{ROUND_COMPLETE}</p>
+          <p>{ROUND_COMPLETE_HINT}</p>
+        </div>
       )}
+      <PassesInARow count={round.passes_in_a_row} endsAt={round.round_ends_at} />
       {!readOnly && (
         <Button variant="secondary" onClick={onOwnerReplied}>
           Owner replied

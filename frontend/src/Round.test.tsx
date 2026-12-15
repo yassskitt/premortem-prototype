@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { PressDayConsole } from "./Console";
-import { PERSON, blocked, consoleApi, phase, round, shown, useFakePolling, wait } from "./testApi";
+import { PERSON, blocked, consoleApi, phase, consoleRound, shown, useFakePolling, wait } from "./testApi";
 
 test("until an owner is marked the console shows a Needed and can't leave 04", async () => {
   useFakePolling();
@@ -58,7 +58,7 @@ test("from 05 the owner can't be changed from the console", async () => {
     { id: 1, name: "Ana", owner: true, ...PERSON },
     { id: 2, name: "Ben", owner: false, ...PERSON },
   ];
-  consoleApi({ phase: phase("05"), round: round([]), contributors });
+  consoleApi({ phase: phase("05"), round: consoleRound([]), contributors });
   render(<PressDayConsole id={7} />);
   await wait(0);
 
@@ -73,7 +73,7 @@ test("a phase over its budget is an L3 Note that can't move on while the round r
   useFakePolling();
   consoleApi({
     phase: phase("05"),
-    round: round([]),
+    round: consoleRound([]),
     over_time: { phase: phase("05"), minutes: 2 },
     advance: blocked("The sharing round isn't over"),
   });
@@ -116,7 +116,7 @@ test("once the round is over, L3's Move on advances as Advance does", async () =
   const { calls } = consoleApi(
     {
       phase: phase("05"),
-      round: round([], { speaker: null, over: true }),
+      round: consoleRound([], { speaker: null, over: true }),
       over_time: { phase: phase("05"), minutes: 1 },
     },
     {
