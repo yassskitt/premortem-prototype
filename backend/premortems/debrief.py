@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from pressday.models import EditionItem, PressDay
 
 from .check_ins import check_ins_json
+from .edition_day import edition_day_json
 from .invites import first_word
 from .models import PreMortem
 from .schedule import LEAD_DAYS
@@ -105,4 +106,5 @@ def debrief_json(pre_mortem: PreMortem, press_day: PressDay, today: date) -> dic
         "dates": editions_of(pre_mortem, press_day),
         "follow_ups": follow_ups(pre_mortem, today),
         "check_ins": check_ins_json(pre_mortem),
+        "edition_day": edition_day_json(pre_mortem, press_day),
     }

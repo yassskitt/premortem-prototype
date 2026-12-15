@@ -143,6 +143,13 @@ def test_the_owner_reads_the_debrief_once_printed(owner, pre_mortem, opened, pri
             "follow_up": {"saved_at": None, "fixes": {}},
             "gonogo": {"saved_at": None, "call": None, "note": "", "signs": {}, "fixes": {}},
         },
+        "edition_day": {
+            "closed_at": None,
+            "signs": {},
+            "unpredicted": [],
+            "summary": "",
+            "people": [],
+        },
     }
 
 

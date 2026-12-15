@@ -10,6 +10,9 @@ REASON_MAX = 500
 TEAM_MAX = 60
 FACILITATOR_MAX = 150
 GONOGO_NOTE_MAX = 1000
+SUMMARY_MAX = 1000
+UNPREDICTED_MAX = 10
+LINE_MAX = 280
 
 
 class GoNoGoCall(models.TextChoices):
@@ -60,6 +63,10 @@ class PreMortem(models.Model):
     gonogo_call = models.CharField(max_length=6, choices=GoNoGoCall.choices, blank=True)
     gonogo_note = models.CharField(max_length=GONOGO_NOTE_MAX, blank=True)
     gonogo_saved_at = models.DateTimeField(null=True)
+    # Edition day: what nobody predicted, the owner's summary, and when the story was closed.
+    edition_day_summary = models.CharField(max_length=SUMMARY_MAX, blank=True)
+    unpredicted = models.JSONField(default=list)
+    closed_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -160,6 +167,8 @@ class SignCheck(models.Model):
     )
     stage = models.CharField(max_length=11, choices=Stage.choices)
     status = models.CharField(max_length=6, choices=Status.choices)
+    # What the owner saw, kept on edition day only.
+    note = models.CharField(max_length=LINE_MAX, blank=True)
 
     class Meta:
         constraints = [

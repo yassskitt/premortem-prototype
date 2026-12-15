@@ -27,23 +27,28 @@ def fix_items(items: list[EditionItem]) -> list[EditionItem]:
     return [i for i in items if not i.watch and not i.accepted]
 
 
+def item_id(key: str) -> int | None:
+    """The item id a JSON key names, or None when it can't name one."""
+    return int(key) if key.isascii() and key.isdigit() and len(key) <= ID_DIGITS_MAX else None
+
+
 def clean_statuses(
-    name: str, value: object, items: list[EditionItem], allowed: list[str]
+    name: str, value: object, items: list[EditionItem], allowed: list[str], *, every: bool = True
 ) -> dict[int, str] | str:
-    """A status for each of `items` and nothing else, by item id; or why not."""
+    """A status for each of `items` (or, when not `every`, for some of them) and nothing else,
+    by item id; or why not."""
     if not isinstance(value, dict):
         return NOT_AN_OBJECT.format(name=name)
     ids = {i.id for i in items}
     cleaned: dict[int, str] = {}
     for key, status in value.items():
-        is_id = key.isascii() and key.isdigit() and len(key) <= ID_DIGITS_MAX
-        item_id = int(key) if is_id else None
-        if item_id not in ids:
+        found = item_id(key)
+        if found not in ids:
             return NOT_IN_EDITION.format(name=name, key=key)
         if status not in allowed:
             return UNKNOWN_STATUS.format(name=name)
-        cleaned[item_id] = status
-    if len(cleaned) < len(ids):
+        cleaned[found] = status
+    if every and len(cleaned) < len(ids):
         return MISSING.format(name=name)
     return cleaned
 
@@ -142,4 +147,5 @@ def check_ins_progress(pre_mortem: PreMortem, dates: dict, today: date) -> dict:
             date.fromisoformat(dates["go_no_go"]), pre_mortem.gonogo_saved_at, today
         ),
         "edition_day": dates["edition_day"],
+        "closed_at": _when(pre_mortem.closed_at),
     }

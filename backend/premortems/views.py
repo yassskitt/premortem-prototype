@@ -21,6 +21,14 @@ from .check_ins import (
     save_gonogo,
 )
 from .debrief import debrief_json, editions_of, follow_ups, printed_press_day
+from .edition_day import (
+    CLOSED,
+    Closed,
+    clean_edition_day,
+    edition_day_json,
+    finish,
+    save_edition_day,
+)
 from .invites import first_word, holds, is_invitee
 from .models import FacilitatorInvite, PreMortem, RoomMember
 from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
@@ -753,3 +761,40 @@ def follow_up_edition(request: HttpRequest, pre_mortem: PreMortem) -> JsonRespon
 def go_no_go(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
     """The signs seen so far, the fixes going in, and the call for the commitment."""
     return _check_in(request, pre_mortem, clean_gonogo, save_gonogo)
+
+
+@require_http_methods(["GET", "PUT"])
+@_own_pre_mortem
+def edition_day(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """What the owner has marked on edition day; a PUT replaces it until the story is closed."""
+    press_day = printed_press_day(pre_mortem)
+    if press_day is None:
+        return JsonResponse({"error": NOT_PRINTED}, status=409)
+    if request.method == "PUT":
+        body = json_object(request)
+        if body is None:
+            return _error("body must be a JSON object")
+        cleaned = clean_edition_day(body, list(press_day.edition_items.all()))
+        if isinstance(cleaned, str):
+            return _error(cleaned)
+        try:
+            save_edition_day(pre_mortem, cleaned)
+        except Closed:
+            return JsonResponse({"error": CLOSED}, status=409)
+        pre_mortem.refresh_from_db()
+    return JsonResponse(edition_day_json(pre_mortem, press_day))
+
+
+@require_http_methods(["POST"])
+@_own_pre_mortem
+def edition_day_finish(_request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """Closes the story, once."""
+    press_day = printed_press_day(pre_mortem)
+    if press_day is None:
+        return JsonResponse({"error": NOT_PRINTED}, status=409)
+    try:
+        finish(pre_mortem, timezone.now())
+    except Closed:
+        return JsonResponse({"error": CLOSED}, status=409)
+    pre_mortem.refresh_from_db()
+    return JsonResponse(edition_day_json(pre_mortem, press_day))
