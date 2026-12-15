@@ -1,6 +1,6 @@
 # Spec: the owner's decision, the totals deck, the export and ending (press-day gaps, 10 Corrected edition)
 
-Issue: none · Depends on: gaps-08-the-correction · Builder: agent · Status: queued
+Issue: none · Depends on: gaps-08-the-correction · Builder: agent · Status: built
 
 **Summary.** The open P2 rows of 10. The owner's calls become Proceed, Modify and Reconsider, made on the owner's own phone screen and changeable until print. The console gains "Private ratings · totals only" with the confidence shift, the "Said everything?" average and "New voices"; the shared screen gains the totals deck and the owner's-call panel. After print the facilitator exports a CSV of the record and ends the session for everyone. Views live in `phases/10-corrected-edition/`.
 
