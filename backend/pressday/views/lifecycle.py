@@ -209,6 +209,20 @@ def close(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
     return JsonResponse(_console_state(press_day))
 
 
+@require_http_methods(["POST"])
+@_own_press_day_printing
+def end(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
+    if press_day.printed_at is None:
+        return _error("Print the corrected edition first.", 409)
+    # Conditional, so a press day ends once.
+    ended = PressDay.objects.filter(
+        pk=press_day.pk, printed_at__isnull=False, ended_at__isnull=True
+    ).update(ended_at=timezone.now())
+    if not ended:
+        return _error("This press day has ended.", 409)
+    return JsonResponse(_console_state(PressDay.objects.get(pk=press_day.pk)))
+
+
 def _contributor_action(change: Callable[[Contributor], JsonResponse | dict | None]) -> Callable:
     """A console action on one contributor. `change` refuses with a response, or returns what
     to add to the console's state in the reply."""

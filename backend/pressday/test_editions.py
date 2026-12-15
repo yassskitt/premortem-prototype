@@ -99,7 +99,7 @@ def test_the_editions_list_needs_a_contributor(press_day, ana_with_code):
 def test_a_phone_reads_one_of_its_editions_without_votes(console, clock, press_day):
     phone = Client()
     join(phone, press_day["join_code"], "Ana")
-    PressDay.objects.filter(pk=press_day["id"]).update(owners_call="go")
+    PressDay.objects.filter(pk=press_day["id"]).update(owners_call="proceed")
     run_and_print(console, clock, press_day, 100)
     printed = PressDay.objects.get(pk=press_day["id"])
     printed.edition_items.create(
@@ -117,7 +117,7 @@ def test_a_phone_reads_one_of_its_editions_without_votes(console, clock, press_d
         "decision_name": "Launch in April",
         "edition_date": "2027-04-01",
         "printed_at": printed.printed_at.isoformat(),
-        "call": "go",
+        "call": "proceed",
         "totals": printed.totals,
         "items": [
             {"id": printed.edition_items.get().id, "title": "Lead", "fix": "Fix it",

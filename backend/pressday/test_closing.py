@@ -178,6 +178,7 @@ def test_the_console_counts_answers_and_never_shows_them(closing):
         "printed": False,
         "call": None,
         "totals": None,
+        "owner_name": None,
         "confidence_in": 1,
         "confidence_of": 3,
         "said_in": 2,
@@ -210,17 +211,29 @@ def test_removing_someone_who_has_not_answered_lowers_the_count_due(closing):
 # The owner's call
 
 
-def test_the_owner_makes_the_call_once(closing):
-    made = call(closing.ana, {"call": "hold"})
+def test_the_owner_makes_the_call_and_can_change_it_until_print(closing):
+    made = call(closing.ana, {"call": "modify"})
     assert made.status_code == 201
     assert made.json()["closing"]["call_made"] is True
     shown = closing.closing()
     assert (shown["call_made"], shown["call"]) == (True, None)
     assert closing.screen()["closing"]["call"] is None
-    again = call(closing.ana, {"call": "go"})
-    assert again.status_code == 409
-    assert again.json()["error"] == "You've already made the call."
-    assert PressDay.objects.get().owners_call == "hold"
+    changed = call(closing.ana, {"call": "reconsider"})
+    assert changed.status_code == 200
+    assert changed.json()["closing"]["call_made"] is True
+    assert PressDay.objects.get().owners_call == "reconsider"
+    assert closing.print().json()["closing"]["call"] == "reconsider"
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"), [("go", "proceed"), ("hold", "modify"), ("rethink", "reconsider")]
+)
+def test_the_old_calls_are_refused(closing, stored, shown):
+    refused = call(closing.ana, {"call": stored})
+    assert refused.status_code == 400
+    assert refused.json()["error"] == "call must be one of proceed, modify, reconsider"
+    assert PressDay.objects.get().owners_call == ""
+    assert call(closing.ana, {"call": shown}).status_code == 201
 
 
 def test_only_the_owners_phone_is_asked_for_the_call(closing):
@@ -229,7 +242,7 @@ def test_only_the_owners_phone_is_asked_for_the_call(closing):
 
 
 def test_anyone_but_the_owner_is_forbidden_to_make_the_call(closing):
-    refused = call(closing.ben, {"call": "go"})
+    refused = call(closing.ben, {"call": "proceed"})
     assert refused.status_code == 403
     assert PressDay.objects.get().owners_call == ""
 
@@ -241,25 +254,25 @@ def test_a_call_that_is_not_one_of_the_three_is_refused(closing, payload):
 
 
 def test_the_call_is_refused_outside_10_and_after_printing(correcting):
-    assert call(correcting.ana, {"call": "go"}).status_code == 409
+    assert call(correcting.ana, {"call": "proceed"}).status_code == 409
     correcting.complete()
     correcting.advance_from("08")
     assert correcting.print().status_code == 200
-    assert call(correcting.ana, {"call": "go"}).status_code == 409
+    assert call(correcting.ana, {"call": "proceed"}).status_code == 409
     assert PressDay.objects.get().owners_call == ""
 
 
 def test_a_call_made_before_the_owner_was_removed_stands(closing):
-    call(closing.ana, {"call": "rethink"})
+    call(closing.ana, {"call": "reconsider"})
     closing.remove("Ana")
     assert PressDay.objects.get().owner is None
-    assert closing.print().json()["closing"]["call"] == "rethink"
+    assert closing.print().json()["closing"]["call"] == "reconsider"
 
 
 def test_with_the_owner_removed_nobody_can_make_the_call(closing):
     closing.remove("Ana")
     for phone in [closing.ben, closing.cy]:
-        assert call(phone, {"call": "go"}).status_code == 403
+        assert call(phone, {"call": "proceed"}).status_code == 403
     assert closing.print().json()["closing"]["call"] is None
 
 
@@ -267,13 +280,13 @@ def test_with_the_owner_removed_nobody_can_make_the_call(closing):
 
 
 def test_the_edition_prints_once_and_shows_the_call_everywhere(closing):
-    call(closing.ana, {"call": "go"})
+    call(closing.ana, {"call": "proceed"})
     printed = closing.print()
     assert printed.status_code == 200
     assert printed.json()["closing"]["printed"] is True
     surfaces = [closing.closing(), closing.screen()["closing"], closing.phone_closing(closing.cy)]
     for shown in surfaces:
-        assert (shown["printed"], shown["call"]) == (True, "go")
+        assert (shown["printed"], shown["call"]) == (True, "proceed")
     again = closing.print()
     assert again.status_code == 409
     assert again.json()["error"] == "The corrected edition is already printed."
@@ -302,8 +315,8 @@ def test_totals_appear_only_at_print(closing):
     totals = closing.print().json()["closing"]["totals"]
     # Before: 25, 50, 75, 0 and 100 is 50.
     assert totals == {
-        "confidence": {"before": "50", "after": "80", "scale": 100},
-        "said_everything": {"average": "3.8", "yes": None, "of": 5},
+        "confidence": {"before": "50", "after": "80", "scale": 100, "of": 5, "shift": 30},
+        "said_everything": {"average": "3.8", "yes": None, "of": 5, "asked": 5},
     }
     assert closing.screen()["closing"]["totals"] == totals
     assert closing.phone_closing(dee)["totals"] == totals
@@ -318,8 +331,11 @@ def test_confidence_totals_cover_only_those_who_answered_both(closing):
     # Eve answered at the start but not at the close; Fay is a late joiner: both left out.
     totals = closing.print().json()["closing"]["totals"]
     # Before: Ana 25, Ben 50, Cy 75, Dee 0 is 37.5; after: 30, 30, 40, 40 is 35.
-    assert totals["confidence"] == {"before": "38", "after": "35", "scale": 100}
-    assert totals["said_everything"] == {"average": "3.4", "yes": None, "of": 5}
+    assert totals["confidence"] == {
+        "before": "38", "after": "35", "scale": 100, "of": 4, "shift": -3,
+    }  # fmt: skip
+    # Eve, in the room and unanswered, was asked too.
+    assert totals["said_everything"] == {"average": "3.4", "yes": None, "of": 5, "asked": 6}
 
 
 @pytest.mark.parametrize(
@@ -360,7 +376,7 @@ def test_each_total_is_null_on_its_own(closing):
     totals = closing.print().json()["closing"]["totals"]
     assert totals == {
         "confidence": None,
-        "said_everything": {"average": "4.0", "yes": None, "of": 4},
+        "said_everything": {"average": "4.0", "yes": None, "of": 4, "asked": 4},
     }
 
 
@@ -371,7 +387,7 @@ def test_a_contributor_removed_in_10_after_answering_stays_in_the_totals(closing
     seal(dee, 4)
     closing.remove("Dee")
     totals = closing.print().json()["closing"]["totals"]
-    assert totals["said_everything"] == {"average": "2.5", "yes": None, "of": 4}
+    assert totals["said_everything"] == {"average": "2.5", "yes": None, "of": 4, "asked": 4}
 
 
 # Private values
@@ -420,8 +436,8 @@ def test_no_state_endpoint_carries_anyones_answers_but_their_own_phone(closing):
             closing.print()
     # After printing the totals are shown, as text, never as one answer.
     assert closing.closing()["totals"] == {
-        "confidence": {"before": "50", "after": "54", "scale": 100},
-        "said_everything": {"average": "3.0", "yes": None, "of": 5},
+        "confidence": {"before": "50", "after": "54", "scale": 100, "of": 5, "shift": 4},
+        "said_everything": {"average": "3.0", "yes": None, "of": 5, "asked": 5},
     }
 
 
@@ -537,6 +553,7 @@ def test_printing_keeps_counts_and_durations_of_how_the_session_went(closing, cl
             {"phase": "08", "name": "The correction", "budget_minutes": 15, "seconds": 900},
             {"phase": "10", "name": "Corrected edition", "budget_minutes": 5, "seconds": 300},
         ],
+        "new_voices": None,
     }
     assert PressDay.objects.get().printed_at == clock.now
 
@@ -565,7 +582,7 @@ def test_before_printing_the_console_lists_active_contributors_and_no_metrics(cl
 
 
 def test_after_printing_every_surface_reads_the_record(closing):
-    call(closing.ana, {"call": "go"})
+    call(closing.ana, {"call": "proceed"})
     closing.joins("Dee")
     closing.remove("Dee")
     printed = closing.print().json()
@@ -597,7 +614,8 @@ def test_after_printing_every_surface_reads_the_record(closing):
     }
     totals = {"confidence": None, "said_everything": None}
     assert console["closing"] == {
-        "printed": True, "call": "go", "totals": totals, "confidence_in": None,
+        "printed": True, "call": "proceed", "totals": totals, "owner_name": "Ana",
+        "confidence_in": None,
         "confidence_of": None, "said_in": None, "said_of": None, "call_made": None,
     }  # fmt: skip
     seatless = {"late_acknowledged": None, "locked": None, "notes": None, "notes_written": None,
@@ -616,7 +634,9 @@ def test_after_printing_every_surface_reads_the_record(closing):
     assert screen["phase_clock"] is None
     assert (screen["round"], screen["board"], screen["vote"]) == (None, None, None)
     assert screen["correction"] == {"working": None, "items": shown, "watch": []}
-    assert screen["closing"] == {"printed": True, "call": "go", "totals": totals}
+    assert screen["closing"] == {
+        "printed": True, "call": "proceed", "totals": totals, "owner_name": "Ana",
+    }  # fmt: skip
 
     phone = closing.cy.get("/api/phone/").json()
     assert phone["removed"] is False
@@ -627,7 +647,8 @@ def test_after_printing_every_surface_reads_the_record(closing):
     assert (phone["notes"], phone["owner"]) == ([], False)
     assert phone["correction"] == {"working": None, "items": shown, "watch": []}
     assert phone["closing"] == {
-        "printed": True, "call": "go", "totals": totals, "ask_confidence": None,
+        "printed": True, "call": "proceed", "totals": totals, "owner_name": "Ana",
+        "ask_confidence": None,
         "confidence_sealed": None, "said_sealed": None, "call_made": None,
     }  # fmt: skip
     assert closing.ana.get("/api/phone/").json()["owner"] is True
@@ -661,12 +682,12 @@ def test_a_second_print_keeps_its_message(closing):
 
 
 def facilitator_write_routes(press_day: dict) -> list[str]:
-    """Every press-day route but reading it and printing."""
+    """Every press-day route but reading it, printing and ending, which follows printing."""
     base = f"/api/press-days/{press_day['id']}/"
     return [
         url
         for url in api_routes("api/press-days/<int:pk>/", press_day)
-        if url not in {base, f"{base}close/"}
+        if url not in {base, f"{base}close/", f"{base}end/"}
     ]
 
 
@@ -742,7 +763,7 @@ def test_after_printing_no_surface_carries_more_than_its_allow_list(closing):
 _EDITION = {
     "working", "items", "watch", "rank", "title", "pieces", "fix", "accepted", "sign", "missing",
     "printed", "call", "totals", "confidence", "before", "after", "scale", "said_everything",
-    "average", "yes", "of",
+    "average", "yes", "of", "shift", "asked", "owner_name", "ended_at",
 }  # fmt: skip
 
 
@@ -752,7 +773,7 @@ PRINTED_FIELDS = {
         "owner_id", "votes", "confidence_in", "confidence_of", "said_in", "said_of", "call_made",
         "people", "joined", "shared", "already_said", "deleted_unshared", "questions_asked",
         "questions_answered",
-        "ballots", "cast", "budget_minutes", "seconds",
+        "ballots", "cast", "budget_minutes", "seconds", "new_voices", "raised",
     },
     "screen": STATE_FIELDS["screen"] | _EDITION,
     "phone": STATE_FIELDS["phone"] | _EDITION | {"ask_confidence", "said_sealed", "call_made"},
@@ -767,7 +788,7 @@ def test_an_owners_call_that_loses_the_race_with_printing_keeps_its_refusal(clos
         return real(request)
 
     monkeypatch.setattr(actions, "json_object", printed_meanwhile)
-    refused = call(closing.ana, {"call": "go"})
+    refused = call(closing.ana, {"call": "proceed"})
     assert refused.status_code == 409
     assert refused.json()["error"] == "The call is made only before the corrected edition prints."
     assert PressDay.objects.get().owners_call == ""

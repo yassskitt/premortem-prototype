@@ -214,7 +214,7 @@ def keys(value: object) -> set[str]:
 _ANY_STATE = {
     "id", "decision_name", "edition_date", "story", "success", "join_code", "phase", "code", "name",
     "seconds_left", "here", "removed", "text", "owner", "round", "board", "vote", "correction",
-    "closing", "phase_clock", "budget_seconds", "elapsed_seconds",
+    "closing", "phase_clock", "budget_seconds", "elapsed_seconds", "ended_at",
 }  # fmt: skip
 
 

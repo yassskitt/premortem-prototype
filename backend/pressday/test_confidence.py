@@ -5,7 +5,7 @@ import pytest
 from django.test import Client
 
 from .conftest import STATE_FIELDS, add, advance_to, join, keys, post, seal
-from .models import Contributor, Note, Seat, Session
+from .models import BoardItem, Contributor, Note, Seat, Session
 from .views import actions
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("seat_ids_differ")]
@@ -120,6 +120,47 @@ ROUND_FIELDS = {
 }
 
 
+# And from 06b to 10 before print, each phase adding to the one before it.
+_ADDED_IN = {
+    "06b": {
+        "console": {"items", "title", "pieces", "version", "questions"},
+        "screen": {"items", "title", "pieces", "version"},
+        "phone": set(),
+    },
+    "07": {
+        "console": {"due", "in", "of", "results", "revealed", "revote", "tie", "top", "voted",
+                    "watch"},
+        "screen": {"due", "in", "of", "results", "revealed", "revote", "tie", "top", "watch"},
+        "phone": {"due", "items", "mine", "results", "revealed", "revote", "tie", "top", "watch",
+                  "title"},
+    },
+    "08": {
+        "console": {"accepted", "fix", "missing", "sign", "tied", "votes", "working", "owner_id"},
+        "screen": {"accepted", "fix", "missing", "sign", "tied", "votes", "working"},
+        "phone": {"accepted", "fix", "missing", "sign", "tied", "votes", "working", "item"},
+    },
+    "10": {
+        "console": {"call", "printed", "totals", "owner_name", "call_made", "confidence_in",
+                    "confidence_of", "said_in", "said_of"},
+        "screen": {"call", "printed", "totals", "owner_name"},
+        "phone": {"call", "printed", "totals", "owner_name", "ask_confidence", "said_sealed",
+                  "call_made"},
+    },
+}  # fmt: skip
+
+
+def _later_fields() -> dict[str, dict[str, set[str]]]:
+    later: dict[str, dict[str, set[str]]] = {"05": ROUND_FIELDS}
+    previous = ROUND_FIELDS
+    for phase, added in _ADDED_IN.items():
+        previous = {surface: previous[surface] | added[surface] for surface in previous}
+        later[phase] = previous
+    return later
+
+
+LATER_FIELDS = _later_fields()
+
+
 def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
     console, press_day, clock
 ):
@@ -140,7 +181,18 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
             "ana's phone": ana.get("/api/phone/").json(),
         }
 
-    for phase in ["02", "03", "04", "05"]:
+    for phase in ["02", "03", "04", "05", "06b", "07", "08", "10"]:
+        if phase == "08":
+            # Everyone votes for the one item, so the reveal can settle it.
+            item = BoardItem.objects.get().id
+            for phone in (ana, ben):
+                post(phone, "/api/phone/votes/", {"votes": {str(item): 2}})
+        if phase == "10":
+            item = BoardItem.objects.get().id
+            for field, value in [("fix", "Fix"), ("owner_name", "Cy"), ("sign", "Sign")]:
+                body = json.dumps({field: value})
+                url = f"/api/press-days/{press_day['id']}/correction/{item}/"
+                console.patch(url, data=body, content_type="application/json")
         advance_to(console, press_day, phase)
         if phase == "04":
             add(ana, "ANA-PRIVATE-REASON")
@@ -155,12 +207,11 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
             )
         for where, state in state_endpoints().items():
             surface = "phone" if where.endswith("phone") else where
-            in_round = ROUND_FIELDS.get(surface, set()) if phase == "05" else set()
-            allowed = STATE_FIELDS[surface] | in_round
+            allowed = STATE_FIELDS[surface] | LATER_FIELDS.get(phase, {}).get(surface, set())
             # Nobody's number is carried, not even to its own phone, which shows only "Sealed".
             assert keys(state) <= allowed, (phase, where, keys(state) - allowed)
             text = json.dumps(state)
-            if where != "ana's phone" and phase != "05":
+            if where != "ana's phone" and phase in ("02", "03", "04"):
                 assert "ANA-PRIVATE-REASON" not in text, (phase, where)
             if where != "ben's phone":
                 assert "BEN-PRIVATE-REASON" not in text, (phase, where)
@@ -169,5 +220,8 @@ def test_no_state_endpoint_shows_another_persons_confidence_or_unshared_notes(
         if phase == "04":
             counts = [c["notes"] for c in endpoints["console"]["contributors"]]
             assert counts == [1, 1]  # counts only, never the notes themselves
-    assert "ANA-PRIVATE-REASON" in json.dumps(state_endpoints()["screen"])
-    assert "BEN-PRIVATE-REASON" in json.dumps(state_endpoints()["ben's phone"])
+        if phase == "05":
+            assert "ANA-PRIVATE-REASON" in json.dumps(endpoints["screen"])
+            assert "BEN-PRIVATE-REASON" in json.dumps(endpoints["ben's phone"])
+    # Ben's unshared reason was deleted at the end of the round.
+    assert "BEN-PRIVATE-REASON" not in json.dumps(state_endpoints())

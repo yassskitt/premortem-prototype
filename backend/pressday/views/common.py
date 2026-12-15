@@ -75,7 +75,7 @@ MAX_FIX = 280
 MAX_SIGN = 280
 
 
-CALLS = ("go", "hold", "rethink")
+CALLS = ("proceed", "modify", "reconsider")
 
 
 # The owner can be marked, or changed, until sharing starts.
