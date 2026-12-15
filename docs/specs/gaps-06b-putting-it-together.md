@@ -1,6 +1,6 @@
 # Spec: building groups, the questions panel, and the board on the screen (press-day gaps, 06b Putting it together)
 
-Issue: none · Depends on: gaps-05-on-the-record · Builder: agent · Status: queued
+Issue: none · Depends on: gaps-05-on-the-record · Builder: agent · Status: built
 
 **Summary.** The open P2 rows for 06b, on all three surfaces. The console (`Cluster`) gets an action title, a "+ New group" flow that replaces "Merge selected", one panel for clarifying questions, and "Start choosing the lead". The shared screen (`ShareCluster`) gets "N pieces → M to choose from", a headline and a "Questions open" chip. The phone (`PhoneClarify`) names the asker and the reason, and offers "I'll say it". Rows about suggested groups need the AI phase, which isn't being built.
 
