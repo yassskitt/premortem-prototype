@@ -123,7 +123,8 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     ]
     assert [item["owner"] for item in state["correction"]["items"]] == ["Morgan", "Ben", "Chloe"]
     assert [item["accepted"] for item in state["correction"]["items"]] == [False, False, True]
-    assert list(EditionItem.objects.values_list("accepted", flat=True)) == [False, False, True]
+    printed = EditionItem.objects.filter(watch=False)
+    assert list(printed.values_list("accepted", flat=True)) == [False, False, True]
     assert state["closing"]["call"] == "hold"
     totals = state["closing"]["totals"]
     # The cast's answers, sealed on the percent and 1-5 scales.

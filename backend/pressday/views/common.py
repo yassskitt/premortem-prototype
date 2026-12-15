@@ -1,6 +1,6 @@
 import math
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.db.models import F, Q
@@ -57,6 +57,10 @@ MAX_ON_ONE = 2
 
 # How many items the correction works on, the lead first.
 TOP_ITEMS = 3
+
+
+# How many items the watch list holds, after the top items.
+WATCH_ITEMS = 2
 
 
 CORRECTION_PHASE = "08"
@@ -176,10 +180,35 @@ def _over_time(press_day: PressDay) -> dict | None:
     clock = _phase_clock(press_day)
     if clock is None:
         return None
-    minutes = (clock["elapsed_seconds"] - clock["budget_seconds"]) // 60
+    minutes = _overrun(clock["elapsed_seconds"], press_day.session.phase)
     if minutes < 1:
         return None
-    return {"phase": _phase(press_day.session.phase), "minutes": minutes}
+    return {
+        "phase": _phase(press_day.session.phase),
+        "minutes": minutes,
+        "correction_minutes": _correction_minutes(press_day),
+    }
+
+
+def _overrun(seconds: int, phase: str) -> int:
+    """Whole minutes a phase that ran `seconds` went past its budget; 0 or less when it didn't."""
+    return (seconds - BUDGET_MINUTES[phase] * 60) // 60
+
+
+def _correction_minutes(press_day: PressDay) -> dict | None:
+    """The correction's budget less every earlier phase's overrun so far, the live one's
+    included, never below 0; time saved in a phase doesn't add to it. None from 08 on."""
+    if _reached(press_day, CORRECTION_PHASE):
+        return None
+    log = press_day.phase_log
+    starts = [datetime.fromisoformat(entry["started_at"]) for entry in log]
+    ends = [*starts[1:], timezone.now()]
+    over = sum(
+        max(0, _overrun(math.floor((end - start).total_seconds()), entry["phase"]))
+        for entry, start, end in zip(log, starts, ends, strict=True)
+    )
+    budget = BUDGET_MINUTES[CORRECTION_PHASE]
+    return {"left": max(0, budget - over), "of": budget}
 
 
 PRINTED_ERROR = "The edition has printed."

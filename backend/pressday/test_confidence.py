@@ -114,7 +114,7 @@ def test_each_phone_sees_the_consoles_confidence_count_only_in_02(console, press
 # And from 05, the sharing round, where names and shared pieces are on the record.
 SHARED_ROUND_FIELDS = {"order", "speaker", "pass", "turn", "chosen", "piece", "over", "pieces"}
 ROUND_FIELDS = {
-    "console": SHARED_ROUND_FIELDS | {"also_said", "passes_in_a_row", "round_ends_at"},
+    "console": SHARED_ROUND_FIELDS | {"also_said", "passes_in_a_row", "round_ends_at", "last_pass"},
     "screen": SHARED_ROUND_FIELDS | {"also_said"},
     "phone": SHARED_ROUND_FIELDS | {"speaker_id"},
 }
