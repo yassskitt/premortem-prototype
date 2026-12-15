@@ -127,30 +127,37 @@ def _board_reply(press_day: PressDay) -> JsonResponse:
     return JsonResponse(_console_state(press_day))
 
 
+PIECES_ERROR = "pieces must be two or more different shared pieces' ids"
+
+
 @require_http_methods(["POST"])
 @_own_press_day
-def merge(request: HttpRequest, press_day: PressDay) -> JsonResponse:
+def group(request: HttpRequest, press_day: PressDay) -> JsonResponse:
     data = json_object(request)
     version = _version(data)
     if version is None:
         return _error(VERSION_ERROR, 400)
-    ids = data.get("items")
+    ids = data.get("pieces")
     if (
         not isinstance(ids, list)
         or any(_board_number(i) is None for i in ids)
         or len(ids) < 2
         or len(set(ids)) != len(ids)
     ):
-        return _error("items must be two or more different items' ids", 400)
-    if press_day.session.board_items.filter(pk__in=ids).count() != len(ids):
+        return _error(PIECES_ERROR, 400)
+    title = _text(data.get("title"), MAX_TITLE)
+    if title is None:
+        return _error("title must be 1-120 characters", 400)
+    if _pieces(press_day).filter(pk__in=ids).count() != len(ids):
         return _error("not found", 404)
-    into, *rest = ids
     with transaction.atomic():
         refused = _take_version(press_day, version)
         if refused is not None:
             return refused
-        Note.objects.filter(item__in=rest).update(item=into)
-        BoardItem.objects.filter(pk__in=rest).delete()
+        session = press_day.session
+        item = BoardItem.objects.create(session=session, title=title)
+        Note.objects.filter(pk__in=ids).update(item=item)
+        session.board_items.filter(pieces__isnull=True).delete()
     return _board_reply(press_day)
 
 
@@ -541,19 +548,30 @@ def already_said(request: HttpRequest, contributor: Contributor, note_id: int) -
     return JsonResponse(_phone_state(contributor))
 
 
+ANSWER_ERROR = 'send either text (1-280 characters) or "aloud": true'
+
+
+def _answer(data: dict) -> dict | None:
+    """The fields an answer sets: its text, or that it was given out loud; never both."""
+    if "aloud" in data:
+        return {"aloud": True} if data["aloud"] is True and "text" not in data else None
+    text = _text(data.get("text"), MAX_ANSWER)
+    return None if text is None else {"answer": text}
+
+
 @require_http_methods(["POST"])
 @_phone_write
 def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> JsonResponse:
     data = json_object(request)
-    text = _text(data.get("text"), MAX_ANSWER) if data else None
-    if text is None:
-        return _error("an answer must be 1-280 characters", 400)
+    answer = _answer(data) if data else None
+    if answer is None:
+        return _error(ANSWER_ERROR, 400)
     question = Question.objects.filter(pk=question_id, piece__seat__contributor=contributor).first()
     if question is None:
         return _error("not found", 404)
     # Conditional, so a question takes one answer, and none once the board is fixed.
     sent = Question.objects.filter(pk=question.pk, answered=False, closed=False).update(
-        answered=True, answer=text
+        answered=True, **answer
     )
     if not sent:
         if _has_printed(contributor):

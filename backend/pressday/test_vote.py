@@ -23,7 +23,7 @@ class Voting(Board):
     ) -> None:
         super().__init__(console, press_day, clock)
         if merged:
-            self.merge(*merged)
+            self.group(*merged)
         advance_to(console, press_day, "07")
 
     def ballot(self, **votes: int) -> dict:

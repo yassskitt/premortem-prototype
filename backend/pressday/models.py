@@ -238,6 +238,8 @@ class Question(models.Model):
     text = models.CharField(max_length=200)
     answer = models.CharField(max_length=280, blank=True)
     answered = models.BooleanField(default=False)
+    # Answered out loud in the room, so `answer` stays empty.
+    aloud = models.BooleanField(default=False)
     # Closed unanswered when the board is fixed or the author is removed.
     closed = models.BooleanField(default=False)
     asked_at = models.DateTimeField(default=timezone.now)

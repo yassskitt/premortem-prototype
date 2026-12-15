@@ -41,7 +41,7 @@ urlpatterns = [
         "api/press-days/<int:pk>/owner-replied/<int:reply_id>/acknowledge/",
         pressday.acknowledge_reply,
     ),
-    path("api/press-days/<int:pk>/board/merge/", pressday.merge),
+    path("api/press-days/<int:pk>/board/group/", pressday.group),
     path("api/press-days/<int:pk>/board/split/", pressday.split),
     path("api/press-days/<int:pk>/board/items/<int:item_id>/", pressday.board_item),
     path("api/press-days/<int:pk>/board/questions/", pressday.ask),
