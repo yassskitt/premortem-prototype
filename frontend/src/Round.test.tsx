@@ -3,11 +3,6 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { PressDayConsole } from "./Console";
 import { PERSON, blocked, consoleApi, phase, round, shown, useFakePolling, wait } from "./testApi";
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
 test("until an owner is marked the console shows a Needed and can't leave 04", async () => {
   useFakePolling();
   const { calls } = consoleApi(

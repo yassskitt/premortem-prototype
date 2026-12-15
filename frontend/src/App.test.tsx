@@ -37,12 +37,9 @@ function facilitatorApi(signedIn: string | null) {
 }
 
 beforeEach(() => {
-  document.title = "Premortem Panel";
   document.cookie = "csrftoken=first";
   visit("/console/");
 });
-
-afterEach(() => vi.unstubAllGlobals());
 
 async function signInAs(username: string, password: string) {
   await userEvent.type(await screen.findByLabelText("Username"), username);

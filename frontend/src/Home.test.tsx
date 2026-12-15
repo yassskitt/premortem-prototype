@@ -38,12 +38,6 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 9, 16, 12));
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 function renderHome(
   path = "/home/",
   preMortems: object[] = [PRICING, HIRING],

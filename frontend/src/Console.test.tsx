@@ -4,16 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { PressDayConsole, PressDayList } from "./Console";
 import { BEFORE_WE_START_SCRIPT, blocked, CONSOLE_ANA, CONSOLE_BEN, CONSOLE_WRITING, consoleData, consoleServer, COUNTS_ONLY, CUE, inEight, lookBack, mainColumn, phase, printedState, REPLIES_LOCKED, stubApi, useFakePolling, VALUES_SEALED, wait, WHO_NOT_WHAT, writingControls } from "./testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 test("phase 02 shows the track, the code, the screen link, the room and one accent action", async () => {
   consoleServer({ here: 2, contributors: [CONSOLE_ANA, CONSOLE_BEN] });
   const { container } = render(<PressDayConsole id={7} />);

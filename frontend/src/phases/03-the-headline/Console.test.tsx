@@ -4,16 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { PressDayConsole } from "../../Console";
 import { consoleServer, COUNTS_ONLY, CUE, phase, REPLIES_LOCKED, VALUES_SEALED, WHO_NOT_WHAT } from "../../testApi";
 
-beforeEach(() => {
-  document.title = "Premortem Panel";
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
 test("in 03 the console has the read-aloud script, with its pauses, in order", async () => {
   consoleServer({ phase: phase("03") });
   render(<PressDayConsole id={7} />);

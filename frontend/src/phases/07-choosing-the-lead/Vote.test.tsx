@@ -4,12 +4,7 @@ import type { ConsoleVote, JoinedPhoneState, PhoneVote, ScreenState, Vote } from
 import { PressDayConsole } from "../../Console";
 import { Phone } from "../../Phone";
 import { SharedScreen } from "../../SharedScreen";
-import { blocked, consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit } from "../../testApi";
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+import { BENS_PHONE, SCREEN_ROOM, blocked, consoleApi, phase, phoneApi, sent, shown, stubApi, useFakePolling, visit } from "../../testApi";
 
 const ITEMS = [
   { id: 1, title: "We hired late" },
@@ -49,35 +44,10 @@ const TIED: ConsoleVote = {
 
 const PHONE_VOTE: PhoneVote = { ...OPEN, items: ITEMS, mine: null };
 
-const BENS_PHONE: JoinedPhoneState = {
-  removed: false,
-  id: 2,
-  joined_late: false,
-  waiting: false,
-  join_code: "ABC234",
-  name: "Ben",
-  rejoin_code: "K7M4QZ",
-  decision_name: "Launch in April",
-  edition_date: "2027-04-01",
-  story: "We ship on the first.",
-  success: "",
-  phase: phase("07"),
-  seconds_left: null,
-  phase_clock: null,
-  prompt_at_seconds_left: 150,
-  confidence_sealed: true,
-  confidence_count: null,
-  owner: false,
-  round: null,
-  question: null,
-  vote: PHONE_VOTE,
-  correction: null,
-  closing: null,
-  notes: [],
-};
+const BENS_PHONE_IN_07: JoinedPhoneState = { ...BENS_PHONE, phase: phase("07"), vote: PHONE_VOTE };
 
 function onPhone(vote: Partial<PhoneVote>): JoinedPhoneState {
-  return { ...BENS_PHONE, vote: { ...PHONE_VOTE, ...vote } };
+  return { ...BENS_PHONE_IN_07, vote: { ...PHONE_VOTE, ...vote } };
 }
 
 beforeEach(() => visit("/join/"));
@@ -90,7 +60,7 @@ const plus = (title: string) => screen.getByRole("button", { name: `Add a vote t
 
 test("the vote counter allows three votes, at most two on one item, and sends only the items voted for", async () => {
   useFakePolling();
-  const calls = phoneApi(BENS_PHONE, {
+  const calls = phoneApi(BENS_PHONE_IN_07, {
     "POST /api/phone/votes/": () => onPhone({ in: 1, mine: [{ item: 1, votes: 2 }, { item: 3, votes: 1 }] }),
   });
   render(<Phone />);
@@ -150,7 +120,7 @@ test("a refused ballot stays on the phone with the reason", async () => {
   useFakePolling();
   stubApi({
     "GET /api/csrf/": () => Response.json({ ok: true }),
-    "GET /api/phone/": () => Response.json(BENS_PHONE),
+    "GET /api/phone/": () => Response.json(BENS_PHONE_IN_07),
     "POST /api/phone/votes/": () => Response.json({ error: "The votes have been revealed." }, { status: 409 }),
   });
   render(<Phone />);
@@ -278,25 +248,7 @@ test("the tie-break picker sends the top items in order, the lead first", async 
 // The shared screen
 
 function onScreen(vote: Vote): ScreenState {
-  return {
-    decision_name: "Launch in April",
-    edition_date: "2027-04-01",
-    story: "We ship on the first.",
-    success: "",
-    join_code: "ABC234",
-    phase: phase("07"),
-    seconds_left: null,
-    phase_clock: null,
-    writing_seconds: 300,
-  prompt_at_seconds_left: 150,
-  notes_so_far: null,
-    here: 3,
-    round: null,
-    board: null,
-    vote,
-    correction: null,
-    closing: null,
-  };
+  return { ...SCREEN_ROOM, phase: phase("07"), vote };
 }
 
 function screenApi(vote: Vote) {

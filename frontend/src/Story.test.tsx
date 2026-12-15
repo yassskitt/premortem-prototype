@@ -5,7 +5,7 @@ import { App } from "./App";
 import { cssRules } from "./cssRules";
 import { addMonths, checks, DRAFT_KEY, type Draft, EMPTY_DRAFT, gateText, passedCount, rollOut } from "./storyDraft";
 import stylesCss from "./styles.css?raw";
-import { visit } from "./testApi";
+import { expectInOrder, visit } from "./testApi";
 
 const TODAY = "2026-10-16";
 
@@ -14,20 +14,6 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 9, 16, 12));
   window.localStorage.clear();
 });
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
-function expectInOrder(text: string, strings: string[]) {
-  let from = 0;
-  for (const s of strings) {
-    const at = text.indexOf(s, from);
-    expect(at, `"${s}" after position ${from}`).toBeGreaterThanOrEqual(0);
-    from = at + s.length;
-  }
-}
 
 function renderStory(draft?: Partial<Draft>) {
   if (draft) window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...EMPTY_DRAFT, ...draft }));

@@ -14,10 +14,6 @@ beforeEach(() => {
   vi.mocked(goTo).mockClear();
 });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 type Routes = Parameters<typeof stubApi>[0];
 
 function renderSignIn(routes: Routes = {}) {

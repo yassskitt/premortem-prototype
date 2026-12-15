@@ -31,11 +31,6 @@ beforeEach(() => {
   vi.mocked(goTo).mockClear();
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
 function renderAccount(draft: Draft | null, routes: Parameters<typeof stubApi>[0] = {}) {
   if (draft) window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   visit("/account/");
