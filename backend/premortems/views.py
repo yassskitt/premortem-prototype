@@ -17,6 +17,7 @@ from .invites import first_word, holds, is_invitee
 from .models import FacilitatorInvite, PreMortem, RoomMember
 from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
 from .room import HOLD_AT, clean_room, estimate, people
+from .schedule import NOT_CONFIRMED, ROLES_NEEDED, budget, clean_schedule, open_checks
 from .story import clean_story
 
 AGREE_TO_BOTH = "agree to both promises"
@@ -99,6 +100,54 @@ def _invite_progress(invite: FacilitatorInvite | None) -> dict | None:
     }
 
 
+def _accepted(invite: FacilitatorInvite | None) -> FacilitatorInvite | None:
+    return invite if invite is not None and invite.accepted_at is not None else None
+
+
+def _budget(pre_mortem: PreMortem) -> tuple[int, int]:
+    """How many people the room holds, and the minutes they need."""
+    n = people(pre_mortem.room.count())
+    return n, budget(n, pre_mortem.room_hold_reason)
+
+
+def _press_fields(pre_mortem: PreMortem) -> dict:
+    """The locked press day as the API names it; each value null until it is locked."""
+    start = pre_mortem.press_start
+    return {
+        "date": _when(pre_mortem.press_date),
+        "start": start.strftime("%H:%M") if start else None,
+        "minutes": pre_mortem.press_minutes,
+        "gap_reason": pre_mortem.gap_reason,
+        "length_reason": pre_mortem.length_reason,
+    }
+
+
+def schedule_open(pre_mortem: PreMortem) -> list[str]:
+    """S1-S3 failing for the locked press day without a reason given; none before it is locked."""
+    if pre_mortem.press_date is None:
+        return []
+    return open_checks(
+        pre_mortem.press_date,
+        pre_mortem.press_minutes,
+        pre_mortem.commitment_date,
+        _budget(pre_mortem)[1],
+        (pre_mortem.gap_reason, pre_mortem.length_reason),
+    )
+
+
+def _schedule_progress(pre_mortem: PreMortem, invite: FacilitatorInvite | None) -> dict | None:
+    accepted = _accepted(invite)
+    started = accepted is not None and (accepted.practice or accepted.confirmed_at)
+    if not started and pre_mortem.press_date is None:
+        return None
+    return {
+        "confirmed_at": _when(accepted.confirmed_at) if accepted else None,
+        "practice": accepted.practice if accepted else "",
+        **_press_fields(pre_mortem),
+        "open": schedule_open(pre_mortem),
+    }
+
+
 def pre_mortem_json(pre_mortem: PreMortem) -> dict:
     invite = _invite(pre_mortem)
     return {
@@ -117,7 +166,7 @@ def pre_mortem_json(pre_mortem: PreMortem) -> dict:
             "room": _room_progress(pre_mortem),
             "roles": _roles_progress(pre_mortem, invite),
             "invite": _invite_progress(invite),
-            "schedule": None,
+            "schedule": _schedule_progress(pre_mortem, invite),
         },
     }
 
@@ -368,6 +417,69 @@ def roles(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
             return _error(refused)
         pre_mortem.refresh_from_db()
     return JsonResponse(_roles_json(pre_mortem))
+
+
+def _schedule_json(pre_mortem: PreMortem) -> dict:
+    accepted = _accepted(_invite(pre_mortem))
+    facilitator = None
+    if accepted is not None:
+        facilitator = {
+            "name": accepted.name,
+            "confirmed_at": _when(accepted.confirmed_at),
+            "practice": accepted.practice,
+        }
+    n, minutes = _budget(pre_mortem)
+    return {
+        "facilitator": facilitator,
+        **_press_fields(pre_mortem),
+        "n": n,
+        "budget_minutes": minutes,
+    }
+
+
+def _schedule_refusal(pre_mortem: PreMortem) -> str | None:
+    """F1 until the facilitator has accepted and confirmed, then R1 and R2."""
+    invite = _invite(pre_mortem)
+    if invite is None or invite.accepted_at is None or invite.confirmed_at is None:
+        name = invite.name if invite is not None else "the facilitator"
+        return NOT_CONFIRMED.format(name=name)
+    room = list(pre_mortem.room.values_list("name", flat=True))
+    if needed(invite.name, invite.sign_in, _owner(pre_mortem), room):
+        return ROLES_NEEDED
+    return None
+
+
+def _save_schedule(pk: int, data: dict) -> str | None:
+    """Checks the schedule under the pre-mortem's lock, so a facilitator replaced or a room changed
+    meanwhile is seen, then saves it; the reason it was refused, changing nothing, or None."""
+    with transaction.atomic():
+        pre_mortem = PreMortem.objects.select_for_update().select_related("owner").get(pk=pk)
+        refused = _schedule_refusal(pre_mortem)
+        if refused:
+            return refused
+        n, minutes = _budget(pre_mortem)
+        cleaned = clean_schedule(data, timezone.localdate(), pre_mortem.commitment_date, n, minutes)
+        if isinstance(cleaned, str):
+            return cleaned
+        for field, value in cleaned.items():
+            setattr(pre_mortem, field, value)
+        pre_mortem.save(update_fields=list(cleaned))
+    return None
+
+
+@require_http_methods(["GET", "PUT"])
+@_own_pre_mortem
+def schedule(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """When press day is and how long; a PUT locks it, or moves it once locked."""
+    if request.method == "PUT":
+        data = json_object(request)
+        if data is None:
+            return _error("body must be a JSON object")
+        refused = _save_schedule(pre_mortem.pk, data)
+        if refused:
+            return _error(refused)
+        pre_mortem.refresh_from_db()
+    return JsonResponse(_schedule_json(pre_mortem))
 
 
 # The facilitator's invite, opened from its link. The token is the secret: anyone holding it sees

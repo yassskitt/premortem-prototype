@@ -23,6 +23,7 @@ function renderSignIn(routes: Routes = {}) {
     "GET /api/csrf/": () => Response.json({ ok: true }),
     "POST /api/auth/sign-in/": () => Response.json({ username: "dana@example.com" }),
     "GET /api/pre-mortems/": () => Response.json(ONE_PRE_MORTEM),
+    "GET /api/facilitating/": () => Response.json({ pre_mortems: [] }),
     ...routes,
   });
   return { ...render(<App />), user: userEvent.setup(), calls };
@@ -143,6 +144,22 @@ test("an account without pre-mortems goes to the console", async () => {
   const { user } = renderSignIn({ "GET /api/pre-mortems/": () => Response.json({ pre_mortems: [] }) });
   await signIn(user, "ann");
   await waitFor(() => expect(goTo).toHaveBeenCalledWith("/console/"));
+});
+
+test("an account without pre-mortems that facilitates one goes to the sessions it facilitates", async () => {
+  const { user } = renderSignIn({
+    "GET /api/pre-mortems/": () => Response.json({ pre_mortems: [] }),
+    "GET /api/facilitating/": () => Response.json({ pre_mortems: [{ id: 42 }] }),
+  });
+  await signIn(user, "kitt@example.com");
+  await waitFor(() => expect(goTo).toHaveBeenCalledWith("/facilitating/"));
+});
+
+test("an account with pre-mortems goes home even when it also facilitates", async () => {
+  const { user } = renderSignIn({ "GET /api/facilitating/": () => Response.json({ pre_mortems: [{ id: 42 }] }) });
+  await signIn(user, "dana@example.com");
+  await waitFor(() => expect(goTo).toHaveBeenCalledWith("/home/"));
+  expect(goTo).not.toHaveBeenCalledWith("/facilitating/");
 });
 
 test("a failed list after signing in shows the error and stays", async () => {

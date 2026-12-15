@@ -117,12 +117,32 @@ export interface InviteProgress {
   expires_at: string;
 }
 
+export type Practice = "" | "done" | "skipped";
+export type ScheduleCheck = "S1" | "S2" | "S3";
+
+/** Press day as locked: each value null until it is. */
+export interface PressDayTime {
+  date: string | null;
+  start: string | null;
+  minutes: number | null;
+  gap_reason: string;
+  length_reason: string;
+}
+
+/** The facilitator's practice and confirming, and press day once locked; `open` lists S1-S3 that
+ * fail now without a reason given. */
+export interface ScheduleProgress extends PressDayTime {
+  confirmed_at: string | null;
+  practice: Practice;
+  open: ScheduleCheck[];
+}
+
 /** Where the contributor steps stand: each null until that step is saved. */
 export interface Progress {
   room: RoomProgress | null;
   roles: RolesProgress | null;
   invite: InviteProgress | null;
-  schedule: null;
+  schedule: ScheduleProgress | null;
 }
 
 export interface PreMortem extends StoryFields {
@@ -243,8 +263,85 @@ export function saveRoles(id: number, roles: RolesToSave): Promise<Roles> {
 
 /** A hold the owner kept, by its check's id, with their reason. */
 export interface KeptHold {
-  id: "D6" | "C3" | "R3" | "R4";
+  id: "D6" | "C3" | "R3" | "R4" | "S2" | "S3";
   reason: string;
+}
+
+/** The schedule page's read: the accepted facilitator's progress, press day once locked, and the
+ * room's size with the minutes it needs. */
+export interface Schedule extends PressDayTime {
+  facilitator: { name: string; confirmed_at: string | null; practice: Practice } | null;
+  n: number;
+  budget_minutes: number;
+}
+
+export interface ScheduleToSave {
+  date: string;
+  start: string;
+  minutes: number;
+  gap_reason: string;
+  length_reason: string;
+}
+
+export function getSchedule(id: number): Promise<Schedule> {
+  return request<Schedule>(`/api/pre-mortems/${id}/schedule/`);
+}
+
+/** Lock press day, or move it once locked. */
+export function saveSchedule(id: number, schedule: ScheduleToSave): Promise<Schedule> {
+  return send<Schedule>("PUT", `/api/pre-mortems/${id}/schedule/`, schedule);
+}
+
+/** A pre-mortem the signed-in account facilitates, as their home lists it. */
+export interface Facilitated {
+  id: number;
+  name: string;
+  owner: string;
+  press_date: string | null;
+  press_start: string | null;
+  press_minutes: number | null;
+  n: number;
+  confirmed: boolean;
+}
+
+/** What the facilitator sees of a pre-mortem they facilitate: the room by name and team only. */
+export interface FacilitatedDetail {
+  id: number;
+  name: string;
+  decision: string;
+  success: string;
+  commitment_date: string;
+  edition_date: string;
+  owner: string;
+  pledged: boolean;
+  room: { name: string; team: string }[];
+  skeptic: string | null;
+  outsider: string | null;
+  holds: KeptHold[];
+  schedule: PressDayTime & { n: number; budget_minutes: number };
+  practice: Practice;
+  confirmed_at: string | null;
+  /** How many of the story checks D0-D7 pass. */
+  story_passed: number;
+  writing_seconds: number;
+}
+
+export async function listFacilitating(): Promise<Facilitated[]> {
+  return (await request<{ pre_mortems: Facilitated[] }>("/api/facilitating/")).pre_mortems;
+}
+
+export function getFacilitated(id: number): Promise<FacilitatedDetail> {
+  return request<FacilitatedDetail>(`/api/facilitating/${id}/`);
+}
+
+/** Record the practice run done or skipped; either replaces the other. */
+export function recordPractice(id: number, practice: "done" | "skipped"): Promise<FacilitatedDetail> {
+  return post<FacilitatedDetail>(`/api/facilitating/${id}/practice/`, { practice });
+}
+
+/** Confirm the setup; the first time confirmed stays. */
+export function confirmSetup(id: number): Promise<FacilitatedDetail> {
+  return post<FacilitatedDetail>(`/api/facilitating/${id}/confirm/`, { confirm: true });
 }
 
 /** What an invite's link shows. The fields from `pre_mortem_id` on are null unless the invited

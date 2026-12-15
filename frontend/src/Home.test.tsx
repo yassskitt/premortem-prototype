@@ -47,6 +47,7 @@ function renderHome(
   const calls = stubApi({
     "GET /api/auth/me/": () => Response.json(ME),
     "GET /api/pre-mortems/": () => Response.json({ pre_mortems: preMortems }),
+    "GET /api/facilitating/": () => Response.json({ pre_mortems: [] }),
     "GET /api/csrf/": () => Response.json({ ok: true }),
     ...routes,
   });
@@ -474,4 +475,88 @@ test("roles saved before the pledge leave the pledge next", async () => {
   expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 3 of 11 · Owner pledge");
   expect(within(stepRow("06")).getByText("Later")).toBeInTheDocument();
   expect(stepRow("03")).toContainElement(within(byStep()).getByText("Next"));
+});
+
+const SCHEDULE = {
+  confirmed_at: "2026-10-18T10:00:00+00:00",
+  practice: "done",
+  date: null,
+  start: null,
+  minutes: null,
+  gap_reason: "",
+  length_reason: "",
+  open: [],
+};
+const withSchedule = (schedule: object = {}) => ({
+  ...withRoles({}, { state: "accepted", accepted_at: "2026-10-18T10:00:00+00:00" }),
+  schedule: { ...SCHEDULE, ...schedule },
+});
+const LOCKED = { date: "2026-12-03", start: "10:00", minutes: 60 };
+
+test("once the facilitator confirms, scheduling is next and open", async () => {
+  renderHome("/home/", [{ ...PRICING, progress: withSchedule() }], WAITING_ROUTES);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 7 of 11 · Schedule");
+  expect(track()[6]).toHaveAttribute("aria-current", "step");
+  expect(track()[6]).toHaveTextContent("Schedule");
+  expect(next().getByRole("link", { name: /Schedule press day/ })).toHaveAttribute("href", "/pre-mortems/42/schedule/");
+  expect(stepRow("07")).toHaveTextContent("07ScheduleNot setNext");
+});
+
+test("practice alone, before confirming, leaves scheduling shut", async () => {
+  renderHome("/home/", [{ ...PRICING, progress: withSchedule({ confirmed_at: null }) }], WAITING_ROUTES);
+  await heading();
+  expect(next().getByRole("button", { name: /Schedule press day/ })).toBeDisabled();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 6 of 11 · Facilitator");
+});
+
+test("a locked press day moves the owner on to the proofs", async () => {
+  renderHome("/home/", [{ ...PRICING, progress: withSchedule(LOCKED) }], WAITING_ROUTES);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 8 of 11 · Proofs");
+  expect(track()[7]).toHaveAttribute("aria-current", "step");
+  expect(track()[7]).toHaveTextContent("Proofs");
+  expect(stepRow("07")).toHaveTextContent("07ScheduleThu, Dec 3 · 10:00–11:00am✓");
+  expect(next().getByText("Press day locked")).toBeInTheDocument();
+  expect(next().getByText("Thu, Dec 3 · 10:00–11:00am")).toBeInTheDocument();
+  expect(next().getByRole("link", { name: "Move the date" })).toHaveAttribute("href", "/pre-mortems/42/schedule/");
+});
+
+test("S1 open shows Needed on the schedule row, and S2 or S3 a Hold", async () => {
+  const progress = withSchedule({ ...LOCKED, open: ["S1", "S3"] });
+  renderHome("/home/", [{ ...PRICING, progress }], WAITING_ROUTES);
+  await heading();
+  expect(within(stepRow("07")).getByText("Needed")).toBeInTheDocument();
+  expect(within(stepRow("07")).getAllByText("Hold")).toHaveLength(1);
+  expect(within(stepRow("07")).queryByText("✓")).not.toBeInTheDocument();
+});
+
+test("the holds list S2 and S3 with their reasons, and F2 as a Note when practice was skipped", async () => {
+  const progress = withSchedule({ ...LOCKED, practice: "skipped", gap_reason: "Board moved", length_reason: "Top 3 only" });
+  renderHome("/home/", [{ ...PRICING, progress }], WAITING_ROUTES);
+  await heading();
+  expect(byStep()).toHaveTextContent(
+    "Acknowledged holds: S2 Under two weeks before commitment. Board moved · S3 Short slot. Top 3 only Note: F2 Facilitator skipped practice.",
+  );
+});
+
+test.each([
+  [[], 0],
+  [[{ id: 9 }], 1],
+])("an owner who facilitates gets a Facilitating link", async (sessions, links) => {
+  renderHome("/home/", [PRICING], { "GET /api/facilitating/": () => Response.json({ pre_mortems: sessions }) });
+  await heading();
+  const link = within(screen.getByRole("banner")).queryAllByRole("link", { name: "Facilitating" });
+  expect(link).toHaveLength(links);
+  if (links) expect(link[0]).toHaveAttribute("href", "/facilitating/");
+});
+
+test("a facilitator replaced after locking: the date stays, and the home waits on the new one", async () => {
+  const progress = { ...withSchedule({ ...LOCKED, confirmed_at: null, practice: "" }), invite: { ...INVITE } };
+  renderHome("/home/", [{ ...PRICING, progress }], WAITING_ROUTES);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 6 of 11 · Facilitator");
+  expect(next().queryByText("Press day locked")).not.toBeInTheDocument();
+  expect(next().getByText("Waiting for Kitt to accept.")).toBeInTheDocument();
+  expect(next().getByRole("button", { name: /Schedule press day/ })).toBeDisabled();
 });
