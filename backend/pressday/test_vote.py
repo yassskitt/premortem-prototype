@@ -239,6 +239,8 @@ def test_before_the_reveal_no_state_endpoint_carries_a_tally(voting):
         "results": None,
         "top": None,
         "voted": ["Ana", "Ben"],
+        "tie": None,
+        "revote": None,
     }
     assert voting.screen()["vote"] == {
         "due": 3,
@@ -247,6 +249,8 @@ def test_before_the_reveal_no_state_endpoint_carries_a_tally(voting):
         "revealed": False,
         "results": None,
         "top": None,
+        "tie": None,
+        "revote": None,
     }
     ben = voting.phone_vote(voting.ben)
     assert ben["mine"] == [
@@ -553,13 +557,13 @@ def test_a_tie_break_before_the_reveal_or_outside_07_is_refused(tally):
 def test_of_two_tie_breaks_at_once_only_the_first_is_kept(tally, monkeypatch):
     room = tally([5, 5, 3])
     room.reveal()
-    real = actions._standing
+    real = actions._places
 
     def the_other_lands_first(press_day):
         Session.objects.update(top_items=room.top("bac"))
         return real(press_day)
 
-    monkeypatch.setattr(actions, "_standing", the_other_lands_first)
+    monkeypatch.setattr(actions, "_places", the_other_lands_first)
     assert room.tie_break(room.top("abc")).status_code == 409
     assert Session.objects.get().top_items == room.top("bac")
 
