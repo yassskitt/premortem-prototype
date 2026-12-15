@@ -526,7 +526,9 @@ test("looking back shows each finished phase read-only, with no Advance", async 
   for (const [name, content] of expected) {
     lookBack(name);
     expect(mainColumn()).toHaveTextContent(content);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(name.split(" ").slice(1).join(" "));
+    // 06b heads with its action title; the rest with their names.
+    const title = name.startsWith("06b") ? "Group the pieces." : name.split(" ").slice(1).join(" ");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
     expect(within(mainColumn()).getByText("Looking back · read-only · as the press day is now")).toBeInTheDocument();
     expect(writingControls()).toEqual([]);
     expect(screen.queryByRole("button", { name: /^Advance/ })).not.toBeInTheDocument();
@@ -583,7 +585,7 @@ test("previous and next step through the phases and stop at the live one", async
   fireEvent.click(screen.getByRole("button", { name: "Previous phase" }));
   expect(heading()).toBe("Choosing the lead");
   fireEvent.click(screen.getByRole("button", { name: "Previous phase" }));
-  expect(heading()).toBe("Putting it together");
+  expect(heading()).toBe("Group the pieces.");
   fireEvent.click(screen.getByRole("button", { name: "Next phase" }));
   expect(heading()).toBe("Choosing the lead");
   fireEvent.click(screen.getByRole("button", { name: "Next phase" }));

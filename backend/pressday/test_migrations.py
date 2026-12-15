@@ -19,7 +19,8 @@ PERCENT = [("pressday", "0011_confidence_percent")]
 ACCEPTED = [("pressday", "0012_correction_accepted")]
 SUCCESS = [("pressday", "0013_press_day_success")]
 POSITION = [("pressday", "0014_note_position")]
-LATEST = [("pressday", "0015_session_passes_in_a_row")]
+PASSES = [("pressday", "0015_session_passes_in_a_row")]
+LATEST = [("pressday", "0016_question_aloud")]
 
 
 def migrate(targets):
@@ -331,3 +332,31 @@ def test_the_passes_migration_starts_a_live_round_with_no_passes_in_a_row(transa
     session = Session.objects.get(pk=old.pk)
     assert (session.pass_number, session.passes_in_a_row, session.round_ends_at) == (2, 0, None)
     assert not hasattr(session, "pass_shared")
+
+
+def test_the_aloud_migration_leaves_every_question_answered_as_it_was(transactional_db):
+    apps = migrate(PASSES)
+    OldPressDay = apps.get_model("pressday", "PressDay")
+    OldSession = apps.get_model("pressday", "Session")
+    OldContributor = apps.get_model("pressday", "Contributor")
+    OldSeat = apps.get_model("pressday", "Seat")
+    OldNote = apps.get_model("pressday", "Note")
+    OldQuestion = apps.get_model("pressday", "Question")
+    facilitator = get_user_model().objects.create_user("editor", password=PASSWORD)
+    press_day = OldPressDay.objects.create(
+        facilitator_id=facilitator.id,
+        decision_name="Launch in April",
+        edition_date=date(2027, 4, 1),
+        story="We ship.",
+        screen_token="token",
+    )
+    session = OldSession.objects.create(press_day=press_day, join_code="ABC234", phase="06b")
+    contributor = OldContributor.objects.create(press_day=press_day, name="Ana")
+    seat = OldSeat.objects.create(session=session, contributor=contributor)
+    piece = OldNote.objects.create(seat=seat, text="We rushed", shared_at=timezone.now())
+    answered = OldQuestion.objects.create(piece=piece, text="Why?", answer="Because", answered=True)
+
+    apps = migrate(LATEST)
+
+    question = apps.get_model("pressday", "Question").objects.get(pk=answered.pk)
+    assert (question.answer, question.answered, question.aloud) == ("Because", True, False)

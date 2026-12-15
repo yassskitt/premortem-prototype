@@ -67,6 +67,10 @@ export interface ScreenViewProps {
 
 /** What one phase shows on each surface; a surface it leaves out renders as it did before. */
 export interface PhaseViews {
+  /** The console's action title for the phase; without it, the phase's name. */
+  title?: string;
+  /** The line under that title. */
+  intro?: string;
   Console?: ComponentType<ConsoleViewProps>;
   consoleChecks?: (props: ConsoleChecksProps) => Check[];
   Phone?: ComponentType<PhoneViewProps>;

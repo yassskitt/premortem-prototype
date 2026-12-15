@@ -110,7 +110,7 @@ class Session(models.Model):
     current_piece = models.ForeignKey(
         "Note", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
-    # Putting it together (06b). Goes up on every merge, split and retitle, so a write made from
+    # Putting it together (06b). Goes up on every group, split and retitle, so a write made from
     # an old board is refused.
     board_version = models.PositiveIntegerField(default=0)
     # Choosing the lead (07). No total is shown anywhere until the facilitator reveals the votes.
@@ -238,6 +238,8 @@ class Question(models.Model):
     text = models.CharField(max_length=200)
     answer = models.CharField(max_length=280, blank=True)
     answered = models.BooleanField(default=False)
+    # Answered out loud in the room, so `answer` stays empty.
+    aloud = models.BooleanField(default=False)
     # Closed unanswered when the board is fixed or the author is removed.
     closed = models.BooleanField(default=False)
     asked_at = models.DateTimeField(default=timezone.now)

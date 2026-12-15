@@ -111,7 +111,8 @@ def _board(press_day: PressDay, surface: str) -> dict | None:
                 {
                     "id": q.id,
                     "text": q.text,
-                    "answer": q.answer if q.answered else None,
+                    "answer": None if q.aloud or not q.answered else q.answer,
+                    "aloud": q.aloud,
                     "closed": q.closed,
                 }
                 for q in p.questions.all()

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { type PhoneQuestion, answerQuestion } from "../../api";
-import { Button, Field, Kicker, Piece } from "../../ui";
+import { type PhoneQuestion, answerAloud, answerQuestion } from "../../api";
+import { Button, Field, Kicker, Piece, Title } from "../../ui";
 import type { PhoneAct as Act, PhoneViewProps } from "../types";
 
 export const MERGED_KEEP_NAMES = "Merged reasons keep your name and their +1s. Choosing the lead is next.";
@@ -17,9 +17,9 @@ function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
         if (await act(() => answerQuestion(question.id, text))) setText("");
       }}
     >
-      <p className="label">The facilitator asks about your piece:</p>
+      <p className="label">Your reason</p>
       <Piece text={question.piece} />
-      <p>{question.text}</p>
+      <Title as="h2">{question.text}</Title>
       <Field
         className="field-wide"
         label="Your answer"
@@ -30,9 +30,14 @@ function Question({ question, act }: { question: PhoneQuestion; act: Act }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <Button variant="primary" type="submit">
-        Send answer
-      </Button>
+      <span className="actions">
+        <Button variant="primary" type="submit">
+          Send
+        </Button>
+        <Button variant="secondary" onClick={() => void act(() => answerAloud(question.id))}>
+          {"I'll say it"}
+        </Button>
+      </span>
     </form>
   );
 }
@@ -42,7 +47,9 @@ export function PuttingItTogetherPhone({ state, act, chrome }: PhoneViewProps) {
     <>
       {chrome.lostConnection}
       <Kicker>
-        Phase {state.phase.code} · {state.phase.name}
+        {state.question
+          ? `The facilitator has a question · ${state.name}`
+          : `Phase ${state.phase.code} · ${state.phase.name}`}
       </Kicker>
       {chrome.alert}
       {state.question ? (

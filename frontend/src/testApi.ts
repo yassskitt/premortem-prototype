@@ -443,7 +443,7 @@ export function inEight(): Partial<ConsoleState> {
               speaker: "Ana",
               text: "We hired late",
               also_said: [],
-              questions: [{ id: 5, text: "How late?", answer: "Two months", closed: false }],
+              questions: [{ id: 5, text: "How late?", answer: "Two months", aloud: false, closed: false }],
             },
           ],
         },

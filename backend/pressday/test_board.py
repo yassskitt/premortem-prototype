@@ -67,10 +67,13 @@ class Board(Room):
     def grouping(self) -> list[list[str]]:
         return [[p["text"] for p in i["pieces"]] for i in self.board()["items"]]
 
-    def merge(self, *pieces: str, version: object = None):
-        items = [self.item(p) for p in pieces]
-        payload = {"version": self.version() if version is None else version, "items": items}
-        return post(self.console, f"{base(self.press_day)}/board/merge/", payload)
+    def group(self, *pieces: str, title: object = "Grouped", version: object = None):
+        payload = {
+            "version": self.version() if version is None else version,
+            "pieces": [note_id(p) for p in pieces],
+            "title": title,
+        }
+        return post(self.console, f"{base(self.press_day)}/board/group/", payload)
 
     def split(self, piece: str, version: object = None):
         payload = {
@@ -97,6 +100,10 @@ class Board(Room):
 
 def answer(phone: Client, question: int, text: object):
     return post(phone, f"/api/phone/questions/{question}/answer/", {"text": text})
+
+
+def answer_aloud(phone: Client, question: int):
+    return post(phone, f"/api/phone/questions/{question}/answer/", {"aloud": True})
 
 
 @pytest.fixture
@@ -184,22 +191,48 @@ def test_with_nothing_shared_the_board_is_empty_and_advancing_works(console, pre
     assert Session.objects.get().phase == "07"
 
 
-# Merge
+# Group
 
 
-def test_merge_moves_every_piece_into_the_first_item_and_keeps_the_columns_in_place(board):
-    response = board.merge("A2", "B1")
+def test_group_moves_the_pieces_into_a_new_titled_item_and_keeps_the_columns_in_place(board):
+    response = board.group("A2", "B1", title="  Nobody owned it  ")
     assert response.status_code == 200
     assert response.json()["board"]["version"] == 1
-    # The merged item keeps A2's title, and stays in the column of its earliest piece, B1.
-    assert board.titles() == ["A2", "A1"]
+    # The new item stays in the column of its earliest piece, B1, and the emptied items go.
+    assert board.titles() == ["Nobody owned it", "A1"]
     assert board.grouping() == [["B1", "A2"], ["A1"]]
     assert BoardItem.objects.count() == 2
 
 
-def test_merge_takes_three_items_at_once(board):
-    assert board.merge("B1", "A1", "A2").status_code == 200
+def test_group_takes_three_pieces_at_once(board):
+    assert board.group("B1", "A1", "A2").status_code == 200
     assert board.grouping() == [["B1", "A1", "A2"]]
+
+
+def test_group_takes_a_piece_out_of_an_item_that_keeps_its_other_pieces_and_title(board):
+    board.group("B1", "A1", title="First")
+    assert board.group("A1", "A2", title="Second").status_code == 200
+    assert board.grouping() == [["B1"], ["A1", "A2"]]
+    assert board.titles() == ["First", "Second"]
+    assert BoardItem.objects.count() == 2
+
+
+def test_group_carries_the_pieces_plus_ones_and_questions(board):
+    board.ask(note_id("B1"), "Why?")
+    board.group("B1", "A1")
+    piece = board.board()["items"][0]["pieces"][0]
+    assert piece["also_said"] == [{"name": "Cy", "text": "C1"}]
+    assert [q["text"] for q in piece["questions"]] == ["Why?"]
+
+
+def test_a_grouped_pieces_open_question_can_still_be_answered(board):
+    board.ask(note_id("B1"), "Why?")
+    board.group("B1", "A1")
+    assert answer(board.ben, Question.objects.get().id, "Because").status_code == 200
+
+
+def test_group_takes_a_120_character_title(board):
+    assert board.group("B1", "A1", title="t" * 120).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -209,41 +242,62 @@ def test_merge_takes_three_items_at_once(board):
         {"version": "0"},
         {"version": 0.0},
         {"version": True},
-        {"items": None},
-        {"items": "1,2"},
-        {"items": []},
-        {"items": ["first"]},
-        {"items": "one"},
-        {"items": [True, False]},
         {"version": -1},
         {"version": 2**31 - 1},
         {"version": 2**63 - 1},
         {"version": 2**70},
-        {"items": [2**70, 1]},
-        {"items": [-1, 1]},
+        {"pieces": None},
+        {"pieces": "1,2"},
+        {"pieces": []},
+        {"pieces": ["first"]},
+        {"pieces": "one"},
+        {"pieces": [True, False]},
+        {"pieces": [2**70, 1]},
+        {"pieces": [-1, 1]},
+        {"title": None},
+        {"title": 7},
+        {"title": ""},
+        {"title": "   "},
+        {"title": "t" * 121},
     ],
 )
-def test_merge_refuses_bad_input(board, change):
-    payload = {"version": 0, "items": [board.item("B1"), board.item("A1")], **change}
-    response = post(board.console, f"{base(board.press_day)}/board/merge/", payload)
+def test_group_refuses_bad_input(board, change):
+    payload = {"version": 0, "pieces": [note_id("B1"), note_id("A1")], "title": "T", **change}
+    response = post(board.console, f"{base(board.press_day)}/board/group/", payload)
     assert response.status_code == 400
+    assert "error" in response.json()
     assert board.grouping() == [["B1"], ["A1"], ["A2"]]
     assert board.version() == 0
 
 
-def test_merge_refuses_one_item_or_an_item_twice(board):
-    url = f"{base(board.press_day)}/board/merge/"
-    for items in ([board.item("B1")], [board.item("B1"), board.item("B1")]):
-        assert post(board.console, url, {"version": 0, "items": items}).status_code == 400
+def test_group_refuses_one_piece_or_a_piece_twice(board):
+    url = f"{base(board.press_day)}/board/group/"
+    for pieces in ([note_id("B1")], [note_id("B1"), note_id("B1")]):
+        payload = {"version": 0, "pieces": pieces, "title": "T"}
+        assert post(board.console, url, payload).status_code == 400
     assert post(board.console, url, []).status_code == 400
     assert board.version() == 0
 
 
-def test_merge_with_an_unknown_item_is_not_found(board):
-    url = f"{base(board.press_day)}/board/merge/"
-    response = post(board.console, url, {"version": 0, "items": [board.item("B1"), 9999]})
-    assert response.status_code == 404
+def test_group_with_an_unknown_or_unshared_piece_is_not_found(board):
+    url = f"{base(board.press_day)}/board/group/"
+    for other in (9999, note_id("C1")):
+        payload = {"version": 0, "pieces": [note_id("B1"), other], "title": "T"}
+        assert post(board.console, url, payload).status_code == 404
     assert board.grouping() == [["B1"], ["A1"], ["A2"]]
+
+
+def test_a_failed_group_rolls_back(board, monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("delete failed")
+
+    monkeypatch.setattr("django.db.models.query.QuerySet.delete", fail)
+    with pytest.raises(RuntimeError):
+        board.group("B1", "A1")
+    monkeypatch.undo()
+    assert board.grouping() == [["B1"], ["A1"], ["A2"]]
+    assert BoardItem.objects.count() == 3
+    assert board.version() == 0
 
 
 # Retitle
@@ -280,19 +334,18 @@ def test_retitling_an_unknown_item_is_not_found(board):
 
 
 def test_keep_separate_takes_a_piece_out_into_its_own_item(board):
-    board.merge("B1", "A1", "A2")
-    board.retitle(board.item("B1"), "Everything")
+    board.group("B1", "A1", "A2", title="Everything")
     response = board.split("A1")
     assert response.status_code == 200
-    assert response.json()["board"]["version"] == 3
+    assert response.json()["board"]["version"] == 2
     assert board.grouping() == [["B1", "A2"], ["A1"]]
     assert board.titles() == ["Everything", "A1"]
 
 
 def test_splitting_out_the_title_piece_can_leave_two_items_with_one_title(board):
-    board.merge("A1", "B1")
+    board.group("A1", "B1", title="B1")
     board.split("A1")
-    assert board.titles() == ["A1", "A1", "A2"]
+    assert board.titles() == ["B1", "A1", "A2"]
 
 
 def test_keep_separate_on_a_piece_already_on_its_own_is_refused(board):
@@ -328,16 +381,18 @@ def test_keep_separate_with_an_unknown_or_unshared_piece_is_not_found(board):
 
 def test_bad_input_comes_before_unknown_and_unknown_before_stale(board):
     board.retitle(board.item("A1"), "Moved on")
-    url = f"{base(board.press_day)}/board/merge/"
-    assert post(board.console, url, {"version": "x", "items": [9998, 9999]}).status_code == 400
-    assert post(board.console, url, {"version": 0, "items": [9998, 9999]}).status_code == 404
-    assert board.merge("B1", "A1", version=0).status_code == 409
+    url = f"{base(board.press_day)}/board/group/"
+    payload = {"version": "x", "pieces": [9998, 9999], "title": "T"}
+    assert post(board.console, url, payload).status_code == 400
+    payload = {"version": 0, "pieces": [9998, 9999], "title": "T"}
+    assert post(board.console, url, payload).status_code == 404
+    assert board.group("B1", "A1", version=0).status_code == 409
 
 
 def test_a_stale_version_is_refused_and_changes_nothing(board):
-    assert board.merge("B1", "A1", version=0).status_code == 200
+    assert board.group("B1", "A1", title="B1", version=0).status_code == 200
     for refused in (
-        board.merge("B1", "A2", version=0),
+        board.group("B1", "A2", version=0),
         board.split("A1", version=0),
         board.retitle(board.item("A2"), "Stale", version=0),
     ):
@@ -350,7 +405,7 @@ def test_a_stale_version_is_refused_and_changes_nothing(board):
 
 def test_a_write_that_loses_a_race_with_another_tab_is_refused(board, monkeypatch):
     """The other tab's retitle lands after this split has found its piece."""
-    board.merge("B1", "A1")
+    board.group("B1", "A1")
     real_pieces = actions._pieces
 
     def other_tab_writes_first(press_day):
@@ -371,8 +426,9 @@ def test_the_board_writes_refuse_another_press_days_items_and_pieces(board):
     url = base(board.press_day)
     version = board.version()
     assert len(items) == 2
-    merge = {"version": version, "items": items}
-    assert post(board.console, f"{url}/board/merge/", merge).status_code == 404
+    pieces = [note_id("D1"), note_id("D2")]
+    group = {"version": version, "pieces": pieces, "title": "Not ours"}
+    assert post(board.console, f"{url}/board/group/", group).status_code == 404
     assert board.retitle(items[0], "Not ours").status_code == 404
     assert board.split("D1").status_code == 404
     assert board.ask(note_id("D1"), "Why?").status_code == 404
@@ -381,8 +437,8 @@ def test_the_board_writes_refuse_another_press_days_items_and_pieces(board):
 
 
 def test_a_write_landing_between_the_check_and_the_update_is_refused(board):
-    """The other tab's write lands just before this merge's update of the board's version, after
-    anything the merge could have read."""
+    """The other tab's write lands just before this group's update of the board's version, after
+    anything the group could have read."""
     merged = board.version()
     others_landed = []
 
@@ -395,7 +451,7 @@ def test_a_write_landing_between_the_check_and_the_update_is_refused(board):
         return execute(sql, params, many, context)
 
     with connection.execute_wrapper(other_tab_writes_first):
-        response = board.merge("B1", "A1", version=merged)
+        response = board.group("B1", "A1", version=merged)
     assert others_landed
     assert response.status_code == 409
     assert board.grouping() == [["B1"], ["A1"], ["A2"]]
@@ -418,7 +474,13 @@ def test_a_question_reaches_the_authors_phone_and_the_console(board):
     assert board.ana.get("/api/phone/").json()["question"] is None
     piece = board.board()["items"][0]["pieces"][0]
     assert piece["questions"] == [
-        {"id": question.id, "text": "What do you mean by late?", "answer": None, "closed": False}
+        {
+            "id": question.id,
+            "text": "What do you mean by late?",
+            "answer": None,
+            "aloud": False,
+            "closed": False,
+        }
     ]
 
 
@@ -494,14 +556,16 @@ def test_an_answer_comes_back_to_the_console(board):
     assert response.json()["question"] is None
     piece = board.board()["items"][0]["pieces"][0]
     assert piece["questions"] == [
-        {"id": question.id, "text": "Why?", "answer": "Because", "closed": False}
+        {"id": question.id, "text": "Why?", "answer": "Because", "aloud": False, "closed": False}
     ]
 
 
 @pytest.mark.parametrize("text", ["", "   ", "a" * 281, 7, None])
 def test_an_answer_refuses_bad_text(board, text):
     board.ask(note_id("B1"), "Why?")
-    assert answer(board.ben, Question.objects.get().id, text).status_code == 400
+    response = answer(board.ben, Question.objects.get().id, text)
+    assert response.status_code == 400
+    assert response.json()["error"] == "an answer must be 1-280 characters"
     assert not Question.objects.get().answered
 
 
@@ -528,6 +592,64 @@ def test_a_second_answer_is_refused(board):
     assert Question.objects.get().answer == "Because"
 
 
+def test_an_answer_out_loud_comes_back_to_the_console_only(board):
+    board.ask(note_id("B1"), "Why?")
+    question = Question.objects.get()
+    response = answer_aloud(board.ben, question.id)
+    assert response.status_code == 200
+    assert response.json()["question"] is None
+    assert "aloud" not in json.dumps(response.json())
+    piece = board.board()["items"][0]["pieces"][0]
+    assert piece["questions"] == [
+        {"id": question.id, "text": "Why?", "answer": None, "aloud": True, "closed": False}
+    ]
+    assert "aloud" not in json.dumps(board.screen())
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"aloud": False},
+        {"aloud": "true"},
+        {"aloud": 1},
+        {"aloud": None},
+        {"aloud": True, "text": "Because"},
+        {"aloud": False, "text": "Because"},
+        {},
+    ],
+)
+def test_an_answer_refuses_both_neither_or_a_bad_aloud(board, payload):
+    board.ask(note_id("B1"), "Why?")
+    question = Question.objects.get()
+    url = f"/api/phone/questions/{question.id}/answer/"
+    response = post(board.ben, url, payload)
+    assert response.status_code == 400
+    assert "error" in response.json()
+    question.refresh_from_db()
+    assert (question.answered, question.aloud) == (False, False)
+
+
+def test_a_question_takes_one_answer_aloud_or_in_text(board):
+    board.ask(note_id("B1"), "Why?")
+    question = Question.objects.get().id
+    assert answer_aloud(board.ben, question).status_code == 200
+    assert answer(board.ben, question, "Because").status_code == 409
+    assert answer_aloud(board.ben, question).status_code == 409
+    board.ask(note_id("B1"), "And?")
+    second = Question.objects.get(text="And?").id
+    answer(board.ben, second, "Because")
+    assert answer_aloud(board.ben, second).status_code == 409
+    assert Question.objects.get(pk=second).aloud is False
+
+
+def test_an_answer_out_loud_after_the_board_is_fixed_is_refused(board):
+    board.ask(note_id("B1"), "Why?")
+    advance_to(board.console, board.press_day, "07")
+    late = answer_aloud(board.ben, Question.objects.get().id)
+    assert late.status_code == 409
+    assert late.json()["error"] == "The board is fixed. Your answer wasn't sent."
+
+
 def test_a_removed_authors_open_questions_close_and_their_pieces_stay(board):
     board.ask(note_id("A1"), "Answered?")
     answer(board.ana, Question.objects.get().id, "Yes")
@@ -552,7 +674,7 @@ def test_a_removed_authors_open_questions_close_and_their_pieces_stay(board):
 
 
 def test_the_screen_shows_the_groups_without_questions_or_already_said_authors(board):
-    board.merge("B1", "A2")
+    board.group("B1", "A2", title="Late")
     board.ask(note_id("B1"), "SECRET-QUESTION")
     answer(board.ben, Question.objects.get().id, "SECRET-ANSWER")
     screen = board.screen()
@@ -561,7 +683,7 @@ def test_the_screen_shows_the_groups_without_questions_or_already_said_authors(b
         "items": [
             {
                 "id": board.item("B1"),
-                "title": "B1",
+                "title": "Late",
                 "pieces": [
                     {"id": note_id("B1"), "speaker": "Ben", "text": "B1", "also_said": 1},
                     {"id": note_id("A2"), "speaker": "Ana", "text": "A2", "also_said": 0},
@@ -589,7 +711,7 @@ def test_advancing_fixes_the_board_and_closes_open_questions(board):
     advance_to(board.console, board.press_day, "07")
     assert list(Question.objects.order_by("id").values_list("closed", flat=True)) == [True, False]
     version = board.version()
-    assert board.merge("B1", "A1", version=version).status_code == 409
+    assert board.group("B1", "A1", version=version).status_code == 409
     assert board.split("A1", version=version).status_code == 409
     assert board.retitle(board.item("B1"), "Late", version=version).status_code == 409
     assert board.ask(note_id("B1"), "Another?").status_code == 409

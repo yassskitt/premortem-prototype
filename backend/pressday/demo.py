@@ -72,8 +72,8 @@ class Scenario:
     success: str
     cast: tuple[Person, ...]
     owners_call: str
-    # Fast-forward's board: groups of pieces to merge, then titles by any piece in the item.
-    merges: tuple[tuple[str, ...], ...]
+    # Fast-forward's board: the groups it builds, each titled by its first piece's key.
+    groups: tuple[tuple[str, ...], ...]
     titles: dict[str, str]
     # Fast-forward's one question: the piece it's asked about, and the question.
     question: tuple[str, str]
@@ -183,7 +183,7 @@ SCENARIO = Scenario(
         ),
     ),
     owners_call="hold",
-    merges=(("a1", "m1", "d2"), ("b1", "b2")),
+    groups=(("a1", "m1", "d2"), ("b1", "b2")),
     titles={"a1": "We rushed to hit the date", "b1": "No real-world test and no way back"},
     question=("e1", "Which fee change do you mean?"),
     corrections=(
@@ -562,21 +562,23 @@ class Facilitator:
         scenario = self.demo.scenario
         board = state["board"]
         version = board["version"]
-        for group in scenario.merges:
-            ids = []
-            for key in group:
-                item = item_holding(board["items"], scenario.text(key))
-                if item and item["id"] not in ids:
-                    ids.append(item["id"])
-            if len(ids) > 1:
-                self._write("POST", "/board/merge/", {"version": version, "items": ids})
-                return
-        for key, title in scenario.titles.items():
-            item = item_holding(board["items"], scenario.text(key))
-            if item and item["title"] != title:
-                body = {"version": version, "title": title}
-                self._write("PATCH", f"/board/items/{item['id']}/", body)
-                return
+        for group in scenario.groups:
+            texts = {scenario.text(key) for key in group}
+            held = [
+                (i["id"], p["id"])
+                for i in board["items"]
+                for p in i["pieces"]
+                if p["text"] in texts
+            ]
+            if len({item for item, _ in held}) < 2:
+                continue
+            body = {
+                "version": version,
+                "pieces": [piece for _, piece in held],
+                "title": scenario.titles[group[0]],
+            }
+            self._write("POST", "/board/group/", body)
+            return
         key, question = scenario.question
         item = item_holding(board["items"], scenario.text(key))
         piece = next(p for p in item["pieces"] if p["text"] == scenario.text(key))
