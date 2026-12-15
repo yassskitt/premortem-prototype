@@ -225,6 +225,34 @@ def test_a_decline_landing_between_the_read_and_the_write_wins(token, kitt):
     assert stored() == (None, None, SAVED_AT)
 
 
+def test_an_invite_running_out_between_the_read_and_the_write_is_gone(token, kitt):
+    real = views._live_invite
+    calls = []
+
+    def read_then_run_out(given: str):
+        found = real(given)
+        if not calls:
+            past = SAVED_AT - timedelta(seconds=1)
+            FacilitatorInvite.objects.filter(token=given).update(expires_at=past)
+        calls.append(given)
+        return found
+
+    with mock.patch.object(views, "_live_invite", side_effect=read_then_run_out):
+        response = accept(kitt, token)
+    assert len(calls) == 2
+    assert (response.status_code, response.json()) == (404, {"error": INVITE_GONE})
+    assert stored() == (None, None, None)
+
+
+def test_the_owners_sign_in_in_full_width_letters_is_still_the_owners(owner, pre_mortem, at):
+    save_room(owner, pre_mortem.pk, body(THREE))
+    response = save_roles(
+        owner, pre_mortem.pk, roles({"name": "Kitt", "sign_in": "ｄａｎａ@example.com"})
+    )
+    assert response.status_code == 400
+    assert FacilitatorInvite.objects.count() == 0
+
+
 def test_accepting_without_a_csrf_token_is_refused(token):
     client = Client(enforce_csrf_checks=True)
     client.force_login(get_user_model().objects.create_user("kitt@example.com"))
