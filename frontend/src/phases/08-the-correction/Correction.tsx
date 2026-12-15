@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type {
   ConsoleContributor,
   ConsoleCorrectionItem,
+  ConsoleWatchItem,
   Correction,
   CorrectionChange,
   CorrectionItem,
@@ -21,6 +22,8 @@ export const ONE_OWNER = "One person, not a team.";
 
 export const NO_SIGN_ON_SCREEN = "What would tell us early that this is happening anyway?";
 export const NO_SIGN_ON_PHONE = "No sign to watch yet. What would tell us early?";
+export const WATCH_ONLY = "Signs to watch only. No owner, no fix.";
+export const SIGN_TO_COME = "Sign to watch to come";
 export const READY_RULE =
   "The corrected edition prints only when each top item has a fix or an accepted risk, a named owner and a sign to watch.";
 
@@ -78,6 +81,16 @@ export function ScreenCorrection({ correction }: { correction: Correction }) {
             </li>
           ))}
         </ol>
+        {correction.watch.length > 0 && (
+          <>
+            <Kicker tone="dim">Watch list</Kicker>
+            <ul className="rows" aria-label="Watch list">
+              {correction.watch.map((w) => (
+                <li key={w.id}>{w.title}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </aside>
     </div>
   );
@@ -101,6 +114,21 @@ export function PhoneCorrection({ correction }: { correction: Correction }) {
           </li>
         ))}
       </ol>
+      {correction.watch.length > 0 && (
+        <>
+          <Kicker tone="dim">Watch list · no owner</Kicker>
+          <ul className="correction-list" aria-label="Watch list">
+            {correction.watch.map((w) => (
+              <li key={w.id} aria-label={w.title}>
+                <p className="result-title">
+                  {w.rank} · {w.title}
+                </p>
+                <p className="hint">{w.sign ? `Watch: ${w.sign}` : SIGN_TO_COME}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
@@ -223,8 +251,51 @@ function Readiness({ items }: { items: CorrectionItem[] }) {
   );
 }
 
+/** "Watch list · ranks 4–5", or "Watch list · rank 4" for one item. */
+function watchHeading(watch: ConsoleWatchItem[]): string {
+  const first = watch[0]!.rank;
+  const last = watch.at(-1)!.rank;
+  return first === last ? `Watch list · rank ${first}` : `Watch list · ranks ${first}–${last}`;
+}
+
+interface WatchListProps {
+  watch: ConsoleWatchItem[];
+  onSave: (item: number, change: CorrectionChange) => Promise<unknown>;
+  readOnly: boolean;
+}
+
+/** The items after the top items, each with only a sign to watch; nothing when there are none. */
+export function WatchList({ watch, onSave, readOnly }: WatchListProps) {
+  if (watch.length === 0) return null;
+  return (
+    <section className="ae-paper" aria-label="Watch list">
+      <Kicker>{watchHeading(watch)}</Kicker>
+      <p className="hint">{WATCH_ONLY}</p>
+      {watch.map((w) => (
+        <div key={w.id}>
+          <p className="result-title">
+            {w.rank} · {w.title} <span className="hint">· {voteCount(w.votes)}</span>
+          </p>
+          {readOnly ? (
+            <p className="hint">{w.sign ? `Watch: ${w.sign}` : SIGN_TO_COME}</p>
+          ) : (
+            <SavedField
+              id={`watch-${w.id}`}
+              label={`Sign to watch: ${w.title}`}
+              placeholder="Add a sign to watch…"
+              value={w.sign}
+              maxLength={MAX_SIGN}
+              onSave={(sign) => onSave(w.id, { sign })}
+            />
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 interface ConsoleCorrectionProps {
-  correction: Correction<ConsoleCorrectionItem>;
+  correction: Correction<ConsoleCorrectionItem, ConsoleWatchItem>;
   contributors: ConsoleContributor[];
   onSave: (item: number, change: CorrectionChange) => Promise<unknown>;
   onWorkOn: (item: number) => Promise<unknown>;

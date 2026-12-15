@@ -15,7 +15,7 @@ const ITEMS = [
 /** Before a revote is called, every surface has it null. */
 type NoRevote = Vote & { revote: null };
 
-const OPEN: NoRevote = { due: 3, in: 0, of: 3, revealed: false, results: null, top: null, tie: null, revote: null };
+const OPEN: NoRevote = { due: 3, in: 0, of: 3, revealed: false, results: null, top: null, tie: null, revote: null, watch: [] };
 
 /** Revealed: We hired late 5, Nobody tested 3, No budget 1, the lead settled. */
 const REVEALED: NoRevote = {

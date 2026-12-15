@@ -641,7 +641,7 @@ test("a live phase moved on elsewhere keeps the look back and renames Back to li
 test("Advance's hints stay with Advance, on the live phase only", async () => {
   const state = inEight();
   const unready = { ...state.correction!.items[0]!, sign: "", missing: ["sign" as const] };
-  consoleServer({ ...state, correction: { working: 1, items: [unready] }, advance: blocked("Not ready to print") });
+  consoleServer({ ...state, correction: { working: 1, items: [unready], watch: [] }, advance: blocked("Not ready to print") });
   render(<PressDayConsole id={7} />);
   await screen.findByRole("button", { name: "Advance to 10 Corrected edition" });
   expect(within(mainColumn()).getByText("Not ready to print")).toBeInTheDocument();
@@ -853,7 +853,7 @@ test("the banner shows the most urgent check first and counts the rest", async (
     seconds_left: 30,
     here: 2,
     contributors: [{ ...CONSOLE_ANA, locked: true }, CONSOLE_BEN],
-    over_time: { phase: phase("04"), minutes: 3 },
+    over_time: { phase: phase("04"), minutes: 3, correction_minutes: null },
     owner_replies: [reply],
   });
   render(<PressDayConsole id={7} />);
@@ -886,8 +886,8 @@ test("in 05 an owner reply comes before over time, the oldest reply first", asyn
   consoleServer({
     phase: phase("05"),
     contributors: [{ ...CONSOLE_ANA, owner: true }],
-    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [], passes_in_a_row: 0, round_ends_at: 0 },
-    over_time: { phase: phase("05"), minutes: 3 },
+    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [], passes_in_a_row: 0, round_ends_at: 0, last_pass: false },
+    over_time: { phase: phase("05"), minutes: 3, correction_minutes: null },
     owner_replies: [
       { id: 4, speaker: null, at, acknowledged: true },
       { id: 5, speaker: "Ben", at, acknowledged: false },
@@ -918,7 +918,7 @@ test("while writing time runs, L3 says why it can't move on and has no button", 
     phase: phase("04"),
     seconds_left: 30,
     contributors: [{ ...CONSOLE_ANA, owner: true }],
-    over_time: { phase: phase("04"), minutes: 2 },
+    over_time: { phase: phase("04"), minutes: 2, correction_minutes: null },
     advance: blocked("Writing time isn't over"),
   });
   render(<PressDayConsole id={7} />);
@@ -954,7 +954,7 @@ test("no banner button is the accent primary", async () => {
     {
       phase: phase("06b"),
       contributors: [{ ...CONSOLE_ANA, owner: true }],
-      over_time: { phase: phase("06b"), minutes: 2 },
+      over_time: { phase: phase("06b"), minutes: 2, correction_minutes: null },
     },
   ]) {
     consoleServer(state);
@@ -972,7 +972,7 @@ test("once printed there is no banner, even with a check left open", async () =>
     phase: phase("10"),
     printed_at: "2027-04-01T11:00:00+00:00",
     contributors: [{ ...CONSOLE_ANA, locked: true }],
-    over_time: { phase: phase("10"), minutes: 2 },
+    over_time: { phase: phase("10"), minutes: 2, correction_minutes: null },
   });
   render(<PressDayConsole id={7} />);
 
@@ -984,7 +984,7 @@ test("in 10, before printing, L3 has nothing to move on to", async () => {
   consoleServer({
     phase: phase("10"),
     contributors: [{ ...CONSOLE_ANA, owner: true }],
-    over_time: { phase: phase("10"), minutes: 1 },
+    over_time: { phase: phase("10"), minutes: 1, correction_minutes: null },
   });
   render(<PressDayConsole id={7} />);
 
@@ -997,7 +997,7 @@ test("in 05 a late join comes before an owner reply", async () => {
   consoleServer({
     phase: phase("05"),
     contributors: [{ ...CONSOLE_ANA, owner: true }, CONSOLE_BEN],
-    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [], passes_in_a_row: 0, round_ends_at: 0 },
+    round: { order: [], speaker: null, pass: 1, turn: 1, chosen: false, piece: null, over: true, pieces: [], passes_in_a_row: 0, round_ends_at: 0, last_pass: false },
     owner_replies: [{ id: 5, speaker: null, at: "2027-04-01T10:03:00+00:00", acknowledged: false }],
   });
   render(<PressDayConsole id={7} />);
@@ -1013,7 +1013,7 @@ test("in 08 not ready to print comes before wrong rejoin codes and a late join",
   consoleServer({
     ...state,
     contributors: [{ ...CONSOLE_ANA, owner: true, locked: true }, CONSOLE_BEN],
-    correction: { working: 1, items: [unready] },
+    correction: { working: 1, items: [unready], watch: [] },
   });
   render(<PressDayConsole id={7} />);
 

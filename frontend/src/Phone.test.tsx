@@ -406,6 +406,7 @@ const PRINTED: JoinedPhoneState = {
   correction: {
     working: null,
     items: [{ id: 31, title: "Hiring", pieces: [], fix: "Hire in January", accepted: false, owner: "Ben", sign: "No offers", missing: [] }],
+    watch: [],
   },
   closing: {
     printed: true,
