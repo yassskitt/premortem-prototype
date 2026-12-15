@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from itertools import takewhile
 
@@ -36,7 +37,7 @@ from .common import (
     _seconds_left,
     _waiting,
 )
-from .joining import is_owners_email
+from .joining import is_listed, is_owners_email
 from .phases.advance import advance_refusals
 from .phases.board import _board_items
 from .phases.closing import _said_count
@@ -396,6 +397,7 @@ def _printed_contributors(press_day: PressDay) -> list[dict]:
             "late_acknowledged": None,
             "locked": None,
             "owner": c.id == press_day.owner_id,
+            "unlisted": False,
             "notes": None,
             "notes_written": None,
             "notes_since_prompt": None,
@@ -412,9 +414,29 @@ def _confidence_count(active: list[Contributor]) -> tuple[int, int]:
     return sum(c.seat.confidence is not None for c in on_time), len(on_time)
 
 
+def _unlisted(press_day: PressDay) -> Callable[[Contributor], bool]:
+    """Whether a contributor joined with the code without being on the owner's room list and
+    the facilitator hasn't admitted them. The owner, marked or joined with the owner's account
+    email, never is; nor is anyone in a press day not opened from a pre-mortem."""
+    pre_mortem = press_day.pre_mortem
+    if pre_mortem is None:
+        return lambda _c: False
+    room = list(pre_mortem.room.values_list("name", flat=True))
+    username = pre_mortem.owner.get_username()
+    return lambda c: (
+        not (
+            c.seat.admitted
+            or c.id == press_day.owner_id
+            or is_owners_email(c.email, username)
+            or is_listed(c.name, room)
+        )
+    )
+
+
 def _live_console(press_day: PressDay) -> dict:
     """The console's keys that come from the running session."""
     active = _active(press_day).select_related("seat").annotate(note_count=Count("seat__notes"))
+    unlisted = _unlisted(press_day)
     writing = _writing_live(press_day)
     if writing:
         since = Q(seat__notes__created_at__gte=_prompt_moment(press_day))
@@ -443,6 +465,7 @@ def _live_console(press_day: PressDay) -> dict:
                 "late_acknowledged": c.seat.late_acknowledged,
                 "locked": c.seat.locked,
                 "owner": c.id == press_day.owner_id,
+                "unlisted": unlisted(c),
                 "notes": c.note_count,
                 "notes_written": _notes_written(c, c.note_count),
                 "notes_since_prompt": c.since_prompt if writing else None,
@@ -572,6 +595,17 @@ def _owner_order(press_day: PressDay, contributor: Contributor) -> list[str] | N
     return list(press_day.pre_mortem.room.order_by("position", "pk").values_list("name", flat=True))
 
 
+def _plan_people(press_day: PressDay) -> dict:
+    """Who owns the plan and who runs the session, by name, for a press day opened from a
+    pre-mortem. The owner's name is the account's, whether or not they have joined."""
+    if press_day.pre_mortem is None:
+        return {"plan_owner_name": None, "facilitator_name": None}
+    return {
+        "plan_owner_name": press_day.pre_mortem.owner.first_name,
+        "facilitator_name": press_day.facilitator_name,
+    }
+
+
 def _phone_state(contributor: Contributor) -> dict:
     if contributor.removed:
         return {"removed": True}
@@ -590,6 +624,9 @@ def _phone_state(contributor: Contributor) -> dict:
         "edition_date": press_day.edition_date.isoformat(),
         "story": press_day.story,
         "success": press_day.success,
+        **_plan_people(press_day),
+        "owner_pledged": press_day.pre_mortem is not None
+        and press_day.pre_mortem.pledged_at is not None,
         "phase": _phase(_phase_code(press_day)),
         "ended_at": _ended_at(press_day),
         "seconds_left": _seconds_left(press_day),
@@ -615,6 +652,7 @@ def _screen_state(press_day: PressDay) -> dict:
         "story": press_day.story,
         "success": press_day.success,
         "join_code": None if press_day.printed_at is not None else press_day.session.join_code,
+        **_plan_people(press_day),
         "phase": _phase(_phase_code(press_day)),
         "ended_at": _ended_at(press_day),
         "seconds_left": _seconds_left(press_day),

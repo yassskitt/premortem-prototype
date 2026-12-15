@@ -271,6 +271,13 @@ def _acknowledge(contributor: Contributor) -> JsonResponse | None:
     return None
 
 
+def _admit(contributor: Contributor) -> None:
+    with transaction.atomic():
+        # Locked, so the seat can't be deleted by a print while this writes it.
+        _locked(contributor.press_day)
+        Seat.objects.filter(contributor=contributor).update(admitted=True)
+
+
 def _issue_rejoin_code(contributor: Contributor) -> dict:
     """A new code, which unlocks the place and cuts off whichever browser holds it."""
     code = new_rejoin_code()
@@ -286,6 +293,9 @@ remove = _contributor_action(_remove)
 
 
 acknowledge = _contributor_action(_acknowledge)
+
+
+admit = _contributor_action(_admit)
 
 
 rejoin_code = _contributor_action(_issue_rejoin_code)

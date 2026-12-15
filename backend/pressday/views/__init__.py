@@ -30,6 +30,7 @@ from .actions import (
 )
 from .lifecycle import (
     acknowledge,
+    admit,
     advance,
     app_page,
     close,
@@ -49,6 +50,7 @@ from .lifecycle import (
 __all__ = [
     "acknowledge",
     "acknowledge_reply",
+    "admit",
     "advance",
     "already_said",
     "answer",

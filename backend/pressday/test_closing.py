@@ -624,7 +624,7 @@ def test_after_printing_every_surface_reads_the_record(closing):
     assert console["contributors"] == [
         {"id": person(name).id, "name": name, "email": email_for(name),
          "joined_late": name == "Dee",
-         "removed": name == "Dee", "owner": name == "Ana", **seatless}
+         "removed": name == "Dee", "owner": name == "Ana", "unlisted": False, **seatless}
         for name in ["Ana", "Ben", "Cy", "Dee"]
     ]  # fmt: skip
 
@@ -700,7 +700,7 @@ def refused_as_printed(client: Client, url: str) -> bool:
 def test_every_write_after_printing_is_refused(closing):
     closing.print()
     routes = facilitator_write_routes(closing.press_day)
-    assert len(routes) == 20
+    assert len(routes) == 21
     for url in routes:
         assert refused_as_printed(closing.console, url), url
     for url in phone_write_routes():
@@ -718,7 +718,9 @@ def test_a_closing_answer_that_loses_the_race_with_printing_is_refused(closing, 
     assert printed_error(seal(closing.ben, 3, 60))
 
 
-@pytest.mark.parametrize("action", ["remove", "acknowledge", "rejoin-code", "acknowledge reply"])
+@pytest.mark.parametrize(
+    "action", ["remove", "acknowledge", "admit", "rejoin-code", "acknowledge reply"]
+)
 def test_a_console_action_that_loses_the_race_with_printing_is_refused(
     closing, monkeypatch, action
 ):

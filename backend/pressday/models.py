@@ -183,6 +183,8 @@ class Seat(models.Model):
     contributor = models.OneToOneField(Contributor, on_delete=models.CASCADE, related_name="seat")
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="seats")
     late_acknowledged = models.BooleanField(default=False)
+    # The facilitator let in someone who joined with the code but isn't on the owner's room list.
+    admitted = models.BooleanField(default=False)
     # Shown only on this contributor's own phone; another browser needs it to take the place.
     rejoin_code = models.CharField(max_length=REJOIN_CODE_LENGTH)
     wrong_rejoin_codes = models.PositiveSmallIntegerField(default=0)
