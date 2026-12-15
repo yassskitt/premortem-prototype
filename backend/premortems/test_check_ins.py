@@ -311,3 +311,12 @@ def test_the_home_shows_each_check_in_saved_or_due(owner, pre_mortem, items, tod
         "pause",
         False,
     )
+
+
+@pytest.mark.parametrize("url", [follow_up_url, go_no_go_url])
+def test_an_item_id_too_long_to_be_one_is_refused(owner, pre_mortem, items, url):
+    key = "9" * 5000
+    body = gonogo_body(items, fixes={str(items["lead"]): "done", key: "done"})
+    response = put(owner, url(pre_mortem.pk), body)
+    error = NOT_IN_EDITION.format(name="fixes", key=key)
+    assert (response.status_code, response.json()) == (400, {"error": error})

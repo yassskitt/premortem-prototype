@@ -10,6 +10,9 @@ from pressday.models import EditionItem
 
 from .models import GONOGO_NOTE_MAX, FixStatus, GoNoGoCall, PreMortem, SignCheck
 
+# Longer than any item id; refused before int(), which won't read more than 4,300 digits.
+ID_DIGITS_MAX = 18
+
 NOT_AN_OBJECT = "{name} must map each item's id to a status"
 NOT_IN_EDITION = "{name}: item {key} isn't one of this edition's {name}"
 MISSING = "{name}: every item needs a status"
@@ -33,7 +36,8 @@ def clean_statuses(
     ids = {i.id for i in items}
     cleaned: dict[int, str] = {}
     for key, status in value.items():
-        item_id = int(key) if key.isascii() and key.isdigit() else None
+        is_id = key.isascii() and key.isdigit() and len(key) <= ID_DIGITS_MAX
+        item_id = int(key) if is_id else None
         if item_id not in ids:
             return NOT_IN_EDITION.format(name=name, key=key)
         if status not in allowed:
