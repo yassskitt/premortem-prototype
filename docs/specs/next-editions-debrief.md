@@ -1,6 +1,6 @@
 # Spec: the owner's private debrief (next editions step 1 of 4)
 
-Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder: agent · Status: queued
+Issue: none · Depends on: press-day-names, gaps-10-corrected-edition · Builder: agent · Status: built
 
 **Summary.** When the corrected edition prints, the owner's home opens their private debrief (design `OwnerDebrief`). It shows the edition as printed, the owner's call, the room's confidence shift, the fixes the owner owns, and the lead. "How freely the room disagreed" gives a few measures, each comparing counts within this one session and never naming anyone. "Three things worth doing this week" includes a question to copy for anyone who didn't say everything. "Next editions" lists the four dates, with one calendar file. At print the record now keeps, for each top item only, the names of the people whose pieces made it, for the owner's edition day. The person decided this. Contributors are told on their phones before the edition prints.
 
