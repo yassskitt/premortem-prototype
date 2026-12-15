@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { App } from "./App";
 import { cssRules } from "./cssRules";
-import stylesCss from "./styles.css?raw";
+import stepsCss from "./HowSteps.css?raw";
 import { expectInOrder, visit } from "./testApi";
 
 function renderSteps() {
@@ -444,11 +444,11 @@ test("every control on the page is at least the touch minimum tall", async () =>
   const { container, user } = renderSteps();
   const tall = ["steps-chapter", "steps-phase", "steps-criterion"];
   for (const name of tall) {
-    expect(cssRules(stylesCss).find((r) => r.selector === `.${name}`)?.body, name).toContain(
+    expect(cssRules(stepsCss).find((r) => r.selector === `.${name}`)?.body, name).toContain(
       "min-height: var(--touch-min);",
     );
   }
-  expect(cssRules(stylesCss).find((r) => r.selector === ".steps-break")?.body).toContain("min-height: 280px;");
+  expect(cssRules(stepsCss).find((r) => r.selector === ".steps-break")?.body).toContain("min-height: 280px;");
   for (let n = 1; n <= 6; n++) {
     await goTo(user, n);
     for (const el of container.querySelectorAll("button")) {
@@ -477,8 +477,8 @@ test("chapter and phase changes replay the rise animation, which reduced motion 
   expect(detail()).not.toBe(was);
 
   for (const name of ["steps-rise", "steps-stamp", "steps-grow"]) {
-    expect(cssRules(stylesCss).find((r) => r.selector === `.${name}`)?.body, name).toContain(`animation: ${name} `);
+    expect(cssRules(stepsCss).find((r) => r.selector === `.${name}`)?.body, name).toContain(`animation: ${name} `);
   }
-  const reduced = stylesCss.match(/@media \(prefers-reduced-motion: reduce\) \{([^@]*?)\n\}/)?.[1] ?? "";
+  const reduced = stepsCss.match(/@media \(prefers-reduced-motion: reduce\) \{([^@]*?)\n\}/)?.[1] ?? "";
   expect(reduced).toMatch(/\.steps-rise,\s*\.steps-stamp,\s*\.steps-grow\s*\{\s*animation: none;/);
 });

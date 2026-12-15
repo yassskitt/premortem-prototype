@@ -1,0 +1,72 @@
+.home-list {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.home-list-items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-hair) solid var(--rule);
+}
+
+.home-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0 var(--space-3) var(--space-3);
+  border-bottom: var(--border-hair) solid var(--rule);
+  border-left: var(--border-heavy) solid transparent;
+}
+
+.home-list-current {
+  border-left-color: var(--accent);
+}
+
+.home-list-name {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-list-step {
+  color: var(--dim);
+  font-size: var(--text-hint);
+}
+
+.home-list-new {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.home-timeline li {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--space-3) var(--space-4);
+  border-left: var(--border-field) solid var(--rule);
+}
+
+.home-timeline-date {
+  font-weight: 700;
+}
+
+.home-timeline-label {
+  color: var(--ink2);
+}
+
+.home-success {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.home-step-edit {
+  color: var(--ink);
+  font-size: var(--text-hint);
+}

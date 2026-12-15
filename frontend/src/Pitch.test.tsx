@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 
 import { App } from "./App";
 import { cssRules } from "./cssRules";
-import stylesCss from "./styles.css?raw";
+import siteCss from "./site.css?raw";
 import { expectInOrder, visit } from "./testApi";
 
 function renderAt(path: string) {
@@ -329,7 +329,7 @@ test("a deep link to a section scrolls to it", () => {
 // Small screens
 
 test("every text link on the public pages is at least the touch minimum tall", () => {
-  const link = cssRules(stylesCss).find((r) => r.selector === ".site-link");
+  const link = cssRules(siteCss).find((r) => r.selector === ".site-link");
   expect(link?.body).toContain("min-height: var(--touch-min);");
   expect(link?.body).toContain("display: inline-flex;");
   for (const path of ["/", "/how-it-works/"]) {

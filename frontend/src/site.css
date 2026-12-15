@@ -1,0 +1,228 @@
+.site-bar,
+.site-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) clamp(16px, 4vw, 56px);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 20px;
+}
+
+.site-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.site-current {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.site-dim {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.site-ink {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.site-accent {
+  color: var(--accent);
+}
+
+.site-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 4vw, 56px) var(--space-8);
+}
+
+.site-masthead {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+
+.site-masthead .ae-masthead-date {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.site-standfirst {
+  max-width: 40ch;
+  margin: 0;
+  color: var(--ink2);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.site-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.site-actions .ae-btn,
+.site-close .ae-btn-primary {
+  min-height: 60px;
+}
+
+.site-note {
+  flex-basis: 100%;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.site-close .site-note {
+  flex-basis: auto;
+  font-size: var(--text-ui);
+}
+
+.site-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.site-section > p {
+  margin: 0;
+}
+
+.site-heavy {
+  border-top: var(--border-heavy) solid var(--ink);
+}
+
+.site-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 20px 18px;
+  border-left: var(--border-hair) solid var(--rule);
+}
+
+.site-column:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+/* On one column, the side rules would sit against the page edge. */
+@media (max-width: 560px) {
+  .site-column {
+    padding-left: 0;
+    border-left: none;
+    border-bottom: var(--border-hair) solid var(--rule2);
+  }
+}
+
+.site-number {
+  flex: none;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.site-body {
+  color: var(--ink2);
+}
+
+.site-small {
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.site-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.site-wide {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.site-start {
+  align-self: flex-start;
+}
+
+.site-criteria {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-criteria li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 14px 20px 14px 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.site-criteria .site-number {
+  width: 22px;
+}
+
+.site-criterion {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.site-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: var(--space-5);
+  border-top: var(--border-hair) solid var(--ink);
+}
+
+.site-foot {
+  border-top: var(--border-hair) solid var(--ink);
+  color: var(--dim);
+  font-size: var(--text-hint);
+  font-weight: 400;
+}
+
+.site-back {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+}

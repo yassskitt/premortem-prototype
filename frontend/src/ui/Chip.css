@@ -1,0 +1,77 @@
+/* Chip */
+.ae-chip {
+  display: inline-block;
+  flex: none;
+  padding: 0 10px;
+  border: var(--border-hair) solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-chip-needed {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--onAccent);
+}
+
+.ae-chip-hold {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ae-chip-acked {
+  border-style: dashed;
+  border-color: var(--dim);
+  color: var(--ink2);
+}
+
+.ae-chip-note {
+  border-color: var(--ink2);
+  color: var(--ink2);
+}
+
+.ae-chip-clear,
+.ae-chip-wait {
+  padding: 0;
+  color: var(--dim);
+}
+
+.ae-chip-ai {
+  border-style: dashed;
+  border-color: var(--dim);
+  color: var(--dim);
+}
+
+.ae-chip-owner {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.ae-chip-role {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.ae-chip-tag {
+  border-color: var(--rule);
+  color: var(--ink2);
+}
+
+.ae-chip-status {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ae-chip-status-on {
+  background: var(--accent);
+  color: var(--onAccent);
+}

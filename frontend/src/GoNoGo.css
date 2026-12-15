@@ -1,0 +1,22 @@
+.checkin-sign {
+  padding: 10px 0;
+  border-top: var(--border-hair) solid var(--rule2);
+}
+
+.checkin-warn {
+  margin: 0;
+}
+
+.checkin-calls {
+  flex-direction: column;
+}
+
+.checkin-calls button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 10px var(--space-4);
+  border-radius: var(--radius-none);
+  text-align: left;
+}

@@ -17,7 +17,7 @@ export default defineConfig({
     pool: "vmForks",
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
-    // Tests read tokens.css as text; Vitest blanks CSS files it is not told to process.
-    css: { include: [/(tokens|ui|styles)\.css/] },
+    // Tests read the stylesheets under src as text; Vitest blanks CSS files it is not told to process.
+    css: { include: [/\/src\/.*\.css(?:$|\?)/] },
   },
 });
