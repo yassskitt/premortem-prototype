@@ -49,6 +49,7 @@ Issue: none · Depends on: next-editions-send · Builder: agent · Status: built
 - **Every printed field can be blank.** Printing doesn't require a sign, fix or owner. A sign left blank is asked about by the item's title, as the hand-off message does; a fix with no owner shows no "Owner:" line, and its nudge opens "Hi,".
 - **Follow-up page, where the spec leaves the design open:**
   - Each fix starts at its saved status, else Not started, so Save always sends every fix.
+  - Every fix shows its nudge, as the spec's criterion says. The design shows it only while a fix is Not started.
   - The owner's own fix reads "Owner: You", as the design does.
   - Done shows the design's "✓ Done." The tally beside Save counts done, under way and not started.
   - One fix reads "Mark where the one fix stands. About two minutes.", since "each of the one" doesn't read.

@@ -17,7 +17,6 @@ export interface DebriefItem {
   raised_by: { id: number; name: string }[];
 }
 
-/** The owner's private debrief of a printed press day. */
 export type FixStatus = "done" | "under_way" | "not_started";
 export type SignStatus = "yes" | "partly" | "no" | "early";
 
@@ -33,6 +32,7 @@ export interface CheckIns {
   };
 }
 
+/** The owner's private debrief of a printed press day. */
 export interface Debrief {
   decision_name: string;
   /** The date the owner commits to the decision. */

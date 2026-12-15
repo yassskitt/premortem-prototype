@@ -5,6 +5,7 @@
 import type { CheckInsProgress, GoNoGoCall } from "./api";
 import { COUNT_WORDS, isYours, topItems } from "./debrief";
 import type { Debrief, DebriefItem, FixStatus, SignStatus } from "./debriefApi";
+import { monthOf } from "./pressDay";
 import { firstWord, midSentence } from "./roleChecks";
 import { shortDay } from "./storyDraft";
 
@@ -73,13 +74,9 @@ export function warning(signs: SignStatus[], fixes: FixStatus[]): string | null 
   return parts.length ? `${parts.join(" and ")}. Worth weighing before you pick.` : null;
 }
 
-/** "December" for an ISO date, the same wherever the browser is. */
-const month = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-
 function lead(d: Debrief, call: GoNoGoCall): string {
   const commit = shortDay(d.commitment_date);
-  const when = `${month(d.press_date)}’s pre-mortem`;
+  const when = `${monthOf(d.press_date)}’s pre-mortem`;
   if (call === "go") {
     return `We’re going ahead with the ${midSentence(d.decision_name)} on ${commit}, as modified. Because of what you raised in ${when}, it goes out with:`;
   }

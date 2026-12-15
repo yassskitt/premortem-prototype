@@ -113,6 +113,7 @@ def test_saving_the_follow_up_edition_again_replaces_it(owner, pre_mortem, items
         ({"lead": "done", "risk": "done"}, "risk"),
         ({"lead": "done", "elsewhere": "done"}, "elsewhere"),
         ({"lead": "done", "one": "done"}, "one"),
+        ({"lead": "done", "²": "done"}, "²"),
     ],
 )
 def test_the_follow_up_edition_refuses_anything_but_a_status_for_each_fix(
@@ -125,7 +126,7 @@ def test_the_follow_up_edition_refuses_anything_but_a_status_for_each_fix(
         else {"fixes": fixes}
     )
     response = put(owner, follow_up_url(pre_mortem.pk), body)
-    if error in ids or error == "one":
+    if error in ids or error in ("one", "²"):
         error = NOT_IN_EDITION.format(name="fixes", key=ids.get(error, error))
     assert (response.status_code, response.json()) == (400, {"error": error})
     assert not FixStatus.objects.exists()
