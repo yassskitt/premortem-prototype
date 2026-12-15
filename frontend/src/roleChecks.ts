@@ -108,6 +108,8 @@ const HOLD_LABELS: Record<KeptHold["id"], (n: number) => string> = {
   C3: (n) => `Room of ${n}.`,
   R3: () => "No skeptic.",
   R4: () => "No outsider.",
+  S2: () => "Under two weeks before commitment.",
+  S3: () => "Short slot.",
 };
 
 /** The holds the owner kept, each by its id, label and reason: "C3 Room of 10. Every lead". */

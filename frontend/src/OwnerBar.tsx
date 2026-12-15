@@ -16,8 +16,19 @@ async function signOutAndLeave(): Promise<void> {
 }
 
 /** The site bar for a signed-in owner: where they are, and who they are with a way to sign out.
- * `home`, when given, adds a "Home" link to it. */
-export function OwnerBar({ owner, home, children }: { owner: Owner; home?: string; children: ReactNode }) {
+ * `home`, when given, adds a "Home" link to it; `facilitating`, a link to the sessions they
+ * facilitate. */
+export function OwnerBar({
+  owner,
+  home,
+  facilitating,
+  children,
+}: {
+  owner: Owner;
+  home?: string;
+  facilitating?: boolean;
+  children: ReactNode;
+}) {
   const [error, setError] = useState<string | null>(null);
   return (
     <header className="site-bar">
@@ -33,6 +44,11 @@ export function OwnerBar({ owner, home, children }: { owner: Owner; home?: strin
         {owner.facilitator && (
           <a href="/console/" className="site-link site-ink">
             Console
+          </a>
+        )}
+        {facilitating && (
+          <a href="/facilitating/" className="site-link site-ink">
+            Facilitating
           </a>
         )}
         <span className="owner-who">

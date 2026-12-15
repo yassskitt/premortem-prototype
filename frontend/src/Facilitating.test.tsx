@@ -1,0 +1,76 @@
+import { render, screen } from "@testing-library/react";
+
+import { App } from "./App";
+import { goTo } from "./navigate";
+import { FACILITATED as DETAIL, stubApi, visit } from "./testApi";
+
+vi.mock("./navigate", () => ({ goTo: vi.fn() }));
+
+const SCHEDULED = {
+  ...DETAIL,
+  practice: "done",
+  confirmed_at: "2026-10-16T10:00:00+00:00",
+  outsider: "Ade Bello",
+  holds: [{ id: "S3", reason: "Top 3 only" }],
+  schedule: { ...DETAIL.schedule, date: "2026-12-03", start: "10:00", minutes: 60 },
+};
+
+beforeEach(() => {
+  vi.mocked(goTo).mockClear();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 9, 16, 12));
+});
+
+function renderHome(sessions: object[]) {
+  visit("/facilitating/");
+  stubApi({
+    "GET /api/auth/me/": () => Response.json({ username: "kitt@example.com", name: "Kitt Morgan", facilitator: false }),
+    "GET /api/facilitating/": () => Response.json({ pre_mortems: sessions.map((s) => ({ id: (s as { id: number }).id })) }),
+    "GET /api/facilitating/42/": () => Response.json(sessions[0]),
+  });
+  render(<App />);
+}
+
+test("with no sessions, says how one starts", async () => {
+  renderHome([]);
+  expect(await screen.findByText("Sessions you're facilitating · 0")).toBeInTheDocument();
+  expect(screen.getByText("When an owner invites you, open their link.")).toBeInTheDocument();
+});
+
+test("a scheduled session shows when, the proofs preview and what's not open yet", async () => {
+  renderHome([SCHEDULED]);
+  expect(await screen.findByText("Sessions you're facilitating · 1")).toBeInTheDocument();
+  expect(screen.getByText("· Facilitator")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Usage-based pricing launch");
+  expect(screen.getByText("For Dana Ortiz")).toBeInTheDocument();
+  expect(screen.getByText("✓ Press day scheduled")).toBeInTheDocument();
+  expect(screen.getByText("Thu, Dec 3 · 10:00–11:00am")).toBeInTheDocument();
+  expect(screen.getByText("60 min booked · 55 needed · 6 contributors · 43 days before Dana commits")).toBeInTheDocument();
+  expect(screen.getByText("48")).toBeInTheDocument();
+  expect(screen.getByText("8 of 8")).toBeInTheDocument();
+  expect(screen.getByText("Agreed")).toBeInTheDocument();
+  expect(screen.getByText("Skeptic + outsider")).toBeInTheDocument();
+  expect(screen.getByText("60 min, 43 days early")).toBeInTheDocument();
+  expect(screen.getByText(/Acknowledged holds: S3 Short slot. Top 3 only Any Dana acknowledges show here with their reason./)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "On press day" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Redo practice" })).toHaveAttribute("href", "/facilitating/42/practice/");
+  expect(screen.getByText("Opens 30 minutes before start: Dec 3, 9:30am.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open proofs" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Test the shared screen" })).toBeDisabled();
+  expect(screen.getAllByText("Not open yet in the alpha.")).toHaveLength(2);
+});
+
+test("before scheduling, it says so and counts the story from the API", async () => {
+  renderHome([{ ...DETAIL, story_passed: 6 }]);
+  expect(await screen.findByText("Not scheduled yet")).toBeInTheDocument();
+  expect(screen.getByText("6 of 8")).toBeInTheDocument();
+  expect(screen.getByText("Not set")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Start practice" })).toBeInTheDocument();
+});
+
+test("signed out goes to sign in", async () => {
+  visit("/facilitating/");
+  stubApi({ "GET /api/auth/me/": () => Response.json({ username: null, name: null, facilitator: false }) });
+  render(<App />);
+  await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/sign-in/"));
+});

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import type { ConsoleCorrectionItem, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { ConsoleCorrectionItem, ConsoleState, FacilitatedDetail, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
@@ -546,3 +546,24 @@ export function expectInOrder(text: string, strings: string[]) {
     from = at + s.length;
   }
 }
+
+/** A pre-mortem as its facilitator reads it, accepted but not yet practised or confirmed. */
+export const FACILITATED: FacilitatedDetail = {
+  id: 42,
+  name: "Usage-based pricing launch",
+  decision: "Move to usage-based pricing",
+  success: "Live, with churn flat.",
+  commitment_date: "2027-01-15",
+  edition_date: "2027-04-01",
+  owner: "Dana Ortiz",
+  pledged: true,
+  room: [{ name: "Sam Lee", team: "Sales Ops" }],
+  skeptic: "Sam Lee",
+  outsider: null,
+  holds: [],
+  schedule: { date: null, start: null, minutes: null, gap_reason: "", length_reason: "", n: 6, budget_minutes: 55 },
+  practice: "" as const,
+  confirmed_at: null,
+  story_passed: 8,
+  writing_seconds: 240,
+};

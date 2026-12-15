@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 
-import { ApiError, listPreMortems, primeCsrf, signedInOwner, signIn } from "./api";
+import { ApiError, listFacilitating, listPreMortems, primeCsrf, signedInOwner, signIn } from "./api";
 import { goTo } from "./navigate";
 import { Button, Field, Masthead } from "./ui";
 
@@ -13,10 +13,12 @@ function usernameFrom(typed: string): string {
   return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed;
 }
 
-/** Home for an account with pre-mortems, else the facilitator's console. */
+/** Home for an account with pre-mortems, else the sessions it facilitates by invite, else the
+ * facilitator's console. */
 async function goOn(): Promise<void> {
-  const preMortems = await listPreMortems();
-  goTo(preMortems.length > 0 ? "/home/" : "/console/");
+  const [preMortems, facilitated] = await Promise.all([listPreMortems(), listFacilitating()]);
+  if (preMortems.length > 0) goTo("/home/");
+  else goTo(facilitated.length > 0 ? "/facilitating/" : "/console/");
 }
 
 /** A returning owner, or a facilitator, signs in and is taken on to their pre-mortems. */

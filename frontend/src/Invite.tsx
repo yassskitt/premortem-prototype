@@ -178,7 +178,16 @@ function Answer(props: Actions) {
   const { invite, username, busy } = props;
   const owner = invite.owner_first_name;
   if (invite.state === "accepted") {
-    return <p className="invite-done">✓ Accepted. {owner} can see it on their home.</p>;
+    return (
+      <>
+        <p className="invite-done">✓ Accepted. {owner} can see it on their home.</p>
+        {invite.pre_mortem_id !== null && (
+          <Button variant="primary" arrow href={`/facilitating/${invite.pre_mortem_id}/practice/`}>
+            Start the practice run
+          </Button>
+        )}
+      </>
+    );
   }
   if (invite.state === "declined") {
     return <p className="invite-done">Declined. {owner} sees it on their home.</p>;

@@ -7,6 +7,7 @@ const PRESS_DAY_LEAD_DAYS = 14;
 
 const roomPage = (id: number) => `/pre-mortems/${id}/room/`;
 const rolesPage = (id: number) => `/pre-mortems/${id}/roles/`;
+const schedulePage = (id: number) => `/pre-mortems/${id}/schedule/`;
 
 /** The facilitator's invite and the room, as the owner's home shows them while they wait. */
 export interface Waiting {
@@ -38,7 +39,16 @@ function F1({ invite, first, id }: { invite: Invite; first: string; id: number }
   );
 }
 
-function Schedule({ first, accepted }: { first: string; accepted: boolean }) {
+function Schedule({ first, accepted, confirmed, id }: { first: string; accepted: boolean; confirmed: boolean; id: number }) {
+  if (confirmed) {
+    return (
+      <div className="home-next-action">
+        <Button variant="primary" arrow href={schedulePage(id)}>
+          Schedule press day
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="home-next-action">
       <Button variant="primary" arrow disabled>
@@ -58,10 +68,13 @@ export function FacilitatorNext({ preMortem, waiting }: { preMortem: PreMortem; 
   const before = shortDay(subtractDays(preMortem.commitment_date, PRESS_DAY_LEAD_DAYS));
   const link = facilitator ? `${window.location.origin}${facilitator.invite_url}` : "";
   const open = invite.state === "invited";
+  const confirmed = invite.state === "accepted" && preMortem.progress.schedule?.confirmed_at != null;
   return (
     <section aria-label="Next" className="home-next">
       <div className="home-next-text">
-        <Kicker tone="accent">{open || invite.state === "accepted" ? "Step 6 · waiting" : "Step 6 · facilitator"}</Kicker>
+        <Kicker tone="accent">
+          {confirmed ? "Next · Schedule" : open || invite.state === "accepted" ? "Step 6 · waiting" : "Step 6 · facilitator"}
+        </Kicker>
         {open && (
           <>
             <span className="home-next-title">Waiting for {first} to accept.</span>
@@ -71,13 +84,15 @@ export function FacilitatorNext({ preMortem, waiting }: { preMortem: PreMortem; 
             </span>
           </>
         )}
-        {invite.state === "accepted" && <span className="home-next-title">Waiting for {first} to confirm the story.</span>}
+        {invite.state === "accepted" && (
+          <span className="home-next-title">{confirmed ? `${first} confirmed. Pick press day together.` : `Waiting for ${first} to confirm the story.`}</span>
+        )}
         {invite.state !== "accepted" && <F1 invite={invite} first={first} id={preMortem.id} />}
         {open && (
           <CopyBlock label="Invite to copy" text={inviteText(facilitator?.name ?? "", preMortem.name, before, link)} copyLabel="Copy invite again" />
         )}
       </div>
-      <Schedule first={first} accepted={invite.state === "accepted"} />
+      <Schedule first={first} accepted={invite.state === "accepted"} confirmed={confirmed} id={preMortem.id} />
     </section>
   );
 }

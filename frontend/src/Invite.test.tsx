@@ -158,6 +158,7 @@ test("signing in sends the sign-in as typed, then accepts", async () => {
   await user.type(answer().getByLabelText("Password"), "secret");
   await user.click(answer().getByRole("button", { name: /Sign in and accept/ }));
   expect(await screen.findByText("✓ Accepted. Dana can see it on their home.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Start the practice run/ })).toHaveAttribute("href", "/facilitating/42/practice/");
   const signIn = calls.find((c) => c.url === "/api/auth/sign-in/");
   expect(signIn?.body).toEqual({ username: " Kitt ", password: "secret" });
   expect(calls.find((c) => c.url === `${URL}accept/`)?.csrf).not.toBeNull();
