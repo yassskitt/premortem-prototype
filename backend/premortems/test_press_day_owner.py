@@ -10,6 +10,7 @@ from django.test import Client
 from pressday.conftest import advance_to, let_in, post, printed
 from pressday.models import Contributor, PressDay
 
+from . import views
 from .models import PreMortem
 from .test_api import EDITED, update
 from .test_proofs import open_room, ready  # noqa: F401
@@ -234,9 +235,19 @@ def test_before_the_press_day_the_same_saves_go_through(owner, pre_mortem, ready
     assert {r.status_code for r in saves(owner, pre_mortem.pk).values()} == {200}
 
 
-def test_the_story_save_decides_under_the_lock_opening_takes(owner, pre_mortem, ready):  # noqa: F811
-    with mock.patch.object(
-        PreMortem.objects, "select_for_update", wraps=PreMortem.objects.select_for_update
-    ) as locked:
-        assert update(owner, pre_mortem.pk, {"story": EDITED}).status_code == 200
-    locked.assert_called_once_with()
+def test_a_press_day_opened_while_a_story_save_waits_is_seen_and_refused(
+    owner,
+    pre_mortem,
+    ready,  # noqa: F811
+):
+    real = views._story_from_body
+
+    def opened_meanwhile(request):
+        story = real(request)
+        assert open_room(ready, pre_mortem.pk).status_code == 201
+        return story
+
+    with mock.patch.object(views, "_story_from_body", opened_meanwhile):
+        response = update(owner, pre_mortem.pk, {"story": EDITED})
+    assert (response.status_code, response.json()) == (409, {"error": STORY_LOCKED})
+    assert PreMortem.objects.get(pk=pre_mortem.pk).name == pre_mortem.name

@@ -267,7 +267,6 @@ def _acknowledge(contributor: Contributor) -> JsonResponse | None:
         # Locked, so the seat can't be deleted by a print while this writes it.
         press_day = _locked(contributor.press_day)
         Seat.objects.filter(contributor=contributor).update(late_acknowledged=True)
-        contributor.seat.refresh_from_db()
         _recognise_owner(press_day, contributor)
     return None
 

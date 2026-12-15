@@ -176,11 +176,14 @@ test("copy for the room puts the message on the clipboard", async () => {
 });
 
 test("once press day opens, the schedule is read-only", async () => {
-  const { calls } = renderSchedule(OPEN, undefined, { ...PRICING, press_day: { printed: false } });
+  const saved = { ...OPEN, date: "2026-12-03", start: "10:00", minutes: 60 };
+  const { calls } = renderSchedule(saved, undefined, { ...PRICING, press_day: { printed: false } });
   expect(await screen.findByRole("status")).toHaveTextContent("Press day has started; the story is locked.");
   const controls = screen.getByRole("group").querySelectorAll("input, select, textarea, button");
   expect(controls.length).toBeGreaterThan(1);
   for (const control of controls) expect(control).toBeDisabled();
   expect(lock()).toBeDisabled();
+  expect(screen.queryByText(/You can move it later/)).not.toBeInTheDocument();
+  expect(screen.getAllByText("Press day has started; the story is locked.")).toHaveLength(2);
   expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
 });

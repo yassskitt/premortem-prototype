@@ -12,7 +12,7 @@ import {
   signedInOwner,
 } from "./api";
 import { goTo } from "./navigate";
-import { ReadOnly, storyLocked } from "./storyLock";
+import { ReadOnly, STORY_LOCKED, storyLocked } from "./storyLock";
 import { OwnerBar } from "./OwnerBar";
 import {
   canLock,
@@ -241,7 +241,9 @@ function SchedulePage({ id, loaded }: { id: number; loaded: Ready }) {
     if (check.reason) set({ acked: { ...draft.acked, [check.reason]: reason } });
   }
 
-  const gateText = !confirmed
+  const gateText = storyLocked(preMortem)
+    ? STORY_LOCKED
+    : !confirmed
     ? `Scheduling opens once ${facilitator?.name ?? "the facilitator"} accepts and confirms the story.`
     : open
       ? `Locks the date for you and ${first}. You can move it later.`
