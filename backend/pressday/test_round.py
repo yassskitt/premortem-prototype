@@ -439,6 +439,7 @@ def test_the_count_never_reads_past_where_the_round_ends(sharing):
     sharing.next()  # Cy skipped
     pass_turn(sharing.ana, sharing.turn())  # 3 in a row
     post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
+    assert in_a_row(sharing) == (2, 2)  # before Next
     sharing.next()
     assert in_a_row(sharing) == (2, 2)
 

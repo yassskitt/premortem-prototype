@@ -84,9 +84,10 @@ def _round(press_day: PressDay, surface: str) -> dict | None:
         "pieces": [piece(p) for p in pieces],
     }
     if surface == "console":
-        shown["passes_in_a_row"] = session.passes_in_a_row
-        ends_at = session.round_ends_at
-        shown["round_ends_at"] = len(order) if ends_at is None else ends_at
+        ends_at = len(order) if session.round_ends_at is None else session.round_ends_at
+        # A pass counted before its maker was removed can leave the count past N until Next.
+        shown["passes_in_a_row"] = min(session.passes_in_a_row, ends_at)
+        shown["round_ends_at"] = ends_at
     return shown
 
 
