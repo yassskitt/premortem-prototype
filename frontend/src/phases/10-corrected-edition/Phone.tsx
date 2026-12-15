@@ -5,7 +5,7 @@ import { CALLS } from "../../edition";
 import { Button, Choices, CONFIDENCE_START, ConfidenceRating, Kicker, Title } from "../../ui";
 import type { PhoneAct as Act, PhoneViewProps } from "../types";
 
-export const CALL_ON_THE_RECORD = "On the record: shown on the shared screen.";
+export const CALL_ON_THE_RECORD = "On the record: shown on the shared screen and in the export.";
 export const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";
 
 export const TOTALS_ONLY = "Totals only. Never shown or exported on their own.";
@@ -76,29 +76,83 @@ function ClosingForm({ askConfidence, act }: ClosingFormProps) {
   );
 }
 
-/** The owner's call, made once. */
-function OwnersCallForm({ made, act }: { made: boolean; act: Act }) {
-  if (made) return <p className="ae-paper">Your call is in</p>;
+/** The owner's call: chosen from the three, recorded, and changeable until print. */
+function OwnersDecision({ state, act }: { state: JoinedPhoneState; act: Act }) {
+  const [choice, setChoice] = useState<OwnersCall>();
   return (
-    <div className="ae-paper">
-      <p className="label">Your call, as the owner</p>
+    <section className="owners-decision">
+      <p className="label">Your call · {state.name}</p>
+      <Title id="owners-call">Having heard every piece, what's your call?</Title>
+      {(state.correction?.items.length ?? 0) > 0 && (
+        <div className="ae-paper">
+          <Kicker tone="dim">The correction · owners</Kicker>
+          <ul className="rows" aria-label="The correction · owners">
+            {state.correction!.items.map((item) => (
+              <li key={item.id}>
+                <span>{item.title}</span>
+                <span>{item.owner}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Choices
+        className="call-choices"
+        labelledBy="owners-call"
+        choices={(Object.keys(CALLS) as OwnersCall[]).map((call) => ({
+          value: call,
+          label: (
+            <>
+              <span className="call">{CALLS[call].label}</span> <span className="hint">{CALLS[call].line}</span>
+            </>
+          ),
+        }))}
+        value={choice}
+        onChange={setChoice}
+      />
       <p className="hint">{CALL_ON_THE_RECORD}</p>
-      <p className="actions">
-        {(Object.keys(CALLS) as OwnersCall[]).map((call) => (
-          <Button variant="secondary" key={call} onClick={() => void act(() => makeCall(call))}>
-            {CALLS[call]}
-          </Button>
-        ))}
-      </p>
-    </div>
+      <Button
+        variant="primary"
+        disabled={choice === undefined}
+        onClick={() => {
+          if (choice !== undefined) void act(() => makeCall(choice));
+        }}
+      >
+        Record my call
+      </Button>
+    </section>
   );
 }
 
-/** Corrected edition (10), until the edition prints: the closing questions. */
+/** The owner's call once recorded, with the way back to change it. */
+function CallRecorded({ onChange }: { onChange: () => void }) {
+  return (
+    <section role="status" className="ae-paper">
+      <Kicker tone="dim">✓ Your call, on the record</Kicker>
+      <p className="hint">Next: two private questions, like everyone else.</p>
+      <Button variant="secondary" onClick={onChange}>
+        Change your call
+      </Button>
+    </section>
+  );
+}
+
+/** Corrected edition (10), until the edition prints: the owner's call first, on the owner's
+ * phone, then the closing questions. */
 function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; closing: PhoneClosing; act: Act }) {
+  const [changing, setChanging] = useState(false);
   const askConfidence = closing.ask_confidence === true && closing.confidence_sealed !== true;
+  if (closing.call_made === false || (closing.call_made && changing)) {
+    const record: Act = async (action) => {
+      const recorded = await act(action);
+      if (recorded) setChanging(false);
+      return recorded;
+    };
+    return <OwnersDecision state={state} act={record} />;
+  }
   return (
     <>
+      {closing.call_made && <CallRecorded onChange={() => setChanging(true)} />}
       {closing.said_sealed ? (
         <section role="status">
           <Kicker tone="dim">✓ Sealed</Kicker>
@@ -116,7 +170,6 @@ function ClosingQuestions({ state, closing, act }: { state: JoinedPhoneState; cl
           <ClosingForm askConfidence={askConfidence} act={act} />
         </>
       )}
-      {closing.call_made !== null && <OwnersCallForm made={closing.call_made} act={act} />}
     </>
   );
 }

@@ -75,6 +75,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     public_url: null,
     phase: phase("02"),
     printed_at: null,
+    ended_at: null,
     phases: PHASES,
     seconds_left: null,
     prompt_at_seconds_left: 150,
@@ -267,6 +268,7 @@ export const JOINED_PHONE: JoinedPhoneState = {
   join_code: "ABC234",
   name: "Ana",
   rejoin_code: "K7M4QZ",
+  ended_at: null,
   decision_name: "Launch in April",
   edition_date: "2027-04-01",
   story: "We ship on the first.",
@@ -326,6 +328,7 @@ export const SCREEN_ROOM: ScreenState = {
   success: "",
   join_code: "ABC234",
   phase: phase("02"),
+  ended_at: null,
   seconds_left: null,
   phase_clock: null,
   writing_seconds: 300,
@@ -532,8 +535,9 @@ export function printedState(): Partial<ConsoleState> {
     },
     closing: {
       printed: true,
-      call: "go",
+      call: "proceed",
       totals: { confidence: null, said_everything: null },
+      owner_name: "Ana",
       confidence_in: null,
       confidence_of: null,
       said_in: null,
@@ -550,6 +554,7 @@ export function printedState(): Partial<ConsoleState> {
         { phase: "05", name: "On the record", budget_minutes: 15, seconds: 1020 },
         { phase: "10", name: "Corrected edition", budget_minutes: 5, seconds: 359 },
       ],
+      new_voices: null,
     },
   };
 }

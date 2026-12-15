@@ -653,18 +653,20 @@ export interface Correction<Item extends CorrectionItem = CorrectionItem, Watche
   watch: Watched[];
 }
 
-export type OwnersCall = "go" | "hold" | "rethink";
+export type OwnersCall = "proceed" | "modify" | "reconsider";
 
 /** The room totals, computed at print; a total over too few people is null. Records printed
  * before confidence was a percent keep their 1-5 averages and yes counts. */
 export interface Totals {
   /** Averages over those who answered both confidence questions, already rounded: whole
-   * percents on scale 100, one decimal on scale 5. */
-  confidence: { before: string; after: string; scale: 100 | 5 } | null;
-  /** The 1-5 average to one decimal; on an older record, how many said yes instead. */
+   * percents on scale 100, one decimal on scale 5. `of` answered both, and `shift` is after
+   * minus before in points; each null on a record printed before it was kept. */
+  confidence: { before: string; after: string; scale: 100 | 5; of: number | null; shift: number | null } | null;
+  /** The 1-5 average to one decimal; on an older record, how many said yes instead. `asked`
+   * is how many were asked, null on a record printed before it was kept. */
   said_everything:
-    | { average: string; yes: null; of: number }
-    | { average: null; yes: number; of: number }
+    | { average: string; yes: null; of: number; asked: number | null }
+    | { average: null; yes: number; of: number; asked: number | null }
     | null;
 }
 
@@ -675,6 +677,8 @@ export interface Closing {
   call: OwnersCall | null;
   /** Null until printed. */
   totals: Totals | null;
+  /** The owner's name with the call; null until printed, and with no owner. */
+  owner_name: string | null;
 }
 
 /** How many have answered each question, never what; all null once printed. */
@@ -711,6 +715,8 @@ export interface Metrics {
   board: { items: number; questions_asked: number; questions_answered: number };
   ballots: { cast: number };
   phases: PhaseTaken[];
+  /** Contributors other than the owner who raised a reason the owner hadn't; null over too few. */
+  new_voices: { raised: number; of: number } | null;
 }
 
 /** L2: the facilitator recorded that the owner replied. */
@@ -731,6 +737,8 @@ export interface ConsoleState extends PressDaySummary {
   /** The tunnel's https:// address, or null when no tunnel is running. */
   public_url: string | null;
   phases: Phase[];
+  /** When the facilitator ended the printed press day for everyone; null until then. */
+  ended_at: string | null;
   /** Writing time left in 04, in whole seconds; null in every other phase. */
   seconds_left: number | null;
   /** Null once printed. */
@@ -810,6 +818,7 @@ export interface JoinedPhoneState {
   story: string;
   success: string;
   phase: Phase;
+  ended_at: string | null;
   seconds_left: number | null;
   /** Null once printed. */
   phase_clock: PhaseClock | null;
@@ -848,6 +857,7 @@ export interface ScreenState {
   /** Null once printed. */
   join_code: string | null;
   phase: Phase;
+  ended_at: string | null;
   seconds_left: number | null;
   /** Null once printed. */
   phase_clock: PhaseClock | null;
@@ -967,6 +977,11 @@ export function workOn(id: number, item: number): Promise<ConsoleState> {
 
 export function printEdition(id: number): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/close/`);
+}
+
+/** End the printed press day for everyone. */
+export function endPressDay(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/end/`);
 }
 
 export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {

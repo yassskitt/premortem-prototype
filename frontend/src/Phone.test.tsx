@@ -410,7 +410,8 @@ const PRINTED: JoinedPhoneState = {
   },
   closing: {
     printed: true,
-    call: "hold",
+    call: "modify",
+    owner_name: "Ana",
     totals: { confidence: null, said_everything: null },
     ask_confidence: null,
     confidence_sealed: null,
@@ -448,10 +449,10 @@ const HIRING: PastEdition = {
   decision_name: "Hire in spring",
   edition_date: "2026-11-02",
   printed_at: "2026-11-02T11:00:00+00:00",
-  call: "go",
+  call: "proceed",
   totals: {
-    confidence: { before: "71", after: "52", scale: 100 },
-    said_everything: { average: "3.8", yes: null, of: 5 },
+    confidence: { before: "71", after: "52", scale: 100, of: 5, shift: -19 },
+    said_everything: { average: "3.8", yes: null, of: 5, asked: 6 },
   },
   items: [{ id: 41, title: "Nobody owned onboarding", fix: "Name an owner", accepted: false, owner: "Cy", sign: "No plan by May" }],
 };
@@ -461,7 +462,7 @@ const OFFICE: PastEdition = {
   decision_name: "Move office",
   edition_date: "2026-10-05",
   printed_at: "2026-10-05T11:00:00+00:00",
-  call: "rethink",
+  call: "reconsider",
   items: [{ id: 42, title: "The lease ran late", fix: "Sign by June", accepted: true, owner: "Dev", sign: "No lease" }],
 };
 

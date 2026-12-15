@@ -74,15 +74,21 @@ export function SharedScreen({ token }: { token: string }) {
   const PhaseView = hasPhaseData(state, code) ? PHASE_VIEWS[code]?.Screen : undefined;
   const content = (
     <>
-      {PhaseView && <PhaseView state={state} />}
+      {state.ended_at && (
+        <p role="status" className="ended">
+          This press day has ended.
+        </p>
+      )}
       {state.closing?.printed && (
         <Edition
           decisionName={state.decision_name}
           closing={state.closing}
           items={state.correction?.items ?? []}
           size="lg"
+          withRecord={false}
         />
       )}
+      {PhaseView && <PhaseView state={state} />}
       {!PhaseView && !state.closing?.printed && (
         <>
           <Kicker>Phase {state.phase.code}</Kicker>

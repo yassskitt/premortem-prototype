@@ -153,7 +153,7 @@ function PastEditionView({ id, onBack }: { id: number; onBack: () => void }) {
           <Kicker tone="dim">{formatEditionDate(data.edition_date)}</Kicker>
           <Edition
             decisionName={data.decision_name}
-            closing={{ printed: true, call: data.call, totals: data.totals }}
+            closing={{ call: data.call, totals: data.totals }}
             items={data.items.map((item) => ({ ...item, pieces: [], missing: [] }))}
           />
         </>

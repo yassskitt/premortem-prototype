@@ -5,11 +5,25 @@ export const REVISED_HEADLINE = "Plan revised before launch";
 export const PRIVACY = "Nobody sees your number. The room sees only the total.";
 export const TOO_FEW = "Too few answers to show";
 
-export const CALLS: Record<OwnersCall, string> = {
-  go: "Go ahead with the corrections",
-  hold: "Hold until the corrections are in",
-  rethink: "Rethink the decision",
+/** Each call's label, and the line that says what it means. */
+export const CALLS: Record<OwnersCall, { label: string; line: string }> = {
+  proceed: { label: "Proceed", line: "Go ahead as planned, with these fixes" },
+  modify: { label: "Modify", line: "Change the plan before committing" },
+  reconsider: { label: "Reconsider", line: "Step back; the plan needs rethinking" },
 };
+
+export const NO_CALL = "The owner hasn't made the call";
+
+/** The call's label over its line, or that no call was made. */
+export function CallMade({ call }: { call: OwnersCall | null }) {
+  if (!call) return <p className="call">{NO_CALL}</p>;
+  return (
+    <>
+      <p className="call">{CALLS[call].label}</p>
+      <p className="hint">{CALLS[call].line}</p>
+    </>
+  );
+}
 
 export const FIX_LABEL = "What we'll do differently";
 export const REASON_LABEL = "Why we accept this risk";
@@ -71,21 +85,27 @@ export function RoomTotals({ totals }: { totals: Totals }) {
 
 interface EditionProps {
   decisionName: string;
-  closing: Closing;
+  closing: Pick<Closing, "call" | "totals">;
   /** The console's items carry their votes, which it shows. */
   items: (CorrectionItem | ConsoleCorrectionItem)[];
   /** lg on the shared screen. */
   size?: "md" | "lg";
+  /** The owner's call and the room totals; the screen shows them in their own panels. */
+  withRecord?: boolean;
 }
 
 /** The corrected edition, once printed: the failure headline struck, the revised one above it,
  * the owner's call, the top items with their fixes, and the room totals. */
-export function Edition({ decisionName, closing, items, size }: EditionProps) {
+export function Edition({ decisionName, closing, items, size, withRecord = true }: EditionProps) {
   return (
     <article className="edition" aria-label="Corrected edition">
       <Headline name={decisionName} revised={REVISED_HEADLINE} size={size} />
-      <Kicker tone="dim">The owner's call</Kicker>
-      <p className="call">{closing.call ? CALLS[closing.call] : "The owner hasn't made the call"}</p>
+      {withRecord && (
+        <>
+          <Kicker tone="dim">The owner's decision</Kicker>
+          <CallMade call={closing.call} />
+        </>
+      )}
       {items.length > 0 && (
         <section aria-label="The correction">
           <Kicker tone="dim">The correction</Kicker>
@@ -98,7 +118,7 @@ export function Edition({ decisionName, closing, items, size }: EditionProps) {
           ))}
         </section>
       )}
-      {closing.totals && <RoomTotals totals={closing.totals} />}
+      {withRecord && closing.totals && <RoomTotals totals={closing.totals} />}
     </article>
   );
 }
