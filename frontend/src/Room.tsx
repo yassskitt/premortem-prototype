@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ApiError,
+  getPreMortem,
   getRoom,
   type Owner,
   primeCsrf,
@@ -13,6 +14,7 @@ import {
 import { goTo } from "./navigate";
 import { OwnerBar, ownerName } from "./OwnerBar";
 import { NAME_MAX, REASON_MAX } from "./storyDraft";
+import { ReadOnly, storyLocked } from "./storyLock";
 import { canAcknowledge, estimate, GATE_OPEN, gate, isHold, people, type RoomCheck, roomChecks } from "./roomChecks";
 import { Button, CheckRow, Chip, type Choice, Choices, Field, Kicker, ownerSteps, PersonRow, StepTrack } from "./ui";
 
@@ -32,7 +34,7 @@ type Member = RoomMember & { key: string };
 type Loaded =
   | { state: "loading" }
   | { state: "not found"; owner: Owner }
-  | { state: "ready"; owner: Owner; members: Member[]; acked: string | null };
+  | { state: "ready"; owner: Owner; members: Member[]; acked: string | null; locked: boolean };
 
 let nextKey = 0;
 const keyed = (member: RoomMember): Member => ({ ...member, key: `m${++nextKey}` });
@@ -250,12 +252,13 @@ function RoomPage({ id, loaded }: { id: number; loaded: Extract<Loaded, { state:
 async function load(id: number): Promise<Loaded> {
   const owner = await signedInOwner();
   try {
-    const room = await getRoom(id);
+    const [preMortem, room] = await Promise.all([getPreMortem(id), getRoom(id)]);
     return {
       state: "ready",
       owner,
       members: room.members.map(keyed),
       acked: room.hold_reason || null,
+      locked: storyLocked(preMortem),
     };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return { state: "not found", owner };
@@ -304,7 +307,11 @@ export function Room({ id }: { id: number }) {
           </div>
         </main>
       )}
-      {loaded.state === "ready" && <RoomPage id={id} loaded={loaded} />}
+      {loaded.state === "ready" && (
+        <ReadOnly locked={loaded.locked}>
+          <RoomPage id={id} loaded={loaded} />
+        </ReadOnly>
+      )}
     </div>
   );
 }

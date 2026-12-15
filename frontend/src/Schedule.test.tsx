@@ -19,6 +19,7 @@ const PRICING = {
   pledged_at: "2026-10-16T15:00:00+00:00",
   created_at: "2026-10-16T09:00:00+00:00",
   progress: { room: null, roles: null, invite: null, schedule: null },
+  press_day: null as { printed: boolean } | null,
 };
 const KITT = { name: "Kitt Morgan", confirmed_at: "2026-10-16T10:00:00+00:00", practice: "done" };
 const OPEN = {
@@ -39,11 +40,15 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 9, 16, 12));
 });
 
-function renderSchedule(schedule: object = OPEN, put: (body: unknown) => Response = () => Response.json(OPEN)) {
+function renderSchedule(
+  schedule: object = OPEN,
+  put: (body: unknown) => Response = () => Response.json(OPEN),
+  preMortem: object = PRICING,
+) {
   visit("/pre-mortems/42/schedule/");
   const calls = stubApi({
     "GET /api/auth/me/": () => Response.json({ username: "dana@example.com", name: "Dana Ortiz", facilitator: false }),
-    "GET /api/pre-mortems/42/": () => Response.json({ pre_mortem: PRICING }),
+    "GET /api/pre-mortems/42/": () => Response.json({ pre_mortem: preMortem }),
     [`GET ${URL}`]: () => Response.json(schedule),
     [`PUT ${URL}`]: put,
     "GET /api/csrf/": () => Response.json({ ok: true }),
@@ -168,4 +173,14 @@ test("copy for the room puts the message on the clipboard", async () => {
   await user.click(screen.getByRole("button", { name: "Copy for the room" }));
   expect(await navigator.clipboard.readText()).toMatch(/^Pre-mortem: usage-based pricing launch\n/);
   expect(screen.getByRole("button", { name: "✓ Copied" })).toBeInTheDocument();
+});
+
+test("once press day opens, the schedule is read-only", async () => {
+  const { calls } = renderSchedule(OPEN, undefined, { ...PRICING, press_day: { printed: false } });
+  expect(await screen.findByRole("status")).toHaveTextContent("Press day has started; the story is locked.");
+  const controls = screen.getByRole("group").querySelectorAll("input, select, textarea, button");
+  expect(controls.length).toBeGreaterThan(1);
+  for (const control of controls) expect(control).toBeDisabled();
+  expect(lock()).toBeDisabled();
+  expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
 });

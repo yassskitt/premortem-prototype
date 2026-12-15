@@ -12,6 +12,7 @@ import {
   signedInOwner,
 } from "./api";
 import { goTo } from "./navigate";
+import { ReadOnly, storyLocked } from "./storyLock";
 import { OwnerBar } from "./OwnerBar";
 import {
   canLock,
@@ -380,7 +381,11 @@ export function Schedule({ id }: { id: number }) {
           </div>
         </main>
       )}
-      {loaded.state === "ready" && <SchedulePage id={id} loaded={loaded} />}
+      {loaded.state === "ready" && (
+        <ReadOnly locked={storyLocked(loaded.preMortem)}>
+          <SchedulePage id={id} loaded={loaded} />
+        </ReadOnly>
+      )}
     </div>
   );
 }

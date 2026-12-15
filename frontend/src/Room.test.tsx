@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { goTo } from "./navigate";
 import { estimate } from "./roomChecks";
-import { stubApi, visit } from "./testApi";
+import { OWNED, stubApi, visit } from "./testApi";
 
 vi.mock("./navigate", () => ({ goTo: vi.fn() }));
 
@@ -29,6 +29,7 @@ function renderRoom(room: object = TWO, routes: Parameters<typeof stubApi>[0] = 
   visit("/pre-mortems/42/room/");
   const calls = stubApi({
     "GET /api/auth/me/": () => Response.json(ME),
+    "GET /api/pre-mortems/42/": () => Response.json({ pre_mortem: OWNED }),
     "GET /api/pre-mortems/42/room/": () => Response.json(room),
     "GET /api/csrf/": () => Response.json({ ok: true }),
     ...routes,
@@ -276,4 +277,15 @@ test("another account's room is not found, with a way home", async () => {
   });
   expect(await screen.findByRole("alert")).toHaveTextContent("not found");
   expect(screen.getByRole("link", { name: "Go to your pre-mortems" })).toHaveAttribute("href", "/home/");
+});
+
+test("once press day opens, the room is read-only", async () => {
+  renderRoom(TWO, {
+    "GET /api/pre-mortems/42/": () => Response.json({ pre_mortem: { ...OWNED, press_day: { printed: true } } }),
+  });
+  expect(await screen.findByRole("status")).toHaveTextContent("Press day has started; the story is locked.");
+  const controls = screen.getByRole("group").querySelectorAll("input, select, textarea, button");
+  expect(controls.length).toBeGreaterThan(1);
+  for (const control of controls) expect(control).toBeDisabled();
+  expect(screen.getByRole("button", { name: /Continue to roles/ })).toBeDisabled();
 });

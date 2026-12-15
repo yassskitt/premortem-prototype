@@ -14,6 +14,7 @@ import {
   signedInOwner,
 } from "./api";
 import { goTo } from "./navigate";
+import { ReadOnly, storyLocked } from "./storyLock";
 import { OwnerBar, ownerName } from "./OwnerBar";
 import {
   canAcknowledge,
@@ -437,7 +438,11 @@ export function Roles({ id }: { id: number }) {
           </div>
         </main>
       )}
-      {loaded.state === "ready" && <RolesPage id={id} loaded={loaded} />}
+      {loaded.state === "ready" && (
+        <ReadOnly locked={storyLocked(loaded.preMortem)}>
+          <RolesPage id={id} loaded={loaded} />
+        </ReadOnly>
+      )}
     </div>
   );
 }

@@ -21,6 +21,7 @@ const PRICING = {
   pledged_at: "2026-10-16T15:00:00+00:00" as string | null,
   created_at: "2026-10-16T09:00:00+00:00",
   progress: NO_PROGRESS,
+  press_day: null as { printed: boolean } | null,
 };
 const HIRING = {
   ...PRICING,
@@ -559,4 +560,67 @@ test("a facilitator replaced after locking: the date stays, and the home waits o
   expect(next().queryByText("Press day locked")).not.toBeInTheDocument();
   expect(next().getByText("Waiting for Kitt to accept.")).toBeInTheDocument();
   expect(next().getByRole("button", { name: /Schedule press day/ })).toBeDisabled();
+});
+
+const ON_PRESS_DAY = { ...PRICING, progress: withSchedule(LOCKED), press_day: { printed: false } };
+const PRESS_DAY_COPY = [
+  "Kitt runs press day. You join on your phone with the same code as everyone else, write your own pieces, and go last.",
+  "What changes for you today",
+  "Join from your phone",
+  "The code appears on the shared screen when Kitt opens the room.",
+  "Your laptop goes quiet",
+  "You can't see the facilitator's console or anyone's progress during press day.",
+  "Your answers are private too",
+  "Your confidence and “Said everything?” answers count in the room totals like anyone's. Nobody sees yours.",
+  "Your pledge, agreed Oct 16",
+  "I'll go last. I won't rebut until the round ends.",
+  "Your contributors saw this on their phones before press day. Kitt will hold you to it, kindly.",
+  "After press day",
+  "Your private debrief opens here as soon as Kitt closes press day.",
+  "Debrief · locked until close",
+];
+const whereThisPlanIs = () => within(screen.getByRole("navigation", { name: "Where this plan is" })).getAllByRole("listitem");
+
+test.each(["/home/", "/pre-mortems/42/"])("%s on press day: the laptop goes quiet, with the design's copy", async (path) => {
+  renderHome(path, [ON_PRESS_DAY, HIRING], WAITING_ROUTES);
+  expect(await heading()).toHaveTextContent("Today you're one of the contributors.");
+
+  expect(within(screen.getByRole("banner")).getByText("· Press day · today 10:00 AM")).toBeInTheDocument();
+  for (const line of PRESS_DAY_COPY) expect(screen.getByText(line)).toBeInTheDocument();
+  expect(screen.getByText("Usage-based pricing launch", { selector: ".ae-kicker" })).toBeInTheDocument();
+  expect(whereThisPlanIs()[8]).toHaveAttribute("aria-current", "step");
+  expect(whereThisPlanIs()[8]).toHaveTextContent("Press day");
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 9 of 11 · Press day");
+
+  // Nothing to change, and nothing of the press day's progress.
+  expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Move the date" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Next" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Before we go to print · by step" })).not.toBeInTheDocument();
+});
+
+test("a pre-mortem without a press day keeps its home", async () => {
+  renderHome("/home/", [{ ...ON_PRESS_DAY, press_day: null }], WAITING_ROUTES);
+  expect(await heading()).toHaveTextContent("Usage-based pricing launch");
+  expect(within(screen.getByRole("banner")).getByText("· Home")).toBeInTheDocument();
+  expect(screen.queryByText("Today you're one of the contributors.")).not.toBeInTheDocument();
+});
+
+test("the press day's start reads in the afternoon too", async () => {
+  renderHome("/home/", [{ ...ON_PRESS_DAY, progress: withSchedule({ ...LOCKED, start: "13:30" }) }], WAITING_ROUTES);
+  await heading();
+  expect(within(screen.getByRole("banner")).getByText("· Press day · today 1:30 PM")).toBeInTheDocument();
+});
+
+test("once printed, the home says where the debrief will open, and it isn't open yet", async () => {
+  renderHome("/home/", [{ ...ON_PRESS_DAY, press_day: { printed: true } }], WAITING_ROUTES);
+  expect(await heading()).toHaveTextContent("Usage-based pricing launch");
+
+  expect(within(screen.getByRole("banner")).getByText("· Press day")).toBeInTheDocument();
+  expect(screen.getByText("Press day is printed. Your debrief opens here.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Debrief" })).toBeDisabled();
+  expect(screen.getByText("Not open yet in the alpha.")).toBeInTheDocument();
+  expect(screen.queryByText("Today you're one of the contributors.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Debrief · locked until close")).not.toBeInTheDocument();
+  expect(whereThisPlanIs()[8]).toHaveAttribute("aria-current", "step");
 });
