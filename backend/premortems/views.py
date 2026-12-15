@@ -13,7 +13,14 @@ from django.views.decorators.http import require_http_methods
 from accounts.views import MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 from config.http import json_object
 
-from .debrief import debrief_json, follow_ups, printed_press_day
+from .check_ins import (
+    check_ins_progress,
+    clean_follow_up,
+    clean_gonogo,
+    save_follow_up,
+    save_gonogo,
+)
+from .debrief import debrief_json, editions_of, follow_ups, printed_press_day
 from .invites import first_word, holds, is_invitee
 from .models import FacilitatorInvite, PreMortem, RoomMember
 from .roles import check_room, clean_roles, expires, invite_state, keeps_invite, needed
@@ -161,11 +168,14 @@ def _press_day_progress(pre_mortem: PreMortem) -> dict | None:
     press_day = pre_mortem.press_days.first()
     if press_day is None:
         return None
-    printed = press_day.printed_at is not None
+    if press_day.printed_at is None:
+        # The follow-ups and check-ins come after press day.
+        return {"printed": False, "follow_ups": None, "check_ins": None}
+    today = timezone.localdate()
     return {
-        "printed": printed,
-        # Null until printed: the follow-ups come after press day.
-        "follow_ups": follow_ups(pre_mortem, timezone.localdate()) if printed else None,
+        "printed": True,
+        "follow_ups": follow_ups(pre_mortem, today),
+        "check_ins": check_ins_progress(pre_mortem, editions_of(pre_mortem, press_day), today),
     }
 
 
@@ -713,3 +723,33 @@ def follow_ups_sent(_request: HttpRequest, pre_mortem: PreMortem) -> JsonRespons
     )
     pre_mortem.refresh_from_db()
     return JsonResponse(debrief_json(pre_mortem, press_day, timezone.localdate()))
+
+
+def _check_in(request: HttpRequest, pre_mortem: PreMortem, clean, save) -> JsonResponse:
+    """Saves one check-in of a printed press day and answers with the debrief."""
+    press_day = printed_press_day(pre_mortem)
+    if press_day is None:
+        return JsonResponse({"error": NOT_PRINTED}, status=409)
+    body = json_object(request)
+    if body is None:
+        return _error("body must be a JSON object")
+    cleaned = clean(body, list(press_day.edition_items.all()))
+    if isinstance(cleaned, str):
+        return _error(cleaned)
+    save(pre_mortem, cleaned, timezone.now())
+    pre_mortem.refresh_from_db()
+    return JsonResponse(debrief_json(pre_mortem, press_day, timezone.localdate()))
+
+
+@require_http_methods(["PUT"])
+@_own_pre_mortem
+def follow_up_edition(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """Where each fix stands two weeks after press day."""
+    return _check_in(request, pre_mortem, clean_follow_up, save_follow_up)
+
+
+@require_http_methods(["PUT"])
+@_own_pre_mortem
+def go_no_go(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
+    """The signs seen so far, the fixes going in, and the call for the commitment."""
+    return _check_in(request, pre_mortem, clean_gonogo, save_gonogo)
