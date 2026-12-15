@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 import { App } from "./App";
 import { goTo } from "./navigate";
@@ -65,6 +65,15 @@ test("Open proofs opens 30 minutes before the start, on the browser's clock", as
   renderHome([SCHEDULED]);
   expect(await screen.findByRole("button", { name: "Open proofs" })).toBeDisabled();
   expect(screen.getByText("Opens 30 minutes before start: Dec 3, 9:30am.")).toBeInTheDocument();
+});
+
+test("left open, the home turns Open proofs on when the time comes", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(new Date(2026, 11, 3, 9, 29, 45));
+  renderHome([SCHEDULED]);
+  expect(await screen.findByRole("button", { name: "Open proofs" })).toBeDisabled();
+  act(() => vi.advanceTimersByTime(30_000));
+  expect(screen.getByRole("link", { name: "Open proofs" })).toHaveAttribute("href", "/facilitating/42/proofs/");
 });
 
 test("from 30 minutes before the start, Open proofs goes to the proofs", async () => {

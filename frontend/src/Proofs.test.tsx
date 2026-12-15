@@ -107,13 +107,16 @@ test("opening the shared screen creates the press day, opens it in a new tab and
   const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
   const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
   const calls = renderProofs(READY, OPENED);
-  fireEvent.click(await screen.findByRole("button", { name: "Open the shared screen on the projector" }));
+  const button = await screen.findByRole("button", { name: "Open the shared screen on the projector" });
+  fireEvent.click(button);
+  expect(button).toBeDisabled();
   const room = await screen.findByRole("link", { name: "Open the room" });
   expect(open).toHaveBeenCalledWith("", "_blank");
   expect(tab.location.href).toBe("/screen/tok/");
   expect(tab.opener).toBeNull();
   expect(calls.some((c) => c.method === "POST" && c.url === "/api/facilitating/42/press-day/")).toBe(true);
   expect(room).toHaveAttribute("href", "/press-days/7/");
+  await vi.waitFor(() => expect(button).toBeEnabled());
   expect(room).toHaveClass("ae-btn-primary");
   expect(document.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
   expect(screen.getByText("Shows the join code on the shared screen. Phones can join from here on.")).toBeInTheDocument();

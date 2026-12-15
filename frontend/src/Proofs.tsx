@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, primeCsrf, signedInOwner } from "./api";
+import { useClock } from "./clock";
 import { rolesDetail } from "./Facilitating";
 import { type FacilitatedDetail, getFacilitated, openPressDay } from "./facilitatingApi";
 import { FacilitatorBar } from "./FacilitatorBar";
@@ -113,10 +114,12 @@ function Order({ d }: { d: FacilitatedDetail }) {
 
 function RoomCheck({ d, onOpened }: { d: FacilitatedDetail; onOpened: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const opened = d.press_day;
 
   async function openScreen() {
     setError(null);
+    setBusy(true);
     // Opened before the request, so the browser counts it as the click's own tab.
     const tab = window.open("", "_blank");
     try {
@@ -130,6 +133,7 @@ function RoomCheck({ d, onOpened }: { d: FacilitatedDetail; onOpened: () => void
       tab?.close();
       setError((e as Error).message);
     }
+    setBusy(false);
   }
 
   return (
@@ -142,7 +146,7 @@ function RoomCheck({ d, onOpened }: { d: FacilitatedDetail; onOpened: () => void
           {error}
         </p>
       )}
-      <Button variant="solid" block onClick={openScreen}>
+      <Button variant="solid" block onClick={openScreen} disabled={busy}>
         Open the shared screen on the projector
       </Button>
       {opened ? (
@@ -237,7 +241,7 @@ export function Proofs({ id }: { id: number }) {
     };
   }, [id]);
 
-  const now = new Date();
+  const now = useClock();
   return (
     <div className="site">
       {detail && (

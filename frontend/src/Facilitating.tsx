@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError, signedInOwner } from "./api";
 import { type FacilitatedDetail, getFacilitated, listFacilitating } from "./facilitatingApi";
+import { useClock } from "./clock";
 import { FacilitatorBar } from "./FacilitatorBar";
 import { goTo } from "./navigate";
 import { minutesToStart, timeRange, weekdayDay } from "./pressDay";
@@ -123,12 +124,12 @@ function OnPressDay({ d }: { d: FacilitatedDetail }) {
 }
 
 /** Whether proofs can be opened: from 30 minutes before the start, on the browser's clock. */
-function proofsOpen(d: FacilitatedDetail): boolean {
+function proofsOpen(d: FacilitatedDetail, clock: Date): boolean {
   const { date, start } = d.schedule;
-  return date !== null && start !== null && minutesToStart(date, start, new Date()) <= OPENS_BEFORE_MINUTES;
+  return date !== null && start !== null && minutesToStart(date, start, clock) <= OPENS_BEFORE_MINUTES;
 }
 
-function Next({ d }: { d: FacilitatedDetail }) {
+function Next({ d, clock }: { d: FacilitatedDetail; clock: Date }) {
   const { date, start } = d.schedule;
   if (d.press_day) {
     return (
@@ -143,7 +144,7 @@ function Next({ d }: { d: FacilitatedDetail }) {
       </section>
     );
   }
-  const open = proofsOpen(d);
+  const open = proofsOpen(d, clock);
   return (
     <section className="fh-next" aria-label="Next">
       <span className="fh-when-text">
@@ -168,7 +169,7 @@ function Next({ d }: { d: FacilitatedDetail }) {
   );
 }
 
-function Session({ d, now }: { d: FacilitatedDetail; now: string }) {
+function Session({ d, now, clock }: { d: FacilitatedDetail; now: string; clock: Date }) {
   return (
     <article className="fh-session" aria-label={d.name}>
       <div className="story-intro">
@@ -180,7 +181,7 @@ function Session({ d, now }: { d: FacilitatedDetail; now: string }) {
         <Proofs d={d} />
         <OnPressDay d={d} />
       </div>
-      <Next d={d} />
+      <Next d={d} clock={clock} />
     </article>
   );
 }
@@ -217,6 +218,7 @@ export function Facilitating() {
     };
   }, []);
 
+  const clock = useClock();
   const now = today();
   return (
     <div className="site">
@@ -232,7 +234,7 @@ export function Facilitating() {
             <Kicker tone="dim">Sessions you're facilitating · {loaded.sessions.length}</Kicker>
             {loaded.sessions.length === 0 && <p className="story-standfirst">When an owner invites you, open their link.</p>}
             {loaded.sessions.map((d) => (
-              <Session key={d.id} d={d} now={now} />
+              <Session key={d.id} d={d} now={now} clock={clock} />
             ))}
           </>
         )}
