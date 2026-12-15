@@ -1,4 +1,4 @@
-import { type FollowUps, type OwnersCall, post, request, type Totals } from "./api";
+import { type FollowUps, type GoNoGoCall, type OwnersCall, post, put, request, type Totals } from "./api";
 
 /** An item of the printed edition: a top item, or one on the watch list with no fix or owner. */
 export interface DebriefItem {
@@ -18,8 +18,25 @@ export interface DebriefItem {
 }
 
 /** The owner's private debrief of a printed press day. */
+export type FixStatus = "done" | "under_way" | "not_started";
+export type SignStatus = "yes" | "partly" | "no" | "early";
+
+/** What the owner saved at each check-in, by item id; empty until saved. */
+export interface CheckIns {
+  follow_up: { saved_at: string | null; fixes: Record<string, FixStatus> };
+  gonogo: {
+    saved_at: string | null;
+    call: GoNoGoCall | null;
+    note: string;
+    signs: Record<string, SignStatus>;
+    fixes: Record<string, FixStatus>;
+  };
+}
+
 export interface Debrief {
   decision_name: string;
+  /** The date the owner commits to the decision. */
+  commitment_date: string;
   /** The locked press date, which the next editions count from. */
   press_date: string;
   /** The name the owner joined press day with, which fixes were assigned by. */
@@ -43,6 +60,7 @@ export interface Debrief {
   };
   dates: { follow_ups: string; follow_up_edition: string; go_no_go: string; edition_day: string };
   follow_ups: FollowUps;
+  check_ins: CheckIns;
 }
 
 /** The debrief; a 409 until the press day opened from the pre-mortem has printed. */
@@ -53,4 +71,21 @@ export function getDebrief(id: number): Promise<Debrief> {
 /** Records that the follow-ups went out; the first time stands. Answers with the debrief. */
 export function markFollowUpsSent(id: number): Promise<Debrief> {
   return post<Debrief>(`/api/pre-mortems/${id}/follow-ups/`);
+}
+
+/** Saves where each fix stands at the follow-up edition. Answers with the debrief. */
+export function saveFollowUpEdition(id: number, fixes: Record<string, FixStatus>): Promise<Debrief> {
+  return put<Debrief>(`/api/pre-mortems/${id}/follow-up-edition/`, { fixes });
+}
+
+export interface GoNoGo {
+  signs: Record<string, SignStatus>;
+  fixes: Record<string, FixStatus>;
+  call: GoNoGoCall;
+  note: string;
+}
+
+/** Saves go/no-go, replacing an earlier save. Answers with the debrief. */
+export function saveGoNoGo(id: number, gonogo: GoNoGo): Promise<Debrief> {
+  return put<Debrief>(`/api/pre-mortems/${id}/go-no-go/`, gonogo);
 }

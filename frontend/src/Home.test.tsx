@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { FollowUps, PreMortem } from "./api";
+import type { CheckInsProgress, FollowUps, PreMortem } from "./api";
 import { App } from "./App";
 import { goTo } from "./navigate";
 import { subtractDays } from "./storyDraft";
@@ -614,9 +614,18 @@ test("the press day's start reads in the afternoon too", async () => {
 });
 
 const FOLLOW_UPS: FollowUps = { sent_at: null, late: false, follow_up_edition: "2026-12-17" };
-const printedWith = (followUps: FollowUps) => ({
+const CHECK_INS: CheckInsProgress = {
+  follow_up_edition: "2026-12-17",
+  follow_up_saved_at: null,
+  go_no_go: "2027-01-01",
+  gonogo_saved_at: null,
+  gonogo_call: null,
+  gonogo_late: false,
+  edition_day: "2027-04-01",
+};
+const printedWith = (followUps: FollowUps, checkIns: Partial<CheckInsProgress> = {}) => ({
   ...ON_PRESS_DAY,
-  press_day: { printed: true, follow_ups: followUps },
+  press_day: { printed: true as const, follow_ups: followUps, check_ins: { ...CHECK_INS, ...checkIns } },
 });
 
 test("once printed, the home's next step is follow-ups, with the way to the debrief", async () => {
@@ -665,4 +674,52 @@ test("once sent, the step-10 row reads the day with a tick, and next is the foll
   expect(screen.queryByText("Follow-ups not sent yet")).not.toBeInTheDocument();
   expect(screen.getByText("Step 11 of 11 · Next editions")).toBeInTheDocument();
   expect(whereThisPlanIs()[10]).toHaveAttribute("aria-current", "step");
+});
+
+const SENT = { ...FOLLOW_UPS, sent_at: "2026-12-04T15:00:00+00:00" };
+const checkInRow = (name: string) => screen.getByRole("link", { name }).closest("li") as HTMLElement;
+
+test("the step-11 rows say when each check-in is due and link to it", async () => {
+  renderHome("/home/", [printedWith(FOLLOW_UPS)], WAITING_ROUTES);
+  await heading();
+  expect(checkInRow("Follow-up edition")).toHaveTextContent(/^11Follow-up editionDue Dec 17$/);
+  expect(checkInRow("Go/no-go")).toHaveTextContent(/^11Go\/no-goDue Jan 1$/);
+  expect(screen.getByRole("link", { name: "Follow-up edition" })).toHaveAttribute(
+    "href",
+    `/pre-mortems/${ON_PRESS_DAY.id}/follow-up-edition/`,
+  );
+  expect(screen.getByRole("link", { name: "Go/no-go" })).toHaveAttribute(
+    "href",
+    `/pre-mortems/${ON_PRESS_DAY.id}/go-no-go/`,
+  );
+});
+
+test("once the follow-up edition is saved, its row reads the day and next is go/no-go", async () => {
+  renderHome("/home/", [printedWith(SENT, { follow_up_saved_at: "2026-12-17T15:00:00+00:00" })], WAITING_ROUTES);
+  await heading();
+  expect(checkInRow("Follow-up edition")).toHaveTextContent(/^11Follow-up editionSaved Dec 17✓$/);
+  expect(checkInRow("Go/no-go")).toHaveTextContent(/^11Go\/no-goDue Jan 1Next$/);
+  expect(next().getByText("Next · Go/no-go · Jan 1")).toBeInTheDocument();
+});
+
+test("next points at whichever check-in is due first and unsaved", async () => {
+  renderHome("/home/", [printedWith(SENT, { go_no_go: "2026-12-10" })], WAITING_ROUTES);
+  await heading();
+  expect(next().getByText("Next · Go/no-go · Dec 10")).toBeInTheDocument();
+  expect(checkInRow("Go/no-go")).toHaveTextContent(/Next$/);
+  expect(checkInRow("Follow-up edition")).toHaveTextContent(/Due Dec 17$/);
+});
+
+test("a saved go/no-go reads its call, and with both saved next is edition day", async () => {
+  const both = { follow_up_saved_at: "2026-12-17T15:00:00+00:00", gonogo_saved_at: "2027-01-01T15:00:00+00:00" };
+  renderHome("/home/", [printedWith(SENT, { ...both, gonogo_call: "pause" })], WAITING_ROUTES);
+  await heading();
+  expect(checkInRow("Go/no-go")).toHaveTextContent(/^11Go\/no-goPause✓$/);
+  expect(next().getByText("Next · Edition day · Apr 1")).toBeInTheDocument();
+});
+
+test("go/no-go past its day unsaved shows as late", async () => {
+  renderHome("/home/", [printedWith(SENT, { follow_up_saved_at: "2026-12-17T15:00:00+00:00", gonogo_late: true })], WAITING_ROUTES);
+  await heading();
+  expect(checkInRow("Go/no-go")).toHaveTextContent(/^11Go\/no-goDue Jan 1LateNext$/);
 });

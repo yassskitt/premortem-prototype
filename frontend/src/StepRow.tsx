@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 
 /** One step on the owner's home: its number, name, how far it has got, and its chips. */
-export function StepRow({ n, name, detail, children }: { n: string; name: string; detail: string; children: ReactNode }) {
+export function StepRow({
+  n,
+  name,
+  detail,
+  children,
+}: {
+  n: string;
+  name: ReactNode;
+  detail: string;
+  children: ReactNode;
+}) {
   return (
     <li className="home-step">
       <span className="home-step-num">{n}</span>
