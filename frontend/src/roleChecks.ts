@@ -1,6 +1,8 @@
 /** The roles' checks as the owner types. The server applies R1-R4 again when it saves, and its
  * answer wins; these only show the state live. */
 
+import type { KeptHold } from "./api";
+
 export const MIN_REASON = 3;
 export const FACILITATOR_MAX = 150;
 
@@ -99,4 +101,16 @@ export const midSentence = (name: string) => name.charAt(0).toLowerCase() + name
 /** The facilitator's invite: who it greets, the plan, the date to meet before, and the link. */
 export function inviteText(facilitator: string, plan: string, before: string, link: string): string {
   return `Hi ${firstWord(facilitator)}, would you facilitate a pre-mortem on our ${midSentence(plan)}? About an hour, before ${before}. Accept here: ${link}`;
+}
+
+const HOLD_LABELS: Record<KeptHold["id"], (n: number) => string> = {
+  D6: () => "Already committed.",
+  C3: (n) => `Room of ${n}.`,
+  R3: () => "No skeptic.",
+  R4: () => "No outsider.",
+};
+
+/** The holds the owner kept, each by its id, label and reason: "C3 Room of 10. Every lead". */
+export function holdsLine(holds: KeptHold[], n: number): string {
+  return holds.map((h) => `${h.id} ${HOLD_LABELS[h.id](n)} ${h.reason}`).join(" · ");
 }

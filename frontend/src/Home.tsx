@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 
-import { ApiError, listPreMortems, type Owner, type PreMortem, signedInOwner } from "./api";
+import { ApiError, type KeptHold, listPreMortems, type Owner, type PreMortem, signedInOwner } from "./api";
 import { goTo } from "./navigate";
 import { OwnerBar } from "./OwnerBar";
+import { holdsLine } from "./roleChecks";
 import { isHold } from "./roomChecks";
 import { draftOf, StoryFacts } from "./ownerStory";
 import {
@@ -255,14 +256,14 @@ function InviteRow({ preMortem }: { preMortem: PreMortem }) {
 /** Each hold the owner kept, with their reason: D6 for a committed decision, C3 for a big room,
  * R3 and R4 for going without a skeptic or an outsider. */
 function acknowledgedHolds(preMortem: PreMortem): string {
-  const holds = [];
-  if (preMortem.status === "committed") holds.push(`D6 Already committed. ${preMortem.committed_reason}`);
+  const holds: KeptHold[] = [];
+  if (preMortem.status === "committed") holds.push({ id: "D6", reason: preMortem.committed_reason });
   const room = preMortem.progress.room;
-  if (room?.hold_reason) holds.push(`C3 Room of ${room.n}. ${room.hold_reason}`);
+  if (room?.hold_reason) holds.push({ id: "C3", reason: room.hold_reason });
   const roles = preMortem.progress.roles;
-  if (roles?.skeptic === null && roles.skeptic_reason) holds.push(`R3 No skeptic. ${roles.skeptic_reason}`);
-  if (roles?.outsider === null && roles.outsider_reason) holds.push(`R4 No outsider. ${roles.outsider_reason}`);
-  return holds.length ? holds.join(" · ") : "none.";
+  if (roles?.skeptic === null && roles.skeptic_reason) holds.push({ id: "R3", reason: roles.skeptic_reason });
+  if (roles?.outsider === null && roles.outsider_reason) holds.push({ id: "R4", reason: roles.outsider_reason });
+  return holds.length ? holdsLine(holds, room?.n ?? 0) : "none.";
 }
 
 /** Each step up to the schedule: how far it has got, and which one is next. */
