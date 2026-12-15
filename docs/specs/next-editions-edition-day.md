@@ -1,6 +1,6 @@
 # Spec: edition day (next editions step 4 of 4)
 
-Issue: none · Depends on: next-editions-checkins · Builder: agent · Status: queued
+Issue: none · Depends on: next-editions-checkins · Builder: agent · Status: built
 
 **Summary.** On the edition date the story was printed for, the owner compares it with what happened. Four designs make it up: `CheckInEmail` (the front page, here a page and not an email), `CheckIn`, `FollowUp` and `FollowUpDone`. They mark each sign to watch, note anything nobody predicted, and see who raised the pieces behind the signs that came true. Then they copy a note to each of those people and a credit line for the team update. Finishing closes the pre-mortem. Names come only from the record's `raised_by`, which the owner alone sees. Nothing is sent.
 
