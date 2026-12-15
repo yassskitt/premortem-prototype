@@ -42,6 +42,7 @@ export const OPTIONAL = "Optional";
 /** L1's explainer: before writing ends a late joiner can still add to the round on the record. */
 export const LET_IN_BEFORE_WRITING = "Missed the confidence rating before. Joining now adds them to the round on the record.";
 export const LET_IN_AFTER_WRITING = "Missed the confidence rating and Off the record. Joining now lets them follow from here.";
+export const RECOGNISED_OWNER = "Recognised by their account email.";
 
 export function PressDayList({ onOpen }: { onOpen: (id: number) => void }) {
   const [pressDays, setPressDays] = useState<PressDaySummary[]>();
@@ -309,6 +310,9 @@ function ConsoleSidebar({ state, id, act, issued, onNewRejoinCode, ownerPhase }:
               {c.name}
               <span className="hint"> · {c.email}</span>
               {c.owner && <span className="hint"> · Owner</span>}
+              {ownerPhase && c.id === state.recognised_owner && (
+                <span className="hint"> · {RECOGNISED_OWNER}</span>
+              )}
               {c.removed && <span className="hint"> · Removed</span>}
             </span>
             {!printed && (

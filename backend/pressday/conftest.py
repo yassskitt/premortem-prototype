@@ -226,13 +226,13 @@ STATE_FIELDS = {
         "confidence_sealed", "confidence_expected", "over_time", "owner_replies", "contributors",
         "joined_late", "late_acknowledged", "locked", "notes", "notes_written", "metrics",
         "email", "writing_seconds", "notes_since_prompt", "advance", "allowed", "blocked_by",
-        "next_order",
+        "next_order", "recognised_owner",
     },
     "screen": _ANY_STATE | {"writing_seconds", "prompt_at_seconds_left", "notes_so_far"},
     "phone": _ANY_STATE | {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
         "notes", "shared", "already_said", "confidence_count", "in", "of", "joined_late",
-        "waiting", "since_prompt",
+        "waiting", "since_prompt", "owner_order",
     },
 }  # fmt: skip
 

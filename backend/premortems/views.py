@@ -28,6 +28,11 @@ SAVED_ELSEWHERE = "The roles were saved elsewhere at the same time. Reload and t
 INVITE_GONE = "This invite has expired or was replaced."
 OTHER_ACCOUNT = "This invite is for another account."
 ALREADY_ACCEPTED = "This invite was already accepted."
+STORY_LOCKED = "Press day has started; the story is locked."
+
+
+class StoryLocked(Exception):
+    """A press day has been opened from the pre-mortem, so its story and prep are read-only."""
 
 
 def _error(message: str) -> JsonResponse:
@@ -148,6 +153,27 @@ def _schedule_progress(pre_mortem: PreMortem, invite: FacilitatorInvite | None) 
     }
 
 
+def _press_day_progress(pre_mortem: PreMortem) -> dict | None:
+    """Whether a press day was opened from the pre-mortem and whether it has printed; nothing
+    else about it, so the owner's laptop shows no one's progress."""
+    press_day = pre_mortem.press_days.first()
+    if press_day is None:
+        return None
+    return {"printed": press_day.printed_at is not None}
+
+
+def _for_edit(pk: int, related: str = "") -> PreMortem:
+    """Inside a transaction: takes the pre-mortem's lock and reads it afresh; raises StoryLocked
+    once a press day has been opened from it, which takes the same lock."""
+    query = PreMortem.objects.select_for_update()
+    if related:
+        query = query.select_related(related)
+    pre_mortem = query.get(pk=pk)
+    if pre_mortem.press_days.exists():
+        raise StoryLocked
+    return pre_mortem
+
+
 def pre_mortem_json(pre_mortem: PreMortem) -> dict:
     invite = _invite(pre_mortem)
     return {
@@ -168,6 +194,7 @@ def pre_mortem_json(pre_mortem: PreMortem) -> dict:
             "invite": _invite_progress(invite),
             "schedule": _schedule_progress(pre_mortem, invite),
         },
+        "press_day": _press_day_progress(pre_mortem),
     }
 
 
@@ -232,7 +259,10 @@ def _own_pre_mortem(view: Callable) -> Callable:
         pre_mortem = PreMortem.objects.filter(pk=pk, owner=request.user).first()
         if pre_mortem is None:
             return JsonResponse({"error": "not found"}, status=404)
-        return view(request, pre_mortem, *args, **kwargs)
+        try:
+            return view(request, pre_mortem, *args, **kwargs)
+        except StoryLocked:
+            return JsonResponse({"error": STORY_LOCKED}, status=409)
 
     return wrapper
 
@@ -260,7 +290,9 @@ def detail(request: HttpRequest, pre_mortem: PreMortem) -> JsonResponse:
         story = _story_from_body(request)
         if isinstance(story, str):
             return _error(story)
-        PreMortem.objects.filter(pk=pre_mortem.pk).update(**story)
+        with transaction.atomic():
+            _for_edit(pre_mortem.pk)
+            PreMortem.objects.filter(pk=pre_mortem.pk).update(**story)
         pre_mortem.refresh_from_db()
     return JsonResponse({"pre_mortem": pre_mortem_json(pre_mortem)})
 
@@ -295,7 +327,7 @@ def _replace_room(pk: int, room: dict) -> bool:
     """Saves the room's list in place of the last one; False, changing nothing, if a member sent by
     id isn't in this room."""
     with transaction.atomic():
-        pre_mortem = PreMortem.objects.select_for_update().get(pk=pk)
+        pre_mortem = _for_edit(pk)
         current = set(pre_mortem.room.values_list("pk", flat=True))
         kept = {m["id"] for m in room["members"] if m["id"] is not None}
         if not kept <= current:
@@ -370,7 +402,7 @@ def _save_roles(pk: int, roles: dict) -> str | None:
     """Checks the roles against the room under the pre-mortem's lock, then saves them; the reason
     they were refused, changing nothing, or None."""
     with transaction.atomic():
-        pre_mortem = PreMortem.objects.select_for_update().select_related("owner").get(pk=pk)
+        pre_mortem = _for_edit(pk, related="owner")
         room = dict(pre_mortem.room.values_list("pk", "name"))
         refused = check_room(roles, room, _owner(pre_mortem))
         if refused:
@@ -453,7 +485,7 @@ def _save_schedule(pk: int, data: dict) -> str | None:
     """Checks the schedule under the pre-mortem's lock, so a facilitator replaced or a room changed
     meanwhile is seen, then saves it; the reason it was refused, changing nothing, or None."""
     with transaction.atomic():
-        pre_mortem = PreMortem.objects.select_for_update().select_related("owner").get(pk=pk)
+        pre_mortem = _for_edit(pk, related="owner")
         refused = _schedule_refusal(pre_mortem)
         if refused:
             return refused

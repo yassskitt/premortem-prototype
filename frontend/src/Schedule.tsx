@@ -12,6 +12,7 @@ import {
   signedInOwner,
 } from "./api";
 import { goTo } from "./navigate";
+import { ReadOnly, STORY_LOCKED, storyLocked } from "./storyLock";
 import { OwnerBar } from "./OwnerBar";
 import {
   canLock,
@@ -240,7 +241,9 @@ function SchedulePage({ id, loaded }: { id: number; loaded: Ready }) {
     if (check.reason) set({ acked: { ...draft.acked, [check.reason]: reason } });
   }
 
-  const gateText = !confirmed
+  const gateText = storyLocked(preMortem)
+    ? STORY_LOCKED
+    : !confirmed
     ? `Scheduling opens once ${facilitator?.name ?? "the facilitator"} accepts and confirms the story.`
     : open
       ? `Locks the date for you and ${first}. You can move it later.`
@@ -380,7 +383,11 @@ export function Schedule({ id }: { id: number }) {
           </div>
         </main>
       )}
-      {loaded.state === "ready" && <SchedulePage id={id} loaded={loaded} />}
+      {loaded.state === "ready" && (
+        <ReadOnly locked={storyLocked(loaded.preMortem)}>
+          <SchedulePage id={id} loaded={loaded} />
+        </ReadOnly>
+      )}
     </div>
   );
 }

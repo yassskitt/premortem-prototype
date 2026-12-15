@@ -20,6 +20,7 @@ const PRICING = {
   pledged_at: "2026-10-16T15:00:00+00:00",
   created_at: "2026-10-16T09:00:00+00:00",
   progress: { room: null, roles: null, invite: null, schedule: null },
+  press_day: null as { printed: boolean } | null,
 };
 const member = (id: number, name: string) => ({ id, name, team: "", relationship: "peer" });
 const ROOM = {
@@ -340,4 +341,14 @@ test("another account's pre-mortem is not found", async () => {
 test("signed out goes to sign in", async () => {
   renderRoles(NONE, { "GET /api/auth/me/": () => Response.json({ error: "sign in first" }, { status: 401 }) });
   await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/sign-in/"));
+});
+
+test("once press day opens, the roles are read-only", async () => {
+  renderRoles(NONE, {
+    "GET /api/pre-mortems/42/": () => Response.json({ pre_mortem: { ...PRICING, press_day: { printed: false } } }),
+  });
+  expect(await screen.findByRole("status")).toHaveTextContent("Press day has started; the story is locked.");
+  const controls = screen.getByRole("group").querySelectorAll("input, select, textarea, button");
+  expect(controls.length).toBeGreaterThan(1);
+  for (const control of controls) expect(control).toBeDisabled();
 });

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, Round, ScreenState } from "./api";
+import type { ConsoleCorrectionItem, ConsolePiece, ConsoleRound, ConsoleState, JoinedPhoneState, PastEdition, Phase, PhoneState, PreMortem, Round, ScreenState } from "./api";
 import type { FacilitatedDetail } from "./facilitatingApi";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
@@ -96,6 +96,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     contributors: [],
     advance: { allowed: true, blocked_by: [] },
     next_order: null,
+    recognised_owner: null,
     ...changes,
   };
 }
@@ -281,6 +282,7 @@ export const JOINED_PHONE: JoinedPhoneState = {
   confidence_sealed: false,
   confidence_count: null,
   owner: false,
+  owner_order: null,
   round: null,
   question: null,
   vote: null,
@@ -594,4 +596,20 @@ export const FACILITATED: FacilitatedDetail = {
   open_holds: [],
   press_day: null,
   writing_seconds: 240,
+};
+
+/** An owner's pre-mortem as they read it: pledged, with no step after it saved. */
+export const OWNED: PreMortem = {
+  id: 42,
+  name: "Usage-based pricing launch",
+  decision: "Move all new and renewing accounts to usage-based pricing on Jan 15, 2027",
+  success: "Usage-based pricing live, with churn at or below today's levels.",
+  commitment_date: "2027-01-15",
+  edition_date: "2027-04-01",
+  status: "approved",
+  committed_reason: "",
+  pledged_at: "2026-10-16T15:00:00+00:00",
+  created_at: "2026-10-16T09:00:00+00:00",
+  progress: { room: null, roles: null, invite: null, schedule: null },
+  press_day: null,
 };

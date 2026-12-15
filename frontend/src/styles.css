@@ -3887,3 +3887,94 @@ body {
 .pf-practice p {
   margin: 0;
 }
+
+/* The owner's welcome: the room's planned order on the record, the owner last. */
+.owner-order {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: owner-order;
+}
+
+.owner-order li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+  font-size: var(--text-ui);
+  counter-increment: owner-order;
+}
+
+.owner-order li::before {
+  content: counter(owner-order);
+  min-width: 14px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.owner-order .owner-order-you {
+  font-weight: 700;
+}
+
+.owner-order .owner-order-you::before {
+  color: var(--accent);
+}
+
+/* A page whose story is locked once press day opens: the form as it was, every control off. */
+.read-only {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.story-locked {
+  margin: 0 auto var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: var(--border-heavy) solid var(--accent);
+  background: var(--paper);
+  max-width: 1200px;
+}
+
+/* The owner's home on press day: what changes for them, their pledge and where the debrief opens. */
+.owner-today-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owner-today-changes li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--rule2);
+}
+
+.owner-today-changes .story-small {
+  grid-column: 2;
+}
+
+.owner-today-change {
+  font-weight: 700;
+}
+
+.owner-today-pledge {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.owner-today-after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.owner-today-locked {
+  font-size: var(--text-hint);
+  font-weight: 700;
+  color: var(--dim);
+}

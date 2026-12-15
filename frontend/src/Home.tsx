@@ -5,6 +5,7 @@ import { listFacilitating } from "./facilitatingApi";
 import { FacilitatorNext, TheRoom, type Waiting } from "./FacilitatorWait";
 import { goTo } from "./navigate";
 import { OwnerBar } from "./OwnerBar";
+import { OwnerPressDay, PRESS_DAY_STEP, pressDayBar } from "./OwnerPressDay";
 import { holdsLine } from "./roleChecks";
 import { timeRange, weekdayDay } from "./pressDay";
 import { isHold } from "./roomChecks";
@@ -79,7 +80,9 @@ function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; curre
             <a href={page(p.id)} aria-current={p.id === current.id ? "page" : undefined} className="home-list-name">
               {p.name}
             </a>
-            {atProofs(p) ? (
+            {p.press_day !== null ? (
+              <span className="home-list-step">Step {PRESS_DAY_STEP + 1} of 11 · Press day</span>
+            ) : atProofs(p) ? (
               <span className="home-list-step">Step 8 of 11 · Proofs</span>
             ) : atSchedule(p) ? (
               <span className="home-list-step">Step 7 of 11 · Schedule</span>
@@ -463,7 +466,7 @@ export function Home({ id }: { id?: number }) {
     <div className="site">
       {loaded.state !== "loading" && (
         <OwnerBar owner={loaded.owner} facilitating={loaded.state === "ready" && loaded.facilitating}>
-          · Home
+          {loaded.state === "ready" && loaded.current.press_day !== null ? pressDayBar(loaded.current) : "· Home"}
         </OwnerBar>
       )}
       <main className="story home">
@@ -483,7 +486,11 @@ export function Home({ id }: { id?: number }) {
         {loaded.state === "ready" && (
           <>
             <PreMortemList preMortems={loaded.preMortems} current={loaded.current} />
-            <HomeMain preMortem={loaded.current} waiting={loaded.waiting} />
+            {loaded.current.press_day !== null ? (
+              <OwnerPressDay preMortem={loaded.current} />
+            ) : (
+              <HomeMain preMortem={loaded.current} waiting={loaded.waiting} />
+            )}
           </>
         )}
       </main>

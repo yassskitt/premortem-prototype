@@ -1,0 +1,117 @@
+import type { PreMortem } from "./api";
+import { firstWord } from "./roleChecks";
+import { localDay, shortDay } from "./storyDraft";
+import { Button, Kicker, ownerSteps, StepTrack } from "./ui";
+
+/** Press day in the owner's journey, 0-based, as the StepTrack counts it. */
+export const PRESS_DAY_STEP = 8;
+
+export const TODAY_TITLE = "Today you're one of the contributors.";
+export const runsPressDay = (facilitator: string) =>
+  `${facilitator} runs press day. You join on your phone with the same code as everyone else, write your own pieces, and go last.`;
+export const WHAT_CHANGES = "What changes for you today";
+const changes = (facilitator: string) => [
+  ["Join from your phone", `The code appears on the shared screen when ${facilitator} opens the room.`],
+  ["Your laptop goes quiet", "You can't see the facilitator's console or anyone's progress during press day."],
+  [
+    "Your answers are private too",
+    "Your confidence and “Said everything?” answers count in the room totals like anyone's. Nobody sees yours.",
+  ],
+];
+export const pledgeAgreed = (day: string) => `Your pledge, agreed ${day}`;
+export const PLEDGE = "I'll go last. I won't rebut until the round ends.";
+export const pledgeCaption = (facilitator: string) =>
+  `Your contributors saw this on their phones before press day. ${facilitator} will hold you to it, kindly.`;
+export const AFTER_PRESS_DAY = "After press day";
+export const debriefOpens = (facilitator: string) =>
+  `Your private debrief opens here as soon as ${facilitator} closes press day.`;
+export const DEBRIEF_LOCKED = "Debrief · locked until close";
+export const PRINTED = "Press day is printed. Your debrief opens here.";
+export const DEBRIEF_NOT_OPEN = "Not open yet in the alpha.";
+
+/** "10:00 AM" from "10:00". */
+export function startTime(start: string): string {
+  const [h, m] = start.split(":").map(Number) as [number, number];
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** What the owner's site bar says on press day: "Press day · today 10:00 AM" until it prints. */
+export function pressDayBar(preMortem: PreMortem): string {
+  const start = preMortem.progress.schedule?.start;
+  if (preMortem.press_day?.printed || !start) return "· Press day";
+  return `· Press day · today ${startTime(start)}`;
+}
+
+/** The facilitator's first name: a press day opens only from an accepted invite, so the roles
+ * are saved. */
+function facilitatorFirst(preMortem: PreMortem): string {
+  return firstWord(preMortem.progress.roles?.facilitator ?? "");
+}
+
+function WhereThisPlanIs() {
+  return <StepTrack steps={ownerSteps(PRESS_DAY_STEP)} label="Where this plan is" />;
+}
+
+/** The owner's home from the moment the press day is opened: their laptop goes quiet, and says
+ * what press day asks of them; once printed, where their debrief will open. It shows nothing of
+ * the press day's progress, which the owner's API doesn't carry. */
+export function OwnerPressDay({ preMortem }: { preMortem: PreMortem }) {
+  const facilitator = facilitatorFirst(preMortem);
+  if (preMortem.press_day?.printed) {
+    return (
+      <div className="home-main owner-today">
+        <div className="story-intro">
+          <h1 className="story-title">{preMortem.name}</h1>
+        </div>
+        <WhereThisPlanIs />
+        <section aria-label={AFTER_PRESS_DAY} className="home-box owner-today-after">
+          <p>{PRINTED}</p>
+          <Button variant="secondary" disabled>
+            Debrief
+          </Button>
+          <p className="story-small">{DEBRIEF_NOT_OPEN}</p>
+        </section>
+      </div>
+    );
+  }
+  const agreed = preMortem.pledged_at;
+  return (
+    <div className="home-main owner-today">
+      <div className="story-intro">
+        <Kicker tone="ink">{preMortem.name}</Kicker>
+        <h1 className="story-title">{TODAY_TITLE}</h1>
+        <p className="story-standfirst">{runsPressDay(facilitator)}</p>
+      </div>
+      <WhereThisPlanIs />
+      <section aria-labelledby="owner-today-how" className="home-box">
+        <h2 id="owner-today-how" className="home-box-title">
+          {WHAT_CHANGES}
+        </h2>
+        <ol className="owner-today-changes">
+          {changes(facilitator).map(([title, detail], i) => (
+            <li key={title}>
+              <span className="home-step-num">{i + 1}</span>
+              <span className="owner-today-change">{title}</span>
+              <span className="story-small">{detail}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <div className="home-columns">
+        <section aria-labelledby="owner-today-pledge" className="home-box">
+          <h2 id="owner-today-pledge" className="home-box-title">
+            {agreed ? pledgeAgreed(shortDay(localDay(agreed))) : "Your pledge"}
+          </h2>
+          <p className="owner-today-pledge">{PLEDGE}</p>
+          <p className="story-small">{pledgeCaption(facilitator)}</p>
+        </section>
+        <section aria-label={AFTER_PRESS_DAY} className="home-box owner-today-after">
+          <p>
+            <strong>{AFTER_PRESS_DAY}</strong> <span className="story-small">{debriefOpens(facilitator)}</span>
+          </p>
+          <span className="owner-today-locked">{DEBRIEF_LOCKED}</span>
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -68,6 +68,7 @@ def test_creates_the_account_and_the_story_and_signs_in():
             "pledged_at": None,
             "created_at": pre_mortem.created_at.isoformat(),
             "progress": NO_PROGRESS,
+            "press_day": None,
         },
     }
     assert me(client) == {

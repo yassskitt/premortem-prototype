@@ -22,6 +22,7 @@ const SAVED = {
   pledged_at: null,
   created_at: "2026-10-01T09:00:00+00:00",
   progress: { room: null, roles: null, invite: null, schedule: null },
+  press_day: null as { printed: boolean } | null,
 };
 const READY: Draft = {
   ...EMPTY_DRAFT,
@@ -212,4 +213,15 @@ test("sign out from the story form ends the session and goes to the pitch", asyn
   await user.click(screen.getByRole("button", { name: "Sign out" }));
   await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/"));
   expect(writes(calls)).toEqual(["POST /api/auth/sign-out/"]);
+});
+
+test("once press day opens, the story is read-only", async () => {
+  renderAt("/pre-mortems/42/edit/", {
+    "GET /api/pre-mortems/42/": () => Response.json({ pre_mortem: { ...SAVED, press_day: { printed: false } } }),
+  });
+  expect(await screen.findByRole("status")).toHaveTextContent("Press day has started; the story is locked.");
+  const controls = screen.getByRole("group").querySelectorAll("input, select, textarea, button");
+  expect(controls.length).toBeGreaterThan(1);
+  for (const control of controls) expect(control).toBeDisabled();
+  expect(field("What does your team call it?")).toHaveValue(SAVED.name);
 });
