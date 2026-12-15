@@ -24,29 +24,29 @@ Issue: none · Depends on: gaps-08-the-correction · Builder: agent · Status: b
 
 ## Acceptance criteria
 
-- [ ] **Calls.** In one new migration, `owners_call` widens to 10 characters and a data step maps the stored values. `POST /api/phone/owners-call/` accepts only the new values (`400` otherwise). It answers `201` for a first call and `200` for a changed one. It answers `409` outside 10 or after print, keeping the conditional update. `demo.py` uses `modify`.
-- [ ] **The owner's screen.** In 10 before print, the owner's phone shows "Your call · {name}", "Having heard every piece, what's your call?", the top items with owners under "The correction · owners", the three choices, "On the record: shown on the shared screen and in the export." (`CALL_ON_THE_RECORD`) and "Record my call", enabled once one is chosen. Recorded: "✓ Your call, on the record", "Next: two private questions, like everyone else." and "Change your call", above the closing questions.
-- [ ] **Totals.**
+- [x] **Calls.** In one new migration, `owners_call` widens to 10 characters and a data step maps the stored values. `POST /api/phone/owners-call/` accepts only the new values (`400` otherwise). It answers `201` for a first call and `200` for a changed one. It answers `409` outside 10 or after print, keeping the conditional update. `demo.py` uses `modify`.
+- [x] **The owner's screen.** In 10 before print, the owner's phone shows "Your call · {name}", "Having heard every piece, what's your call?", the top items with owners under "The correction · owners", the three choices, "On the record: shown on the shared screen and in the export." (`CALL_ON_THE_RECORD`) and "Record my call", enabled once one is chosen. Recorded: "✓ Your call, on the record", "Next: two private questions, like everyone else." and "Change your call", above the closing questions.
+- [x] **Totals.**
   - At print, `totals.confidence` gains `of`, the number covered, and `shift`, after minus before as an integer. `totals.said_everything` gains `asked`, that question's `said_of` at print.
   - `metrics` gains `new_voices` (`{raised, of}` or null).
   - In the same migration, a data step adds these keys to every printed record: `of: null`, `asked: null` and `new_voices: null`, and `shift` from before and after on the 100 scale, null on the old 5 scale.
-- [ ] **Console, before print.**
+- [x] **Console, before print.**
   - "The owner's decision" reads "Recorded" or "Waiting for {owner}…", with "{owner} records this on their phone.", or "No owner to decide".
   - "Private ratings · totals only" reads "{in}/{of} in" per question, with the sealing sentence.
-- [ ] **Console, after print.**
+- [x] **Console, after print.**
   - "Private ratings · totals only": "Confidence" "{before}% → {after}%", "{−/+}{n} pts", "Before and after from {n}"; "Said everything?" "{average} / 5", "“Did you say everything you wanted to say?” · average of {of}"; "New voices" "{raised} / {of}", "Contributors who raised a reason the owner hadn't". A null total reads `TOO_FEW`; a null caption is left out.
   - The edition's call reads "The owner's decision" with the call's label and line.
-- [ ] **Export.** After print, the console shows "CSV export · preview", "One row per item · {n} rows" and the column names, and "Export CSV" as the accent action, downloading the file built as in Assumptions. RFC 4180 quoting; a cell starting `=`, `+`, `-` or `@` gets a leading `'`; a null total is an empty cell.
-- [ ] **The privacy walk reaches 10.** `test_api.py`'s live key walk (or its split successor) stops at 05 today. It is extended through 06b, 07, 08 and 10 before print, so the keys these gap specs add are checked on every surface.
-- [ ] **The gap list.** Rows 171–174, 176–178 and 181–183 (Close, ShareClose, PhoneOwnerDecide P2) are ticked, each with a note of what was built.
-- [ ] **End session for everyone.**
+- [x] **Export.** After print, the console shows "CSV export · preview", "One row per item · {n} rows" and the column names, and "Export CSV" as the accent action, downloading the file built as in Assumptions. RFC 4180 quoting; a cell starting `=`, `+`, `-` or `@` gets a leading `'`; a null total is an empty cell.
+- [x] **The privacy walk reaches 10.** `test_api.py`'s live key walk (or its split successor) stops at 05 today. It is extended through 06b, 07, 08 and 10 before print, so the keys these gap specs add are checked on every surface.
+- [x] **The gap list.** Rows 171–174, 176–178 and 181–183 (Close, ShareClose, PhoneOwnerDecide P2) are ticked, each with a note of what was built.
+- [x] **End session for everyone.**
   - `POST /api/press-days/<id>/end/` (CSRF) sets a new `PressDay.ended_at` (same migration); `409` "Print the corrected edition first." before print, `409` "This press day has ended." twice. It uses the printing decorator, as `close` does, past the after-print guard.
   - Every state gains `ended_at`. After end the screen shows "This press day has ended." above the edition. The phone's lookup is unchanged, so its edition and editions list stay, as `contributors-by-email` requires.
-- [ ] **Shared screen, after print.**
+- [x] **Shared screen, after print.**
   - "The room · totals only" deck: "{before} → {after}" with "Confidence, before and after", then "{average} / 5" with "Did you say everything you wanted to?". Under it, "{of} of {asked} answered. Individual answers aren't shown or exported." (the count is left out when `asked` is null).
   - An owner's-call panel: "{owner}'s call", or "The owner's call" when there's no owner, then the label and line, then "Off the record, now gone." and "Unshared notes have been deleted."
   - `closing` gains `owner_name` on every surface (null before print or with no owner), and the allow-lists name it.
-- [ ] **`make check` passes**, within the complexity budget.
+- [x] **`make check` passes**, within the complexity budget.
 
 ## Edge cases
 
@@ -71,4 +71,10 @@ Issue: none · Depends on: gaps-08-the-correction · Builder: agent · Status: b
 
 ## Deviations
 
-- (none yet)
+- **The walk's file.** `test_api.py` was split; the live key walk is in `test_confidence.py`, and it now runs through 06b, 07, 08 and 10 before print, with each phase's added keys listed there.
+- **The screen's views.** The shared screen had no phase-10 view, so one was added in `phases/10-corrected-edition/Screen.tsx`: the phase's name before print, and after it the totals deck and the owner's-call panel, drawn under the edition. On the screen the edition leaves out its own call line and "The room" totals, which the deck and the panel now show; the console's and phones' editions keep them.
+- **The owner's screen.** Until the call is recorded, the owner's phone shows the decision screen alone; once recorded, the status and "Change your call" sit above the closing questions. The phone learns only that a call is made, not which, so "Change your call" starts from no choice.
+- **"One row per item · 1 row".** The preview says "row" for one item, not "1 rows"; "0 rows" and more read as written.
+- **Old "Said everything?" totals.** A record printed when "Said everything?" was a yes or no has no average, so the screen's deck and the console show "{yes} of {of} said yes", as the edition already did, not `TOO_FEW`.
+- **The shift.** It is after minus before of the rounded percents the room is shown, so "71 → 52" always reads "−19 pts".
+- **The CSV's date.** `date` is the printed date in UTC, as `printed_at` gives it; the file name uses the same date.
