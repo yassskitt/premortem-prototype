@@ -95,11 +95,13 @@ test("in 02 an arrival who isn't on the room list says so, with Admit beside Rem
   const line = await screen.findByText("Chris W. joined with the code but isn't a listed contributor.");
   const row = line.closest("li")!;
   expect(within(row).getByRole("button", { name: "Remove Chris W." })).toBeInTheDocument();
-  expect(screen.getAllByRole("button", { name: "Admit" })).toHaveLength(1);
+  const admit = within(row).getByRole("button", { name: "Admit Chris W." });
+  expect(admit).toHaveTextContent("Admit");
+  expect(screen.getAllByRole("button", { name: /^Admit/ })).toHaveLength(1);
 
-  await userEvent.click(within(row).getByRole("button", { name: "Admit" }));
+  await userEvent.click(admit);
   expect(calls.map((c) => `${c.method} ${c.url}`)).toContain("POST /api/press-days/7/contributors/2/admit/");
   await screen.findByText("Chris W.");
   expect(screen.queryByText(/isn't a listed contributor/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Admit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Admit/ })).not.toBeInTheDocument();
 });

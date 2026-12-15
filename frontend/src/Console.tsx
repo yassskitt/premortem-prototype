@@ -333,7 +333,11 @@ function ConsoleSidebar({ state, id, act, issued, onNewRejoinCode, ownerPhase }:
                   </Button>
                 )}
                 {c.unlisted && (
-                  <Button variant="secondary" onClick={() => act(() => admitContributor(id, c.id))}>
+                  <Button
+                    variant="secondary"
+                    aria-label={`Admit ${c.name}`}
+                    onClick={() => act(() => admitContributor(id, c.id))}
+                  >
                     Admit
                   </Button>
                 )}
