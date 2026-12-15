@@ -549,6 +549,21 @@ export interface Vote {
   results: VoteResult[] | null;
   /** The items the correction works on, the lead first; null until settled. */
   top: number[] | null;
+  /** The tie the facilitator settles next; null before the reveal and once settled. */
+  tie: Tie | null;
+}
+
+/** A tie after the reveal, the lead's first: at the lead, or across third place. */
+export interface Tie {
+  place: "lead" | "third";
+  /** The tied items, in board order. */
+  items: number[];
+  /** Each tied item's total. */
+  votes: number;
+  /** A pair at third place may both go into the correction, making four top items. */
+  carry: boolean;
+  /** A pair may be revoted, once per press day. */
+  revote: boolean;
 }
 
 export interface ConsoleVote extends Vote {
@@ -556,12 +571,31 @@ export interface ConsoleVote extends Vote {
   voted: string[];
   /** While a tie is undecided: for each top place, the items that may fill it. */
   places?: number[][];
+  /** The quick revote, once called; null before. */
+  revote: ConsoleRevote | null;
+}
+
+export interface ConsoleRevote {
+  /** The pair, in board order. */
+  items: number[];
+  in: number;
+  of: number;
+  shown: boolean;
+  /** Each item's revotes, by id; null until shown. */
+  counts: Record<string, number> | null;
 }
 
 export interface PhoneVote extends Vote {
   items: { id: number; title: string }[];
   /** This phone's own sealed votes; null until it votes. */
   mine: { item: number; votes: number }[] | null;
+  /** The quick revote while it is open; null otherwise. */
+  revote: { items: { id: number; title: string }[]; mine: number | null } | null;
+}
+
+export interface ScreenVote extends Vote {
+  /** How many have revoted, while a revote is open; null otherwise. */
+  revote: { in: number; of: number } | null;
 }
 
 export interface CorrectionPiece {
@@ -808,7 +842,7 @@ export interface ScreenState {
   here: number;
   round: Round<ScreenPiece> | null;
   board: Board<ScreenPiece> | null;
-  vote: Vote | null;
+  vote: ScreenVote | null;
   correction: Correction | null;
   closing: Closing | null;
 }
@@ -867,6 +901,21 @@ export function askAuthor(id: number, piece: number, question: string): Promise<
 
 export function revealVotes(id: number): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/reveal/`);
+}
+
+/** Put both items of a pair tied at third place into the correction, giving four top items. */
+export function carryBoth(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/carry/`);
+}
+
+/** Ask each phone for one vote between the tied pair. */
+export function callRevote(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/revote/`);
+}
+
+/** Show the revote's counts, once everyone has revoted. */
+export function showRevote(id: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/revote/show/`);
 }
 
 /** Settle a tie: the top items in order, the lead first. */
@@ -1001,6 +1050,11 @@ export function answerAloud(question: number): Promise<PhoneState> {
 /** Seal this phone's votes: item id to 1 or 2, adding up to the votes due. */
 export function castVotes(votes: Record<number, number>): Promise<PhoneState> {
   return post<PhoneState>("/api/phone/votes/", { votes });
+}
+
+/** This phone's one revote, for one of the tied pair. */
+export function castRevote(item: number): Promise<PhoneState> {
+  return post<PhoneState>("/api/phone/revote/", { item });
 }
 
 /** Seals "Said everything?" (1-5), with the closing confidence (0-100) when it is asked. */

@@ -47,6 +47,8 @@ class Person:
     already_said: dict[str, str] = field(default_factory=dict)
     # Votes by note key: they go on whichever board item holds that piece.
     votes: dict[str, int] = field(default_factory=dict)
+    # The quick revote, by note key: the item holding that piece.
+    revote: str = ""
     answer: str = FALLBACK_ANSWER
     # Percent, as the slider takes it.
     closing_confidence: int = 50
@@ -111,6 +113,7 @@ SCENARIO = Scenario(
             },
             shares=("a1", "a2"),
             votes={"a1": 2, "b1": 1},
+            revote="a2",
             closing_confidence=75,
         ),
         Person(
@@ -124,6 +127,7 @@ SCENARIO = Scenario(
             },
             shares=("b1", "b2"),
             votes={"b1": 2, "a2": 1},
+            revote="a2",
             closing_confidence=50,
         ),
         Person(
@@ -137,6 +141,7 @@ SCENARIO = Scenario(
             shares=("c2",),
             already_said={"c1": "a2"},
             votes={"a2": 2, "a1": 1},
+            revote="a2",
             closing_confidence=70,
         ),
         Person(
@@ -151,6 +156,7 @@ SCENARIO = Scenario(
             first="d2",
             already_said={"d1": "b2"},
             votes={"a1": 2, "b1": 1},
+            revote="e1",
             closing_confidence=45,
             said_everything=2,
         ),
@@ -164,6 +170,7 @@ SCENARIO = Scenario(
             shares=("e1",),
             already_said={"e2": "b1"},
             votes={"e1": 2, "a1": 1},
+            revote="e1",
             answer="The per-transaction fee went up for international cards.",
             closing_confidence=80,
         ),
@@ -177,7 +184,8 @@ SCENARIO = Scenario(
                 "month.",
             },
             shares=("m1", "m2"),
-            votes={"b1": 1, "a2": 1, "c2": 1},
+            votes={"b1": 1, "e1": 1, "c2": 1},
+            revote="a2",
             closing_confidence=40,
             owner=True,
         ),
@@ -440,6 +448,10 @@ class Member:
 
     def _choosing_the_lead(self, state: dict) -> None:
         vote = state["vote"]
+        revote = vote["revote"]
+        if revote is not None and revote["mine"] is None:
+            self._revote(revote)
+            return
         if vote["mine"] is not None or vote["revealed"]:
             return
         screen = self.demo.screen(self.name)
@@ -453,6 +465,16 @@ class Member:
                 wanted[item["id"]] = wanted.get(item["id"], 0) + count
         votes = ballot(wanted, [i["id"] for i in board], vote["due"])
         self._write("POST", "/api/phone/votes/", {"votes": votes}, "voted")
+
+    def _revote(self, revote: dict) -> None:
+        screen = self.demo.screen(self.name)
+        if screen is None:
+            return
+        pair = [i["id"] for i in revote["items"]]
+        item = item_holding(screen["board"]["items"], self.demo.scenario.text(self.person.revote))
+        # The person's choice when it is one of the two, else the first.
+        choice = item["id"] if item and item["id"] in pair else pair[0]
+        self._write("POST", "/api/phone/revote/", {"item": choice}, "revoted")
 
     def _corrected_edition(self, state: dict) -> None:
         closing = state["closing"]
@@ -595,9 +617,17 @@ class Facilitator:
             if vote["in"] == vote["of"]:
                 self._write("POST", "/reveal/")
             return
-        if vote["top"] is None:
-            raise RuntimeError("the scenario's votes tied; fast-forward can't break a tie")
-        self._advance(state)
+        if vote["top"] is not None:
+            self._advance(state)
+            return
+        revote = vote["revote"]
+        if revote is None and vote["tie"]["revote"]:
+            self._write("POST", "/revote/")
+        elif revote is not None and not revote["shown"]:
+            if revote["in"] == revote["of"]:
+                self._write("POST", "/revote/show/")
+        else:
+            raise RuntimeError("the scenario's revote tied; fast-forward can't break a tie")
 
     def _correction(self, state: dict) -> None:
         items = state["correction"]["items"]

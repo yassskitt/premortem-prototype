@@ -508,3 +508,21 @@ test("a read-only correction shows each item's fix, owner and sign as text, and 
   expect(screen.queryByText("On the screen and phones")).not.toBeInTheDocument();
   expect(screen.queryByText(ONE_OWNER)).not.toBeInTheDocument();
 });
+test("with a pair carried from third place, four top items go into the correction", async () => {
+  useFakePolling();
+  const carried = correctionItem(4, "Prices changed", {});
+  const items = [ITEM_HIRED, ITEM_TESTED, ITEM_LATE, carried];
+  visitScreen({ ...SCREEN_IN_08, correction: { working: 4, items } });
+  const { unmount } = render(<SharedScreen token="tok" />);
+
+  const rail = await shown(() => screen.getByRole("complementary", { name: "Corrections in order" }));
+  expect(rail).toHaveTextContent("The lead and three more");
+  expect(within(rail).getAllByRole("listitem")).toHaveLength(4);
+  unmount();
+
+  visit("/press-days/7/");
+  consoleApi(correcting(items));
+  render(<PressDayConsole id={7} />);
+  const panel = await shown(() => screen.getByRole("complementary", { name: "Before we go to print" }));
+  expect(panel).toHaveTextContent("/4 top items complete");
+});

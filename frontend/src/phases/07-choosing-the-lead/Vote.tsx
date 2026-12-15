@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from "react";
 
-import type { ConsoleVote, PhoneVote as PhoneVoteState, Vote, VoteResult } from "../../api";
+import type { ConsoleVote, PhoneVote as PhoneVoteState, ScreenVote as ScreenVoteState, Vote, VoteResult } from "../../api";
 import { Button, Field, Kicker, Title, VoteBars, VoteStepper, voteCount } from "../../ui";
+import { TieCaption, TiePanel } from "./Tie";
 
 const MAX_ON_ONE = 2;
 
@@ -36,9 +37,16 @@ export function Results({ vote, size }: { vote: Vote; size?: "md" | "lg" }) {
   );
 }
 
-/** The shared screen: how many have voted, then the results. */
-export function ScreenVote({ vote }: { vote: Vote }) {
-  if (vote.revealed) return <Results vote={vote} size="lg" />;
+/** The shared screen: how many have voted, then the results, and what happens to a tie. */
+export function ScreenVote({ vote }: { vote: ScreenVoteState }) {
+  if (vote.revealed) {
+    return (
+      <>
+        <Results vote={vote} size="lg" />
+        <TieCaption vote={vote} />
+      </>
+    );
+  }
   if (vote.due === 0) return <p className="hint">Nothing to vote on</p>;
   return <VoteBars revealed={false} voted={vote.in} voters={vote.of} note="Results after everyone has voted" />;
 }
@@ -101,17 +109,26 @@ interface TieBreakProps {
 
 interface ConsoleVoteProps {
   vote: ConsoleVote;
+  readOnly: boolean;
   onReveal: () => Promise<void>;
   onBreakTie: (top: number[]) => Promise<void>;
+  onCarry: () => Promise<void>;
+  onRevote: () => Promise<void>;
+  onShowRevote: () => Promise<void>;
 }
 
 /** The facilitator sees who has voted, never what, until they reveal. */
-export function ConsoleVotePanel({ vote, onReveal, onBreakTie }: ConsoleVoteProps) {
+export function ConsoleVotePanel({ vote, readOnly, onReveal, onBreakTie, ...tieActions }: ConsoleVoteProps) {
   if (vote.revealed) {
+    const running = vote.revote !== null && !vote.revote.shown;
+    const choose = vote.places && !readOnly && !running && !vote.tie?.carry;
     return (
       <>
         <Results vote={vote} />
-        {vote.places && <TieBreak vote={vote} places={vote.places} onBreakTie={onBreakTie} />}
+        {(vote.tie || vote.revote) && (
+          <TiePanel tie={vote.tie} revote={vote.revote} results={vote.results} readOnly={readOnly} {...tieActions} />
+        )}
+        {choose && <TieBreak vote={vote} places={vote.places!} onBreakTie={onBreakTie} />}
       </>
     );
   }
@@ -121,7 +138,12 @@ export function ConsoleVotePanel({ vote, onReveal, onBreakTie }: ConsoleVoteProp
       {vote.due === 0 ? (
         <p className="hint">Nothing to vote on</p>
       ) : (
-        <VoteBars revealed={false} voted={vote.in} voters={vote.of} />
+        <>
+          <Kicker tone="dim">Votes in</Kicker>
+          <p className="ae-votes-in">
+            {vote.in} of {vote.of} locked in
+          </p>
+        </>
       )}
       {vote.voted.length > 0 && (
         <ul className="rows" aria-label="Voted">
@@ -143,14 +165,42 @@ export function ConsoleVotePanel({ vote, onReveal, onBreakTie }: ConsoleVoteProp
 
 interface PhoneVoteProps {
   vote: PhoneVoteState;
+  /** This phone's contributor. */
+  name: string;
   onVote: (votes: Record<number, number>) => Promise<boolean>;
+  onRevote: (item: number) => Promise<boolean>;
+}
+
+/** One vote between the tied pair, hidden until the facilitator shows the revote. */
+function PhoneRevote({ revote, name, onRevote }: { revote: NonNullable<PhoneVoteState["revote"]> } & Pick<PhoneVoteProps, "name" | "onRevote">) {
+  return (
+    <>
+      <Kicker>Quick revote · {name}</Kicker>
+      {revote.mine === null ? (
+        <>
+          <Title>Which one goes in?</Title>
+          {revote.items.map((item) => (
+            <p key={item.id} className="actions">
+              <Button variant="solid" block onClick={() => void onRevote(item.id)}>
+                {item.title}
+              </Button>
+            </p>
+          ))}
+        </>
+      ) : (
+        <Title>✓ Revote in</Title>
+      )}
+      <p className="hint">Nobody sees your revote; only the two counts are shown.</p>
+    </>
+  );
 }
 
 /** Three votes to place, at most two on one item, sealed once sent. */
-export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
+export function PhoneVote({ vote, name, onVote, onRevote }: PhoneVoteProps) {
   const [counts, setCounts] = useState<Record<number, number>>({});
   const titles = new Map(vote.items.map((i) => [i.id, i.title]));
 
+  if (vote.revote) return <PhoneRevote revote={vote.revote} name={name} onRevote={onRevote} />;
   if (vote.revealed) return <Results vote={vote} />;
   if (vote.items.length === 0) return <p className="ae-paper">There's nothing to vote on.</p>;
   if (vote.mine) {
@@ -180,7 +230,7 @@ export function PhoneVote({ vote, onVote }: PhoneVoteProps) {
 
   return (
     <form onSubmit={onSubmit}>
-      <Title>Choose the lead</Title>
+      <Title>Which sank it most?</Title>
       <p className="hint">At most {MAX_ON_ONE} on one item. Nobody sees your votes.</p>
       <VoteStepper
         items={vote.items.map((i) => ({ id: i.id, name: i.title }))}

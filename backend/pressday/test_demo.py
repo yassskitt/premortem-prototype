@@ -101,6 +101,13 @@ def test_the_scenario_runs_to_a_printed_corrected_edition(room):
     # Read before printing, which deletes the pieces and seats.
     before = demo.console()
     pieces = [p["text"] for item in before["correction"]["items"] for p in item["pieces"]]
+    # Two items tied at third place, and the cast's quick revote settled it 4 - 2.
+    revote = before["vote"]["revote"]
+    titles = {r["id"]: r["title"] for r in before["vote"]["results"]}
+    counts = {titles[int(i)]: n for i, n in revote["counts"].items()}
+    assert counts == {SCENARIO.text("a2"): 4, SCENARIO.text("e1"): 2}
+    assert revote["shown"]
+    assert "Morgan revoted" in demo.printed
     assert SCENARIO.text("d2") in pieces
     deleted = dict(Seat.objects.values_list("contributor__name", "deleted_notes"))
     assert deleted == {"Ana": 0, "Ben": 1, "Chloe": 0, "Dev": 0, "Ezra": 0, "Morgan": 0}
