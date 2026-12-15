@@ -48,11 +48,20 @@ const STATUSES: readonly string[] = [
 ];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The day a moment falls on in the browser's own time zone, as YYYY-MM-DD. */
+function localIso(moment: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+}
+
 /** Today as YYYY-MM-DD in the browser's own time zone: the one place the story reads the clock. */
 export function today(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return localIso(new Date());
+}
+
+/** The day a timestamp (as the API sends it) falls on in the browser's own time zone. */
+export function localDay(timestamp: string): string {
+  return localIso(new Date(timestamp));
 }
 
 function utc(iso: string): number {
@@ -73,6 +82,11 @@ export function addMonths(iso: string, n: number): string {
   return new Date(Date.UTC(y, month, Math.min(d, lastDay)))
     .toISOString()
     .slice(0, 10);
+}
+
+/** The day n days before. */
+export function subtractDays(iso: string, n: number): string {
+  return new Date(utc(iso) - n * 86_400_000).toISOString().slice(0, 10);
 }
 
 function format(iso: string, options: Intl.DateTimeFormatOptions): string {

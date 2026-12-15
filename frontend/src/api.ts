@@ -58,6 +58,8 @@ interface SignedIn {
 /** Who is signed in on this browser, with the name they gave; both null when nobody is. */
 export interface Owner extends SignedIn {
   name: string | null;
+  /** Staff, or has created a press day: home links such an account to the console. */
+  facilitator: boolean;
 }
 
 export function signedInOwner(): Promise<Owner> {
@@ -88,11 +90,23 @@ export interface StoryFields {
   committed_reason: string;
 }
 
+/** Where the contributor steps stand: null until each of those steps exists. */
+export interface Progress {
+  room: null;
+  roles: null;
+  invite: null;
+  schedule: null;
+}
+
 export interface PreMortem extends StoryFields {
   id: number;
   pledged_at: string | null;
   created_at: string;
+  progress: Progress;
 }
+
+/** A story as a draft sends it: a draft with no status is sent as it is, and refused. */
+export type StoryToSave = Omit<StoryFields, "status"> & { status: Status | null };
 
 export interface NewOwner {
   username: string;
@@ -105,7 +119,7 @@ export function createOwner(owner: {
   name: string;
   email: string;
   password: string;
-  story: Omit<StoryFields, "status"> & { status: Status | null };
+  story: StoryToSave;
 }): Promise<NewOwner> {
   return post<NewOwner>("/api/owners/", owner);
 }
@@ -118,6 +132,16 @@ export async function getPreMortem(id: number): Promise<PreMortem> {
 /** The signed-in account's pre-mortems, newest first. */
 export async function listPreMortems(): Promise<PreMortem[]> {
   return (await request<{ pre_mortems: PreMortem[] }>("/api/pre-mortems/")).pre_mortems;
+}
+
+/** Save another story to the signed-in account. */
+export async function createPreMortem(story: StoryToSave): Promise<PreMortem> {
+  return (await post<{ pre_mortem: PreMortem }>("/api/pre-mortems/", { story })).pre_mortem;
+}
+
+/** Replace the story of one of the signed-in owner's pre-mortems. */
+export async function updatePreMortem(id: number, story: StoryToSave): Promise<PreMortem> {
+  return (await send<{ pre_mortem: PreMortem }>("PUT", `/api/pre-mortems/${id}/`, { story })).pre_mortem;
 }
 
 /** Record that the owner agreed to go last and not to rebut. */

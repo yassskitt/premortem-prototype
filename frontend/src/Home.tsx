@@ -1,0 +1,306 @@
+import { type ReactNode, useEffect, useState } from "react";
+
+import { ApiError, listPreMortems, type Owner, type PreMortem, type Progress, signedInOwner } from "./api";
+import { goTo } from "./navigate";
+import { OwnerBar } from "./OwnerBar";
+import { draftOf, StoryFacts } from "./ownerStory";
+import {
+  type Check,
+  checks,
+  daysBetween,
+  localDay,
+  passedCount,
+  shortDate,
+  shortDay,
+  subtractDays,
+  today,
+  withFullStop,
+} from "./storyDraft";
+import { Button, Chip, Kicker, ownerSteps, StepTrack } from "./ui";
+
+const SIGN_IN = "/sign-in/";
+const HOME = "/home/";
+const STORY = "/story/";
+const PRESS_DAY_LEAD_DAYS = 14;
+
+const page = (id: number) => `/pre-mortems/${id}/`;
+const pledgePage = (id: number) => `/pre-mortems/${id}/pledge/`;
+const editPage = (id: number) => `/pre-mortems/${id}/edit/`;
+const pledged = (preMortem: PreMortem) => preMortem.pledged_at !== null;
+
+type Loaded =
+  | { state: "loading" }
+  | { state: "not found"; owner: Owner }
+  | { state: "ready"; owner: Owner; preMortems: PreMortem[]; current: PreMortem };
+
+/** The account's pre-mortems, each with the step it has reached, and a way to start another. */
+function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; current: PreMortem }) {
+  return (
+    <nav aria-labelledby="home-list" className="home-list">
+      <h2 id="home-list" className="home-list-title">
+        Your pre-mortems
+      </h2>
+      <ul className="home-list-items">
+        {preMortems.map((p) => (
+          <li key={p.id} className={p.id === current.id ? "home-list-item home-list-current" : "home-list-item"}>
+            <a href={page(p.id)} aria-current={p.id === current.id ? "page" : undefined} className="home-list-name">
+              {p.name}
+            </a>
+            {pledged(p) ? (
+              <span className="home-list-step">Step 4 of 11 · The room</span>
+            ) : (
+              <a href={pledgePage(p.id)} className="home-list-step">
+                Step 3 of 11 · Owner pledge
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+      <a href={STORY} className="home-list-new">
+        + New pre-mortem
+      </a>
+    </nav>
+  );
+}
+
+/** The one thing to do next: the pledge until it's agreed, then the room. */
+function NextStep({ preMortem }: { preMortem: PreMortem }) {
+  if (!pledged(preMortem)) {
+    return (
+      <section aria-label="Next" className="home-next">
+        <div className="home-next-text">
+          <Kicker tone="accent">Next · Owner pledge</Kicker>
+        </div>
+        <Button variant="primary" arrow href={pledgePage(preMortem.id)}>
+          Agree to the pledge
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Next" className="home-next">
+      <div className="home-next-text">
+        <Kicker tone="accent">Next · CTA 2 · The contributors</Kicker>
+        <span className="home-next-title">Test the room</span>
+        <span className="home-next-sub">4–6 people who know the plan, with at least one likely to disagree.</span>
+      </div>
+      <span className="home-next-action">
+        <Button variant="primary" arrow disabled>
+          Test the room
+        </Button>
+        <span className="story-small">Not open yet in the alpha.</span>
+      </span>
+    </section>
+  );
+}
+
+/** From today to the edition date, with the latest day press day can be. */
+function Timeline({ preMortem, now }: { preMortem: PreMortem; now: string }) {
+  const commit = preMortem.commitment_date;
+  const marks = [
+    {
+      date: shortDate(now),
+      label: "Today",
+      sub: commit > now ? `${daysBetween(now, commit)} days to commitment` : "Commitment date passed",
+    },
+    {
+      date: `By ${shortDate(subtractDays(commit, PRESS_DAY_LEAD_DAYS))}`,
+      label: "Press day",
+      sub: "At least 14 days before you commit",
+    },
+    { date: shortDate(commit), label: "Commitment", sub: "When it becomes hard to undo" },
+    { date: shortDate(preMortem.edition_date), label: "Edition date", sub: "The date the story is printed for" },
+  ];
+  return (
+    <section aria-labelledby="home-time" className="home-box">
+      <h2 id="home-time" className="home-box-title">
+        Timeline
+      </h2>
+      <ol className="home-timeline">
+        {marks.map((m) => (
+          <li key={m.label}>
+            <span className="home-timeline-date">{m.date}</span>
+            <span className="home-timeline-label">{m.label}</span>
+            <span className="story-small">{m.sub}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** The chip or chips for the Decision row: Needed (to Edit) before a Note, a tick when neither. */
+function DecisionState({ rows, id }: { rows: Check[]; id: number }) {
+  if (rows.some((r) => r.level === "needed")) {
+    return (
+      <a href={editPage(id)}>
+        <Chip level="needed" />
+      </a>
+    );
+  }
+  return rows.some((r) => r.level === "note") ? <Chip level="note" /> : <Chip level="clear" />;
+}
+
+const LATER_STEPS: { n: string; name: string; key: keyof Progress; none: string }[] = [
+  { n: "05", name: "Roles", key: "roles", none: "Not started" },
+  { n: "06", name: "Facilitator", key: "invite", none: "Not invited" },
+  { n: "07", name: "Schedule", key: "schedule", none: "Not set" },
+];
+
+function StepRow({ n, name, detail, children }: { n: string; name: string; detail: string; children: ReactNode }) {
+  return (
+    <li className="home-step">
+      <span className="home-step-num">{n}</span>
+      <span className="home-step-name">{name}</span>
+      <span className="home-step-detail">{detail}</span>
+      <span className="home-step-state">{children}</span>
+    </li>
+  );
+}
+
+/** Each step up to the schedule: how far it has got, and which one is next. */
+function ByStep({ preMortem, rows }: { preMortem: PreMortem; rows: Check[] }) {
+  const agreed = preMortem.pledged_at;
+  const { progress } = preMortem;
+  return (
+    <section aria-labelledby="home-ready" className="home-box">
+      <h2 id="home-ready" className="home-box-title">
+        Before we go to print · by step
+      </h2>
+      <ul className="home-steps">
+        <StepRow n="02" name="Decision" detail={`${passedCount(rows)} of 8`}>
+          <DecisionState rows={rows} id={preMortem.id} />
+        </StepRow>
+        {agreed ? (
+          <StepRow n="03" name="Account + pledge" detail={`Agreed ${shortDay(localDay(agreed))}`}>
+            <Chip level="clear" />
+          </StepRow>
+        ) : (
+          <StepRow n="03" name="Account + pledge" detail="Not agreed">
+            <Chip level="needed" /> <Chip className="home-chip-next">Next</Chip>
+          </StepRow>
+        )}
+        <StepRow n="04" name="The room" detail={progress.room ?? "Not started"}>
+          {agreed ? <Chip className="home-chip-next">Next</Chip> : <Chip>Later</Chip>}
+        </StepRow>
+        {LATER_STEPS.map((s) => (
+          <StepRow key={s.n} n={s.n} name={s.name} detail={progress[s.key] ?? s.none}>
+            <Chip>Later</Chip>
+          </StepRow>
+        ))}
+      </ul>
+      <p className="story-small">
+        {preMortem.status === "committed"
+          ? `Acknowledged holds: D6 Already committed. ${preMortem.committed_reason}`
+          : "Acknowledged holds: none."}
+      </p>
+    </section>
+  );
+}
+
+function TheStory({ preMortem }: { preMortem: PreMortem }) {
+  return (
+    <section aria-labelledby="home-story" className="home-box">
+      <div className="home-story-head">
+        <h2 id="home-story" className="home-box-title">
+          The story
+        </h2>
+        <Button variant="link" href={editPage(preMortem.id)}>
+          Edit
+        </Button>
+      </div>
+      <p className="home-success">
+        <span className="story-small">Success looks like</span> <span>{preMortem.success}</span>
+      </p>
+      <StoryFacts commit={preMortem.commitment_date} horizon={preMortem.edition_date} status={preMortem.status} />
+    </section>
+  );
+}
+
+function kicker(rows: Check[], preMortem: PreMortem): string {
+  const parts = [];
+  if (!rows.some((r) => r.level === "needed")) parts.push("✓ Story ready");
+  if (pledged(preMortem)) parts.push("✓ Pledge agreed");
+  return parts.join(" · ");
+}
+
+function HomeMain({ preMortem }: { preMortem: PreMortem }) {
+  const now = today();
+  const rows = checks(draftOf(preMortem), now);
+  const said = kicker(rows, preMortem);
+  return (
+    <div className="home-main">
+      <div className="story-intro">
+        {said && <Kicker tone="ink">{said}</Kicker>}
+        <h1 className="story-title">{preMortem.name}</h1>
+        <p className="story-standfirst">{withFullStop(preMortem.decision)}</p>
+      </div>
+      <StepTrack steps={ownerSteps(pledged(preMortem) ? 3 : 2)} label="Journey" />
+      <NextStep preMortem={preMortem} />
+      <div className="home-columns">
+        <Timeline preMortem={preMortem} now={now} />
+        <ByStep preMortem={preMortem} rows={rows} />
+      </div>
+      <TheStory preMortem={preMortem} />
+    </div>
+  );
+}
+
+async function load(id: number | undefined): Promise<Loaded | null> {
+  const [owner, preMortems] = await Promise.all([signedInOwner(), listPreMortems()]);
+  const current = id === undefined ? preMortems[0] : preMortems.find((p) => p.id === id);
+  if (current) return { state: "ready", owner, preMortems, current };
+  if (id !== undefined) return { state: "not found", owner };
+  goTo(STORY);
+  return null;
+}
+
+/** The owner's home: their pre-mortems, and where the one shown (`id`, else the newest) stands. */
+export function Home({ id }: { id?: number }) {
+  const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    load(id).then(
+      (result) => {
+        if (live && result) setLoaded(result);
+      },
+      (e: unknown) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 401) goTo(SIGN_IN);
+        else setError((e as Error).message);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  return (
+    <div className="site">
+      {loaded.state !== "loading" && <OwnerBar owner={loaded.owner}>· Home</OwnerBar>}
+      <main className="story home">
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {loaded.state === "not found" && (
+          <div className="story-intro">
+            <p role="alert">not found</p>
+            <Button variant="link" href={HOME}>
+              Go to your pre-mortems
+            </Button>
+          </div>
+        )}
+        {loaded.state === "ready" && (
+          <>
+            <PreMortemList preMortems={loaded.preMortems} current={loaded.current} />
+            <HomeMain preMortem={loaded.current} />
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

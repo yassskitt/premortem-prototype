@@ -6,10 +6,11 @@ import { PressDayConsole, PressDayList } from "./Console";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { Phone } from "./Phone";
 import { Pledge } from "./Pledge";
+import { Home } from "./Home";
 import { HowSteps } from "./HowSteps";
 import { HowItWorks, Pitch } from "./Pitch";
 import { SharedScreen } from "./SharedScreen";
-import { Story } from "./Story";
+import { EditStory, NewStory } from "./Story";
 import { Button, Field, Kicker, Masthead, Title } from "./ui";
 
 function SignIn({ onSignedIn }: { onSignedIn: (username: string | null) => void }) {
@@ -134,7 +135,9 @@ function Facilitator() {
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
  * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
- * a returning owner's sign-in at /sign-in/, and the owner's pledge at /pre-mortems/<id>/pledge/. Any address the app doesn't know shows the pitch. */
+ * a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
+ * home at /home/ and /pre-mortems/<id>/, and a story's edit at /pre-mortems/<id>/edit/. Any address
+ * the app doesn't know shows the pitch. */
 export function App() {
   const path = window.location.pathname;
   if (/^\/join\/?$/.test(path)) return <Phone />;
@@ -143,10 +146,15 @@ export function App() {
   if (/^\/console\/?$/.test(path) || pressDayIn(path) !== null) return <Facilitator />;
   if (/^\/how-it-works\/?$/.test(path)) return <HowItWorks />;
   if (/^\/how-it-works\/steps\/?$/.test(path)) return <HowSteps />;
-  if (/^\/story\/?$/.test(path)) return <Story />;
+  if (/^\/story\/?$/.test(path)) return <NewStory />;
   if (/^\/account\/?$/.test(path)) return <Account />;
   if (/^\/sign-in\/?$/.test(path)) return <OwnerSignIn />;
+  if (/^\/home\/?$/.test(path)) return <Home />;
   const pledge = path.match(/^\/pre-mortems\/(\d+)\/pledge\/?$/);
   if (pledge?.[1]) return <Pledge id={Number(pledge[1])} />;
+  const edit = path.match(/^\/pre-mortems\/(\d+)\/edit\/?$/);
+  if (edit?.[1]) return <EditStory id={Number(edit[1])} />;
+  const preMortem = path.match(/^\/pre-mortems\/(\d+)\/?$/);
+  if (preMortem?.[1]) return <Home id={Number(preMortem[1])} />;
   return <Pitch />;
 }

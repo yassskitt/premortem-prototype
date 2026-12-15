@@ -1,0 +1,271 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { App } from "./App";
+import { goTo } from "./navigate";
+import { subtractDays } from "./storyDraft";
+import { stubApi, visit } from "./testApi";
+
+vi.mock("./navigate", () => ({ goTo: vi.fn() }));
+
+const NO_PROGRESS = { room: null, roles: null, invite: null, schedule: null };
+const PRICING = {
+  id: 42,
+  name: "Usage-based pricing launch",
+  decision: "Move all new and renewing accounts to usage-based pricing on Jan 15, 2027",
+  success: "Usage-based pricing live, with churn at or below today's levels.",
+  commitment_date: "2027-01-15",
+  edition_date: "2027-04-01",
+  status: "approved",
+  committed_reason: "",
+  pledged_at: "2026-10-16T15:00:00+00:00" as string | null,
+  created_at: "2026-10-16T09:00:00+00:00",
+  progress: NO_PROGRESS,
+};
+const HIRING = {
+  ...PRICING,
+  id: 7,
+  name: "Hiring plan",
+  decision: "Hire two engineers in Q1.",
+  pledged_at: null,
+  created_at: "2026-10-01T09:00:00+00:00",
+};
+const ME = { username: "dana@example.com", name: "Dana Ortiz", facilitator: false };
+
+beforeEach(() => {
+  vi.mocked(goTo).mockClear();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 9, 16, 12));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+function renderHome(
+  path = "/home/",
+  preMortems: object[] = [PRICING, HIRING],
+  routes: Parameters<typeof stubApi>[0] = {},
+) {
+  visit(path);
+  const calls = stubApi({
+    "GET /api/auth/me/": () => Response.json(ME),
+    "GET /api/pre-mortems/": () => Response.json({ pre_mortems: preMortems }),
+    "GET /api/csrf/": () => Response.json({ ok: true }),
+    ...routes,
+  });
+  return { ...render(<App />), user: userEvent.setup(), calls };
+}
+
+const heading = () => screen.findByRole("heading", { level: 1 });
+const list = () => within(screen.getByRole("navigation", { name: "Your pre-mortems" }));
+const byStep = () => screen.getByRole("heading", { name: "Before we go to print · by step" }).parentElement as HTMLElement;
+const stepRow = (n: string) => within(byStep()).getByText(n).closest("li") as HTMLElement;
+const timeline = () => screen.getByRole("heading", { name: "Timeline" }).parentElement as HTMLElement;
+const next = () => within(screen.getByRole("region", { name: "Next" }));
+const track = () => within(screen.getByRole("navigation", { name: "Journey" })).getAllByRole("listitem");
+
+test("/home/ shows the newest pre-mortem, pledged, with the design's copy", async () => {
+  renderHome();
+  expect(await heading()).toHaveTextContent("Usage-based pricing launch");
+
+  const bar = within(screen.getByRole("banner"));
+  expect(bar.getByText("· Home")).toBeInTheDocument();
+  expect(bar.getByText("Dana Ortiz")).toBeInTheDocument();
+  expect(bar.getByText("Owner")).toBeInTheDocument();
+  expect(bar.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+
+  expect(screen.getByText("✓ Story ready · ✓ Pledge agreed")).toBeInTheDocument();
+  expect(screen.getByText("Move all new and renewing accounts to usage-based pricing on Jan 15, 2027.")).toBeInTheDocument();
+
+  expect(track().map((li) => li.className)).toEqual([
+    "ae-step ae-step-done",
+    "ae-step ae-step-done",
+    "ae-step ae-step-done",
+    "ae-step ae-step-now",
+    ...Array(7).fill("ae-step ae-step-later"),
+  ]);
+  expect(track()[3]).toHaveTextContent("Room");
+
+  expect(next().getByText("Next · CTA 2 · The contributors")).toBeInTheDocument();
+  expect(next().getByText("4–6 people who know the plan, with at least one likely to disagree.")).toBeInTheDocument();
+  expect(next().getByRole("button", { name: "Test the room" })).toBeDisabled();
+  expect(next().getByText("Not open yet in the alpha.")).toBeInTheDocument();
+
+  expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
+
+  const story = within(screen.getByRole("heading", { name: "The story" }).closest("section") as HTMLElement);
+  expect(story.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/pre-mortems/42/edit/");
+  expect(story.getByText("Success looks like")).toBeInTheDocument();
+  expect(story.getByText(PRICING.success)).toBeInTheDocument();
+  const facts = story.getAllByRole("definition").map((dd) => dd.textContent);
+  expect(story.getAllByRole("term").map((dt) => dt.textContent)).toEqual(["Commitment", "Edition date", "Status"]);
+  expect(facts).toEqual(["Jan 15, 2027", "Apr 1, 2027", "Approved"]);
+});
+
+test("the side lists every pre-mortem with its step, marks the current one and starts a new one", async () => {
+  renderHome();
+  await heading();
+  const items = list().getAllByRole("listitem");
+  expect(items.map((li) => li.textContent)).toEqual([
+    "Usage-based pricing launchStep 4 of 11 · The room",
+    "Hiring planStep 3 of 11 · Owner pledge",
+  ]);
+  expect(list().getByRole("link", { name: "Usage-based pricing launch" })).toHaveAttribute("aria-current", "page");
+  expect(list().getByRole("link", { name: "Usage-based pricing launch" })).toHaveAttribute("href", "/pre-mortems/42/");
+  expect(list().getByRole("link", { name: "Hiring plan" })).not.toHaveAttribute("aria-current");
+  expect(list().getByRole("link", { name: "Step 3 of 11 · Owner pledge" })).toHaveAttribute("href", "/pre-mortems/7/pledge/");
+  expect(list().queryByRole("link", { name: "Step 4 of 11 · The room" })).not.toBeInTheDocument();
+  expect(list().getByRole("link", { name: "+ New pre-mortem" })).toHaveAttribute("href", "/story/");
+});
+
+test("/pre-mortems/<id>/ shows that one; not yet pledged, the pledge is next", async () => {
+  const { container } = renderHome("/pre-mortems/7/");
+  expect(await heading()).toHaveTextContent("Hiring plan");
+  expect(list().getByRole("link", { name: "Hiring plan" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByText("✓ Story ready")).toBeInTheDocument();
+  expect(screen.queryByText(/Pledge agreed/)).not.toBeInTheDocument();
+
+  expect(track()[2]).toHaveAttribute("aria-current", "step");
+  expect(track()[2]).toHaveTextContent("Account");
+  expect(track()[1]).toHaveClass("ae-step-done");
+
+  expect(next().getByText("Next · Owner pledge")).toBeInTheDocument();
+  expect(next().getByRole("link", { name: /Agree to the pledge/ })).toHaveAttribute("href", "/pre-mortems/7/pledge/");
+  expect(next().queryByText("Test the room")).not.toBeInTheDocument();
+  expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
+
+  expect(stepRow("03")).toHaveTextContent("Not agreed");
+  expect(within(stepRow("03")).getByText("Needed")).toBeInTheDocument();
+  const nextChips = within(byStep()).getAllByText("Next");
+  expect(nextChips).toHaveLength(1);
+  expect(stepRow("03")).toContainElement(nextChips[0] as HTMLElement);
+  expect(within(stepRow("04")).getByText("Later")).toBeInTheDocument();
+});
+
+test("pledged, the room is the one step marked Next and there is one accent control", async () => {
+  const { container } = renderHome();
+  await heading();
+  const rows = within(byStep()).getAllByRole("listitem").map((li) => li.textContent);
+  expect(rows).toEqual([
+    "02Decision8 of 8✓",
+    "03Account + pledgeAgreed Oct 16✓",
+    "04The roomNot startedNext",
+    "05RolesNot startedLater",
+    "06FacilitatorNot invitedLater",
+    "07ScheduleNot setLater",
+  ]);
+  expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
+});
+
+test("the timeline runs from today to the edition date, with press day 14 days before committing", async () => {
+  renderHome();
+  await heading();
+  const marks = within(timeline()).getAllByRole("listitem").map((li) => li.textContent);
+  expect(marks).toEqual([
+    "Oct 16, 2026Today91 days to commitment",
+    "By Jan 1, 2027Press dayAt least 14 days before you commit",
+    "Jan 15, 2027CommitmentWhen it becomes hard to undo",
+    "Apr 1, 2027Edition dateThe date the story is printed for",
+  ]);
+});
+
+test("days are subtracted across months and years", () => {
+  expect(subtractDays("2027-01-15", 14)).toBe("2027-01-01");
+  expect(subtractDays("2027-03-10", 14)).toBe("2027-02-24");
+  expect(subtractDays("2027-01-05", 14)).toBe("2026-12-22");
+  expect(subtractDays("2028-03-01", 1)).toBe("2028-02-29");
+});
+
+test("a commitment under 14 days away puts press day in the past and a Note on the decision", async () => {
+  vi.setSystemTime(new Date(2027, 0, 5, 12));
+  renderHome();
+  await heading();
+  const marks = within(timeline()).getAllByRole("listitem").map((li) => li.textContent);
+  expect(marks[0]).toBe("Jan 5, 2027Today10 days to commitment");
+  expect(marks[1]).toContain("By Jan 1, 2027");
+  expect(stepRow("02")).toHaveTextContent("8 of 8");
+  expect(within(stepRow("02")).getByText("Note")).toBeInTheDocument();
+  expect(within(stepRow("02")).queryByText("✓")).not.toBeInTheDocument();
+});
+
+test.each([
+  ["on the commitment date", new Date(2027, 0, 15, 9)],
+  ["after it", new Date(2027, 1, 1, 9)],
+])("%s the timeline says it passed and the decision row needs an edit", async (_when, now) => {
+  vi.setSystemTime(now);
+  renderHome();
+  await heading();
+  expect(within(timeline()).getAllByRole("listitem")[0]).toHaveTextContent("Commitment date passed");
+  expect(stepRow("02")).toHaveTextContent("6 of 8");
+  const needed = within(stepRow("02")).getByText("Needed");
+  expect(needed.closest("a")).toHaveAttribute("href", "/pre-mortems/42/edit/");
+  expect(screen.getByText("✓ Pledge agreed")).toBeInTheDocument();
+  expect(screen.queryByText(/Story ready/)).not.toBeInTheDocument();
+});
+
+test.each([
+  ["UTC", "Agreed Oct 16"],
+  ["America/Los_Angeles", "Agreed Oct 15"],
+])("Agreed is the day the pledge fell on in the browser's time zone (%s)", async (zone, agreed) => {
+  vi.stubEnv("TZ", zone);
+  renderHome("/home/", [{ ...PRICING, pledged_at: "2026-10-16T05:30:00+00:00" }]);
+  await heading();
+  expect(stepRow("03")).toHaveTextContent(agreed);
+});
+
+test("a committed decision lists its acknowledged hold with the reason", async () => {
+  renderHome("/home/", [{ ...PRICING, status: "committed", committed_reason: "Board signed off" }]);
+  await heading();
+  expect(byStep()).toHaveTextContent("Acknowledged holds: D6 Already committed. Board signed off");
+  expect(screen.getByText("✓ Story ready · ✓ Pledge agreed")).toBeInTheDocument();
+});
+
+test.each([
+  [true, 1],
+  [false, 0],
+])("a facilitator (%s) gets a Console link in the bar", async (facilitator, links) => {
+  renderHome("/home/", [PRICING], { "GET /api/auth/me/": () => Response.json({ ...ME, facilitator }) });
+  await heading();
+  const console = within(screen.getByRole("banner")).queryAllByRole("link", { name: "Console" });
+  expect(console).toHaveLength(links);
+  if (links) expect(console[0]).toHaveAttribute("href", "/console/");
+});
+
+test("an owner with no name is shown by their username", async () => {
+  renderHome("/home/", [PRICING], { "GET /api/auth/me/": () => Response.json({ ...ME, name: null }) });
+  await heading();
+  expect(within(screen.getByRole("banner")).getByText("dana@example.com")).toBeInTheDocument();
+});
+
+test("sign out ends the session and goes to the pitch", async () => {
+  const { user, calls } = renderHome("/home/", [PRICING], {
+    "POST /api/auth/sign-out/": () => Response.json({ username: null }),
+  });
+  await heading();
+  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(calls.map((c) => `${c.method} ${c.url}`).slice(-2)).toEqual(["GET /api/csrf/", "POST /api/auth/sign-out/"]);
+  expect(goTo).toHaveBeenCalledWith("/");
+});
+
+test("signed out, home goes to sign-in", async () => {
+  renderHome("/home/", [], {
+    "GET /api/auth/me/": () => Response.json({ username: null, name: null, facilitator: false }),
+    "GET /api/pre-mortems/": () => Response.json({ error: "sign in first" }, { status: 401 }),
+  });
+  await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/sign-in/"));
+});
+
+test("an account with no pre-mortems goes from home to the story form", async () => {
+  renderHome("/home/", []);
+  await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("/story/"));
+});
+
+test("another account's pre-mortem is not found, with a way home", async () => {
+  renderHome("/pre-mortems/99/");
+  expect(await screen.findByRole("alert")).toHaveTextContent("not found");
+  expect(screen.getByRole("link", { name: "Go to your pre-mortems" })).toHaveAttribute("href", "/home/");
+  expect(goTo).not.toHaveBeenCalled();
+});

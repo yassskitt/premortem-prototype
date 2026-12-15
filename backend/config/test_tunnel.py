@@ -206,7 +206,11 @@ def test_sign_in_on_the_laptop_still_needs_its_csrf_token():
 def test_contributors_and_the_screen_work_through_the_tunnel(frontend, press_day):
     assert join_through_tunnel(press_day, HTTP_ORIGIN=f"https://{TUNNEL_HOST}").status_code == 201
     assert through(Client(), "get", f"/api{press_day['screen_url']}").status_code == 200
-    assert through(Client(), "get", "/api/auth/me/").json() == {"username": None, "name": None}
+    assert through(Client(), "get", "/api/auth/me/").json() == {
+        "username": None,
+        "name": None,
+        "facilitator": False,
+    }
     for page in ("/join/", press_day["screen_url"], "/assets/app.js", "/healthz", "/api/csrf/"):
         assert through(Client(), "get", page).status_code == 200, page
 

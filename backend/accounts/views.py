@@ -27,10 +27,22 @@ def csrf(_request: HttpRequest) -> JsonResponse:
     return JsonResponse({"ok": True})
 
 
+def _is_facilitator(request: HttpRequest) -> bool:
+    """Staff (what `make facilitator` creates) or anyone who has created a press day."""
+    user = request.user
+    return user.is_authenticated and (user.is_staff or user.press_days.exists())
+
+
 @require_http_methods(["GET"])
 def me(request: HttpRequest) -> JsonResponse:
     name = request.user.first_name if request.user.is_authenticated else ""
-    return JsonResponse({"username": _signed_in_as(request), "name": name or None})
+    return JsonResponse(
+        {
+            "username": _signed_in_as(request),
+            "name": name or None,
+            "facilitator": _is_facilitator(request),
+        }
+    )
 
 
 @require_http_methods(["POST"])
