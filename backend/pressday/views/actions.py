@@ -565,7 +565,9 @@ def answer(request: HttpRequest, contributor: Contributor, question_id: int) -> 
     data = json_object(request)
     answer = _answer(data) if data else None
     if answer is None:
-        return _error(ANSWER_ERROR, 400)
+        # The phone sends text alone, so its contributor reads the text case's error.
+        aloud_sent = data is not None and "aloud" in data
+        return _error(ANSWER_ERROR if aloud_sent else "an answer must be 1-280 characters", 400)
     question = Question.objects.filter(pk=question_id, piece__seat__contributor=contributor).first()
     if question is None:
         return _error("not found", 404)

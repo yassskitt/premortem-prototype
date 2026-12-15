@@ -110,7 +110,7 @@ class Session(models.Model):
     current_piece = models.ForeignKey(
         "Note", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
-    # Putting it together (06b). Goes up on every merge, split and retitle, so a write made from
+    # Putting it together (06b). Goes up on every group, split and retitle, so a write made from
     # an old board is refused.
     board_version = models.PositiveIntegerField(default=0)
     # Choosing the lead (07). No total is shown anywhere until the facilitator reveals the votes.

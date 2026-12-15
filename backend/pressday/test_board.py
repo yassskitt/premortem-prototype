@@ -563,7 +563,9 @@ def test_an_answer_comes_back_to_the_console(board):
 @pytest.mark.parametrize("text", ["", "   ", "a" * 281, 7, None])
 def test_an_answer_refuses_bad_text(board, text):
     board.ask(note_id("B1"), "Why?")
-    assert answer(board.ben, Question.objects.get().id, text).status_code == 400
+    response = answer(board.ben, Question.objects.get().id, text)
+    assert response.status_code == 400
+    assert response.json()["error"] == "an answer must be 1-280 characters"
     assert not Question.objects.get().answered
 
 
