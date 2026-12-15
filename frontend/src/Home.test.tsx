@@ -91,8 +91,8 @@ test("/home/ shows the newest pre-mortem, pledged, with the design's copy", asyn
 
   expect(next().getByText("Next · CTA 2 · The contributors")).toBeInTheDocument();
   expect(next().getByText("4–6 people who know the plan, with at least one likely to disagree.")).toBeInTheDocument();
-  expect(next().getByRole("button", { name: "Test the room" })).toBeDisabled();
-  expect(next().getByText("Not open yet in the alpha.")).toBeInTheDocument();
+  expect(next().getByRole("link", { name: /Test the room/ })).toHaveAttribute("href", "/pre-mortems/42/room/");
+  expect(next().queryByText("Not open yet in the alpha.")).not.toBeInTheDocument();
 
   expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
 
@@ -268,4 +268,63 @@ test("another account's pre-mortem is not found, with a way home", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("not found");
   expect(screen.getByRole("link", { name: "Go to your pre-mortems" })).toHaveAttribute("href", "/home/");
   expect(goTo).not.toHaveBeenCalled();
+});
+
+const room = (n: number, hold_reason = "") => ({
+  ...NO_PROGRESS,
+  room: { n, saved_at: "2026-10-16T16:00:00+00:00", hold_reason },
+});
+
+test("pledged with the room saved, roles are next everywhere", async () => {
+  const { container } = renderHome("/home/", [{ ...PRICING, progress: room(6) }, HIRING]);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 5 of 11 · Roles");
+  expect(track()[4]).toHaveAttribute("aria-current", "step");
+  expect(track()[4]).toHaveTextContent("Roles");
+  expect(track()[3]).toHaveClass("ae-step-done");
+
+  expect(next().getByText("Next · Roles")).toBeInTheDocument();
+  expect(next().getByRole("button", { name: /Assign roles/ })).toBeDisabled();
+  expect(next().getByText("Not open yet in the alpha.")).toBeInTheDocument();
+  expect(next().queryByText("Test the room")).not.toBeInTheDocument();
+
+  const rows = within(byStep()).getAllByRole("listitem").map((li) => li.textContent);
+  expect(rows.slice(2, 4)).toEqual(["04The room6 peopleEdit the room Done", "05RolesNot startedNext"]);
+  expect(within(stepRow("04")).getByRole("link", { name: "Edit the room" })).toHaveAttribute(
+    "href",
+    "/pre-mortems/42/room/",
+  );
+  expect(within(byStep()).getAllByText("Next")).toHaveLength(1);
+  expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
+  expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
+});
+
+test("a room saved before the pledge shows its count, while the pledge stays next", async () => {
+  renderHome("/pre-mortems/7/", [PRICING, { ...HIRING, progress: room(5) }]);
+  await heading();
+  expect(list().getAllByRole("listitem")[1]).toHaveTextContent("Step 3 of 11 · Owner pledge");
+  expect(track()[2]).toHaveAttribute("aria-current", "step");
+  expect(next().getByText("Next · Owner pledge")).toBeInTheDocument();
+  expect(stepRow("04")).toHaveTextContent("5 people");
+  expect(within(stepRow("04")).getByText("Done")).toBeInTheDocument();
+  expect(within(stepRow("05")).getByText("Later")).toBeInTheDocument();
+  expect(within(byStep()).getAllByText("Next")).toHaveLength(1);
+  expect(stepRow("03")).toContainElement(within(byStep()).getByText("Next"));
+});
+
+test("a room of nine or more shows a Hold chip and lists its acknowledged hold after D6", async () => {
+  const preMortem = {
+    ...PRICING,
+    status: "committed",
+    committed_reason: "Board signed off",
+    progress: room(10, "Every region lead has to hear this"),
+  };
+  renderHome("/home/", [preMortem]);
+  await heading();
+  expect(stepRow("04")).toHaveTextContent("10 people");
+  expect(within(stepRow("04")).getByText("Hold")).toBeInTheDocument();
+  expect(within(stepRow("04")).queryByText("Done")).not.toBeInTheDocument();
+  expect(byStep()).toHaveTextContent(
+    "Acknowledged holds: D6 Already committed. Board signed off · C3 Room of 10. Every region lead has to hear this",
+  );
 });
