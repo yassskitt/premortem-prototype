@@ -137,6 +137,11 @@ def _in_room(press_day: PressDay):
     return _active(press_day).filter(Q(joined_phase=FIRST_PHASE) | Q(seat__late_acknowledged=True))
 
 
+def _prompt_at_seconds_left() -> int:
+    """When Off the record's prompt about "we" appears: halfway through the writing time."""
+    return settings.WRITING_SECONDS // 2
+
+
 def _seconds_left(press_day: PressDay) -> int | None:
     """Off the record's writing time left, rounded up; 0 once closed, None outside 04."""
     if press_day.printed_at is not None:

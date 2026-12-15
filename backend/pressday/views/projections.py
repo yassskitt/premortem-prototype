@@ -30,6 +30,7 @@ from .common import (
     _phase,
     _phase_clock,
     _phase_code,
+    _prompt_at_seconds_left,
     _reached,
     _seconds_left,
     _waiting,
@@ -275,11 +276,6 @@ def _open_question(contributor: Contributor) -> dict | None:
     if question is None:
         return None
     return {"id": question.id, "piece": question.piece.text, "text": question.text}
-
-
-def _prompt_at_seconds_left() -> int:
-    """When Off the record's prompt about "we" appears: halfway through the writing time."""
-    return settings.WRITING_SECONDS // 2
 
 
 def _prompt_moment(press_day: PressDay) -> datetime:
