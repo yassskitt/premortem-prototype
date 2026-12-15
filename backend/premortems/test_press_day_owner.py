@@ -194,9 +194,11 @@ def test_the_owner_sees_only_that_the_press_day_exists_and_whether_it_printed(
     joins(opened, "Dana", DANA)
     joins(opened, "Sam", "sam@example.com")
     advance_to(ready, opened, "04")
-    assert press_day_of(owner, pre_mortem.pk) == {"printed": False}
+    assert press_day_of(owner, pre_mortem.pk) == {"printed": False, "follow_ups": None}
     printed(opened)
-    assert press_day_of(owner, pre_mortem.pk) == {"printed": True}
+    after = press_day_of(owner, pre_mortem.pk)
+    assert after["printed"] is True
+    assert after["follow_ups"]["sent_at"] is None
 
 
 def test_before_the_press_day_there_is_none(owner, pre_mortem, ready):  # noqa: F811
