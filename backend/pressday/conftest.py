@@ -232,7 +232,7 @@ STATE_FIELDS = {
     "phone": _ANY_STATE | {
         "name", "rejoin_code", "prompt_at_seconds_left", "confidence_sealed", "question",
         "notes", "shared", "already_said", "confidence_count", "in", "of", "joined_late",
-        "waiting", "since_prompt",
+        "waiting", "since_prompt", "owner_order",
     },
 }  # fmt: skip
 

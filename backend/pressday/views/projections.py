@@ -551,6 +551,16 @@ def _phone_notes(press_day: PressDay, seat: Seat) -> list[dict]:
     ]
 
 
+def _owner_order(press_day: PressDay, contributor: Contributor) -> list[str] | None:
+    """The room the owner planned, by name in its order, for the owner's welcome in 02; None for
+    anyone else, at any other time, or for a press day not opened from a pre-mortem."""
+    if press_day.pre_mortem is None or contributor.id != press_day.owner_id:
+        return None
+    if _phase_code(press_day) != FIRST_PHASE:
+        return None
+    return list(press_day.pre_mortem.room.order_by("position", "pk").values_list("name", flat=True))
+
+
 def _phone_state(contributor: Contributor) -> dict:
     if contributor.removed:
         return {"removed": True}
@@ -577,6 +587,7 @@ def _phone_state(contributor: Contributor) -> dict:
         "confidence_sealed": None if seat is None else seat.confidence is not None,
         "confidence_count": _phone_confidence_count(press_day) if seat is not None else None,
         "owner": contributor.id == press_day.owner_id,
+        "owner_order": _owner_order(press_day, contributor),
         "round": _round(press_day, "phone"),
         "question": None if seat is None else _open_question(contributor),
         "vote": _vote(press_day, "phone", contributor),

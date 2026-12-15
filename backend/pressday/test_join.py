@@ -57,6 +57,7 @@ def test_join_lets_anyone_with_the_code_in_and_remembers_them(console, press_day
         "confidence_sealed": False,
         "confidence_count": {"in": 0, "of": 1},
         "owner": False,
+        "owner_order": None,
         "round": None,
         "question": None,
         "vote": None,

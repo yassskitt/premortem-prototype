@@ -87,3 +87,9 @@ def join_decision(
     if phase == LAST_PHASE:
         return Refuse(409, "This press day has finished.", remembers_removed=True)
     return Create()
+
+
+def is_owners_email(email: str, owner_username: str) -> bool:
+    """Whether a contributor's email is the account that prepared the pre-mortem. Both are stored
+    lower-cased; an owner's username is their email."""
+    return email.lower() == owner_username.lower()

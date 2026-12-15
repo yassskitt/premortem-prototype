@@ -63,6 +63,7 @@ from .joining import (
     Member,
     Refuse,
     Rejoin,
+    is_owners_email,
     join_decision,
 )
 from .phases.advance import advance_refusals
@@ -161,11 +162,7 @@ def owner(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         return _error("not found", 404)
     if _waiting(contributor):
         return _error("Let them in first.", 409)
-    # Conditional, so the owner can't change once an advance has started the sharing round.
-    marked = PressDay.objects.filter(pk=press_day.pk, session__phase__in=OWNER_PHASES).update(
-        owner=contributor
-    )
-    if not marked:
+    if not _mark_owner(press_day, contributor):
         return _error("The owner is fixed once sharing starts.", 409)
     press_day.refresh_from_db()
     return JsonResponse(_console_state(press_day))
@@ -205,6 +202,27 @@ def end(_request: HttpRequest, press_day: PressDay) -> JsonResponse:
     if not ended:
         return _error("This press day has ended.", 409)
     return JsonResponse(_console_state(PressDay.objects.get(pk=press_day.pk)))
+
+
+def _mark_owner(press_day: PressDay, contributor: Contributor, **only_if) -> bool:
+    """Marks the contributor as the owner; False, changing nothing, once the sharing round has
+    started. `only_if` adds conditions the press day must also meet."""
+    # Conditional, so the owner can't change once an advance has started the sharing round.
+    return bool(
+        PressDay.objects.filter(pk=press_day.pk, session__phase__in=OWNER_PHASES, **only_if).update(
+            owner=contributor
+        )
+    )
+
+
+def _recognise_owner(press_day: PressDay, contributor: Contributor) -> None:
+    """Marks a contributor in the room as the owner when they joined with the email of the account
+    that prepared the pre-mortem, unless someone is already marked."""
+    pre_mortem = press_day.pre_mortem
+    if pre_mortem is None or _waiting(contributor):
+        return
+    if is_owners_email(contributor.email, pre_mortem.owner.get_username()):
+        _mark_owner(press_day, contributor, owner__isnull=True)
 
 
 def _contributor_action(change: Callable[[Contributor], JsonResponse | dict | None]) -> Callable:
@@ -247,8 +265,10 @@ def _acknowledge(contributor: Contributor) -> JsonResponse | None:
         return _error("there is no late join to acknowledge", 400)
     with transaction.atomic():
         # Locked, so the seat can't be deleted by a print while this writes it.
-        _locked(contributor.press_day)
+        press_day = _locked(contributor.press_day)
         Seat.objects.filter(contributor=contributor).update(late_acknowledged=True)
+        contributor.seat.refresh_from_db()
+        _recognise_owner(press_day, contributor)
     return None
 
 
@@ -351,6 +371,7 @@ def join(request: HttpRequest) -> JsonResponse:
                     session=press_day.session,
                     rejoin_code=new_rejoin_code(),
                 )
+                _recognise_owner(press_day, contributor)
     except Printed:
         return _printed_error()
     except IntegrityError:
