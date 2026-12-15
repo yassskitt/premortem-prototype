@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/facilitating/<int:pk>/", facilitating.detail),
     path("api/facilitating/<int:pk>/practice/", facilitating.practice),
     path("api/facilitating/<int:pk>/confirm/", facilitating.confirm),
+    path("api/facilitating/<int:pk>/press-day/", facilitating.press_day),
     path("api/invites/<str:token>/", premortems.invite),
     path("api/invites/<str:token>/accept/", premortems.accept_invite),
     path("api/invites/<str:token>/decline/", premortems.decline_invite),

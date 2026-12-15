@@ -1,6 +1,5 @@
 import secrets
 from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 
 from django.conf import settings
@@ -15,17 +14,16 @@ from django.views.decorators.http import require_http_methods
 from config.http import json_object
 
 from ..models import (
-    FIRST_PHASE,
     PHASES,
     Contributor,
     PressDay,
     Question,
     Seat,
     Session,
-    new_join_code,
+    log_entry,
     new_rejoin_code,
-    new_screen_token,
     next_phase,
+    open_press_day,
 )
 from .access import (
     MOVED,
@@ -104,22 +102,8 @@ def collection(request: HttpRequest) -> JsonResponse:
     if success is None:
         return _error("success must be text of at most 500 characters", 400)
 
-    with transaction.atomic():
-        press_day = PressDay.objects.create(
-            facilitator=request.user,
-            decision_name=decision_name,
-            edition_date=edition_date,
-            story=story,
-            success=success,
-            screen_token=new_screen_token(),
-            phase_log=[_log_entry(FIRST_PHASE, timezone.now())],
-        )
-        Session.objects.create(press_day=press_day, join_code=new_join_code())
+    press_day = open_press_day(request.user, decision_name, edition_date, story, success)
     return JsonResponse(_console_state(press_day), status=201)
-
-
-def _log_entry(phase: str, started_at: datetime) -> dict:
-    return {"phase": phase, "started_at": started_at.isoformat()}
 
 
 @require_http_methods(["GET"])
@@ -151,7 +135,7 @@ def advance(request: HttpRequest, press_day: PressDay) -> JsonResponse:
         moved = Session.objects.filter(press_day=press_day, phase=showing).update(**changes)
         if not moved:
             return _error("the press day has already moved on", 409)
-        press_day.phase_log = [*press_day.phase_log, _log_entry(following, now)]
+        press_day.phase_log = [*press_day.phase_log, log_entry(following, now)]
         press_day.save(update_fields=["phase_log"])
         press_day.refresh_from_db()
         if following == SHARING_PHASE:

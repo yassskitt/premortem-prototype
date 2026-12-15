@@ -1,7 +1,8 @@
 import secrets
+from datetime import date, datetime
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 # The phases a press day moves through, in order, with the names every surface shows.
@@ -57,6 +58,16 @@ class PressDay(models.Model):
     facilitator = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="press_days"
     )
+    # The name the owner invited the facilitator by, for a press day opened from a pre-mortem.
+    facilitator_name = models.CharField(max_length=150, blank=True, default="")
+    # The pre-mortem the press day was opened from; null for one made by hand on the console.
+    pre_mortem = models.ForeignKey(
+        "premortems.PreMortem",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="press_days",
+    )
     decision_name = models.CharField(max_length=120)
     edition_date = models.DateField()
     story = models.TextField()
@@ -83,6 +94,13 @@ class PressDay(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["pre_mortem"],
+                condition=models.Q(pre_mortem__isnull=False),
+                name="one_press_day_per_pre_mortem",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.decision_name
@@ -302,3 +320,27 @@ class EditionItem(models.Model):
 
     class Meta:
         ordering = ["rank"]
+
+
+def log_entry(phase: str, started_at: datetime) -> dict:
+    return {"phase": phase, "started_at": started_at.isoformat()}
+
+
+def open_press_day(
+    facilitator, decision_name: str, edition_date: date, story: str, success: str, **extra
+) -> PressDay:
+    """A new press day and the session it runs in, in the first phase with a fresh join code.
+    `extra` sets the fields only some press days have: where it came from and who runs it."""
+    with transaction.atomic():
+        press_day = PressDay.objects.create(
+            facilitator=facilitator,
+            decision_name=decision_name,
+            edition_date=edition_date,
+            story=story,
+            success=success,
+            screen_token=new_screen_token(),
+            phase_log=[log_entry(FIRST_PHASE, timezone.now())],
+            **extra,
+        )
+        Session.objects.create(press_day=press_day, join_code=new_join_code())
+    return press_day
