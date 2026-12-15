@@ -1,6 +1,6 @@
 # Spec: the owner, the facilitator and the listed room on press day (press day step 3 of 3)
 
-Issue: none · Depends on: press-day-owner · Builder: agent · Status: queued
+Issue: none · Depends on: press-day-owner · Builder: agent · Status: built
 
 **Summary.** Three P2 gaps from the Press day review were left open because the app didn't know who the owner and facilitator were, or who was expected. A press day made from a pre-mortem now knows all three. The shared screen's join card and the phone's story brief name the owner and the facilitator (designs `ShareJoin`, `PhoneBrief`), and the brief shows whether the owner agreed to the pledge. The console's arrivals flag anyone who joined with the code but isn't on the owner's room list, with "Admit" beside "Remove" (design `Lobby`).
 
