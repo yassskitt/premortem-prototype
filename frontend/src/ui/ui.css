@@ -1199,3 +1199,8 @@
   font-size: var(--text-caption);
   font-weight: 400;
 }
+
+.ae-person-tag {
+  flex: none;
+  margin-left: auto;
+}
