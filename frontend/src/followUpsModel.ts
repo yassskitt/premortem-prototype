@@ -3,7 +3,7 @@
  * Never who raised an item. */
 
 import type { Debrief, DebriefItem } from "./debriefApi";
-import { COUNT_WORDS, isYours, plural, topItems, watchItems, weekday } from "./debrief";
+import { COUNT_WORDS, isYours, plural, topItems, watchItems, weekday } from "./debriefModel";
 import { weekdayDay } from "./pressDay";
 import { midSentence } from "./roleChecks";
 import { shortDay, subtractDays } from "./storyDraft";

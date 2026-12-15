@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, type Owner, primeCsrf, signedInOwner } from "./api";
-import { calendarFile, nextEditions } from "./debrief";
+import { calendarFile, nextEditions } from "./debriefModel";
 import { type Debrief, getDebrief, markFollowUpsSent } from "./debriefApi";
-import { handOffs, handOffTheFixes, handOffTo, shareTheDecision, thankTheRoom, weekdayShort } from "./followUps";
+import { handOffs, handOffTheFixes, handOffTo, shareTheDecision, thankTheRoom, weekdayShort } from "./followUpsModel";
 import { goTo } from "./navigate";
 import { OwnerBar } from "./OwnerBar";
 import { SEND_STEP } from "./OwnerPressDay";
