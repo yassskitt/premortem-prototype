@@ -1,6 +1,6 @@
 # Spec: the follow-up edition and go/no-go (next editions step 3 of 4)
 
-Issue: none · Depends on: next-editions-send · Builder: agent · Status: queued
+Issue: none · Depends on: next-editions-send · Builder: agent · Status: built
 
 **Summary.** Two short check-ins come before the commitment date. Two weeks after press day, the follow-up edition (design `11-O-checkin-14`) asks where each fix stands: done, under way or not started. It offers a nudge to copy for each fix owner. Two weeks before the commitment, go/no-go (design `11-O-checkin-gonogo`) asks the owner several things: which signs to watch they can already see, which fixes go in, and the call for the commitment (proceed as modified, modify further, or pause), with a note. It then builds a message to tell the room. Both are saved privately to the pre-mortem's record.
 
