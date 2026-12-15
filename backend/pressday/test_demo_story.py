@@ -9,7 +9,7 @@ from django.test import Client
 from premortems.models import FixStatus, PreMortem, SignCheck
 
 from .demo import FACILITATOR, SCENARIO, Http, ensure_facilitator
-from .demo_story import Story, by_rank
+from .demo_story import DONE, Step, Story, by_rank
 from .models import DemoState, PressDay
 from .test_demo import PASSWORD, Room
 
@@ -185,6 +185,23 @@ def test_restart_mid_step_lets_the_step_finish_first(story):
     played.step()
     assert not PressDay.objects.exists()
     assert window.state()["step"] == 0
+
+
+def test_no_second_press_is_taken_while_a_step_starts(story):
+    room, played = story
+    window = Window(room, played)
+    pressed_during: list[int] = []
+
+    def slow() -> str:
+        pressed_during.append(window.http.post("/api/demo/next/")[0])
+        return DONE
+
+    played.steps[0] = Step("setup", "owner", "A step", slow)
+    assert window.http.post("/api/demo/next/")[0] == 202
+    played.step()
+    assert pressed_during == [409]
+    played.step()
+    assert played.done == 1
 
 
 def test_a_refused_step_is_said_and_tried_again(story):

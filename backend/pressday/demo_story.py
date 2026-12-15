@@ -201,7 +201,8 @@ class Story:
             DemoState.objects.update(restart_requested=False, next_requested=False)
         elif not self.running and state.next_requested and not self.finished:
             self.running = True
-            DemoState.objects.update(next_requested=False)
+            # Busy in the same write, so no second press is taken while this step starts.
+            DemoState.objects.update(next_requested=False, busy=True)
         if self.running:
             self._run(self.steps[self.done])
         self._save()
