@@ -1,6 +1,6 @@
 # Spec: the vote count, the tie-break choices and the phone's heading (press-day gaps, 07 Choosing the lead)
 
-Issue: none · Depends on: gaps-06b-putting-it-together · Builder: agent · Status: queued
+Issue: none · Depends on: gaps-06b-putting-it-together · Builder: agent · Status: built
 
 **Summary.** The open P2 rows of 07. The console's vote count becomes the big "N of M locked in". A two-item tie gets the design's choices instead of dropdowns: "Carry both" takes a third-place pair into the correction (four top items), "Quick revote" asks each phone for one vote between the two. The shared screen captions an open tie, and the phone's ballot asks "Which sank it most?". Views in `phases/07-choosing-the-lead/`, rules in `views/phases/vote.py`.
 
