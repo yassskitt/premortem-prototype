@@ -2,11 +2,16 @@ import { useState } from "react";
 
 import { type JoinedPhoneState, type OwnersCall, type PhoneClosing, answerClosing, makeCall } from "../../api";
 import { CALLS } from "../../edition";
+import { firstWord } from "../../roleChecks";
 import { Button, Choices, CONFIDENCE_START, ConfidenceRating, Kicker, Title } from "../../ui";
 import type { PhoneAct as Act, PhoneViewProps } from "../types";
 
 export const CALL_ON_THE_RECORD = "On the record: shown on the shared screen and in the export.";
 export const NOT_ANCHORED = "Your earlier answer isn't shown, so it can't anchor you.";
+
+/** Before print, on a press day opened from a pre-mortem: whose name the owner keeps, and why. */
+export const keepsAuthors = (owner: string) =>
+  `If a piece of yours is behind a top item, ${owner} keeps your name with it, to follow up later. Nobody else sees it.`;
 
 export const TOTALS_ONLY = "Totals only. Never shown or exported on their own.";
 export const ANSWERS_COUNT = "Your answers count toward the room total. They're never shown or exported on their own.";
@@ -182,6 +187,7 @@ export function CorrectedEditionPhone({ state, act, chrome }: PhoneViewProps) {
         Phase {state.phase.code} · {state.phase.name}
       </Kicker>
       {chrome.alert}
+      {state.keeps_authors && <p className="hint">{keepsAuthors(firstWord(state.plan_owner_name ?? ""))}</p>}
       {/* Shown only with a closing: see `hasPhaseData`. */}
       <ClosingQuestions state={state} closing={state.closing!} act={act} />
       {chrome.joinedAs}

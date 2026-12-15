@@ -5,7 +5,7 @@ import { listFacilitating } from "./facilitatingApi";
 import { FacilitatorNext, TheRoom, type Waiting } from "./FacilitatorWait";
 import { goTo } from "./navigate";
 import { OwnerBar } from "./OwnerBar";
-import { OwnerPressDay, PRESS_DAY_STEP, pressDayBar } from "./OwnerPressDay";
+import { OwnerPressDay, PRESS_DAY_STEP, pressDayBar, SEND_STEP } from "./OwnerPressDay";
 import { holdsLine } from "./roleChecks";
 import { timeRange, weekdayDay } from "./pressDay";
 import { isHold } from "./roomChecks";
@@ -80,7 +80,9 @@ function PreMortemList({ preMortems, current }: { preMortems: PreMortem[]; curre
             <a href={page(p.id)} aria-current={p.id === current.id ? "page" : undefined} className="home-list-name">
               {p.name}
             </a>
-            {p.press_day !== null ? (
+            {p.press_day?.printed ? (
+              <span className="home-list-step">Step {SEND_STEP + 1} of 11 · Send follow-ups</span>
+            ) : p.press_day !== null ? (
               <span className="home-list-step">Step {PRESS_DAY_STEP + 1} of 11 · Press day</span>
             ) : atProofs(p) ? (
               <span className="home-list-step">Step 8 of 11 · Proofs</span>

@@ -5,6 +5,8 @@ import { Button, Kicker, ownerSteps, StepTrack } from "./ui";
 
 /** Press day in the owner's journey, 0-based, as the StepTrack counts it. */
 export const PRESS_DAY_STEP = 8;
+/** Sending follow-ups, the step after press day prints. */
+export const SEND_STEP = 9;
 
 export const TODAY_TITLE = "Today you're one of the contributors.";
 export const runsPressDay = (facilitator: string) =>
@@ -26,8 +28,9 @@ export const AFTER_PRESS_DAY = "After press day";
 export const debriefOpens = (facilitator: string) =>
   `Your private debrief opens here as soon as ${facilitator} closes press day.`;
 export const DEBRIEF_LOCKED = "Debrief · locked until close";
-export const PRINTED = "Press day is printed. Your debrief opens here.";
-export const DEBRIEF_NOT_OPEN = "Not open yet in the alpha.";
+export const SEND_NEXT = "Next · CTA 5 · Send follow-ups";
+
+export const debriefPage = (id: number) => `/pre-mortems/${id}/debrief/`;
 
 /** "10:00 AM" from "10:00". */
 export function startTime(start: string): string {
@@ -48,13 +51,13 @@ function facilitatorFirst(preMortem: PreMortem): string {
   return firstWord(preMortem.progress.roles?.facilitator ?? "");
 }
 
-function WhereThisPlanIs() {
-  return <StepTrack steps={ownerSteps(PRESS_DAY_STEP)} label="Where this plan is" />;
+function WhereThisPlanIs({ step }: { step: number }) {
+  return <StepTrack steps={ownerSteps(step)} label="Where this plan is" />;
 }
 
 /** The owner's home from the moment the press day is opened: their laptop goes quiet, and says
- * what press day asks of them; once printed, where their debrief will open. It shows nothing of
- * the press day's progress, which the owner's API doesn't carry. */
+ * what press day asks of them; once printed, follow-ups come next, with their debrief. It shows
+ * nothing of the press day's progress, which the owner's API doesn't carry. */
 export function OwnerPressDay({ preMortem }: { preMortem: PreMortem }) {
   const facilitator = facilitatorFirst(preMortem);
   if (preMortem.press_day?.printed) {
@@ -63,13 +66,19 @@ export function OwnerPressDay({ preMortem }: { preMortem: PreMortem }) {
         <div className="story-intro">
           <h1 className="story-title">{preMortem.name}</h1>
         </div>
-        <WhereThisPlanIs />
-        <section aria-label={AFTER_PRESS_DAY} className="home-box owner-today-after">
-          <p>{PRINTED}</p>
-          <Button variant="secondary" disabled>
-            Debrief
-          </Button>
-          <p className="story-small">{DEBRIEF_NOT_OPEN}</p>
+        <WhereThisPlanIs step={SEND_STEP} />
+        <section aria-label="Next" className="home-next">
+          <div className="home-next-text">
+            <Kicker tone="accent">{SEND_NEXT}</Kicker>
+          </div>
+          <span className="owner-today-next">
+            <Button variant="secondary" href={debriefPage(preMortem.id)}>
+              Your debrief
+            </Button>
+            <Button variant="primary" arrow disabled>
+              Send follow-ups
+            </Button>
+          </span>
         </section>
       </div>
     );
@@ -82,7 +91,7 @@ export function OwnerPressDay({ preMortem }: { preMortem: PreMortem }) {
         <h1 className="story-title">{TODAY_TITLE}</h1>
         <p className="story-standfirst">{runsPressDay(facilitator)}</p>
       </div>
-      <WhereThisPlanIs />
+      <WhereThisPlanIs step={PRESS_DAY_STEP} />
       <section aria-labelledby="owner-today-how" className="home-box">
         <h2 id="owner-today-how" className="home-box-title">
           {WHAT_CHANGES}

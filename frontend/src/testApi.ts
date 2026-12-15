@@ -279,6 +279,7 @@ export const JOINED_PHONE: JoinedPhoneState = {
   plan_owner_name: null,
   facilitator_name: null,
   owner_pledged: false,
+  keeps_authors: false,
   phase: phase("02"),
   seconds_left: null,
   phase_clock: null,
