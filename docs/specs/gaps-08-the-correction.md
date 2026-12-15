@@ -1,6 +1,6 @@
 # Spec: the watch list, and L3's and L4's actions (press-day gaps, 08 The correction)
 
-Issue: none · Depends on: gaps-07-choosing-the-lead · Builder: agent · Status: queued
+Issue: none · Depends on: gaps-07-choosing-the-lead · Builder: agent · Status: built
 
 **Summary.** This closes the open P2 rows of 08 on the gap list and the two open L3/L4 rows of the live checks. The two items ranked after the top items become the watch list. Each gets a sign to watch but no owner and no fix. The console edits it, the shared screen lists it under the rail, phones show it under the ranked list, and it's kept at print. The L4 banner gains "Accept risk". The L3 banner gains "Close round" in 05 and a line on how much of the correction's time is left. The views live in `phases/08-the-correction/` and `phases/05-on-the-record/`; L3 stays in the shared check list.
 
