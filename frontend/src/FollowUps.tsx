@@ -1,9 +1,9 @@
 import { useState } from "react";
 
 import { primeCsrf } from "./api";
-import { calendarFile, nextEditions } from "./debrief";
+import { calendarFile, nextEditions } from "./debriefModel";
 import { type Debrief, markFollowUpsSent } from "./debriefApi";
-import { handOffs, handOffTheFixes, handOffTo, shareTheDecision, thankTheRoom, weekdayShort } from "./followUps";
+import { handOffs, handOffTheFixes, handOffTo, shareTheDecision, thankTheRoom, weekdayShort } from "./followUpsModel";
 import { goTo } from "./navigate";
 import { OwnerDebriefShell } from "./OwnerDebriefShell";
 import { SEND_STEP } from "./OwnerPressDay";

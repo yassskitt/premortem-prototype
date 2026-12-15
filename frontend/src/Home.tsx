@@ -10,7 +10,7 @@ import { StepRow } from "./StepRow";
 import { holdsLine } from "./roleChecks";
 import { timeRange, weekdayDay } from "./pressDay";
 import { isHold } from "./roomChecks";
-import { closedOn } from "./editionDay";
+import { closedOn } from "./editionDayModel";
 import { draftOf, StoryFacts } from "./ownerStory";
 import {
   type Check,

@@ -12,7 +12,7 @@ import {
   topItems,
   watchItems,
   youOwn,
-} from "./debrief";
+} from "./debriefModel";
 import type { Debrief as DebriefData } from "./debriefApi";
 import { CALLS, REVISED_HEADLINE, TOO_FEW } from "./edition";
 import { formatEditionDate } from "./headline";

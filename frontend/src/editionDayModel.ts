@@ -2,7 +2,7 @@
  * the notes to copy for them, the line for the team update and the record of the day. Names
  * come only from who raised each top item, which only the owner's debrief carries. */
 
-import { type CalendarEvent, calendar, COUNT_WORDS, plural, topItems } from "./debrief";
+import { type CalendarEvent, calendar, COUNT_WORDS, plural, topItems } from "./debriefModel";
 import type { Debrief, DebriefItem, EditionDay, SignStatus } from "./debriefApi";
 import { monthOf } from "./pressDay";
 import { firstWord, midSentence } from "./roleChecks";

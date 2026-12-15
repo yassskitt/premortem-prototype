@@ -19,10 +19,10 @@ import {
   SUMMARY_MAX,
   UNPREDICTED_MAX,
   unanswered,
-} from "./editionDay";
+} from "./editionDayModel";
 import { EditionDayDone, EditionDaySteps, FollowUpPeople, type Step } from "./EditionDayFollowUp";
 import { OwnerDebriefShell } from "./OwnerDebriefShell";
-import { ownerFirst } from "./debrief";
+import { ownerFirst } from "./debriefModel";
 import { midSentence } from "./roleChecks";
 import { longDay, shortDay, today } from "./storyDraft";
 import { Button, Choices, Field, Kicker, Monogram } from "./ui";

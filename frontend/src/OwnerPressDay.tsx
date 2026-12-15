@@ -1,6 +1,6 @@
 import type { CheckInsProgress, FollowUps, PreMortem } from "./api";
 import { callLabel, dueCheckIn, followUpEditionPage, goNoGoPage } from "./checkIns";
-import { closedOn, editionDayPage } from "./editionDay";
+import { closedOn, editionDayPage } from "./editionDayModel";
 import { firstWord } from "./roleChecks";
 import { localDay, shortDay } from "./storyDraft";
 import { StepRow } from "./StepRow";

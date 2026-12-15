@@ -1,5 +1,5 @@
 import type { Debrief } from "./debriefApi";
-import { cameTrueLine, peopleOf, reminderFile } from "./editionDay";
+import { cameTrueLine, peopleOf, reminderFile } from "./editionDayModel";
 import { DEBRIEF } from "./testApi";
 
 const [lead, billing, ...rest] = DEBRIEF.items as [Debrief["items"][number], Debrief["items"][number], ...Debrief["items"]];

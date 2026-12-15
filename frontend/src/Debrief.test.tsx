@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { App } from "./App";
-import { calendarFile } from "./debrief";
+import { calendarFile } from "./debriefModel";
 import type { Debrief } from "./debriefApi";
 import { goTo } from "./navigate";
 import { DEBRIEF, stubApi, visit } from "./testApi";
@@ -165,7 +165,7 @@ test("someone signed out is sent to sign in", async () => {
 });
 
 test("you own counts the items beyond the lead, or how many when the lead isn't yours", async () => {
-  const { youOwn } = await import("./debrief");
+  const { youOwn } = await import("./debriefModel");
   const owning = (...ranks: number[]) => ({
     ...DEBRIEF,
     items: DEBRIEF.items.map((i) => ({ ...i, owner_name: ranks.includes(i.rank) ? "DANA ORTIZ" : "Marcus" })),

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { primeCsrf } from "./api";
 import { FIX_STATUSES, fixItems, fixOwner, markWhere, nudge, watchListLine } from "./checkIns";
 import { CheckInDates } from "./CheckInDates";
-import { watchItems } from "./debrief";
+import { watchItems } from "./debriefModel";
 import { type Debrief, type DebriefItem, type FixStatus, saveFollowUpEdition } from "./debriefApi";
 import { goTo } from "./navigate";
 import { OwnerDebriefShell } from "./OwnerDebriefShell";

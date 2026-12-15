@@ -3,7 +3,7 @@
  * The message to the room credits the pieces, never who raised them. */
 
 import type { CheckInsProgress, GoNoGoCall } from "./api";
-import { COUNT_WORDS, isYours, topItems } from "./debrief";
+import { COUNT_WORDS, isYours, topItems } from "./debriefModel";
 import type { Debrief, DebriefItem, FixStatus, SignStatus } from "./debriefApi";
 import { monthOf } from "./pressDay";
 import { firstWord, midSentence } from "./roleChecks";

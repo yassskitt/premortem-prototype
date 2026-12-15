@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { primeCsrf } from "./api";
 import { debriefPage } from "./OwnerPressDay";
-import { openQuestion } from "./debrief";
+import { openQuestion } from "./debriefModel";
 import { type Debrief, type EditionDay as Saved, finishEditionDay } from "./debriefApi";
 import {
   type Acts,
@@ -18,7 +18,7 @@ import {
   STATUS_WORDS,
   teamUpdate,
   thanksAnyway,
-} from "./editionDay";
+} from "./editionDayModel";
 import { firstWord } from "./roleChecks";
 import { shortDate } from "./storyDraft";
 import { Button, Chip, CopyBlock, Kicker, NOTES_DELETED, PersonRow, StepTrack } from "./ui";
