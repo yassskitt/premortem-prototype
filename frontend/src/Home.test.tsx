@@ -337,28 +337,106 @@ const INVITE = {
   accepted_at: null,
   expires_at: "2026-10-30T17:00:00+00:00",
 };
-const withRoles = (roles: object = {}) => ({
+const withRoles = (roles: object = {}, invite: object = {}) => ({
   ...room(6),
   roles: { ...ROLES, ...roles },
-  invite: INVITE,
+  invite: { ...INVITE, ...invite },
 });
+const ROOM_READ = {
+  members: [
+    { id: 1, name: "Sam Lee", team: "Sales Ops", relationship: "reports" },
+    { id: 2, name: "Priya Raman", team: "", relationship: "peer" },
+  ],
+  hold_reason: "",
+  saved_at: "2026-10-16T16:00:00+00:00",
+};
+const ROLES_READ = {
+  facilitator: {
+    name: "Kitt Morgan",
+    sign_in: "kitt@example.com",
+    state: "invited",
+    invite_url: "/invites/tok123/",
+    created_at: INVITE.created_at,
+    expires_at: INVITE.expires_at,
+    accepted_at: null,
+  },
+  skeptic_id: 1,
+  outsider_id: 2,
+  skeptic_reason: "",
+  outsider_reason: "",
+};
+const WAITING_ROUTES = {
+  "GET /api/pre-mortems/42/roles/": () => Response.json(ROLES_READ),
+  "GET /api/pre-mortems/42/room/": () => Response.json(ROOM_READ),
+};
+const theRoom = () => screen.getByRole("heading", { name: /^The room ·/ }).parentElement?.parentElement as HTMLElement;
 
-test("pledged with the roles saved, the facilitator is next everywhere", async () => {
-  const { container } = renderHome("/home/", [{ ...PRICING, progress: withRoles() }, HIRING]);
+test("waiting for the facilitator to accept: F1, the invite to copy again and the room", async () => {
+  const { container, user } = renderHome("/home/", [{ ...PRICING, progress: withRoles() }, HIRING], WAITING_ROUTES);
   await heading();
   expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Step 6 of 11 · Facilitator");
   expect(track()[5]).toHaveAttribute("aria-current", "step");
   expect(track()[5]).toHaveTextContent("Facilitator");
   expect(track()[4]).toHaveClass("ae-step-done");
 
-  expect(next().getByText("Next · Facilitator")).toBeInTheDocument();
-  expect(next().getByRole("link", { name: /Edit roles/ })).toHaveAttribute("href", "/pre-mortems/42/roles/");
+  expect(next().getByText("Step 6 · waiting")).toBeInTheDocument();
+  expect(next().getByText("Waiting for Kitt to accept.")).toBeInTheDocument();
+  expect(
+    next().getByText("Invite created Oct 16 · expires Oct 30. Scheduling opens once Kitt accepts and confirms the story."),
+  ).toBeInTheDocument();
+  const f1 = next().getByText("Facilitator hasn't accepted yet").closest(".ae-check") as HTMLElement;
+  expect(within(f1).getByText("Needed")).toBeInTheDocument();
+  expect(within(f1).getByText("F1")).toBeInTheDocument();
+  expect(next().getByRole("link", { name: "Choose someone else" })).toHaveAttribute("href", "/pre-mortems/42/roles/");
+  expect(next().getByRole("button", { name: /Schedule press day/ })).toBeDisabled();
+  expect(next().getByText("Opens when Kitt accepts.")).toBeInTheDocument();
+
+  const writeText = vi.fn(() => Promise.resolve());
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await user.click(next().getByRole("button", { name: "Copy invite again" }));
+  expect(writeText).toHaveBeenCalledWith(
+    `Hi Kitt, would you facilitate a pre-mortem on our usage-based pricing launch? About an hour, before Jan 1. Accept here: ${window.location.origin}/invites/tok123/`,
+  );
 
   const rows = within(byStep()).getAllByRole("listitem").map((li) => li.textContent);
-  expect(rows.slice(3, 5)).toEqual(["05RolesFacilitator, skeptic, outsider✓", "06FacilitatorInvited Oct 16Next"]);
+  expect(rows.slice(3, 5)).toEqual(["05RolesFacilitator, skeptic, outsider✓", "06FacilitatorWaitingNeeded Next"]);
   expect(within(byStep()).getAllByText("Next")).toHaveLength(1);
   expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
+
+  expect(within(theRoom()).getByText("The room · 6 contributors + facilitator")).toBeInTheDocument();
+  expect(within(theRoom()).getByRole("link", { name: "Edit the room" })).toHaveAttribute("href", "/pre-mortems/42/room/");
+  expect(within(theRoom()).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "SLSam LeeSales Ops",
+    "PRPriya Raman",
+    "KMKitt MorganFacilitator · pending",
+  ]);
   expect(container.querySelectorAll(".ae-btn-primary")).toHaveLength(1);
+});
+
+test.each([
+  ["declined", "Kitt declined", "Declined"],
+  ["expired", "The invite expired", "Expired"],
+])("a %s invite shows F1 with a way to choose someone else", async (state, f1, detail) => {
+  renderHome("/home/", [{ ...PRICING, progress: withRoles({}, { state }) }], WAITING_ROUTES);
+  await heading();
+  expect(next().getByText(f1)).toBeInTheDocument();
+  expect(next().getByRole("link", { name: "Choose someone else" })).toBeInTheDocument();
+  expect(next().queryByText("Waiting for Kitt to accept.")).not.toBeInTheDocument();
+  expect(next().queryByRole("button", { name: "Copy invite again" })).not.toBeInTheDocument();
+  expect(stepRow("06")).toHaveTextContent(`06Facilitator${detail}Needed Next`);
+});
+
+test("an accepted invite ticks the facilitator's row and waits on their confirmation", async () => {
+  const progress = withRoles({}, { state: "accepted", accepted_at: "2026-10-18T10:00:00+00:00" });
+  renderHome("/home/", [{ ...PRICING, progress }], WAITING_ROUTES);
+  await heading();
+  expect(stepRow("06")).toHaveTextContent("06FacilitatorAccepted Oct 18✓");
+  expect(next().getByText("Step 6 · waiting")).toBeInTheDocument();
+  expect(next().getByText("Waiting for Kitt to confirm the story.")).toBeInTheDocument();
+  expect(next().queryByText("F1")).not.toBeInTheDocument();
+  expect(next().getByText("Opens when Kitt confirms the story.")).toBeInTheDocument();
+  expect(within(theRoom()).getAllByRole("listitem")[2]).toHaveTextContent("Kitt MorganFacilitator");
+  expect(within(theRoom()).queryByText("Facilitator · pending")).not.toBeInTheDocument();
 });
 
 test("missing tags show a Hold each and list their acknowledged reasons", async () => {
@@ -368,7 +446,7 @@ test("missing tags show a Hold each and list their acknowledged reasons", async 
     skeptic_reason: "Everyone doubts it",
     outsider_reason: "Nobody outside knows billing",
   });
-  renderHome("/home/", [{ ...PRICING, progress }]);
+  renderHome("/home/", [{ ...PRICING, progress }], WAITING_ROUTES);
   await heading();
   expect(within(stepRow("05")).getAllByText("Hold")).toHaveLength(2);
   expect(byStep()).toHaveTextContent(
@@ -377,14 +455,14 @@ test("missing tags show a Hold each and list their acknowledged reasons", async 
 });
 
 test("a skeptic taken out of the room is a Hold with no reason listed", async () => {
-  renderHome("/home/", [{ ...PRICING, progress: withRoles({ skeptic: null }) }]);
+  renderHome("/home/", [{ ...PRICING, progress: withRoles({ skeptic: null }) }], WAITING_ROUTES);
   await heading();
   expect(within(stepRow("05")).getAllByText("Hold")).toHaveLength(1);
   expect(byStep()).toHaveTextContent("Acknowledged holds: none.");
 });
 
 test("a facilitator who is now in the room shows Needed on the roles row", async () => {
-  renderHome("/home/", [{ ...PRICING, progress: withRoles({ needed: ["R2"], skeptic: null }) }]);
+  renderHome("/home/", [{ ...PRICING, progress: withRoles({ needed: ["R2"], skeptic: null }) }], WAITING_ROUTES);
   await heading();
   expect(within(stepRow("05")).getByText("Needed")).toBeInTheDocument();
   expect(within(stepRow("05")).queryByText("Hold")).not.toBeInTheDocument();
