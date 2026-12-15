@@ -73,7 +73,8 @@ def turn_next(request: HttpRequest, press_day: PressDay) -> JsonResponse:
             return _error("Nobody has the turn.", 409)
         if session.turn_number != turn:
             return _error("The turn has moved on.", 409)
-        # Before the speaker chose, this counts as their pass.
+        if not session.turn_chosen:
+            session.passes_in_a_row += 1  # the speaker's pass, made for them
         session.turn_number += 1
         _move_on(session, session.speaker_index + 1)
         session.save(update_fields=ROUND_FIELDS)
@@ -492,7 +493,9 @@ def turn(request: HttpRequest, contributor: Contributor) -> JsonResponse:
             shared.shared_at = timezone.now()
             shared.save(update_fields=["shared_at"])
             session.current_piece = shared
-            session.pass_shared = True
+            session.passes_in_a_row = 0
+        else:
+            session.passes_in_a_row += 1
         session.turn_chosen = True
         session.turn_number += 1
         session.save(update_fields=ROUND_FIELDS)

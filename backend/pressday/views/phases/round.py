@@ -26,7 +26,8 @@ ROUND_FIELDS = [
     "speaker_index",
     "pass_number",
     "turn_number",
-    "pass_shared",
+    "passes_in_a_row",
+    "round_ends_at",
     "turn_chosen",
     "current_piece",
 ]
@@ -34,28 +35,35 @@ ROUND_FIELDS = [
 
 def _move_on(session: Session, start: int) -> None:
     """Gives the turn to the first contributor from `start` in the order with a note to share,
-    skipping the rest. A pass ends at the end of the order; after one in which nobody shared,
-    the round is over and there is no speaker."""
+    skipping the rest; each skip counts as a pass. Removed people are skipped without counting.
+    Once everyone still in the order has passed in a row, the round is over and there is no
+    speaker. A pass begins each time the order wraps."""
     order = session.turn_order
+    removed = set(
+        Contributor.objects.filter(id__in=order, removed=True).values_list("id", flat=True)
+    )
     ready = set(
         _available(
             Note.objects.filter(seat__contributor__in=order, seat__contributor__removed=False)
         ).values_list("seat__contributor_id", flat=True)
     )
+    needed = len(order) - len(removed)
     index = start
-    while True:
+    while session.passes_in_a_row < needed:
         if index >= len(order):
-            if not session.pass_shared:
-                session.speaker_index = None
-                break
             session.pass_number += 1
-            session.pass_shared = False
             index = 0
         if order[index] in ready:
             session.speaker_index = index
             break
         session.turn_number += 1  # a skip
+        if order[index] not in removed:
+            session.passes_in_a_row += 1
         index += 1
+    else:
+        session.speaker_index = None
+        session.passes_in_a_row = needed
+        session.round_ends_at = needed
     session.turn_chosen = False
     session.current_piece = None
 
@@ -72,7 +80,8 @@ def _start_round(press_day: PressDay) -> None:
     session = press_day.session
     session.turn_order = _turn_order(press_day)
     session.pass_number = 1
-    session.pass_shared = False
+    session.passes_in_a_row = 0
+    session.round_ends_at = None
     _move_on(session, 0)
     session.save(update_fields=ROUND_FIELDS)
 

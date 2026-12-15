@@ -101,7 +101,10 @@ class Session(models.Model):
     pass_number = models.PositiveSmallIntegerField(default=0)
     # Goes up on every share, pass, Next and skip, so a stale choice can be refused.
     turn_number = models.PositiveIntegerField(default=0)
-    pass_shared = models.BooleanField(default=False)
+    # Turns in a row that ended without a share: a pass, a Next before choosing, or a skip.
+    passes_in_a_row = models.PositiveSmallIntegerField(default=0)
+    # The number of passes in a row that ended the round, frozen when it ended; null until then.
+    round_ends_at = models.PositiveSmallIntegerField(null=True, blank=True)
     # The current speaker has shared or passed; the turn waits for the facilitator's Next.
     turn_chosen = models.BooleanField(default=False)
     current_piece = models.ForeignKey(
