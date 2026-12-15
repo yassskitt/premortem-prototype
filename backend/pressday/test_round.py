@@ -434,6 +434,15 @@ def test_removing_someone_lowers_n_and_can_end_the_round(sharing):
     assert (state["over"], state["passes_in_a_row"], state["round_ends_at"]) == (True, 2, 2)
 
 
+def test_the_count_never_reads_past_where_the_round_ends(sharing):
+    pass_turn(sharing.ben, 0)
+    sharing.next()  # Cy skipped
+    pass_turn(sharing.ana, sharing.turn())  # 3 in a row
+    post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Ben').id}/remove/")
+    sharing.next()
+    assert in_a_row(sharing) == (2, 2)
+
+
 def test_removed_people_are_skipped_without_counting(sharing):
     post(sharing.console, f"{base(sharing.press_day)}/contributors/{person('Cy').id}/remove/")
     pass_turn(sharing.ben, 0)
