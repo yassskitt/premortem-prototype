@@ -3,13 +3,12 @@ import { type FormEvent, useEffect, useState } from "react";
 import { createOwner, primeCsrf } from "./api";
 import { formatEditionDate } from "./headline";
 import { goTo } from "./navigate";
+import { StoryFacts, storyOf } from "./ownerStory";
 import {
   clearDraft,
   type Draft,
   isReady,
   loadDraft,
-  shortDate,
-  type Status,
   today,
   withFullStop,
 } from "./storyDraft";
@@ -17,28 +16,6 @@ import { Button, Field, Headline, Kicker, ownerSteps, StepTrack, SuccessLine } f
 
 const STORY = "/story/";
 const SIGN_IN = "/sign-in/";
-
-const STATUS_LABEL: Record<Status, string> = {
-  exploring: "Exploring",
-  drafted: "Drafted",
-  approved: "Approved",
-  committed: "Committed",
-};
-
-/** The draft under the API's names. Only a committed story carries a reason. A draft with no
- * status is sent as it is, and the server's refusal says what to fix. */
-function storyOf(draft: Draft) {
-  const { status } = draft;
-  return {
-    name: draft.name,
-    decision: draft.stmt,
-    success: draft.success,
-    commitment_date: draft.commit,
-    edition_date: draft.horizon,
-    status,
-    committed_reason: status === "committed" ? draft.reason : "",
-  };
-}
 
 function AccountBar() {
   return (
@@ -85,20 +62,7 @@ function DraftCard({ draft }: { draft: Draft }) {
       <div className="account-success">
         <SuccessLine tone="ink">{draft.success.trim()}</SuccessLine>
       </div>
-      <dl className="account-facts">
-        <div>
-          <dt>Commitment</dt>
-          <dd>{shortDate(draft.commit)}</dd>
-        </div>
-        <div>
-          <dt>Edition date</dt>
-          <dd>{shortDate(draft.horizon)}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd>{draft.status ? STATUS_LABEL[draft.status] : "—"}</dd>
-        </div>
-      </dl>
+      <StoryFacts commit={draft.commit} horizon={draft.horizon} status={draft.status} />
       <section aria-label="Still to be written" className="account-later">
         <Kicker tone="ink">Still to be written · press day</Kicker>
         <div className="account-later-cols">
