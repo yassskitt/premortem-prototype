@@ -1,6 +1,6 @@
 # Spec: the facilitator accepts, and the owner waits (contributors step 3 of 4)
 
-Issue: none · Depends on: contributors-roles · Builder: agent · Status: queued
+Issue: none · Depends on: contributors-roles · Builder: agent · Status: built
 
 **Summary.** The invite link opens the facilitator's invite page (design `06-F-invite`). It shows who is asking, the story, the room, and what the facilitator does and doesn't do. The facilitator signs in with their existing account to accept, or declines. Until then the owner's home shows "Waiting for {name} to accept." (design `05-O-waiting`, check F1), with "Copy invite again" and "Choose someone else". A decline shows on the owner's home as Needed.
 
