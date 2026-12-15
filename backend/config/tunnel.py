@@ -2,8 +2,10 @@
 
 Through the tunnel, the console, sign-in, sign-out, owner sign-up, every /api/press-days/ endpoint
 and the owner's pages (the pitch at /, how it works, the story, sign-in, account, home and every
-/pre-mortems/ page and /api/pre-mortems/ endpoint) answer 404, so nobody on the internet can try the
-facilitator's password, and owners use the deploy's own address. Every other path answers, so a new
+/pre-mortems/ page and /api/pre-mortems/ endpoint) and the facilitator's invite and pages (every
+/invites/, /api/invites/, /facilitating/ and /api/facilitating/ path) answer 404, so nobody on the
+internet can try the facilitator's password, and owners and invited facilitators use the deploy's
+own address. Every other path answers, so a new
 facilitator or owner endpoint outside those prefixes must be added to LAPTOP_ONLY_PATHS or
 LAPTOP_ONLY_PREFIXES.
 """
@@ -35,7 +37,16 @@ LAPTOP_ONLY_PATHS = {
     "/api/auth/sign-out/",
     "/api/owners/",
 }
-LAPTOP_ONLY_PREFIXES = ("/press-days/", "/api/press-days/", "/pre-mortems/", "/api/pre-mortems/")
+LAPTOP_ONLY_PREFIXES = (
+    "/press-days/",
+    "/api/press-days/",
+    "/pre-mortems/",
+    "/api/pre-mortems/",
+    "/invites/",
+    "/api/invites/",
+    "/facilitating/",
+    "/api/facilitating/",
+)
 
 METRICS_TIMEOUT_SECONDS = 1
 PUBLIC_URL_CACHE_SECONDS = 5

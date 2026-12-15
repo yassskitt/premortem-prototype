@@ -22,6 +22,9 @@ urlpatterns = [
     path("api/pre-mortems/<int:pk>/pledge/", premortems.pledge),
     path("api/pre-mortems/<int:pk>/room/", premortems.room),
     path("api/pre-mortems/<int:pk>/roles/", premortems.roles),
+    path("api/invites/<str:token>/", premortems.invite),
+    path("api/invites/<str:token>/accept/", premortems.accept_invite),
+    path("api/invites/<str:token>/decline/", premortems.decline_invite),
     path("api/press-days/", pressday.collection),
     path("api/press-days/<int:pk>/", pressday.detail),
     path("api/press-days/<int:pk>/advance/", pressday.advance),
@@ -77,4 +80,6 @@ urlpatterns = [
     path("account/", pressday.app_page),
     path("home/", pressday.app_page),
     re_path(r"^pre-mortems/", pressday.app_page),
+    path("invites/<str:token>/", pressday.app_page),
+    re_path(r"^facilitating/", pressday.app_page),
 ]
