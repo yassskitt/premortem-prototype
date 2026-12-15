@@ -26,6 +26,8 @@ urlpatterns = [
     path("api/pre-mortems/<int:pk>/schedule/", premortems.schedule),
     path("api/pre-mortems/<int:pk>/debrief/", premortems.debrief),
     path("api/pre-mortems/<int:pk>/follow-ups/", premortems.follow_ups_sent),
+    path("api/pre-mortems/<int:pk>/follow-up-edition/", premortems.follow_up_edition),
+    path("api/pre-mortems/<int:pk>/go-no-go/", premortems.go_no_go),
     path("api/facilitating/", facilitating.collection),
     path("api/facilitating/<int:pk>/", facilitating.detail),
     path("api/facilitating/<int:pk>/practice/", facilitating.practice),

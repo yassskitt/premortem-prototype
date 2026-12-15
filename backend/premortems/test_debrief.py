@@ -84,6 +84,7 @@ def test_the_owner_reads_the_debrief_once_printed(owner, pre_mortem, opened, pri
     items = EditionItem.objects.order_by("rank")
     assert response.json() == {
         "decision_name": "Usage-based pricing launch",
+        "commitment_date": "2027-01-15",
         "press_date": "2026-12-03",
         "owner_name": "Dana",
         "call": "modify",
@@ -138,6 +139,10 @@ def test_the_owner_reads_the_debrief_once_printed(owner, pre_mortem, opened, pri
             "edition_day": "2027-04-01",
         },
         "follow_ups": {"sent_at": None, "late": False, "follow_up_edition": "2026-12-17"},
+        "check_ins": {
+            "follow_up": {"saved_at": None, "fixes": {}},
+            "gonogo": {"saved_at": None, "call": None, "note": "", "signs": {}, "fixes": {}},
+        },
     }
 
 

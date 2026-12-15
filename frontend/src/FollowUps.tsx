@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ApiError, type Owner, primeCsrf, signedInOwner } from "./api";
+import { primeCsrf } from "./api";
 import { calendarFile, nextEditions } from "./debrief";
-import { type Debrief, getDebrief, markFollowUpsSent } from "./debriefApi";
+import { type Debrief, markFollowUpsSent } from "./debriefApi";
 import { handOffs, handOffTheFixes, handOffTo, shareTheDecision, thankTheRoom, weekdayShort } from "./followUps";
 import { goTo } from "./navigate";
-import { OwnerBar } from "./OwnerBar";
+import { OwnerDebriefShell } from "./OwnerDebriefShell";
 import { SEND_STEP } from "./OwnerPressDay";
 import { localDay, shortDay } from "./storyDraft";
 import { Button, CopyBlock, Kicker, ownerSteps, StepTrack } from "./ui";
-
-const SIGN_IN = "/sign-in/";
 
 export const NOTHING_SENT = "Three messages to paste where your team talks. Nothing is sent from here.";
 export const NOTHING_TO_HAND_OFF = "Nothing to hand off: you own every fix.";
@@ -177,69 +175,12 @@ function SendPage({ d, id, today }: { d: Debrief; id: number; today: string }) {
   );
 }
 
-type Loaded =
-  | { state: "loading" }
-  | { state: "refused"; owner: Owner; message: string }
-  | { state: "ready"; owner: Owner; debrief: Debrief };
-
-async function load(id: number): Promise<Loaded> {
-  const owner = await signedInOwner();
-  try {
-    return { state: "ready", owner, debrief: await getDebrief(id) };
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
-      return { state: "refused", owner, message: e.message };
-    }
-    throw e;
-  }
-}
-
 /** Step 10, the day after press day: three messages to copy, the next editions' calendar file,
  * and Done to record that the follow-ups went out. */
 export function FollowUps({ id }: { id: number }) {
-  const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    load(id).then(
-      (result) => {
-        if (live) setLoaded(result);
-      },
-      (e: unknown) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 401) goTo(SIGN_IN);
-        else setError((e as Error).message);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [id]);
-
   return (
-    <div className="site">
-      {loaded.state !== "loading" && (
-        <OwnerBar owner={loaded.owner} home={`/pre-mortems/${id}/`}>
-          · Next editions · Step 10 of 11
-        </OwnerBar>
-      )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {loaded.state === "refused" && (
-        <main className="debrief">
-          <p role="alert">{loaded.message}</p>
-          <Button variant="link" href={`/pre-mortems/${id}/`}>
-            Back to your home
-          </Button>
-        </main>
-      )}
-      {loaded.state === "ready" && (
-        <SendPage d={loaded.debrief} id={id} today={localDay(new Date().toISOString())} />
-      )}
-    </div>
+    <OwnerDebriefShell id={id} bar="· Next editions · Step 10 of 11">
+      {(d) => <SendPage d={d} id={id} today={localDay(new Date().toISOString())} />}
+    </OwnerDebriefShell>
   );
 }

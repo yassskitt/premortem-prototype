@@ -194,11 +194,24 @@ def test_the_owner_sees_only_that_the_press_day_exists_and_whether_it_printed(
     joins(opened, "Dana", DANA)
     joins(opened, "Sam", "sam@example.com")
     advance_to(ready, opened, "04")
-    assert press_day_of(owner, pre_mortem.pk) == {"printed": False, "follow_ups": None}
+    assert press_day_of(owner, pre_mortem.pk) == {
+        "printed": False,
+        "follow_ups": None,
+        "check_ins": None,
+    }
     printed(opened)
     assert press_day_of(owner, pre_mortem.pk) == {
         "printed": True,
         "follow_ups": {"sent_at": None, "late": False, "follow_up_edition": "2026-12-17"},
+        "check_ins": {
+            "follow_up_edition": "2026-12-17",
+            "follow_up_saved_at": None,
+            "go_no_go": "2027-01-01",
+            "gonogo_saved_at": None,
+            "gonogo_call": None,
+            "gonogo_late": False,
+            "edition_day": "2027-04-01",
+        },
     }
 
 
