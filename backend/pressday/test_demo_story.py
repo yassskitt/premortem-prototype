@@ -8,10 +8,10 @@ from django.test import Client
 
 from premortems.models import FixStatus, PreMortem, SignCheck
 
-from .demo import FACILITATOR, SCENARIO, Facilitator, Http, ensure_facilitator
+from .demo import FACILITATOR, SCENARIO, Http, ensure_facilitator
 from .demo_story import Story, by_rank
 from .models import DemoState, PressDay
-from .test_demo import PASSWORD, Room, closing_answered
+from .test_demo import PASSWORD, Room
 
 
 @pytest.fixture
@@ -24,94 +24,102 @@ def story(live_server, clock, settings, transactional_db):
     return room, played
 
 
-def next_step(room: Room, played: Story) -> None:
-    status, reply = room.demo.console.post("/api/demo/next/")
-    assert status == 202, reply
-    played.step()
+class Window:
+    """The demo window: a browser signed in as nobody, with a CSRF token."""
+
+    def __init__(self, room: Room, played: Story) -> None:
+        self.room = room
+        self.played = played
+        self.http = Http(room.demo.api)
+        self.http.get("/api/csrf/")
+
+    def state(self) -> dict:
+        return self.http.get("/api/demo/")[1]
+
+    def next(self, ticks: int = 400) -> dict:
+        status, reply = self.http.post("/api/demo/next/")
+        assert status == 202, reply
+        for _ in range(ticks):
+            self.played.step()
+            state = self.state()
+            if not state["busy"]:
+                return state
+        raise AssertionError(f"the step never finished:\n{self.room.printed[-2000:]}")
 
 
-def window(room: Room) -> dict:
-    return Http(room.demo.api).get("/api/demo/")[1]
+def panel(name: str, path: str) -> dict:
+    return Client(HTTP_X_DEMO_PANEL=name).get(path).json()
 
 
-def as_facilitator(room: Room, path: str, body: object = None) -> dict:
-    status, reply = room.demo.console.post(path, body)
-    assert status < 300, reply
-    return reply
-
-
-def test_the_story_runs_from_the_owners_story_to_a_closed_edition_day(story):
+def test_the_story_plays_from_the_owners_story_to_a_closed_edition_day(story):
     room, played = story
-    assert "Demo window ready" in room.printed
-    assert "/demo/" in room.printed
-    assert window(room)["panels"] == {
-        "console": "/console/",
-        "screen": None,
-        "phone": None,
-        "owner": "/",
-    }
-    # The owner waits for Next step.
+    window = Window(room, played)
+    assert "Demo window: http://localhost:5173/demo/" in room.printed
+    state = window.state()
+    assert (state["step"], state["of"], state["act"], state["actor"]) == (0, 22, "setup", "owner")
+    assert state["panels"]["owner"] == "/"
+    assert state["caption"].endswith("Next: Morgan writes the story and makes an account.")
+    # Nothing happens until Next.
     played.step()
     assert not PreMortem.objects.exists()
+
     for _ in range(4):
-        next_step(room, played)
+        state = window.next()
     pre_mortem = PreMortem.objects.get()
     assert pre_mortem.owner.username == SCENARIO.owner_story.email
     assert pre_mortem.pledged_at is not None
     room_names = sorted(pre_mortem.room.values_list("name", flat=True))
     assert room_names == ["Ana", "Ben", "Chloe", "Dev", "Ezra"]
-    state = window(room)
-    assert state["waiting_on_console"]
+    assert (state["act"], state["actor"]) == ("setup", "owner")
     assert state["panels"]["owner"] == f"/pre-mortems/{pre_mortem.pk}/roles/"
-    token = state["panels"]["console"].removeprefix("/invites/").strip("/")
-    assert room.demo.console.post("/api/demo/next/")[0] == 409
+    assert panel("owner", "/api/auth/me/")["username"] == SCENARIO.owner_story.email
 
-    # The console's turn: accept, practise and confirm; the story waits until then.
-    as_facilitator(room, f"/api/invites/{token}/accept/")
-    played.step()
-    assert window(room)["waiting_on_console"]
-    as_facilitator(room, f"/api/facilitating/{pre_mortem.pk}/practice/", {"practice": "done"})
-    as_facilitator(room, f"/api/facilitating/{pre_mortem.pk}/confirm/", {"confirm": True})
-    played.step()
-    assert not window(room)["waiting_on_console"]
-    next_step(room, played)
-    assert window(room)["panels"]["console"] == f"/facilitating/{pre_mortem.pk}/proofs/"
+    # The facilitator's turn, scripted too: the frame switches to the facilitator's laptop.
+    state = window.next()
+    assert (state["actor"], state["panels"]["console"]) == ("facilitator", played.invite_url)
+    assert panel("console", "/api/auth/me/")["username"] == FACILITATOR
+    window.next()
+    state = window.next()
+    assert state["panels"]["console"] == f"/facilitating/{pre_mortem.pk}/practice/"
+    invite = pre_mortem.invites.get()
+    assert (invite.practice, invite.confirmed_at is not None) == ("done", True)
+    state = window.next()
+    assert (state["actor"], state["panels"]["owner"]) == (
+        "owner",
+        f"/pre-mortems/{pre_mortem.pk}/schedule/",
+    )
 
-    opened = as_facilitator(room, f"/api/facilitating/{pre_mortem.pk}/press-day/")
-    played.step()
-    press_day = PressDay.objects.get(pk=opened["press_day"])
-    assert window(room)["panels"] == {
+    state = window.next()
+    press_day = PressDay.objects.get()
+    assert (state["act"], state["actor"]) == ("press_day", "facilitator")
+    assert state["panels"] == {
         "console": f"/press-days/{press_day.pk}/",
-        "screen": opened["screen_url"],
+        "screen": f"/screen/{press_day.screen_token}/",
         "phone": "/join/",
         "owner": "/join/",
     }
     # The owner joined from its own account, by its email, so press day recognised it.
     press_day.refresh_from_db()
     assert press_day.owner.name == SCENARIO.owner.name
-    assert "joined with their account email" in room.printed
-    # The owner's panel shows the owner's own phone; the phone panel shows a cast member's.
-    owner_phone = Client(HTTP_X_DEMO_PANEL="owner").get("/api/phone/").json()
-    assert owner_phone["name"] == SCENARIO.owner.name
-    phone = Client(HTTP_X_DEMO_PANEL="phone").get("/api/phone/").json()
-    assert phone["name"] == next(p.name for p in SCENARIO.cast if not p.owner)
+    assert panel("owner", "/api/phone/")["name"] == SCENARIO.owner.name
+    first_contributor = next(p.name for p in SCENARIO.cast if not p.owner)
+    assert panel("phone", "/api/phone/")["name"] == first_contributor
 
-    # The story's own loop runs the cast; the test plays the facilitator.
-    room.demo.facilitator = Facilitator(room.demo, room.demo.console, "10")
-    for _ in range(400):
-        if room.phase() == "10" and closing_answered(room):
-            break
-        played.step()
-    else:
-        raise AssertionError(f"press day never reached 10:\n{room.printed[-2000:]}")
-    as_facilitator(room, room.demo.base_path + "/close/")
-    played.step()
-    assert not window(room)["waiting_on_console"]
+    # One press per phase.
+    for code in ("03", "04", "05", "06b", "07", "08", "10"):
+        state = window.next()
+        assert (state["act"], state["actor"]) == ("press_day", "room")
+        assert room.phase() == code
+    state = window.next()
+    press_day.refresh_from_db()
+    assert press_day.printed_at is not None
+    assert press_day.owners_call == SCENARIO.owners_call
+    assert (state["act"], state["panels"]["owner"]) == ("after", f"/pre-mortems/{pre_mortem.pk}/")
+    assert state["panels"]["console"] is None
 
     for _ in range(5):
-        next_step(room, played)
-    state = window(room)
-    assert state["finished"]
+        state = window.next()
+    assert state["finished"] and state["step"] == state["of"]
     assert state["panels"]["owner"] == f"/pre-mortems/{pre_mortem.pk}/edition-day/"
     pre_mortem.refresh_from_db()
     assert pre_mortem.follow_ups_sent_at is not None
@@ -120,30 +128,48 @@ def test_the_story_runs_from_the_owners_story_to_a_closed_edition_day(story):
     follow_up = FixStatus.objects.filter(stage="follow_up").order_by("edition_item__rank")
     assert list(follow_up.values_list("status", flat=True)) == list(SCENARIO.owner_story.follow_up)
     assert SignCheck.objects.filter(stage="edition_day").exists()
-    assert room.demo.console.post("/api/demo/next/")[0] == 409
+    assert window.http.post("/api/demo/next/")[0] == 409
 
 
-def test_a_refused_owner_step_is_said_and_can_be_tried_again(story):
+def test_restart_deletes_only_the_storys_data_and_plays_again(story):
     room, played = story
-    for _ in range(4):
-        next_step(room, played)
-    # Scheduling before the facilitator confirms is refused by the API.
-    played.stage += 1
+    window = Window(room, played)
+    elsewhere = get_user_model().objects.create_user("someone@example.com", password=PASSWORD)
+    for _ in range(9):
+        window.next()
+    assert PressDay.objects.count() == 1
+    status, _ = window.http.post("/api/demo/restart/")
+    assert status == 202
+    assert window.state()["busy"]
     played.step()
-    next_step(room, played)
-    assert "Morgan:" in room.printed
-    assert window(room)["step"] == played.stage
-    assert not DemoState.objects.get().next_requested
+    state = window.state()
+    assert (state["step"], state["act"], state["busy"]) == (0, "setup", False)
+    assert not PressDay.objects.exists()
+    assert not PreMortem.objects.exists()
+    users = set(get_user_model().objects.values_list("username", flat=True))
+    assert users == {FACILITATOR, elsewhere.username}
+    # And it plays again from the first step.
+    for _ in range(9):
+        window.next()
+    assert PressDay.objects.count() == 1
+    assert PressDay.objects.get().owner.name == SCENARIO.owner.name
 
 
-def test_the_panels_borrow_the_actors_sessions(story):
+def test_a_refused_step_is_said_and_tried_again(story):
     room, played = story
-    next_step(room, played)
-    state = DemoState.objects.get()
-    assert state.sessions["owner"]
-    owner_panel = Client(HTTP_X_DEMO_PANEL="owner")
-    assert owner_panel.get("/api/auth/me/").json()["username"] == SCENARIO.owner_story.email
-    assert Client().get("/api/auth/me/").json()["username"] is None
+    window = Window(room, played)
+    for _ in range(4):
+        window.next()
+    # Skipping the facilitator's turn: scheduling is refused until the setup is confirmed.
+    played.done = 7
+    state = window.next()
+    assert state["step"] == 7
+    assert "was refused" in state["caption"]
+    assert "Press Next to try again." in state["caption"]
+    played.done = 4
+    for _ in range(4):
+        state = window.next()
+    assert state["step"] == 8
 
 
 def test_by_rank_reads_statuses_in_rank_order_and_is_unsure_past_them():
@@ -157,85 +183,96 @@ def test_by_rank_reads_statuses_in_rank_order_and_is_unsure_past_them():
 @pytest.fixture
 def running(db, settings):
     settings.DEBUG = True
-    return DemoState.objects.create(label="Next: the story.", panels={"console": "/console/"})
+    return DemoState.objects.create(label="Next: the story.", of=21, panels={"owner": "/"})
 
 
 @pytest.fixture
-def facilitator() -> Client:
+def window() -> Client:
+    """The window's browser: signed in as nobody, holding a CSRF token."""
     client = Client(enforce_csrf_checks=True)
-    user = get_user_model().objects.create_user(FACILITATOR, password=PASSWORD)
-    client.force_login(user)
     client.get("/api/csrf/")
     return client
 
 
-def press(client: Client):
+def press(client: Client, button: str = "next"):
     token = client.cookies["csrftoken"].value
-    return client.post("/api/demo/next/", HTTP_X_CSRFTOKEN=token)
+    return client.post(f"/api/demo/{button}/", HTTP_X_CSRFTOKEN=token)
 
 
 def test_the_window_reads_where_the_story_stands(running):
     body = Client().get("/api/demo/").json()
     assert body == {
         "step": 0,
-        "label": "Next: the story.",
-        "waiting_on_console": False,
+        "of": 21,
+        "act": "setup",
+        "actor": "owner",
+        "caption": "Next: the story.",
+        "busy": False,
         "finished": False,
-        "panels": {"console": "/console/", "screen": None, "phone": None, "owner": None},
+        "panels": {"console": None, "screen": None, "phone": None, "owner": "/"},
     }
 
 
 @pytest.mark.django_db
-def test_the_window_is_not_found_without_a_running_demo(settings, facilitator):
+def test_the_window_is_not_found_without_a_running_demo(settings, window):
     settings.DEBUG = True
     assert Client().get("/api/demo/").status_code == 404
-    assert press(facilitator).status_code == 404
+    assert press(window).status_code == 404
+    assert press(window, "restart").status_code == 404
 
 
-def test_the_window_is_not_found_outside_development(running, settings, facilitator):
+def test_the_window_is_not_found_outside_development(running, settings, window):
     settings.DEBUG = False
     assert Client().get("/api/demo/").status_code == 404
-    assert press(facilitator).status_code == 404
+    assert press(window).status_code == 404
+    assert press(window, "restart").status_code == 404
 
 
-def test_next_step_asks_once_until_the_step_is_done(running, facilitator):
-    response = press(facilitator)
+def test_next_step_asks_once_until_the_step_is_done(running, window):
+    response = press(window)
     assert response.status_code == 202
+    assert response.json()["busy"]
     assert DemoState.objects.get().next_requested
-    again = press(facilitator)
+    again = press(window)
     assert again.status_code == 409
-    assert again.json() == {"error": "The owner is still on the last step."}
+    assert again.json() == {"error": "The last step is still running."}
 
 
 @pytest.mark.parametrize(
     ("change", "error"),
     [
-        ({"waiting_on_console": True}, "The console's turn: carry on there."),
-        ({"finished": True}, "The story is over."),
+        ({"busy": True}, "The last step is still running."),
+        ({"restart_requested": True}, "The last step is still running."),
+        ({"finished": True}, "The story is over. Restart to play it again."),
     ],
 )
-def test_next_step_is_refused_while_the_console_has_the_turn_or_after_the_end(
-    running, facilitator, change, error
-):
+def test_next_step_is_refused_while_a_step_runs_or_after_the_end(running, window, change, error):
     DemoState.objects.update(**change)
-    response = press(facilitator)
+    response = press(window)
     assert response.status_code == 409
     assert response.json() == {"error": error}
     assert not DemoState.objects.get().next_requested
 
 
-def test_next_step_needs_the_demo_facilitator(running):
-    client = Client()
-    other = get_user_model().objects.create_user("someone", password=PASSWORD)
-    client.force_login(other)
-    assert client.post("/api/demo/next/").status_code == 403
-    assert Client().post("/api/demo/next/").status_code == 403
-    assert not DemoState.objects.get().next_requested
+def test_restart_is_asked_for_even_after_the_end(running, window):
+    DemoState.objects.update(finished=True)
+    response = press(window, "restart")
+    assert response.status_code == 202
+    assert DemoState.objects.get().restart_requested
 
 
-def test_next_step_needs_the_csrf_token(running, facilitator):
-    assert facilitator.post("/api/demo/next/").status_code == 403
-    assert not DemoState.objects.get().next_requested
+def test_the_buttons_need_the_csrf_token(running):
+    for button in ("next", "restart"):
+        assert Client(enforce_csrf_checks=True).post(f"/api/demo/{button}/").status_code == 403
+    state = DemoState.objects.get()
+    assert not state.next_requested and not state.restart_requested
+
+
+def test_the_window_is_laptop_only_through_the_tunnel(running, settings):
+    settings.ALLOWED_HOSTS = [*settings.ALLOWED_HOSTS, ".trycloudflare.com"]
+    tunnel = Client(HTTP_HOST="demo.trycloudflare.com")
+    assert tunnel.get("/api/demo/").status_code == 404
+    assert tunnel.get("/demo/").status_code == 404
 
 
 # The panels' borrowed sessions
@@ -246,7 +283,7 @@ def owner_session(running) -> str:
     owner = Client()
     owner.force_login(get_user_model().objects.create_user("owner@example.com", password=PASSWORD))
     key = owner.cookies["sessionid"].value
-    DemoState.objects.update(sessions={"owner": key, "phone": None})
+    DemoState.objects.update(sessions={"owner": key, "phone": None, "console": None})
     return key
 
 
@@ -271,6 +308,12 @@ def test_a_panel_never_writes(owner_session):
 def test_a_panel_without_a_session_reads_as_the_browser(owner_session):
     response = Client().get("/api/auth/me/", HTTP_X_DEMO_PANEL="phone")
     assert response.json()["username"] is None
+
+
+def test_a_panel_header_is_ignored_through_the_tunnel(owner_session, settings):
+    settings.ALLOWED_HOSTS = [*settings.ALLOWED_HOSTS, ".trycloudflare.com"]
+    tunnel = Client(HTTP_HOST="demo.trycloudflare.com", HTTP_X_DEMO_PANEL="owner")
+    assert tunnel.get("/api/auth/me/").json()["username"] is None
 
 
 def test_the_panel_header_is_ignored_without_a_demo_or_outside_development(owner_session, settings):

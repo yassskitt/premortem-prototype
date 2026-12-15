@@ -1,10 +1,10 @@
-"""The demo window's story: the owner's whole pre-mortem around one press day, shown at /demo/.
+"""The demo window's story: the owner's whole pre-mortem around one press day, played at /demo/.
 
-A scripted owner, with its own account and session, acts through the owner's API one step each
-time the window's "Next step" is pressed. Between its steps the person runs the console: accepts
-the invite, practises and confirms, opens press day from proofs and runs it with the cast on
-autopilot. The story's state, and the sessions the read-only panels borrow, are kept in the one
-DemoState row, which the window's API reads.
+Every actor is scripted and acts only through the API the browsers use: the owner with its own
+account, the facilitator `demo`, and the cast on their phones. The window's "Next step" asks for
+one step; the story runs it, which on press day means playing the room to the start of the next
+phase. The story's state, and the sessions the read-only panels borrow, live in the one DemoState
+row, which the window's API reads and writes.
 """
 
 from __future__ import annotations
@@ -17,22 +17,36 @@ from datetime import date, timedelta
 from http.cookiejar import CookieJar
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from .demo import FACILITATOR, Demo, Http, Member
-from .models import DemoState
+from .demo import FACILITATOR, Demo, Facilitator, Http, Member
+from .models import DemoState, PressDay
 
 COMMITMENT_DAYS = 30
 EDITION_DAYS = 120
 UNSURE = "early"
+# Press day, one step per phase: the room is played to the start of each.
+PHASE_STEPS = (
+    ("03", "The headline"),
+    ("04", "Off the record"),
+    ("05", "On the record"),
+    ("06b", "Putting it together"),
+    ("07", "Choosing the lead"),
+    ("08", "The correction"),
+    ("10", "Corrected edition"),
+)
+DONE = "done"
+RUNNING = "running"
 
 
 @dataclass(frozen=True)
-class Stage:
-    # Who moves the story on: "owner" on Next step, "console" when the person has done its part.
-    by: str
-    label: str
-    act: Callable[[], bool]
+class Step:
+    act: str  # setup, press_day or after
+    actor: str  # owner, facilitator or room
+    title: str
+    # DONE, RUNNING (call again on the next tick) or the error that stopped it.
+    run: Callable[[], str]
 
 
 def session_key(jar: CookieJar) -> str | None:
@@ -51,108 +65,166 @@ def fixes(items: list[dict]) -> list[dict]:
     return [i for i in items if not i["watch"] and not i["accepted"]]
 
 
+def closing_answered(console: dict) -> bool:
+    closing = console["closing"]
+    return bool(
+        closing
+        and closing["confidence_in"] == closing["confidence_of"]
+        and closing["said_in"] == closing["said_of"]
+        and closing["call_made"]
+    )
+
+
 class Story:
     def __init__(self, demo: Demo, today: date | None = None) -> None:
         self.demo = demo
         self.scenario = demo.scenario
         self.owner_story = demo.scenario.owner_story
         self.today = today or timezone.localdate()
-        self.owner = Http(demo.api)
+        self.steps = self._steps()
+        self._fresh()
+
+    def _fresh(self) -> None:
+        """Everything a replay starts again from: new actors and no progress."""
+        self.owner = Http(self.demo.api)
         self.password = secrets.token_urlsafe(12)
         self.pre_mortem: int | None = None
-        self.invite_url = ""
         self.room: dict[str, int] = {}
+        self.invite_url = ""
         self.items: list[dict] = []
-        self.seated = False
-        self.printed = False
-        self.stage = 0
+        self.done = 0
+        self.running = False
+        self.last = "The story starts."
+        self.panels: dict[str, str | None] = {
+            "console": None,
+            "screen": None,
+            "phone": None,
+            "owner": "/",
+        }
         name = self.scenario.owner.name
         self.demo.cast = [
-            Member(demo, m.person, http=self.owner, email=self.owner_story.email)
-            if m.person.name == name
-            else m
-            for m in demo.cast
+            Member(self.demo, p, http=self.owner, email=self.owner_story.email)
+            if p.name == name
+            else Member(self.demo, p)
+            for p in self.scenario.cast
         ]
-        self.stages = self._stages()
+        self.demo.facilitator = None
+        self.demo.press_day = {}
+        self.demo.owner_joins_by_email = True
 
-    def _stages(self) -> list[Stage]:
+    def _steps(self) -> list[Step]:
         owner = self.scenario.owner.name
-        return [
-            Stage("owner", f"Next: {owner} writes the story and makes an account.", self._story),
-            Stage("owner", f"Next: {owner} agrees to go last and not to rebut.", self._pledge),
-            Stage("owner", f"Next: {owner} lists who's in the room.", self._room),
-            Stage("owner", f"Next: {owner} tags the skeptic and invites you.", self._roles),
-            Stage(
-                "console",
-                f"In the console: sign in as {FACILITATOR}, accept the invite, run the practice "
-                "and confirm.",
-                self._confirmed,
+        steps = [
+            Step("setup", "owner", f"{owner} writes the story and makes an account", self._story),
+            Step("setup", "owner", f"{owner} agrees to go last and not to rebut", self._pledge),
+            Step("setup", "owner", f"{owner} lists who's in the room", self._room),
+            Step(
+                "setup", "owner", f"{owner} tags the skeptic and invites a facilitator", self._roles
             ),
-            Stage("owner", f"Next: {owner} schedules press day for today.", self._schedule),
-            Stage("console", "In the console: open press day from proofs.", self._opened),
-            Stage(
-                "console",
-                "Press day: run the room in the console, through to print.",
-                self._printed,
-            ),
-            Stage("owner", f"Next: {owner} reads the private debrief.", self._debrief),
-            Stage("owner", f"Next: {owner} sends the follow-ups.", self._follow_ups),
-            Stage("owner", f"Next: {owner} saves the follow-up edition.", self._follow_up_edition),
-            Stage("owner", f"Next: {owner} makes the go/no-go call.", self._go_no_go),
-            Stage(
-                "owner", f"Next: {owner} marks edition day and closes the story.", self._edition_day
-            ),
+            Step("setup", "facilitator", "The facilitator accepts the invite", self._accept),
+            Step("setup", "facilitator", "The facilitator runs the practice", self._practice),
+            Step("setup", "facilitator", "The facilitator confirms the setup", self._confirm),
+            Step("setup", "owner", f"{owner} schedules press day for today", self._schedule),
+            Step("press_day", "facilitator", "The facilitator opens press day", self._open),
         ]
+        steps += [
+            Step("press_day", "room", f"The room moves on to {code} · {name}", self._phase(code))
+            for code, name in PHASE_STEPS
+        ]
+        owners = (
+            ("reads the private debrief", self._debrief),
+            ("sends the follow-ups", self._follow_ups),
+            ("saves the follow-up edition", self._follow_up_edition),
+            ("makes the go/no-go call", self._go_no_go),
+            ("marks edition day and closes the story", self._edition_day),
+        )
+        steps.append(
+            Step(
+                "after", "facilitator", "The facilitator prints the corrected edition", self._print
+            )
+        )
+        steps += [Step("after", "owner", f"{owner} {what}", run) for what, run in owners]
+        return steps
 
     # The demo's state, for the window
 
     def start(self) -> None:
         self.demo.sign_in()
-        self.panels = {"console": "/console/", "screen": None, "phone": None, "owner": "/"}
         DemoState.objects.all().delete()
-        DemoState.objects.create(label=self.stages[0].label, panels=self.panels)
+        DemoState.objects.create(label="", panels=self.panels)
+        self._save()
         self.demo.say("")
-        self.demo.say("Demo window ready")
-        self.demo.say(f"  Open:     {self.demo.web}/demo/")
-        self.demo.say(f"  Sign in:  {FACILITATOR} / {self.demo.password}  (in the console panel)")
+        self.demo.say(f"Demo window: {self.demo.web}/demo/")
+        self.demo.say("  Next step, → or space moves the story on; Restart plays it again.")
         self.demo.say("")
-
-    def _save(self, **fields: object) -> None:
-        DemoState.objects.update(**fields)
-
-    def _sessions(self) -> dict:
-        phone = next(m for m in self.demo.cast if not m.person.owner)
-        return {"phone": session_key(phone.http.jar), "owner": session_key(self.owner.jar)}
 
     @property
     def finished(self) -> bool:
-        return self.stage >= len(self.stages)
+        return self.done >= len(self.steps)
 
-    def step(self) -> None:
-        state = DemoState.objects.get()
-        if not self.finished:
-            stage = self.stages[self.stage]
-            if stage.by == "console" or state.next_requested:
-                if stage.act():
-                    self.stage += 1
-                if stage.by == "owner":
-                    # Only the press this step answered: a later one waits for the next step.
-                    DemoState.objects.filter(pk=state.pk).update(next_requested=False)
-        if self.seated and not self.printed:
-            self.demo.step()
-        done = self.finished
-        label = (
-            "The story is closed. That's the whole demo." if done else self.stages[self.stage].label
-        )
-        waiting = not done and self.stages[self.stage].by == "console"
-        self._save(
-            step=self.stage,
-            label=label,
-            waiting_on_console=waiting,
-            finished=done,
+    def _shown(self) -> Step:
+        """The step whose screen the window shows: the last one done, or the first."""
+        return self.steps[max(self.done - 1, 0)]
+
+    def _caption(self) -> str:
+        if self.finished:
+            return f"{self.last} That's the whole story."
+        return f"{self.last} Next: {self.steps[self.done].title}."
+
+    def _sessions(self) -> dict:
+        phone = next(m for m in self.demo.cast if not m.person.owner)
+        return {
+            "console": session_key(self.demo.console.jar),
+            "phone": session_key(phone.http.jar),
+            "owner": session_key(self.owner.jar),
+        }
+
+    def _save(self) -> None:
+        shown = self._shown()
+        DemoState.objects.update(
+            step=self.done,
+            of=len(self.steps),
+            act=shown.act,
+            actor=shown.actor,
+            label=self._caption(),
+            busy=self.running,
+            finished=self.finished,
             panels=self.panels,
             sessions=self._sessions(),
         )
+
+    def step(self) -> None:
+        """One tick: take a restart or a Next, or carry on with the running step."""
+        state = DemoState.objects.get()
+        if not self.running and state.restart_requested:
+            self._restart()
+            DemoState.objects.update(restart_requested=False, next_requested=False)
+        elif not self.running and state.next_requested and not self.finished:
+            self.running = True
+            DemoState.objects.update(next_requested=False)
+        if self.running:
+            self._run(self.steps[self.done])
+        self._save()
+
+    def _run(self, step: Step) -> None:
+        outcome = step.run()
+        if outcome == RUNNING:
+            return
+        self.running = False
+        if outcome == DONE:
+            self.done += 1
+            self.last = f"{step.title}."
+        else:
+            self.last = f"{step.title} was refused: {outcome}. Press Next to try again."
+            self.demo.say(f"Refused: {outcome}")
+
+    def _restart(self) -> None:
+        """Deletes only what the story made, then starts it again with fresh actors."""
+        if self.pre_mortem is not None:
+            PressDay.objects.filter(pre_mortem_id=self.pre_mortem).delete()
+        get_user_model().objects.filter(username=self.owner_story.email).delete()
+        self._fresh()
+        self.demo.say("Restarted the story")
 
     def run(self, stop: Callable[[], bool] = lambda: False, poll: float = 1.0) -> None:
         while not stop():
@@ -160,16 +232,14 @@ class Story:
             if poll:
                 time.sleep(poll)
 
-    # The owner, through the owner's API
+    # The calls each step makes
 
-    def _owner(self, method: str, path: str, body: object, done: str) -> dict | None:
-        status, reply = self.owner.request(method, path, body)
-        who = self.scenario.owner.name
+    def _call(self, http: Http, method: str, path: str, body: object = None) -> tuple[dict, str]:
+        """The reply and DONE, or {} and the error."""
+        status, reply = http.request(method, path, body)
         if status == 0 or status >= 400:
-            self.demo.say(f"{who}: {reply.get('error', status)}")
-            return None
-        self.demo.say(f"{who} {done}")
-        return reply
+            return {}, str(reply.get("error", status))
+        return reply, DONE
 
     def _path(self, page: str = "") -> str:
         return f"/pre-mortems/{self.pre_mortem}/" + (f"{page}/" if page else "")
@@ -177,7 +247,15 @@ class Story:
     def _api(self, page: str = "") -> str:
         return "/api" + self._path(page)
 
-    def _story(self) -> bool:
+    def _as_owner(self, method: str, page: str, body: object = None, show: str = "") -> str:
+        _, outcome = self._call(self.owner, method, self._api(page), body)
+        if outcome == DONE:
+            self.panels["owner"] = self._path(show or page)
+        return outcome
+
+    # Setup: the owner
+
+    def _story(self) -> str:
         scenario, story = self.scenario, self.owner_story
         self.owner.get("/api/csrf/")
         body = {
@@ -194,34 +272,28 @@ class Story:
                 "committed_reason": "",
             },
         }
-        reply = self._owner("POST", "/api/owners/", body, "wrote the story and made an account")
-        if reply is None:
-            return False
-        self.pre_mortem = reply["pre_mortem"]["id"]
-        self.panels["owner"] = self._path()
-        return True
+        reply, outcome = self._call(self.owner, "POST", "/api/owners/", body)
+        if outcome == DONE:
+            self.pre_mortem = reply["pre_mortem"]["id"]
+            self.panels["owner"] = self._path()
+        return outcome
 
-    def _pledge(self) -> bool:
-        body = {"go_last": True, "no_rebuttal": True}
-        if self._owner("POST", self._api("pledge"), body, "signed the pledge") is None:
-            return False
-        self.panels["owner"] = self._path("pledge")
-        return True
+    def _pledge(self) -> str:
+        return self._as_owner("POST", "pledge", {"go_last": True, "no_rebuttal": True})
 
-    def _room(self) -> bool:
+    def _room(self) -> str:
         members = [
             {"name": name, "team": team, "relationship": relationship}
             for name, (team, relationship) in self.owner_story.room.items()
         ]
         body = {"members": members, "hold_reason": ""}
-        reply = self._owner("PUT", self._api("room"), body, "listed the room")
-        if reply is None:
-            return False
-        self.room = {m["name"]: m["id"] for m in reply["members"]}
-        self.panels["owner"] = self._path("room")
-        return True
+        reply, outcome = self._call(self.owner, "PUT", self._api("room"), body)
+        if outcome == DONE:
+            self.room = {m["name"]: m["id"] for m in reply["members"]}
+            self.panels["owner"] = self._path("room")
+        return outcome
 
-    def _roles(self) -> bool:
+    def _roles(self) -> str:
         story = self.owner_story
         body = {
             "facilitator": {"name": story.facilitator_name, "sign_in": FACILITATOR},
@@ -231,15 +303,13 @@ class Story:
             "outsider_reason": story.outsider_reason,
             "remove_member_id": None,
         }
-        reply = self._owner("PUT", self._api("roles"), body, "tagged the skeptic and invited you")
-        if reply is None:
-            return False
-        self.invite_url = reply["facilitator"]["invite_url"]
-        self.panels["owner"] = self._path("roles")
-        self.panels["console"] = self.invite_url
-        return True
+        reply, outcome = self._call(self.owner, "PUT", self._api("roles"), body)
+        if outcome == DONE:
+            self.panels["owner"] = self._path("roles")
+            self.invite_url = reply["facilitator"]["invite_url"]
+        return outcome
 
-    def _schedule(self) -> bool:
+    def _schedule(self) -> str:
         story = self.owner_story
         body = {
             "date": self.today.isoformat(),
@@ -248,35 +318,90 @@ class Story:
             "gap_reason": "",
             "length_reason": "",
         }
-        if self._owner("PUT", self._api("schedule"), body, "scheduled press day") is None:
-            return False
-        self.panels["owner"] = self._path("schedule")
-        self.panels["console"] = f"/facilitating/{self.pre_mortem}/proofs/"
-        return True
+        return self._as_owner("PUT", "schedule", body)
 
-    def _debrief(self) -> bool:
-        reply = self._owner("GET", self._api("debrief"), None, "read the debrief")
-        if reply is None:
-            return False
-        self.items = reply["items"]
-        self.panels["owner"] = self._path("debrief")
-        return True
+    # Setup: the facilitator
 
-    def _follow_ups(self) -> bool:
-        if self._owner("POST", self._api("follow-ups"), None, "sent the follow-ups") is None:
-            return False
-        self.panels["owner"] = self._path("follow-ups")
-        return True
+    def _as_facilitator(self, path: str, body: object, show: str) -> str:
+        _, outcome = self._call(self.demo.console, "POST", path, body)
+        if outcome == DONE:
+            self.panels["console"] = show
+        return outcome
 
-    def _follow_up_edition(self) -> bool:
+    def _practice_page(self) -> str:
+        return f"/facilitating/{self.pre_mortem}/practice/"
+
+    def _accept(self) -> str:
+        token = self.invite_url.removeprefix("/invites/").strip("/")
+        return self._as_facilitator(f"/api/invites/{token}/accept/", None, self.invite_url)
+
+    def _practice(self) -> str:
+        page = self._practice_page()
+        return self._as_facilitator(f"/api{page}", {"practice": self.owner_story.practice}, page)
+
+    def _confirm(self) -> str:
+        path = f"/api/facilitating/{self.pre_mortem}/confirm/"
+        return self._as_facilitator(path, {"confirm": True}, self._practice_page())
+
+    def _open(self) -> str:
+        api = f"/api/facilitating/{self.pre_mortem}/"
+        _, outcome = self._call(self.demo.console, "POST", api + "press-day/")
+        if outcome != DONE:
+            return outcome
+        detail, outcome = self._call(self.demo.console, "GET", api)
+        if outcome != DONE:
+            return outcome
+        press_day = detail["press_day"]
+        self.demo.seat(press_day)
+        self.panels.update(
+            console=f"/press-days/{press_day['id']}/",
+            screen=press_day["screen_url"],
+            phone="/join/",
+            owner="/join/",
+        )
+        return DONE
+
+    # Press day: the room, a phase at a time
+
+    def _phase(self, code: str) -> Callable[[], str]:
+        def play() -> str:
+            if self.demo.facilitator is None or self.demo.facilitator.to != code:
+                self.demo.facilitator = Facilitator(self.demo, self.demo.console, code)
+            self.demo.step()
+            return DONE if self.demo.facilitator.done else RUNNING
+
+        return play
+
+    def _print(self) -> str:
+        """Waits for the room's closing answers and the owner's call, then prints."""
+        self.demo.step()
+        console, outcome = self._call(self.demo.console, "GET", self.demo.base_path + "/")
+        if outcome != DONE:
+            return outcome
+        if not closing_answered(console):
+            return RUNNING
+        _, outcome = self._call(self.demo.console, "POST", self.demo.base_path + "/close/")
+        if outcome == DONE:
+            self.panels.update(console=None, screen=None, phone=None, owner=self._path())
+        return outcome
+
+    # After print: the owner
+
+    def _debrief(self) -> str:
+        reply, outcome = self._call(self.owner, "GET", self._api("debrief"))
+        if outcome == DONE:
+            self.items = reply["items"]
+            self.panels["owner"] = self._path("debrief")
+        return outcome
+
+    def _follow_ups(self) -> str:
+        return self._as_owner("POST", "follow-ups")
+
+    def _follow_up_edition(self) -> str:
         body = {"fixes": by_rank(self.owner_story.follow_up, fixes(self.items))}
-        done = "saved the follow-up edition"
-        if self._owner("PUT", self._api("follow-up-edition"), body, done) is None:
-            return False
-        self.panels["owner"] = self._path("follow-up-edition")
-        return True
+        return self._as_owner("PUT", "follow-up-edition", body)
 
-    def _go_no_go(self) -> bool:
+    def _go_no_go(self) -> str:
         story = self.owner_story
         body = {
             "signs": by_rank(story.gonogo_signs, self.items),
@@ -284,12 +409,9 @@ class Story:
             "call": story.gonogo_call,
             "note": story.gonogo_note,
         }
-        if self._owner("PUT", self._api("go-no-go"), body, "made the go/no-go call") is None:
-            return False
-        self.panels["owner"] = self._path("go-no-go")
-        return True
+        return self._as_owner("PUT", "go-no-go", body)
 
-    def _edition_day(self) -> bool:
+    def _edition_day(self) -> str:
         story = self.owner_story
         body = {
             "signs": by_rank(story.edition_day_signs, self.items),
@@ -297,43 +419,7 @@ class Story:
             "unpredicted": list(story.unpredicted),
             "summary": story.summary,
         }
-        if self._owner("PUT", self._api("edition-day"), body, "marked edition day") is None:
-            return False
-        if self._owner("POST", self._api("edition-day/finish"), None, "closed the story") is None:
-            return False
-        self.panels["owner"] = self._path("edition-day")
-        return True
-
-    # The console's turns, read as the facilitator
-
-    def _facilitating(self) -> dict | None:
-        status, reply = self.demo.console.get(f"/api/facilitating/{self.pre_mortem}/")
-        return reply if status == 200 else None
-
-    def _confirmed(self) -> bool:
-        detail = self._facilitating()
-        return detail is not None and detail["confirmed_at"] is not None
-
-    def _opened(self) -> bool:
-        detail = self._facilitating()
-        press_day = detail and detail["press_day"]
-        if not press_day:
-            return False
-        self.demo.owner_joins_by_email = True
-        self.demo.seat(press_day)
-        self.seated = True
-        self.panels.update(
-            console=f"/press-days/{press_day['id']}/",
-            screen=press_day["screen_url"],
-            phone="/join/",
-            owner="/join/",
-        )
-        return True
-
-    def _printed(self) -> bool:
-        detail = self._facilitating()
-        if detail is None or detail["press_day"]["join_code"] is not None:
-            return False
-        self.printed = True
-        self.panels["owner"] = self._path()
-        return True
+        outcome = self._as_owner("PUT", "edition-day", body)
+        if outcome != DONE:
+            return outcome
+        return self._as_owner("POST", "edition-day/finish", show="edition-day")

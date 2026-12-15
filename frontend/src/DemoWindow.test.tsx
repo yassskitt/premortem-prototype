@@ -1,24 +1,42 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { App } from "./App";
 import { request } from "./api";
-import type { DemoState } from "./DemoWindow";
+import { type DemoState, fit, LAPTOP, PHONE, SHARED_SCREEN } from "./DemoWindow";
 import { stubApi, visit } from "./testApi";
 
-const STATE: DemoState = {
-  step: 1,
-  label: "Next: Morgan agrees to go last and not to rebut.",
-  waiting_on_console: false,
+const SETUP: DemoState = {
+  step: 4,
+  of: 22,
+  act: "setup",
+  actor: "owner",
+  caption: "Morgan tags the skeptic and invites a facilitator. Next: The facilitator accepts the invite.",
+  busy: false,
   finished: false,
-  panels: { console: "/console/", screen: null, phone: null, owner: "/pre-mortems/7/" },
+  panels: { console: null, screen: null, phone: null, owner: "/pre-mortems/7/roles/" },
+};
+const FACILITATOR_TURN: DemoState = {
+  ...SETUP,
+  step: 5,
+  actor: "facilitator",
+  caption: "The facilitator accepts the invite. Next: The facilitator runs the practice.",
+  panels: { ...SETUP.panels, console: "/invites/abc/" },
 };
 const PRESS_DAY: DemoState = {
-  ...STATE,
-  step: 7,
-  label: "Press day: run the room in the console, through to print.",
-  waiting_on_console: true,
+  ...SETUP,
+  step: 10,
+  act: "press_day",
+  actor: "room",
+  caption: "The room moves on to 03 · The headline. Next: The room moves on to 04 · Off the record.",
   panels: { console: "/press-days/3/", screen: "/screen/abc/", phone: "/join/", owner: "/join/" },
+};
+const AFTER: DemoState = {
+  ...SETUP,
+  step: 18,
+  act: "after",
+  actor: "owner",
+  panels: { console: null, screen: null, phone: null, owner: "/pre-mortems/7/debrief/" },
 };
 
 function renderWindow(state: DemoState, routes: Parameters<typeof stubApi>[0] = {}) {
@@ -32,58 +50,110 @@ function renderWindow(state: DemoState, routes: Parameters<typeof stubApi>[0] = 
   return calls;
 }
 
-function frame(title: string): HTMLIFrameElement {
-  return screen.getByTitle(title) as HTMLIFrameElement;
+function frames(): HTMLIFrameElement[] {
+  return Array.from(document.querySelectorAll("iframe"));
 }
 
-test("shows the four panels, and only the console takes clicks", async () => {
+test("setup shows one large frame of the owner's laptop, marked as theirs", async () => {
+  renderWindow(SETUP);
+  expect(await screen.findByText(SETUP.caption)).toBeInTheDocument();
+  expect(screen.getByTestId("demo-actor")).toHaveTextContent("The owner's laptop");
+  expect(screen.getByTestId("demo-actor")).toHaveClass("demo-actor-owner");
+  expect(screen.getByText("Step 4 of 22")).toBeInTheDocument();
+  const [frame, ...more] = frames();
+  expect(more).toEqual([]);
+  expect(frame?.getAttribute("src")).toBe("/pre-mortems/7/roles/");
+  expect(frame?.name).toBe("demo-panel:owner");
+  expect(frame).toHaveAttribute("tabindex", "-1");
+});
+
+test("the frame switches to the facilitator's laptop on their turn", async () => {
+  renderWindow(FACILITATOR_TURN);
+  expect(await screen.findByTestId("demo-actor")).toHaveTextContent("The facilitator's laptop");
+  expect(screen.getByTestId("demo-actor")).toHaveClass("demo-actor-facilitator");
+  const [frame, ...more] = frames();
+  expect(more).toEqual([]);
+  expect(frame?.getAttribute("src")).toBe("/invites/abc/");
+  expect(frame?.name).toBe("demo-panel:console");
+});
+
+test("press day shows the four panels, each borrowing its actor's session", async () => {
   renderWindow(PRESS_DAY);
-  expect(await screen.findByText(PRESS_DAY.label)).toBeInTheDocument();
-  expect(frame("Facilitator's console").getAttribute("src")).toBe("/press-days/3/");
-  expect(frame("Shared screen").getAttribute("src")).toBe("/screen/abc/");
-  expect(frame("A contributor's phone").getAttribute("src")).toBe("/join/");
-  expect(frame("The owner's phone").getAttribute("src")).toBe("/join/");
-  expect(frame("Facilitator's console")).not.toHaveClass("demo-frame-still");
-  expect(frame("Facilitator's console").name).toBe("");
-  for (const still of ["Shared screen", "A contributor's phone", "The owner's phone"]) {
-    expect(frame(still)).toHaveClass("demo-frame-still");
-    expect(frame(still)).toHaveAttribute("tabindex", "-1");
-  }
-  expect(frame("A contributor's phone").name).toBe("demo-panel:phone");
-  expect(frame("The owner's phone").name).toBe("demo-panel:owner");
+  expect(await screen.findByTestId("demo-actor")).toHaveTextContent("Press day · the room");
+  const shown = Object.fromEntries(frames().map((f) => [f.title, [f.getAttribute("src"), f.name]]));
+  expect(shown).toEqual({
+    "Facilitator's console": ["/press-days/3/", "demo-panel:console"],
+    "Shared screen": ["/screen/abc/", ""],
+    "A contributor's phone": ["/join/", "demo-panel:phone"],
+    "The owner's phone": ["/join/", "demo-panel:owner"],
+  });
 });
 
-test("next step is off while the console has the turn", async () => {
-  renderWindow(PRESS_DAY);
-  expect(await screen.findByRole("button", { name: /Next step/ })).toBeDisabled();
-  expect(screen.getByText("Waiting on the console")).toBeInTheDocument();
+test("after print the story closes on the owner's laptop", async () => {
+  renderWindow(AFTER);
+  expect(await screen.findByTestId("demo-actor")).toHaveTextContent("The owner's laptop");
+  const [frame, ...more] = frames();
+  expect(more).toEqual([]);
+  expect(frame?.getAttribute("src")).toBe("/pre-mortems/7/debrief/");
 });
 
-test("a panel with nothing to show yet says so", async () => {
-  renderWindow(STATE);
-  expect(await screen.findByLabelText("Shared screen")).toHaveTextContent("Opens on press day.");
-  expect(screen.queryByTitle("Shared screen")).toBeNull();
-});
-
-test("next step asks for the owner's next step and shows the answer", async () => {
-  const after = { ...STATE, step: 2, label: "Next: Morgan lists who's in the room." };
-  const calls = renderWindow(STATE, { "POST /api/demo/next/": () => Response.json(after, { status: 202 }) });
+test("next step, the right arrow and space each ask for the next step", async () => {
+  const after = { ...FACILITATOR_TURN };
+  const calls = renderWindow(SETUP, { "POST /api/demo/next/": () => Response.json(after, { status: 202 }) });
   await userEvent.click(await screen.findByRole("button", { name: /Next step/ }));
-  expect(await screen.findByText(after.label)).toBeInTheDocument();
-  expect(calls.some((c) => c.method === "POST" && c.url === "/api/demo/next/")).toBe(true);
+  fireEvent.keyDown(document.body, { key: "ArrowRight" });
+  fireEvent.keyDown(document.body, { key: " " });
+  fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+  await screen.findByText(after.caption);
+  expect(calls.filter((c) => c.method === "POST" && c.url === "/api/demo/next/")).toHaveLength(3);
 });
 
-test("a refused next step is said", async () => {
-  renderWindow(STATE, {
-    "POST /api/demo/next/": () => Response.json({ error: "Sign in as demo in the console first." }, { status: 403 }),
+test("space after restart moves the story on rather than restarting again", async () => {
+  const calls = renderWindow(SETUP, {
+    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 0 }, { status: 202 }),
+    "POST /api/demo/next/": () => Response.json(SETUP, { status: 202 }),
+  });
+  const restart = await screen.findByRole("button", { name: "Restart" });
+  await userEvent.click(restart);
+  restart.focus();
+  fireEvent.keyDown(restart, { key: " " });
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/demo/restart/", "/api/demo/next/"]));
+});
+
+test("next step is off and says so while a step runs", async () => {
+  const calls = renderWindow({ ...PRESS_DAY, busy: true });
+  expect(await screen.findByRole("button", { name: /Working…/ })).toBeDisabled();
+  fireEvent.keyDown(document.body, { key: "ArrowRight" });
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+});
+
+test("restart asks for the story to play again", async () => {
+  const calls = renderWindow({ ...AFTER, finished: true }, {
+    "POST /api/demo/restart/": () => Response.json({ ...SETUP, step: 0, busy: true }, { status: 202 }),
+  });
+  expect(await screen.findByRole("button", { name: /Next step/ })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Restart" }));
+  expect(calls.some((c) => c.method === "POST" && c.url === "/api/demo/restart/")).toBe(true);
+});
+
+test("a refused press is said", async () => {
+  renderWindow(SETUP, {
+    "POST /api/demo/next/": () => Response.json({ error: "The last step is still running." }, { status: 409 }),
   });
   await userEvent.click(await screen.findByRole("button", { name: /Next step/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Sign in as demo in the console first.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("The last step is still running.");
 });
 
 test("without a running demo the window says how to start one", async () => {
-  renderWindow(STATE, { "GET /api/demo/": () => Response.json({ error: "not found" }, { status: 404 }) });
+  renderWindow(SETUP, { "GET /api/demo/": () => Response.json({ error: "not found" }, { status: 404 }) });
   expect(await screen.findByText("The demo runs only with make demo STORY=1.")).toBeInTheDocument();
+});
+
+test("a page fits its cell without changing its proportions", () => {
+  expect(fit({ width: 640, height: 800 }, LAPTOP)).toBe(0.5);
+  expect(fit({ width: 1600, height: 450 }, SHARED_SCREEN)).toBe(0.5);
+  expect(fit({ width: 390, height: 1688 }, PHONE)).toBe(1);
+  expect(fit({ width: 0, height: 800 }, PHONE)).toBe(1);
 });
 
 test("a request from a demo panel's frame names the panel", async () => {

@@ -80,6 +80,8 @@ class OwnerStory:
     skeptic: str
     outsider_reason: str
     facilitator_name: str
+    # The facilitator's practice run: done or skipped.
+    practice: str
     start: str
     minutes: int
     follow_up: tuple[str, ...]
@@ -258,6 +260,7 @@ SCENARIO = Scenario(
         skeptic="Ben",
         outsider_reason="Everyone in the room works on checkout day to day",
         facilitator_name="Demo Facilitator",
+        practice="done",
         start="10:00",
         minutes=90,
         follow_up=("under_way", "done"),

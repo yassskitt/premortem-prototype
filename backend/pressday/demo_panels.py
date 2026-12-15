@@ -1,7 +1,7 @@
-"""The demo window's read-only panels: a request from the phone or owner panel is served with that
-scripted actor's session, so each panel shows what its actor sees while the window's own browser
-stays signed in as the facilitator. Development only, and only for reads: a panel can never act
-as the actor it shows.
+"""The demo window's read-only panels: a request from the console, phone or owner panel is served
+with that scripted actor's session, so each panel shows what its actor sees while the window's own
+browser stays signed out. Development only, never through the tunnel, and only for reads: a panel
+can never act as the actor it shows.
 
 Sits before SessionMiddleware, which reads the swapped cookie, and strips every cookie from the
 response, so the browser's own session is never replaced.
@@ -11,6 +11,8 @@ from collections.abc import Callable
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
+
+from config.tunnel import through_tunnel
 
 from .models import DemoState
 
@@ -25,7 +27,7 @@ class DemoPanelMiddleware:
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
         panel = request.META.get(HEADER)
-        if not settings.DEBUG or panel is None:
+        if not settings.DEBUG or panel is None or through_tunnel(request):
             return self.get_response(request)
         state = DemoState.objects.first()
         if state is None:

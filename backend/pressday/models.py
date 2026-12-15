@@ -360,12 +360,19 @@ class DemoState(models.Model):
     by the demo window's API and the panel sessions. Only a demo database ever holds one."""
 
     step = models.PositiveSmallIntegerField(default=0)
-    label = models.CharField(max_length=200)
-    waiting_on_console = models.BooleanField(default=False)
+    of = models.PositiveSmallIntegerField(default=0)
+    # The act and actor whose screen the window shows: setup, press_day or after; owner,
+    # facilitator or room.
+    act = models.CharField(max_length=9, default="setup")
+    actor = models.CharField(max_length=11, default="owner")
+    # What the last step did and what Next does.
+    label = models.CharField(max_length=300)
+    busy = models.BooleanField(default=False)
     finished = models.BooleanField(default=False)
-    # The window asked for the owner's next step; the demo clears it once the step is done.
+    # The window asked for the next step, or a replay; the demo clears each once it takes it.
     next_requested = models.BooleanField(default=False)
+    restart_requested = models.BooleanField(default=False)
     # Each panel's page: console, screen, phone and owner, a path or null.
     panels = models.JSONField(default=dict)
-    # The session key each read-only panel borrows: phone and owner.
+    # The session key each panel borrows: console, phone and owner.
     sessions = models.JSONField(default=dict)
