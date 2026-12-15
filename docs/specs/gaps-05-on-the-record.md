@@ -1,6 +1,6 @@
 # Spec: passes in a row, and the round's end (press-day gaps, 05 On the record)
 
-Issue: none · Depends on: gaps-04-off-the-record · Builder: agent · Status: queued
+Issue: none · Depends on: gaps-04-off-the-record · Builder: agent · Status: built
 
 **Summary.** Three P2 rows of the design review are still open for 05, all on the console (`RoundRobin`). The design counts "Passes in a row N/6 · round ends at 6" under the turn, and closes the round with "The round is complete." The app's round doesn't end that way. It ends after a whole pass, from the first person in the order, in which nobody shared, so a count of passes in a row would be wrong whenever someone shared mid-pass. This spec makes the round end the way the design, and the app's own "Replies stay locked until everyone passes in a row.", say: when everyone still in the order has passed in a row. The third row, the turn button's label, keeps today's behaviour and closes as decided.
 
