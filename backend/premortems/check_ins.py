@@ -10,6 +10,8 @@ from pressday.models import EditionItem
 
 from .models import GONOGO_NOTE_MAX, FixStatus, GoNoGoCall, PreMortem, SignCheck
 
+CLOSED = "edition day is closed"
+
 # Longer than any item id; refused before int(), which won't read more than 4,300 digits.
 ID_DIGITS_MAX = 18
 
@@ -27,23 +29,28 @@ def fix_items(items: list[EditionItem]) -> list[EditionItem]:
     return [i for i in items if not i.watch and not i.accepted]
 
 
+def item_id(key: str) -> int | None:
+    """The item id a JSON key names, or None when it can't name one."""
+    return int(key) if key.isascii() and key.isdigit() and len(key) <= ID_DIGITS_MAX else None
+
+
 def clean_statuses(
-    name: str, value: object, items: list[EditionItem], allowed: list[str]
+    name: str, value: object, items: list[EditionItem], allowed: list[str], *, every: bool = True
 ) -> dict[int, str] | str:
-    """A status for each of `items` and nothing else, by item id; or why not."""
+    """A status for each of `items` (or, when not `every`, for some of them) and nothing else,
+    by item id; or why not."""
     if not isinstance(value, dict):
         return NOT_AN_OBJECT.format(name=name)
     ids = {i.id for i in items}
     cleaned: dict[int, str] = {}
     for key, status in value.items():
-        is_id = key.isascii() and key.isdigit() and len(key) <= ID_DIGITS_MAX
-        item_id = int(key) if is_id else None
-        if item_id not in ids:
+        found = item_id(key)
+        if found not in ids:
             return NOT_IN_EDITION.format(name=name, key=key)
         if status not in allowed:
             return UNKNOWN_STATUS.format(name=name)
-        cleaned[item_id] = status
-    if len(cleaned) < len(ids):
+        cleaned[found] = status
+    if every and len(cleaned) < len(ids):
         return MISSING.format(name=name)
     return cleaned
 
@@ -72,6 +79,19 @@ def clean_gonogo(body: dict, items: list[EditionItem]) -> dict | str:
     return {"signs": signs, "fixes": fixes, "call": call, "note": note}
 
 
+class Closed(Exception):
+    """The pre-mortem was closed on edition day, so it takes no more writes."""
+
+
+def locked_open(pre_mortem: PreMortem) -> PreMortem:
+    """Inside a transaction: the pre-mortem locked and read afresh; raises Closed once edition
+    day has closed it. Every write after press day goes through here."""
+    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
+    if locked.closed_at is not None:
+        raise Closed
+    return locked
+
+
 def _replace(model: type[FixStatus] | type[SignCheck], pre_mortem: PreMortem, stage: str, statuses):
     model.objects.filter(pre_mortem=pre_mortem, stage=stage).delete()
     model.objects.bulk_create(
@@ -82,7 +102,7 @@ def _replace(model: type[FixStatus] | type[SignCheck], pre_mortem: PreMortem, st
 
 @transaction.atomic
 def save_follow_up(pre_mortem: PreMortem, fixes: dict[int, str], now: datetime) -> None:
-    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
+    locked = locked_open(pre_mortem)
     _replace(FixStatus, locked, FixStatus.Stage.FOLLOW_UP, fixes)
     locked.follow_up_saved_at = now
     locked.save(update_fields=["follow_up_saved_at"])
@@ -90,7 +110,7 @@ def save_follow_up(pre_mortem: PreMortem, fixes: dict[int, str], now: datetime) 
 
 @transaction.atomic
 def save_gonogo(pre_mortem: PreMortem, cleaned: dict, now: datetime) -> None:
-    locked = PreMortem.objects.select_for_update().get(pk=pre_mortem.pk)
+    locked = locked_open(pre_mortem)
     _replace(FixStatus, locked, FixStatus.Stage.GONOGO, cleaned["fixes"])
     _replace(SignCheck, locked, SignCheck.Stage.GONOGO, cleaned["signs"])
     locked.gonogo_call = cleaned["call"]
@@ -142,4 +162,5 @@ def check_ins_progress(pre_mortem: PreMortem, dates: dict, today: date) -> dict:
             date.fromisoformat(dates["go_no_go"]), pre_mortem.gonogo_saved_at, today
         ),
         "edition_day": dates["edition_day"],
+        "closed_at": _when(pre_mortem.closed_at),
     }

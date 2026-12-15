@@ -211,6 +211,7 @@ def test_the_owner_sees_only_that_the_press_day_exists_and_whether_it_printed(
             "gonogo_call": None,
             "gonogo_late": False,
             "edition_day": "2027-04-01",
+            "closed_at": None,
         },
     }
 

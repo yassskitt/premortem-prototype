@@ -622,6 +622,7 @@ const CHECK_INS: CheckInsProgress = {
   gonogo_call: null,
   gonogo_late: false,
   edition_day: "2027-04-01",
+  closed_at: null,
 };
 const printedWith = (followUps: FollowUps, checkIns: Partial<CheckInsProgress> = {}) => ({
   ...ON_PRESS_DAY,
@@ -722,4 +723,37 @@ test("go/no-go past its day unsaved shows as late", async () => {
   renderHome("/home/", [printedWith(SENT, { follow_up_saved_at: "2026-12-17T15:00:00+00:00", gonogo_late: true })], WAITING_ROUTES);
   await heading();
   expect(checkInRow("Go/no-go")).toHaveTextContent(/^11Go\/no-goDue Jan 1LateNext$/);
+});
+
+test("the edition day row links to it, and is next once both check-ins are saved", async () => {
+  const both = { follow_up_saved_at: "2026-12-17T15:00:00+00:00", gonogo_saved_at: "2027-01-01T15:00:00+00:00" };
+  renderHome("/home/", [printedWith(SENT, both)], WAITING_ROUTES);
+  await heading();
+  expect(checkInRow("Edition day")).toHaveTextContent(/^11Edition dayDue Apr 1Next$/);
+  expect(screen.getByRole("link", { name: "Edition day" })).toHaveAttribute("href", `/pre-mortems/${ON_PRESS_DAY.id}/edition-day/`);
+});
+
+test("a closed story reads its day in the side list and on its row, with every step done", async () => {
+  const closed = {
+    follow_up_saved_at: "2026-12-17T15:00:00+00:00",
+    gonogo_saved_at: "2027-01-01T15:00:00+00:00",
+    closed_at: "2027-04-01T16:00:00+00:00",
+  };
+  renderHome("/home/", [printedWith(SENT, closed)], WAITING_ROUTES);
+  await heading();
+  expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Closed Apr 1");
+  expect(list().queryByText("Step 11 of 11 · Next editions")).not.toBeInTheDocument();
+  expect(checkInRow("Edition day")).toHaveTextContent(/^11Edition dayClosed Apr 1✓$/);
+  expect(next().getByText("Closed Apr 1")).toBeInTheDocument();
+  const steps = whereThisPlanIs();
+  expect(steps.every((s) => s.textContent?.startsWith("✓"))).toBe(true);
+  expect(steps.some((s) => s.hasAttribute("aria-current"))).toBe(false);
+});
+
+test("a story closed before the follow-ups were sent reads closed, not send follow-ups", async () => {
+  renderHome("/home/", [printedWith({ ...FOLLOW_UPS, late: true }, { closed_at: "2027-04-01T16:00:00+00:00" })], WAITING_ROUTES);
+  await heading();
+  expect(next().getByText("Closed Apr 1")).toBeInTheDocument();
+  expect(next().queryByRole("link", { name: "Send follow-ups" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Follow-ups not sent yet")).not.toBeInTheDocument();
 });

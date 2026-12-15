@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 
 import { CopyBlock } from "./CopyBlock";
 
@@ -35,4 +36,17 @@ test("a refused copy says so and keeps the button", async () => {
   await user.click(screen.getByRole("button", { name: "Copy" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Couldn't copy.");
   expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+});
+
+test("with onEdit the text is a field named by the label, and the copy takes the edit", async () => {
+  const user = userEvent.setup();
+  function Editable() {
+    const [text, setText] = useState("Hi Sam");
+    return <CopyBlock label="Message draft" text={text} onEdit={setText} copyLabel="Copy note" />;
+  }
+  render(<Editable />);
+  const field = screen.getByRole("textbox", { name: "Message draft" });
+  await user.type(field, ", thanks");
+  await user.click(screen.getByRole("button", { name: "Copy note" }));
+  expect(await navigator.clipboard.readText()).toBe("Hi Sam, thanks");
 });

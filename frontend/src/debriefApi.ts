@@ -32,6 +32,19 @@ export interface CheckIns {
   };
 }
 
+/** Edition day as the owner has marked it so far, and the people behind the top items whose
+ * signs came true at least partly. */
+export interface EditionDay {
+  /** Set once, when the owner finishes edition day; nothing saves after it. */
+  closed_at: string | null;
+  /** The signs answered so far, by item id, each with what the owner saw. */
+  signs: Record<string, { status: SignStatus; note: string }>;
+  unpredicted: string[];
+  summary: string;
+  /** Each contributor once, by id, with the ids of their items that came true in rank order. */
+  people: { id: number; name: string; items: number[] }[];
+}
+
 /** The owner's private debrief of a printed press day. */
 export interface Debrief {
   decision_name: string;
@@ -61,6 +74,7 @@ export interface Debrief {
   dates: { follow_ups: string; follow_up_edition: string; go_no_go: string; edition_day: string };
   follow_ups: FollowUps;
   check_ins: CheckIns;
+  edition_day: EditionDay;
 }
 
 /** The debrief; a 409 until the press day opened from the pre-mortem has printed. */
@@ -88,4 +102,21 @@ export interface GoNoGo {
 /** Saves go/no-go, replacing an earlier save. Answers with the debrief. */
 export function saveGoNoGo(id: number, gonogo: GoNoGo): Promise<Debrief> {
   return put<Debrief>(`/api/pre-mortems/${id}/go-no-go/`, gonogo);
+}
+
+export interface EditionDaySave {
+  signs: Record<string, SignStatus>;
+  notes: Record<string, string>;
+  unpredicted: string[];
+  summary: string;
+}
+
+/** Saves edition day so far, replacing an earlier save; a 409 once closed. */
+export function saveEditionDay(id: number, body: EditionDaySave): Promise<EditionDay> {
+  return put<EditionDay>(`/api/pre-mortems/${id}/edition-day/`, body);
+}
+
+/** Closes the story; a 409 when it already is. */
+export function finishEditionDay(id: number): Promise<EditionDay> {
+  return post<EditionDay>(`/api/pre-mortems/${id}/edition-day/finish/`);
 }

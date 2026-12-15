@@ -1,12 +1,12 @@
 import type { Debrief } from "./debriefApi";
 import { shortDay } from "./storyDraft";
 
-type CheckIn = "follow-up-edition" | "go-no-go";
+type CheckIn = "follow-up-edition" | "go-no-go" | "edition-day";
 
-/** The three editions after the follow-ups, with the check-in on screen marked current and a
- * saved one ticked. */
+/** The three editions after the follow-ups, with the one on screen marked current and a saved
+ * check-in ticked. */
 export function CheckInDates({ d, current }: { d: Debrief; current: CheckIn }) {
-  const dates: { key: CheckIn | "edition-day"; text: string; saved: boolean }[] = [
+  const dates: { key: CheckIn; text: string; saved: boolean }[] = [
     {
       key: "follow-up-edition",
       text: `${shortDay(d.dates.follow_up_edition)} · follow-up edition`,

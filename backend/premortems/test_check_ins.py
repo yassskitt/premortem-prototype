@@ -298,6 +298,7 @@ def test_the_home_shows_each_check_in_saved_or_due(owner, pre_mortem, items, tod
         "gonogo_call": None,
         "gonogo_late": True,
         "edition_day": "2027-04-01",
+        "closed_at": None,
     }
     at.return_value = SAVED
     put(owner, follow_up_url(pre_mortem.pk), {"fixes": {str(items["lead"]): "done"}})

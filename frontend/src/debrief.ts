@@ -145,6 +145,35 @@ function dayAfter(iso: string): string {
   return next.toISOString().slice(0, 10);
 }
 
+/** An all-day event in a calendar file. `uid` stays the same across downloads, so a calendar
+ * updates the event rather than adding a copy. */
+export interface CalendarEvent {
+  uid: string;
+  date: string;
+  summary: string;
+  description: string;
+  url: string;
+}
+
+/** One calendar file holding `events`. */
+export function calendar(events: CalendarEvent[], now: Date): string {
+  const escape = (text: string) => text.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
+  const lines = events.flatMap((e) => [
+    "BEGIN:VEVENT",
+    `UID:${e.uid}`,
+    `DTSTAMP:${utcStamp(now)}`,
+    `DTSTART;VALUE=DATE:${compact(e.date)}`,
+    `DTEND;VALUE=DATE:${compact(dayAfter(e.date))}`,
+    `SUMMARY:${escape(e.summary)}`,
+    `DESCRIPTION:${escape(e.description)}`,
+    `URL:${e.url}`,
+    "END:VEVENT",
+  ]);
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pre-Mortem//Next editions//EN", ...lines, "END:VCALENDAR", ""].join(
+    "\r\n",
+  );
+}
+
 /** One calendar file with the next editions as all-day events, each linking back to the page at
  * `url`: all four from the debrief, or those from `from` on. `id` keeps each event's UID the same
  * across downloads and pages, so a calendar updates them rather than adding copies. */
@@ -155,21 +184,14 @@ export function calendarFile(
   now: Date,
   { from = "follow-ups", page = "Your debrief" }: { from?: string; page?: string } = {},
 ): string {
-  const escape = (text: string) => text.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
   const plan = midSentence(d.decision_name);
   const editions = nextEditions(d);
-  const events = editions.slice(editions.findIndex((e) => e.key === from)).flatMap((e) => [
-    "BEGIN:VEVENT",
-    `UID:pre-mortem-${id}-${e.key}@pre-mortem`,
-    `DTSTAMP:${utcStamp(now)}`,
-    `DTSTART;VALUE=DATE:${compact(e.date)}`,
-    `DTEND;VALUE=DATE:${compact(dayAfter(e.date))}`,
-    `SUMMARY:${escape(`${e.label}: ${plan}`)}`,
-    `DESCRIPTION:${escape(`${page}: ${url}`)}`,
-    `URL:${url}`,
-    "END:VEVENT",
-  ]);
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pre-Mortem//Next editions//EN", ...events, "END:VCALENDAR", ""].join(
-    "\r\n",
-  );
+  const events = editions.slice(editions.findIndex((e) => e.key === from)).map((e) => ({
+    uid: `pre-mortem-${id}-${e.key}@pre-mortem`,
+    date: e.date,
+    summary: `${e.label}: ${plan}`,
+    description: `${page}: ${url}`,
+    url,
+  }));
+  return calendar(events, now);
 }

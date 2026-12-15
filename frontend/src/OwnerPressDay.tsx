@@ -1,9 +1,10 @@
 import type { CheckInsProgress, FollowUps, PreMortem } from "./api";
 import { callLabel, dueCheckIn, followUpEditionPage, goNoGoPage } from "./checkIns";
+import { closedOn, editionDayPage } from "./editionDay";
 import { firstWord } from "./roleChecks";
 import { localDay, shortDay } from "./storyDraft";
 import { StepRow } from "./StepRow";
-import { Button, Chip, Kicker, ownerSteps, StepTrack } from "./ui";
+import { Button, Chip, Kicker, OWNER_STEPS, ownerSteps, StepTrack } from "./ui";
 
 /** Press day in the owner's journey, 0-based, as the StepTrack counts it. */
 export const PRESS_DAY_STEP = 8;
@@ -65,6 +66,7 @@ function WhereThisPlanIs({ step }: { step: number }) {
 /** What comes next once the follow-ups are sent: the earlier check-in not yet saved, then
  * edition day. */
 function checkInNext(c: CheckInsProgress): string {
+  if (c.closed_at) return closedOn(localDay(c.closed_at));
   const due = dueCheckIn(c);
   if (due === "follow-up-edition") return followUpEditionNext(shortDay(c.follow_up_edition));
   if (due === "go-no-go") return goNoGoNext(shortDay(c.go_no_go));
@@ -105,6 +107,21 @@ function CheckInRows({ id, checkIns: c, sent }: { id: number; checkIns: CheckIns
           </>
         )}
       </StepRow>
+      <StepRow
+        n="11"
+        name={
+          <a href={editionDayPage(id)} className="site-link">
+            Edition day
+          </a>
+        }
+        detail={c.closed_at ? closedOn(localDay(c.closed_at)) : `Due ${shortDay(c.edition_day)}`}
+      >
+        {c.closed_at ? (
+          <Chip level="clear" />
+        ) : (
+          sent && due === null && <Chip className="home-chip-next">Next</Chip>
+        )}
+      </StepRow>
     </>
   );
 }
@@ -126,23 +143,23 @@ function AfterPrint({
       <div className="story-intro">
         <h1 className="story-title">{preMortem.name}</h1>
       </div>
-      <WhereThisPlanIs step={sent ? SEND_STEP + 1 : SEND_STEP} />
+      <WhereThisPlanIs step={checkIns.closed_at ? OWNER_STEPS.length : sent ? SEND_STEP + 1 : SEND_STEP} />
       <section aria-label="Next" className="home-next">
         <div className="home-next-text">
-          <Kicker tone="accent">{sent ? checkInNext(checkIns) : SEND_NEXT}</Kicker>
+          <Kicker tone="accent">{sent || checkIns.closed_at ? checkInNext(checkIns) : SEND_NEXT}</Kicker>
         </div>
         <span className="owner-today-next">
           <Button variant="secondary" href={debriefPage(preMortem.id)}>
             Your debrief
           </Button>
-          {!sent && (
+          {!sent && !checkIns.closed_at && (
             <Button variant="primary" arrow href={followUpsPage(preMortem.id)}>
               Send follow-ups
             </Button>
           )}
         </span>
       </section>
-      {followUps.late && (
+      {followUps.late && !checkIns.closed_at && (
         <p className="home-k1">
           <Chip level="note" /> <strong>K1</strong> {K1}
         </p>
