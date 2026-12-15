@@ -193,15 +193,16 @@ export const PERSON = {
   email: "someone@example.com",
   joined_late: false, removed: false,
   late_acknowledged: false,
+  unlisted: false,
   locked: false,
   notes: 0,
   notes_written: 0, notes_since_prompt: null,
   confidence_sealed: true,
 };
 
-export const CONSOLE_ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: true };
+export const CONSOLE_ANA = { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, unlisted: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: true };
 
-export const CONSOLE_BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: null };
+export const CONSOLE_BEN = { id: 2, name: "Ben", email: "ben@example.com", joined_late: true, removed: false, late_acknowledged: false, locked: false, owner: false, unlisted: false, notes: 0, notes_written: 0, notes_since_prompt: null, confidence_sealed: null };
 
 /** A server holding one press day; tests change `server.state` to stand for other people. */
 export function consoleServer(initial: Partial<ConsoleState> = {}) {
@@ -275,6 +276,9 @@ export const JOINED_PHONE: JoinedPhoneState = {
   edition_date: "2027-04-01",
   story: "We ship on the first.",
   success: "",
+  plan_owner_name: null,
+  facilitator_name: null,
+  owner_pledged: false,
   phase: phase("02"),
   seconds_left: null,
   phase_clock: null,
@@ -330,6 +334,8 @@ export const SCREEN_ROOM: ScreenState = {
   story: "We ship on the first.",
   success: "",
   join_code: "ABC234",
+  plan_owner_name: null,
+  facilitator_name: null,
   phase: phase("02"),
   ended_at: null,
   seconds_left: null,
@@ -357,8 +363,8 @@ export function roomScreenApi(state: ScreenState | null) {
 export const NOTES_DELETED = "Unshared notes are deleted after the sharing round. Only the count is kept.";
 
 export const CONSOLE_ROOM = [
-  { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, notes: 2, notes_written: 2, notes_since_prompt: null, confidence_sealed: true },
-  { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, notes: 1, notes_written: 1, notes_since_prompt: null, confidence_sealed: true },
+  { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: true, unlisted: false, notes: 2, notes_written: 2, notes_since_prompt: null, confidence_sealed: true },
+  { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: false, late_acknowledged: false, locked: false, owner: false, unlisted: false, notes: 1, notes_written: 1, notes_since_prompt: null, confidence_sealed: true },
 ];
 
 export function correctionItem(id: number, title: string, changes: Partial<ConsoleCorrectionItem> = {}): ConsoleCorrectionItem {
@@ -524,9 +530,9 @@ export function printedState(): Partial<ConsoleState> {
     confidence_sealed: null,
     confidence_expected: null,
     contributors: [
-      { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, owner: true, ...seatless },
-      { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: true, owner: false, ...seatless },
-      { id: 4, name: "Dee", email: "dee@example.com", joined_late: true, removed: false, owner: false, ...seatless },
+      { id: 1, name: "Ana", email: "ana@example.com", joined_late: false, removed: false, owner: true, unlisted: false, ...seatless },
+      { id: 2, name: "Ben", email: "ben@example.com", joined_late: false, removed: true, owner: false, unlisted: false, ...seatless },
+      { id: 4, name: "Dee", email: "dee@example.com", joined_late: true, removed: false, owner: false, unlisted: false, ...seatless },
     ],
     correction: {
       working: null,

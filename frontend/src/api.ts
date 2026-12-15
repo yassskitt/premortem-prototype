@@ -361,6 +361,8 @@ export interface ConsoleContributor {
   locked: boolean | null;
   /** Marked by the facilitator as the decision's owner, who goes last in the sharing round. */
   owner: boolean;
+  /** Joined with the code without being on the owner's room list, and not yet admitted. */
+  unlisted: boolean;
   /** How many notes they have written off the record; never the text. */
   notes: number | null;
   /** How many they wrote in 04, counting those deleted unshared at the end of 05; null for
@@ -769,6 +771,12 @@ export interface JoinedPhoneState {
   edition_date: string;
   story: string;
   success: string;
+  /** The pre-mortem owner's account name and the facilitator's; null for a press day made by
+   * hand. */
+  plan_owner_name: string | null;
+  facilitator_name: string | null;
+  /** The pre-mortem's owner agreed to go last and not to rebut. */
+  owner_pledged: boolean;
   phase: Phase;
   ended_at: string | null;
   seconds_left: number | null;
@@ -810,6 +818,9 @@ export interface ScreenState {
   success: string;
   /** Null once printed. */
   join_code: string | null;
+  /** The only names the screen carries before 05; null for a press day made by hand. */
+  plan_owner_name: string | null;
+  facilitator_name: string | null;
   phase: Phase;
   ended_at: string | null;
   seconds_left: number | null;
@@ -940,6 +951,10 @@ export function endPressDay(id: number): Promise<ConsoleState> {
 
 export function removeContributor(id: number, contributorId: number): Promise<ConsoleState> {
   return post<ConsoleState>(`/api/press-days/${id}/contributors/${contributorId}/remove/`);
+}
+
+export function admitContributor(id: number, contributorId: number): Promise<ConsoleState> {
+  return post<ConsoleState>(`/api/press-days/${id}/contributors/${contributorId}/admit/`);
 }
 
 export function acknowledgeLateJoin(id: number, contributorId: number): Promise<ConsoleState> {

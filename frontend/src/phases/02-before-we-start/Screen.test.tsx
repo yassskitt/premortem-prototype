@@ -57,3 +57,26 @@ test("on the laptop the screen shows the code but no QR, and says where to open 
   expect(screen.queryByRole("img", { name: "QR code to join on your phone" })).not.toBeInTheDocument();
   expect(screen.getByText("Open this screen from the console's public link")).toBeInTheDocument();
 });
+
+test("in 02 the screen names the plan's owner and the facilitator under the story", async () => {
+  roomScreenApi({ ...SCREEN_ROOM, plan_owner_name: "Dana Ortiz", facilitator_name: "Kitt" });
+  render(<SharedScreen token="tok" />);
+
+  const owner = await screen.findByText("Dana Ortiz");
+  const kicker = screen.getByText("Owner");
+  expect(kicker).toHaveClass("ae-kicker-dim");
+  const facilitator = screen.getByText("Facilitated by Kitt");
+  const story = screen.getByText("We ship on the first.");
+  expect(story.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(kicker.compareDocumentPosition(owner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(owner.compareDocumentPosition(facilitator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("in 02 a press day made by hand names no owner or facilitator on the screen", async () => {
+  roomScreenApi(SCREEN_ROOM);
+  render(<SharedScreen token="tok" />);
+
+  await screen.findByText("We ship on the first.");
+  expect(screen.queryByText("Owner")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Facilitated by/)).not.toBeInTheDocument();
+});

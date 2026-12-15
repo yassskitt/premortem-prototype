@@ -7,6 +7,7 @@ import {
   type Phase,
   type PressDaySummary,
   acknowledgeLateJoin,
+  admitContributor,
   advance,
   closeRound,
   consoleState,
@@ -271,6 +272,8 @@ function PhaseHeading({ phase }: { phase: Phase }) {
   );
 }
 
+export const UNLISTED = "joined with the code but isn't a listed contributor.";
+
 interface ConsoleSidebarProps {
   state: ConsoleState;
   id: number;
@@ -314,6 +317,7 @@ function ConsoleSidebar({ state, id, act, issued, onNewRejoinCode, ownerPhase }:
                 <span className="hint"> · {RECOGNISED_OWNER}</span>
               )}
               {c.removed && <span className="hint"> · Removed</span>}
+              {c.unlisted && <span className="unlisted-line">{c.name} {UNLISTED}</span>}
             </span>
             {!printed && (
               <span className="actions">
@@ -326,6 +330,11 @@ function ConsoleSidebar({ state, id, act, issued, onNewRejoinCode, ownerPhase }:
                     onClick={() => act(() => markOwner(id, c.id))}
                   >
                     <StarIcon />
+                  </Button>
+                )}
+                {c.unlisted && (
+                  <Button variant="secondary" onClick={() => act(() => admitContributor(id, c.id))}>
+                    Admit
                   </Button>
                 )}
                 <Button
