@@ -1,6 +1,6 @@
 # Spec: practice, schedule press day, and the facilitator home (contributors step 4 of 4)
 
-Issue: none · Depends on: contributors-invite · Builder: agent · Status: queued
+Issue: none · Depends on: contributors-invite · Builder: agent · Status: built
 
 **Summary.** After accepting, the facilitator gets a five-minute practice run on example data (design `06-F-practice`). It shows the four moments where their voice matters. They then confirm the setup, or skip practice, which shows the owner a Note (F2). Once the facilitator has confirmed, the owner picks the date, start time and length (design `07-O-schedule`, checks S1–S3) and locks press day. They can copy a line for the room and download an `.ics` file. The facilitator's home (design `07-F-home`) lists what they're facilitating, and the scheduled date. The live press day itself is still created at step 8 (proofs), as the person decided, so "Open proofs" isn't available yet.
 
