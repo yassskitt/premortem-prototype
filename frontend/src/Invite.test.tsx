@@ -165,7 +165,7 @@ test("signing in sends the sign-in as typed, then accepts", async () => {
 });
 
 test("signing in as an account the invite isn't for shows the refusal", async () => {
-  let me = nobody;
+  let me: { username: string | null; name: string | null; facilitator: boolean } = nobody;
   const { user } = renderInvite({
     [`GET ${URL}`]: () => Response.json(SIGNED_OUT),
     "GET /api/auth/me/": () => Response.json(me),
