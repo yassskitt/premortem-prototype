@@ -9,6 +9,7 @@ from .conftest import (
     join,
     let_in,
     post,
+    printed,
     refusals,
     seal,
 )
@@ -695,3 +696,46 @@ def test_notes_written_survive_the_end_of_05_and_are_null_for_later_joiners(room
     assert written == {"Ana": 2, "Ben": 1, "Cy": 0, "Eve": 1, "Dee": None}
     # The live count still drops: Ana's unshared notes are gone.
     assert {c["name"]: c["notes"] for c in contributors}["Ana"] == 0
+
+
+def next_order(console: Client, press_day: dict) -> list[tuple[str, bool]] | None:
+    order = console_state(console, press_day)["next_order"]
+    return order and [(p["name"], p["owner"]) for p in order]
+
+
+def test_04_shows_the_order_the_round_will_start_with(console, press_day, clock):
+    for name in ("Ana", "Ben", "Cy"):
+        join(Client(), press_day["join_code"], name)
+    assert next_order(console, press_day) is None
+    advance_to(console, press_day, "04")
+    assert next_order(console, press_day) == [("Ana", False), ("Ben", False), ("Cy", False)]
+    mark_owner(console, press_day, person("Ana").id)
+    order = console_state(console, press_day)["next_order"]
+    assert [(p["name"], p["owner"]) for p in order] == [
+        ("Ben", False),
+        ("Cy", False),
+        ("Ana", True),
+    ]
+    clock.at(150)
+    post(console, f"{base(press_day)}/advance/", {"phase": "04"})
+    assert Session.objects.get().turn_order == [p["id"] for p in order]
+    assert next_order(console, press_day) is None
+
+
+def test_the_next_order_leaves_out_whoever_is_not_in_the_room(console, press_day, clock):
+    for name in ("Ana", "Ben"):
+        join(Client(), press_day["join_code"], name)
+    advance_to(console, press_day, "04")
+    join(Client(), press_day["join_code"], "Cy")
+    post(console, f"{base(press_day)}/contributors/{person('Ben').id}/remove/")
+    assert next_order(console, press_day) == [("Ana", False)]
+    let_in(console, press_day, "Cy")
+    mark_owner(console, press_day, person("Ana").id)
+    assert next_order(console, press_day) == [("Cy", False), ("Ana", True)]
+
+
+def test_the_next_order_is_null_once_printed(console, press_day, clock):
+    join(Client(), press_day["join_code"], "Ana")
+    advance_to(console, press_day, "04")
+    printed(press_day)
+    assert next_order(console, press_day) is None

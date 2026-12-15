@@ -93,6 +93,7 @@ export function consoleData(changes: Partial<ConsoleState> = {}): ConsoleState {
     owner_replies: [],
     contributors: [],
     advance: { allowed: true, blocked_by: [] },
+    next_order: null,
     ...changes,
   };
 }

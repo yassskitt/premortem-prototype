@@ -251,6 +251,45 @@ body {
   flex-wrap: wrap;
 }
 
+/* 04's next order: number, name, and the owner's note, which wraps under the name on a phone. */
+.next-order li {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-3);
+}
+
+.next-order-n {
+  width: 18px;
+  font: 800 16px/1 var(--font-display);
+  color: var(--dim);
+}
+
+.next-order-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.next-order-owner .next-order-n {
+  color: var(--accent);
+}
+
+.next-order-owner .next-order-name {
+  font-weight: 700;
+}
+
+/* 04's Hold: the chip, then the warning beside it. */
+.hold {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--text-hint);
+}
+
+.hold .ae-chip {
+  flex: none;
+}
+
 .pips {
   display: flex;
   flex: 1 1 120px;

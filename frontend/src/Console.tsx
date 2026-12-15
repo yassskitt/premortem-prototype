@@ -227,9 +227,12 @@ function clockInTab(secondsLeft: number | null): string {
 function AdvanceBar({ state, following, act }: { state: ConsoleState; following: Phase; act: ConsoleAct }) {
   const view = PHASE_VIEWS[state.phase.code];
   const { blocked_by } = state.advance;
+  const next = `Next · ${following.code} ${following.name}`;
+  const Above = view?.AdvanceAbove;
   return (
     <>
-      {view?.advanceNextKicker && <Kicker tone="dim">{`Next · ${following.code} ${following.name}`}</Kicker>}
+      {view?.advanceNextKicker && <Kicker tone="dim">{next}</Kicker>}
+      {Above && <Above state={state} next={next} />}
       <Button
         variant={blocked_by.length > 0 ? "secondary" : "primary"}
         disabled={!state.advance.allowed}

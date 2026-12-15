@@ -696,6 +696,15 @@ export interface ConsoleState extends PressDaySummary {
   /** Whether Advance may move on from the live phase; when it may not, why, in the order the
    * hints read. On the last phase it isn't allowed and nothing blocks it. */
   advance: { allowed: boolean; blocked_by: string[] };
+  /** Live in 04: who the round would take, in order, if it started now, the owner last once
+   * marked; null in every other phase and once printed. */
+  next_order: NextInOrder[] | null;
+}
+
+export interface NextInOrder {
+  id: number;
+  name: string;
+  owner: boolean;
 }
 
 export interface NewPressDay {

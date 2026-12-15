@@ -77,4 +77,6 @@ export interface PhaseViews {
   advanceCaption?: (state: ConsoleState) => ReactNode;
   /** Whether a dim "Next · [code] [name]" kicker sits above Advance. */
   advanceNextKicker?: boolean;
+  /** What sits between that kicker and Advance; `next` is the kicker's text. */
+  AdvanceAbove?: ComponentType<{ state: ConsoleState; next: string }>;
 }
