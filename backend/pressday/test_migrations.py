@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session as BrowserSession
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.loader import MigrationLoader
 from django.test import Client
 from django.utils import timezone
 
@@ -20,7 +21,11 @@ ACCEPTED = [("pressday", "0012_correction_accepted")]
 SUCCESS = [("pressday", "0013_press_day_success")]
 POSITION = [("pressday", "0014_note_position")]
 PASSES = [("pressday", "0015_session_passes_in_a_row")]
-LATEST = [("pressday", "0022_notes_after_prompt_and_raised_by")]
+# Every app's newest migration. Going back to an old pressday migration also
+# unapplies the migrations of other apps that depend on a later one, so
+# migrating forward to pressday's newest alone would leave their tables behind
+# for the next test on this worker.
+LATEST = MigrationLoader(None, ignore_no_migrations=True).graph.leaf_nodes()
 
 
 def migrate(targets):

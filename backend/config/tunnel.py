@@ -27,6 +27,7 @@ TUNNEL_DOMAIN = ".trycloudflare.com"
 LAPTOP_ONLY_PATHS = {
     "/",
     "/console/",
+    "/demo/",
     "/how-it-works/",
     "/how-it-works/steps/",
     "/story/",
@@ -46,6 +47,7 @@ LAPTOP_ONLY_PREFIXES = (
     "/api/invites/",
     "/facilitating/",
     "/api/facilitating/",
+    "/api/demo/",
 )
 
 METRICS_TIMEOUT_SECONDS = 1

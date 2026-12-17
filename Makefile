@@ -54,9 +54,10 @@ backlog:
 dev:
 	python3 scripts/dev.py
 
-# make dev plus six scripted contributors on a fresh demo database. TO=<phase> fast-forwards to it.
+# make dev plus six scripted contributors on a fresh demo database. TO=<phase> fast-forwards to it;
+# STORY=1 plays the owner's whole story in one window at /demo/.
 demo:
-	python3 scripts/dev.py --demo $(TO)
+	python3 scripts/dev.py --demo $(TO) $(if $(STORY),--story)
 
 dev-backend:
 	cd backend && .venv/bin/python manage.py migrate && .venv/bin/python manage.py runserver

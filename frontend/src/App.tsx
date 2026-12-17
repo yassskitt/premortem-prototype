@@ -4,6 +4,7 @@ import { Account } from "./Account";
 import { primeCsrf, signIn, signOut, whoIsSignedIn } from "./api";
 import { PressDayConsole, PressDayList } from "./Console";
 import { Debrief } from "./Debrief";
+import { DemoWindow } from "./DemoWindow";
 import { FollowUps } from "./FollowUps";
 import { EditionDay } from "./EditionDay";
 import { FollowUpEdition } from "./FollowUpEdition";
@@ -152,6 +153,7 @@ const ROUTES: [RegExp, Page][] = [
   [/^\/join\/?$/, () => <Phone />],
   [/^\/screen\/([^/]+)\/?$/, (m) => <SharedScreen token={decodeURIComponent(String(m[1]))} />],
   [/^\/console\/?$/, () => <Facilitator />],
+  [/^\/demo\/?$/, () => <DemoWindow />],
   [/^\/press-days\/(\d+)\/?$/, () => <Facilitator />],
   [/^\/how-it-works\/?$/, () => <HowItWorks />],
   [/^\/how-it-works\/steps\/?$/, () => <HowSteps />],
@@ -178,7 +180,7 @@ const ROUTES: [RegExp, Page][] = [
 
 /** One app: the owner's pitch at /, the facilitator's console at /console/, the phone at /join/,
  * the room's screen at /screen/<token>/, the owner's story at /story/ and their account at /account/,
- * a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
+ * the demo window at /demo/, a returning owner's sign-in at /sign-in/, the owner's pledge at /pre-mortems/<id>/pledge/, their
  * home at /home/ and /pre-mortems/<id>/, a story's edit at /pre-mortems/<id>/edit/, its room at
  * /pre-mortems/<id>/room/, its roles at /pre-mortems/<id>/roles/, its schedule at
  * /pre-mortems/<id>/schedule/, their debrief at /pre-mortems/<id>/debrief/, their follow-ups at /pre-mortems/<id>/follow-ups/, their check-ins at

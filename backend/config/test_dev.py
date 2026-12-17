@@ -290,6 +290,22 @@ def test_make_demo_adds_the_cast_on_the_demo_database_with_a_short_writing_time(
     assert dev.demo_commands(None)[1][2].argv[1:] == ["manage.py", "demo"]
 
 
+def test_make_demo_story_plays_the_whole_story_and_cant_fast_forward(monkeypatch, capsys):
+    assert dev.demo_commands(None, story=True)[1][2].argv[1:] == ["manage.py", "demo", "--story"]
+    monkeypatch.setattr(dev, "port_in_use", lambda port: False)
+    removed = []
+    monkeypatch.setattr(dev, "remove_demo_database", lambda: removed.append(True))
+    calls = []
+    monkeypatch.setattr(dev, "run", lambda servers, **options: calls.append(servers) or 0)
+    assert dev.main(["--demo", "--story"]) == 0
+    assert calls[0][2].argv[3:] == ["--story"]
+    for argv in (["--demo", "07", "--story"], ["--story"]):
+        with pytest.raises(SystemExit):
+            dev.main(argv)
+    assert "--story goes with --demo and no phase" in capsys.readouterr().err
+    assert len(calls) == len(removed) == 1
+
+
 def test_make_dev_keeps_the_development_database():
     setup, servers = dev.default_commands()
     assert setup.env.get("DJANGO_DB_PATH") == os.environ.get("DJANGO_DB_PATH")

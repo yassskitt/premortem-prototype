@@ -1,0 +1,296 @@
+/* The demo window: the whole story as a presentation. Pages are drawn at their device's size and
+   scaled to fit, so the cells fill the window and zooming out makes every panel larger. */
+.demo-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100vh;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+  --demo-role: var(--ink);
+  --demo-on-role: var(--bg);
+  --demo-frame-border: 6px;
+}
+
+/* The story bar: whose turn it is, in that role's colour, what happens and why. The window's
+   class names the role, so the bar and every frame's border change together. */
+.demo-role-owner {
+  --demo-role: var(--accent);
+  --demo-on-role: var(--onAccent);
+}
+
+.demo-story {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  color: var(--demo-on-role);
+  background: var(--demo-role);
+  animation: demo-hand-over 500ms ease-out;
+}
+
+/* The room's bar is paper between heavy ink rules, unlike the owner's and facilitator's fills. */
+.demo-role-room .demo-story {
+  color: var(--ink);
+  background: var(--paper);
+  border-block: 6px double var(--ink);
+}
+
+.demo-role {
+  margin: 0;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.demo-what {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.2vw, 56px);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.demo-why {
+  max-width: 70ch;
+  margin: 0;
+  font-size: clamp(17px, 1.5vw, 26px);
+  line-height: 1.35;
+}
+
+@keyframes demo-hand-over {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-story {
+    animation: none;
+  }
+}
+
+/* One or two frames side by side; each cell's flex-grow is its device's width over height. */
+.demo-stage {
+  display: flex;
+  flex: 1;
+  gap: var(--space-5);
+  justify-content: center;
+  min-height: 0;
+}
+
+.demo-cell {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+.demo-fit {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 0;
+  /* Room for the frame's outline, drawn outside the scaled page. */
+  padding: var(--demo-frame-border);
+  overflow: hidden;
+}
+
+.demo-device {
+  position: relative;
+  overflow: hidden;
+  outline: var(--demo-frame-border) solid var(--demo-role);
+  background: var(--paper);
+  transition: outline-color var(--motion);
+}
+
+.demo-role-room .demo-device {
+  outline-style: double;
+}
+
+.demo-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.demo-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  margin: 0;
+  color: var(--dim);
+  font-size: var(--text-ui);
+}
+
+.demo-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.demo-hint {
+  margin: 0;
+  color: var(--dim);
+}
+
+/* The log down the left and the frames beside it. */
+.demo-body {
+  display: flex;
+  flex: 1;
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.demo-body > .demo-stage {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The log reads like a chat: a heading per step, a message per part in its role's colours. */
+.demo-log {
+  display: flex;
+  flex: 0 0 clamp(260px, 24vw, 440px);
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-2) 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.demo-log-step {
+  margin-top: var(--space-3);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-hair) solid var(--rule);
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.2vw, 20px);
+  font-weight: 700;
+}
+
+.demo-log-step:first-child {
+  margin-top: 0;
+}
+
+.demo-log-number {
+  color: var(--dim);
+}
+
+.demo-log-part {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 92%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--space-3) var(--space-3) var(--space-3) var(--radius-none);
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.35;
+  animation: demo-arrive 300ms ease-out;
+}
+
+.demo-log-owner {
+  color: var(--onAccent);
+  background: var(--accent);
+}
+
+.demo-log-facilitator {
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.demo-log-room {
+  border: var(--border-field) solid var(--ink);
+  background: var(--paper);
+}
+
+.demo-log-who {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.demo-log-end {
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.4vw, 24px);
+  font-weight: 700;
+}
+
+.demo-log-anchor {
+  height: 0;
+}
+
+@keyframes demo-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-log-part {
+    animation: none;
+  }
+}
+
+/* How far the story has come: a segment per step, sized by its parts. */
+.demo-progress {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  height: var(--space-3);
+}
+
+.demo-progress-step {
+  position: relative;
+  flex-basis: 0;
+  overflow: hidden;
+  background: var(--rule2);
+}
+
+.demo-progress-current {
+  outline: var(--border-field) solid var(--demo-role);
+}
+
+.demo-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ink);
+  transition: width var(--motion);
+}
+
+.demo-key {
+  min-width: 7ch;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-hair) solid var(--rule);
+  border-radius: var(--space-1);
+  color: var(--dim);
+  font-size: var(--text-hint);
+  text-align: center;
+}
+
+.demo-restart {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: var(--text-hint);
+  text-decoration: underline;
+  cursor: pointer;
+}

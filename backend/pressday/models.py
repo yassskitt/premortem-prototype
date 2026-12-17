@@ -353,3 +353,29 @@ def open_press_day(
         )
         Session.objects.create(press_day=press_day, join_code=new_join_code())
     return press_day
+
+
+class DemoState(models.Model):
+    """Where the demo window's story stands: one row, written by `manage.py demo --story` and read
+    by the demo window's API and the panel sessions. Only a demo database ever holds one."""
+
+    step = models.PositiveSmallIntegerField(default=0)
+    of = models.PositiveSmallIntegerField(default=0)
+    # The step the window shows: whose turn it is (owner, facilitator or room), what happens and
+    # why it matters.
+    actor = models.CharField(max_length=11, default="owner")
+    what = models.CharField(max_length=300)
+    why = models.CharField(max_length=300)
+    busy = models.BooleanField(default=False)
+    finished = models.BooleanField(default=False)
+    # The window asked for the next press, or for a replay; the demo clears each once it takes it.
+    next_requested = models.BooleanField(default=False)
+    restart_requested = models.BooleanField(default=False)
+    # The one or two panels the step shows, in order, and each one's page.
+    shown = models.JSONField(default=list)
+    panels = models.JSONField(default=dict)
+    # The running log of steps landed on and parts played, and each step's parts played.
+    log = models.JSONField(default=list)
+    progress = models.JSONField(default=list)
+    # The session key each panel borrows: console, phone and owner.
+    sessions = models.JSONField(default=dict)

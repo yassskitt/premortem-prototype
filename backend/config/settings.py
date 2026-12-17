@@ -38,6 +38,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "config.tunnel.LaptopOnlyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "pressday.demo_panels.DemoPanelMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",

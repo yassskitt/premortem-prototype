@@ -24,6 +24,7 @@ Next milestone: Public release as a reference repo.
   - Fix: let the demo open its press day from a pre-mortem.
   - trigger: public release as a reference repo.
   - *(raised 2026-12-15, next-editions-debrief review)*
+  - *(narrowed 2026-12-15, demo-window review: `make demo STORY=1` opens press day from a pre-mortem through proofs and reaches the debrief; plain `make demo` still opens it by hand.)*
 
 ## Deferred: trigger stated
 - [ ] **Move from SQLite to Postgres**: trigger: before any deployment with more than one process or real data. *(raised at creation)*
